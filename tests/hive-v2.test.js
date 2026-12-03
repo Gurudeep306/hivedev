@@ -113,6 +113,13 @@ function startMock() {
         if (p === '/repos/octo/demo') return json(200, { name: 'demo', owner: { login: 'octo' }, default_branch: 'main' });
         if (p.startsWith('/repos/octo/demo/commits/')) return json(200, { sha: 'a'.repeat(40), commit: { tree: { sha: 't'.repeat(40) } } });
         if (p.startsWith('/repos/octo/demo/git/trees/')) return json(200, { tree: Object.keys(REPO).map((f) => ({ path: f, type: 'blob', mode: '100644', size: REPO[f].length })) });
+        // Single files, as the snapshot reads them before the tarball is indexed.
+        if (p.startsWith('/repos/octo/demo/contents/')) {
+          const f = REPO[decodeURIComponent(p.slice('/repos/octo/demo/contents/'.length))];
+          if (f === undefined) return json(404, { message: 'Not Found' });
+          res.writeHead(200, { 'Content-Type': 'application/vnd.github.raw' });
+          return res.end(f);
+        }
         if (p.startsWith('/repos/octo/demo/tarball/')) {
           res.writeHead(200);
           return res.end(tarGz(REPO));
