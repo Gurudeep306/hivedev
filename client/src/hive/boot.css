@@ -1,19 +1,20 @@
 /* The Hive mark and the boot screen. Loaded with HiveLogo (a small file),
    so the same screen shows from the click until Hive is ready — before the
-   main Hive chunk and its kit tokens arrive. Hence the --ed-* fallbacks. */
+   main Hive chunk and its kit tokens arrive. Unified on Nexora OKLCH tokens. */
 .hive-mark,
 .hive-boot {
   --hive-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 .hive-boot {
-  --hv-bg-app: var(--ed-canvas, var(--color-bg-app));
-  --hv-text-1: var(--ed-ink, var(--color-text-primary));
-  --hv-text-2: var(--ed-ink-2, var(--color-text-secondary));
-  --hv-text-3: var(--ed-muted, var(--color-text-muted));
-  --hv-border: var(--ed-line, var(--color-border));
-  --hv-serif: var(--ed-serif, var(--font-display));
-  --hv-prose: var(--ed-prose, var(--hv-serif));
-  --hv-sans: var(--ed-sans, var(--font-body));
+  --hv-bg-app: var(--color-bg-app);
+  --hv-text-1: var(--color-text-primary);
+  --hv-text-2: var(--color-text-secondary);
+  --hv-text-3: var(--color-text-muted);
+  --hv-border: var(--color-border);
+  --hv-accent: var(--color-accent-brand);
+  --hv-serif: var(--kit-display, var(--font-display, ui-sans-serif, system-ui, sans-serif));
+  --hv-prose: var(--kit-read, var(--font-body, ui-sans-serif, system-ui, sans-serif));
+  --hv-sans: var(--font-body, ui-sans-serif, system-ui, sans-serif);
 }
 @keyframes hive-blink { 50% { opacity: 0.3; } }
 @keyframes hive-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
@@ -50,35 +51,49 @@
   min-height: 100dvh;
   padding: 24px;
   background: var(--hv-bg-app);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
-.hive-boot-card { display: grid; justify-items: center; gap: 18px; text-align: center; }
+.hive-boot-card { display: grid; justify-items: center; gap: 16px; text-align: center; }
 .hive-boot-name {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--hv-serif);
-  font-weight: var(--kit-heading-weight, 400);
-  font-size: 30px;
+  font-weight: var(--kit-heading-weight, 600);
+  font-size: 26px;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--hv-text-1);
 }
 .hive-boot-name small {
   font-family: var(--hv-sans);
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--hv-text-3);
 }
-.hive-boot-line { font-family: var(--hv-prose); font-size: 14px; color: var(--hv-text-2); min-height: 1.4em; }
+.hive-boot-line {
+  font-family: var(--hv-sans);
+  font-size: 13.5px;
+  color: var(--hv-text-2);
+  min-height: 1.4em;
+  font-variant-numeric: tabular-nums;
+}
 /* A hairline that fills while Hive opens: honest (it never claims a percent). */
-.hive-boot-rule { position: relative; width: 168px; height: 1px; overflow: hidden; background: var(--hv-border); }
+.hive-boot-rule {
+  position: relative;
+  width: 160px;
+  height: 1px;
+  overflow: hidden;
+  background: var(--hv-border);
+}
 .hive-boot-rule::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--hv-text-1);
+  background: var(--hv-accent, var(--hv-text-1));
   transform-origin: left center;
   animation: hive-boot-rule 1.6s var(--hive-ease) infinite;
 }
@@ -87,7 +102,7 @@
   70% { transform: scaleX(1); opacity: 1; }
   100% { transform: scaleX(1); opacity: 0; }
 }
-.hive-boot-in { animation: hive-in 420ms var(--hive-ease) 380ms both; }
+.hive-boot-in { animation: hive-in 380ms var(--hive-ease) 320ms both; }
 
 @media (prefers-reduced-motion: reduce) {
   .hive-boot *,

@@ -23,6 +23,7 @@ import {
   Inbox as InboxIcon,
   KeyRound,
   Lightbulb,
+  Menu as MenuIcon,
   MessageSquare,
   Plus,
   Puzzle,
@@ -128,11 +129,15 @@ function Shell() {
   const density = useDensity()
   const [palette, setPalette] = useState(false)
   const [team, setTeam] = useState(false)
+  const [mobileNav, setMobileNav] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   // Route swaps cross-fade through the native View Transitions API where
   // available; reduced-motion users and older browsers get an instant swap.
   const [displayLocation, setDisplayLocation] = useState(location)
+  useEffect(() => {
+    setMobileNav(false)
+  }, [location.pathname])
   useEffect(() => {
     if (location.key === displayLocation.key) return
     const doc = document as Document & { startViewTransition?: (cb: () => void) => void }
@@ -195,61 +200,60 @@ function Shell() {
   if (loading && !boot) return <BootScreen />
   if (error || !boot) return <BootScreen failed={error ?? 'Hive is unavailable right now.'} />
 
-
   const mainCol = (
     <div className="flex h-full min-w-0 flex-1 flex-col">
-    <HiveBar onPalette={() => setPalette(true)} onTeam={() => setTeam(true)} />
-    <main id="main-content" tabIndex={-1} className="hive-main hive-scroll relative min-h-0 flex-1 overflow-y-auto outline-none" data-hive-scroll>
-      <Suspense fallback={<PageSkeleton />}>
-        <Routes location={displayLocation}>
-          <Route index element={<HomePage />} />
-          <Route path="inbox" element={<InboxPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="p/:projectId/*" element={<ProjectPage />} />
-          <Route path="chat/:convoId?" element={<ChatPage />} />
-          <Route path="copilot" element={<CopilotPage />} />
-          {/* Work */}
-          <Route path="projects/ideas/:ideaId" element={<ProjectsSection active="ideas" />} />
-          <Route path="projects/*" element={<ProjectsSection />} />
-          <Route path="pipelines/*" element={<Sectioned base="pipelines" label="Pipelines" tabs={[{ id: 'all', label: 'Pipelines', element: <PipelinesPage /> }, { id: 'schedules', label: 'Schedules', element: <AutomationsPage /> }]} />} />
-          {/* Resources */}
-          <Route path="machines" element={<MachinesPage />} />
-          <Route path="machines/:machineId/terminal" element={<MachineTerminalPage />} />
-          <Route path="drive" element={<DrivePage />} />
-          {/* AI setup */}
-          <Route path="models/*" element={<Sectioned base="models" label="Models" tabs={[{ id: 'catalogue', label: 'Catalogue', element: <ModelsPage /> }, { id: 'health', label: 'Health', element: <HealthPage /> }]} />} />
-          <Route path="keys" element={<KeysPage />} />
-          <Route path="extensions/*" element={<Sectioned base="extensions" label="Extensions" tabs={[{ id: 'toolbox', label: 'Toolbox', element: <ToolboxPage /> }, { id: 'plugins', label: 'Plugins', element: <PluginsPage /> }, { id: 'memory', label: 'Memory', element: <MemoryPage /> }]} />} />
-          {/* Spend */}
-          {/* Spend's old "Budgets" tab is now its Overview. */}
-          <Route path="spend/budgets" element={<Go to="/hive/spend" />} />
-          <Route path="spend/*" element={<Sectioned base="spend" label="Spend" tabs={[{ id: 'overview', label: 'Overview', element: <BudgetsPage /> }, { id: 'savings', label: 'Savings', element: <StewardPage /> }]} />} />
-          {/* Old addresses → their new homes (query and hash kept) */}
-          <Route path="repos" element={<Go to="/hive/projects" />} />
-          <Route path="launchpad/:ideaId" element={<Go to="/hive/projects/ideas/:ideaId" />} />
-          <Route path="launchpad" element={<Go to="/hive/projects/ideas" />} />
-          <Route path="nexora" element={<Go to="/hive/projects/guide" />} />
-          <Route path="dispatch" element={<Go to="/hive/copilot?mode=team" />} />
-          <Route path="automations" element={<Go to="/hive/pipelines/schedules" />} />
-          <Route path="health" element={<Go to="/hive/models/health" />} />
-          <Route path="toolbox" element={<Go to="/hive/extensions" />} />
-          <Route path="plugins" element={<Go to="/hive/extensions/plugins" />} />
-          <Route path="memory" element={<Go to="/hive/extensions/memory" />} />
-          <Route path="usage" element={<Go to="/hive/spend" />} />
-          <Route path="budgets" element={<Go to="/hive/spend" />} />
-          <Route path="steward" element={<Go to="/hive/spend/savings" />} />
-          {DevUiPage && <Route path="dev/ui" element={<DevUiPage />} />}
-          <Route path="*" element={<HomePage />} />
-        </Routes>
-      </Suspense>
-    </main>
+      <HiveBar onPalette={() => setPalette(true)} onTeam={() => setTeam(true)} onMenu={() => setMobileNav(true)} />
+      <main id="main-content" tabIndex={-1} className="hive-main hive-scroll relative min-h-0 flex-1 overflow-y-auto outline-none" data-hive-scroll>
+        <Suspense fallback={<PageSkeleton />}>
+          <Routes location={displayLocation}>
+            <Route index element={<HomePage />} />
+            <Route path="inbox" element={<InboxPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="p/:projectId/*" element={<ProjectPage />} />
+            <Route path="chat/:convoId?" element={<ChatPage />} />
+            <Route path="copilot" element={<CopilotPage />} />
+            {/* Work */}
+            <Route path="projects/ideas/:ideaId" element={<ProjectsSection active="ideas" />} />
+            <Route path="projects/*" element={<ProjectsSection />} />
+            <Route path="pipelines/*" element={<Sectioned base="pipelines" label="Pipelines" tabs={[{ id: 'all', label: 'Pipelines', element: <PipelinesPage /> }, { id: 'schedules', label: 'Schedules', element: <AutomationsPage /> }]} />} />
+            {/* Resources */}
+            <Route path="machines" element={<MachinesPage />} />
+            <Route path="machines/:machineId/terminal" element={<MachineTerminalPage />} />
+            <Route path="drive" element={<DrivePage />} />
+            {/* AI setup */}
+            <Route path="models/*" element={<Sectioned base="models" label="Models" tabs={[{ id: 'catalogue', label: 'Catalogue', element: <ModelsPage /> }, { id: 'health', label: 'Health', element: <HealthPage /> }]} />} />
+            <Route path="keys" element={<KeysPage />} />
+            <Route path="extensions/*" element={<Sectioned base="extensions" label="Extensions" tabs={[{ id: 'toolbox', label: 'Toolbox', element: <ToolboxPage /> }, { id: 'plugins', label: 'Plugins', element: <PluginsPage /> }, { id: 'memory', label: 'Memory', element: <MemoryPage /> }]} />} />
+            {/* Spend */}
+            {/* Spend's old "Budgets" tab is now its Overview. */}
+            <Route path="spend/budgets" element={<Go to="/hive/spend" />} />
+            <Route path="spend/*" element={<Sectioned base="spend" label="Spend" tabs={[{ id: 'overview', label: 'Overview', element: <BudgetsPage /> }, { id: 'savings', label: 'Savings', element: <StewardPage /> }]} />} />
+            {/* Old addresses → their new homes (query and hash kept) */}
+            <Route path="repos" element={<Go to="/hive/projects" />} />
+            <Route path="launchpad/:ideaId" element={<Go to="/hive/projects/ideas/:ideaId" />} />
+            <Route path="launchpad" element={<Go to="/hive/projects/ideas" />} />
+            <Route path="nexora" element={<Go to="/hive/projects/guide" />} />
+            <Route path="dispatch" element={<Go to="/hive/copilot?mode=team" />} />
+            <Route path="automations" element={<Go to="/hive/pipelines/schedules" />} />
+            <Route path="health" element={<Go to="/hive/models/health" />} />
+            <Route path="toolbox" element={<Go to="/hive/extensions" />} />
+            <Route path="plugins" element={<Go to="/hive/extensions/plugins" />} />
+            <Route path="memory" element={<Go to="/hive/extensions/memory" />} />
+            <Route path="usage" element={<Go to="/hive/spend" />} />
+            <Route path="budgets" element={<Go to="/hive/spend" />} />
+            <Route path="steward" element={<Go to="/hive/spend/savings" />} />
+            {DevUiPage && <Route path="dev/ui" element={<DevUiPage />} />}
+            <Route path="*" element={<HomePage />} />
+          </Routes>
+        </Suspense>
+      </main>
     </div>
   )
 
   return (
-    // Hive is its own full-window page: one Hive bar (name, tabs, tools) on
-    // top, then the page. Colours and fonts are the person's site theme.
     <div className="hive-root hive-frame flex overflow-hidden text-text-primary" data-density={density}>
+      <HiveSidebar onPalette={() => setPalette(true)} />
+      <MobileSidebar open={mobileNav} onClose={() => setMobileNav(false)} onPalette={() => { setMobileNav(false); setPalette(true) }} />
       {mainCol}
       <ApprovalsTray />
       <CopilotDock />
@@ -296,7 +300,7 @@ function PageSkeleton() {
   )
 }
 
-/* ── Activity bar ─────────────────────────────────────────────────────── */
+/* ── Navigation model ─────────────────────────────────────────────────── */
 type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; match?: RegExp; badge?: number; tone?: string; hint?: string }
 
 function useNav(): { main: NavItem[]; config: NavItem[]; rail: NavItem[]; groups: LaunchGroup[]; sections: { title: string; items: NavItem[] }[] } {
@@ -335,7 +339,148 @@ function useNav(): { main: NavItem[]; config: NavItem[]; rail: NavItem[]; groups
   }
 }
 
+/* ── 220px Linear-style sidebar ───────────────────────────────────────── */
+function HiveNavList({ onNavigate }: { onNavigate?: () => void }) {
+  const { sections } = useNav()
+  const { pathname } = useLocation()
+  const navFade = useNavFade()
+  return (
+    <nav aria-label="Hive" className="hive-scroll flex-1 overflow-y-auto px-2 pb-3 pt-1">
+      {sections.map((section, idx) => (
+        <div key={section.title || idx} className={idx > 0 ? 'mt-1' : undefined}>
+          {section.title && <div className="hv-nav-section">{section.title}</div>}
+          <div className="space-y-0.5">
+            {section.items.map((it) => {
+              const on = it.match ? it.match.test(pathname) : it.end ? pathname === it.to || pathname === `${it.to}/` : pathname.startsWith(it.to)
+              return (
+                <NavLink
+                  key={it.label}
+                  to={it.to}
+                  end={it.end}
+                  title={it.hint}
+                  onClick={(e) => {
+                    navFade(e, it.to)
+                    onNavigate?.()
+                  }}
+                  aria-current={on ? 'page' : undefined}
+                  className="hv-nav"
+                  data-on={on}
+                >
+                  <it.icon className="size-3.5 shrink-0" strokeWidth={on ? 2 : 1.75} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                  {it.badge ? (
+                    <span className="hv-num grid min-w-4 place-items-center rounded-full px-1.5 text-[10px] font-semibold text-[var(--hv-bg-app)]" style={{ background: it.tone }}>
+                      {it.badge}
+                    </span>
+                  ) : null}
+                </NavLink>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  )
+}
 
+function HiveSidebar({ onPalette }: { onPalette: () => void }) {
+  const { live } = useHive()
+  const { pathname } = useLocation()
+  const navFade = useNavFade()
+  const settingsOn = pathname.startsWith('/hive/settings')
+  return (
+    <aside className="hive-side hidden h-full w-[220px] shrink-0 flex-col border-r hive-line md:flex">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b hive-line px-3">
+        <Tooltip label="Back to NexoraGuru">
+          <Link to="/hub" className="hv-icon-btn -ml-1" aria-label="Back to NexoraGuru">
+            <LogoMark size={16} />
+          </Link>
+        </Tooltip>
+        <span className="h-4 w-px bg-[var(--hv-border)]" aria-hidden="true" />
+        <Link to="/hive" className="flex min-w-0 items-center gap-2" title="Hive home">
+          <HiveLogo size={18} live={live.length > 0} />
+          <span className="hv-serif truncate text-[15px] leading-none text-[var(--hv-text-1)]">Hive</span>
+        </Link>
+      </div>
+      <div className="shrink-0 px-2.5 pb-1 pt-2.5">
+        <button type="button" onClick={onPalette} className="hv-search-pill w-full">
+          <Search className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-left">Search…</span>
+          <span className="hive-kbd">⌘K</span>
+        </button>
+      </div>
+      <HiveNavList />
+      <div className="shrink-0 space-y-0.5 border-t hive-line p-2">
+        <SystemStatus />
+        <NavLink
+          to="/hive/settings"
+          onClick={(e) => navFade(e, '/hive/settings')}
+          aria-current={settingsOn ? 'page' : undefined}
+          className="hv-nav"
+          data-on={settingsOn}
+        >
+          <Settings2 className="size-3.5 shrink-0" strokeWidth={settingsOn ? 2 : 1.75} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">Settings</span>
+        </NavLink>
+      </div>
+    </aside>
+  )
+}
+
+function MobileSidebar({ open, onClose, onPalette }: { open: boolean; onClose: () => void; onPalette: () => void }) {
+  const { live } = useHive()
+  const { pathname } = useLocation()
+  const navFade = useNavFade()
+  const settingsOn = pathname.startsWith('/hive/settings')
+  return (
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[920] flex md:hidden" role="dialog" aria-label="Hive navigation">
+          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} type="button" className="absolute inset-0 bg-[color-mix(in_oklab,var(--hv-text-1)_24%,transparent)]" onClick={onClose} aria-label="Close navigation" />
+          <motion.aside initial={{ x: -240 }} animate={{ x: 0 }} exit={{ x: -240 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }} className="hive-side relative flex h-full w-[240px] max-w-[82vw] flex-col border-r hive-line">
+            <div className="flex h-12 shrink-0 items-center gap-2 border-b hive-line px-3">
+              <Link to="/hub" onClick={onClose} className="hv-icon-btn -ml-1" aria-label="Back to NexoraGuru">
+                <LogoMark size={16} />
+              </Link>
+              <span className="h-4 w-px bg-[var(--hv-border)]" aria-hidden="true" />
+              <Link to="/hive" onClick={onClose} className="flex min-w-0 flex-1 items-center gap-2">
+                <HiveLogo size={18} live={live.length > 0} />
+                <span className="hv-serif truncate text-[15px] leading-none text-[var(--hv-text-1)]">Hive</span>
+              </Link>
+              <button type="button" onClick={onClose} className="hv-icon-btn" aria-label="Close navigation">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="shrink-0 px-2.5 pb-1 pt-2.5">
+              <button type="button" onClick={onPalette} className="hv-search-pill w-full">
+                <Search className="size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate text-left">Search…</span>
+                <span className="hive-kbd">⌘K</span>
+              </button>
+            </div>
+            <HiveNavList onNavigate={onClose} />
+            <div className="shrink-0 space-y-0.5 border-t hive-line p-2">
+              <SystemStatus />
+              <NavLink
+                to="/hive/settings"
+                onClick={(e) => {
+                  navFade(e, '/hive/settings')
+                  onClose()
+                }}
+                aria-current={settingsOn ? 'page' : undefined}
+                className="hv-nav"
+                data-on={settingsOn}
+              >
+                <Settings2 className="size-3.5 shrink-0" strokeWidth={settingsOn ? 2 : 1.75} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">Settings</span>
+              </NavLink>
+            </div>
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
+  )
+}
 
 /** Everything you can start, in one menu in the Hive bar. */
 function NewMenu() {
@@ -343,7 +488,7 @@ function NewMenu() {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button type="button" className="inline-flex h-8 items-center gap-1 rounded-[var(--hv-r-btn)] px-2.5 text-[12.5px] font-medium text-[var(--hv-text-1)] ring-1 ring-inset ring-[var(--hv-border-strong)] transition-colors hover:bg-[var(--hv-surface-2)]" aria-label="New">
+        <button type="button" className="inline-flex h-7 items-center gap-1 rounded-[var(--hv-r-btn)] border border-[var(--hv-border-strong)] bg-[var(--hv-surface-1)] px-2.5 text-[12.5px] font-medium text-[var(--hv-text-1)] transition-colors hover:bg-[var(--hv-surface-2)]" aria-label="New">
           <Plus className="size-3.5" /> New <ChevronDown className="size-3 text-[var(--hv-text-3)]" />
         </button>
       </MenuTrigger>
@@ -368,94 +513,58 @@ function NewMenu() {
   )
 }
 
-/** Plain-words system status (replaces the unlabelled dot), team, and the way back to the site. */
-
-
-
-
-/* ── Top bar: breadcrumbs + live state ─────────────────────────────────── */
-
-/* ── The Hive bar: one row under the site's top bar ───────────────────────
-   Hive's name, its sections as tabs (they scroll sideways on a narrow
-   screen), and on the right the project in focus, models at work, the team,
-   the Copilot panel and Hive's own search (⌘K). */
-function HiveBar({ onPalette, onTeam }: { onPalette: () => void; onTeam: () => void }) {
+/* ── Slim quiet top bar (48px) ────────────────────────────────────────── */
+function HiveBar({ onPalette, onTeam, onMenu }: { onPalette: () => void; onTeam: () => void; onMenu: () => void }) {
   const { online, approvals, live } = useHive()
-  const { sections } = useNav()
+  const { main } = useNav()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const navFade = useNavFade()
-  const items = sections.flatMap((g) => g.items)
-  const tabsRef = useRef<HTMLElement>(null)
-  // Keep the current tab in view on narrow screens.
-  useEffect(() => {
-    tabsRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [pathname])
+  const current = useMemo(() => {
+    if (pathname.startsWith('/hive/settings')) return 'Settings'
+    const hit = main.find((it) => (it.match ? it.match.test(pathname) : it.end ? pathname === it.to || pathname === `${it.to}/` : pathname.startsWith(it.to)))
+    return hit?.label ?? 'Home'
+  }, [main, pathname])
+
   return (
-    <header className="hive-bar shrink-0 border-b hive-line">
-      <div className="flex items-center gap-2 px-4 pt-3 sm:px-6">
-        <Tooltip label="Back to NexoraGuru">
-          <Link to="/hub" className="hv-icon-btn -ml-1.5" aria-label="Back to NexoraGuru">
-            <LogoMark size={18} />
-          </Link>
-        </Tooltip>
-        <span className="h-5 w-px bg-[var(--hv-border-strong)]" aria-hidden="true" />
-        <Link to="/hive" className="flex shrink-0 items-center gap-2" title="Hive home">
-          <HiveLogo size={22} live={live.length > 0} />
-          <span className="hv-serif text-[20px] leading-none text-[var(--hv-text-1)]">Hive</span>
-        </Link>
-        <span className="hidden text-[12px] text-[var(--hv-text-3)] md:inline">· the team's AI workspace</span>
-        <span className="ml-auto" />
-        <SystemStatus />
-        <NewMenu />
-        {approvals.length > 0 && (
-          <button type="button" onClick={() => navigate('/hive/machines')} className="hidden h-8 items-center gap-1.5 rounded-[var(--hv-r-btn)] bg-[var(--hv-fill)] px-2.5 text-[12px] font-medium text-[var(--hv-text-1)] sm:inline-flex">
-            <ShieldAlert className="size-3.5 text-[var(--hv-warning)]" /> {approvals.length} waiting
-          </button>
-        )}
-        <div className="hidden sm:block">
-          <ProjectSwitcher />
-        </div>
-        <ModelsAtWork />
-        <InboxBell />
-        <button type="button" onClick={onTeam} className="hv-icon-btn relative" title={`Team · ${online.length} online`}>
-          <Users className="size-4" aria-hidden="true" />
-          <span className="sr-only">Team · {online.length} online</span>
-          {online.length > 0 && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-[var(--hv-success)]" aria-hidden="true" />}
-        </button>
-        <Tooltip label={<span className="inline-flex items-center gap-2">Copilot panel <span className="hive-kbd">⌘I</span></span>}>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('hive:copilot-panel'))} className="hv-icon-btn" aria-label="Open the Copilot panel (⌘I)">
-            <Bot className="size-4" />
-          </button>
-        </Tooltip>
-        <Tooltip label="Settings">
-          <Link to="/hive/settings" className="hv-icon-btn" aria-label="Hive settings">
-            <Settings2 className="size-4" />
-          </Link>
-        </Tooltip>
-        <button type="button" onClick={onPalette} className="hv-search-pill ml-1 hidden w-[220px] lg:inline-flex">
-          <Search className="size-3.5 shrink-0 not-italic" /> <span className="min-w-0 flex-1 truncate text-left">Search Hive</span> <span className="hive-kbd not-italic">⌘K</span>
-        </button>
-        <button type="button" onClick={onPalette} className="hv-icon-btn lg:hidden" aria-label="Search Hive (⌘K)">
-          <Search className="size-4" />
-        </button>
+    <header className="hive-bar flex h-12 shrink-0 items-center gap-2 border-b hive-line px-3 sm:px-5">
+      <button type="button" onClick={onMenu} className="hv-icon-btn md:hidden" aria-label="Open navigation">
+        <MenuIcon className="size-4" />
+      </button>
+      <Link to="/hive" className="flex shrink-0 items-center gap-1.5 md:hidden" title="Hive home">
+        <HiveLogo size={18} live={live.length > 0} />
+        <span className="hv-serif text-[15px] leading-none text-[var(--hv-text-1)]">Hive</span>
+      </Link>
+
+      <div className="hidden min-w-0 items-center gap-2 md:flex">
+        <span className="truncate text-[13.5px] font-medium tracking-[-0.01em] text-[var(--hv-text-1)]">{current}</span>
+        <span className="h-3.5 w-px bg-[var(--hv-border)]" aria-hidden="true" />
+        <ProjectSwitcher />
       </div>
-      <nav ref={tabsRef} aria-label="Hive" className="hive-scroll mt-1 flex gap-1 overflow-x-auto px-3 sm:px-5">
-        {items.map((it) => {
-          const on = it.match ? it.match.test(pathname) : it.end ? pathname === it.to || pathname === `${it.to}/` : pathname.startsWith(it.to)
-          return (
-            <NavLink key={it.label} to={it.to} end={it.end} title={it.hint} onClick={(e) => navFade(e, it.to)} aria-current={on ? 'page' : undefined} className="hive-tab" data-on={on}>
-              <it.icon className="size-4 shrink-0" strokeWidth={on ? 1.9 : 1.7} aria-hidden="true" />
-              {it.label}
-              {it.badge ? (
-                <span className="hv-num grid min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-[var(--hv-bg-app)]" style={{ background: it.tone }}>
-                  {it.badge}
-                </span>
-              ) : null}
-            </NavLink>
-          )
-        })}
-      </nav>
+
+      <span className="ml-auto" />
+
+      {approvals.length > 0 && (
+        <button type="button" onClick={() => navigate('/hive/machines')} className="hv-num hidden h-7 items-center gap-1.5 rounded-[var(--hv-r-btn)] border border-[color-mix(in_oklab,var(--hv-warning)_45%,var(--hv-border))] bg-[var(--hv-surface-1)] px-2.5 text-[12px] font-medium text-[var(--hv-text-1)] transition-colors hover:bg-[var(--hv-surface-2)] sm:inline-flex">
+          <ShieldAlert className="size-3.5 text-[var(--hv-warning)]" /> {approvals.length} waiting
+        </button>
+      )}
+      <ModelsAtWork />
+      <NewMenu />
+      <span className="hidden h-4 w-px bg-[var(--hv-border)] sm:inline-block" aria-hidden="true" />
+      <InboxBell />
+      <button type="button" onClick={onTeam} className="hv-icon-btn relative" title={`Team · ${online.length} online`}>
+        <Users className="size-4" aria-hidden="true" />
+        <span className="sr-only">Team · {online.length} online</span>
+        {online.length > 0 && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-[var(--hv-success)]" aria-hidden="true" />}
+      </button>
+      <Tooltip label={<span className="inline-flex items-center gap-2">Copilot panel <span className="hive-kbd">⌘I</span></span>}>
+        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('hive:copilot-panel'))} className="hv-icon-btn" aria-label="Open the Copilot panel (⌘I)">
+          <Bot className="size-4" />
+        </button>
+      </Tooltip>
+      <button type="button" onClick={onPalette} className="hv-icon-btn md:hidden" aria-label="Search Hive (⌘K)">
+        <Search className="size-4" />
+      </button>
     </header>
   )
 }
@@ -468,9 +577,9 @@ function SystemStatus() {
   const ok = connected && !limited
   const text = !connected ? 'Reconnecting…' : limited ? `${limited} connection${limited === 1 ? '' : 's'} limited` : 'All systems ok'
   return (
-    <Link to="/hive/models/health" className="hidden h-8 items-center gap-1.5 rounded-[var(--hv-r-btn)] px-2 text-[12px] text-[var(--hv-text-2)] hover:bg-[var(--hv-fill)] hover:text-[var(--hv-text-1)] md:inline-flex" title="Open model health">
-      <span className={cn('size-1.5 rounded-full', !connected && 'hv-live')} style={{ background: ok ? 'var(--hv-success)' : 'var(--hv-warning)' }} aria-hidden />
-      {text}
+    <Link to="/hive/models/health" className="hv-nav hv-num text-[12px]" title="Open model health">
+      <span className={cn('size-1.5 shrink-0 rounded-full', !connected && 'hv-live')} style={{ background: ok ? 'var(--hv-success)' : 'var(--hv-warning)' }} aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{text}</span>
     </Link>
   )
 }
@@ -487,31 +596,31 @@ function ApprovalsTray() {
   const projectName = (id?: string) => boot?.projects.find((p) => p.id === id)?.name
   if (min)
     return (
-      <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} type="button" onClick={() => setMin(false)} className="fixed right-4 top-14 z-[950] inline-flex items-center gap-2 rounded-[var(--hv-r-btn)] border border-[var(--hv-warning)] bg-[var(--hv-surface-1)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--hv-text-1)]">
-        <ShieldAlert className="size-4" /> {approvals.length} command{approvals.length === 1 ? '' : 's'} waiting
+      <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} type="button" onClick={() => setMin(false)} className="hv-num fixed right-4 top-14 z-[950] inline-flex items-center gap-2 rounded-[var(--hv-r-btn)] border border-[var(--hv-warning)] bg-[var(--hv-surface-1)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--hv-text-1)]">
+        <ShieldAlert className="size-3.5 text-[var(--hv-warning)]" /> {approvals.length} command{approvals.length === 1 ? '' : 's'} waiting
       </motion.button>
     )
   return (
     <div className="fixed right-4 top-14 z-[950] w-[min(400px,calc(100vw-32px))]">
       <AnimatePresence mode="popLayout">
-        <motion.div key={a.id} initial={{ opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, x: 40 }} transition={{ type: 'spring', stiffness: 420, damping: 32 }} className="hive-card overflow-hidden border-[color-mix(in_oklab,var(--hv-warning)_60%,var(--hv-border))]">
-          <div className="flex items-center gap-2 border-b hive-line bg-state-warning/[0.08] px-3.5 py-2">
-            <ShieldAlert className="size-4 text-state-warning" />
+        <motion.div key={a.id} initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, x: 32 }} transition={{ duration: 0.16 }} className="hive-card overflow-hidden border-[color-mix(in_oklab,var(--hv-warning)_55%,var(--hv-border))]">
+          <div className="flex items-center gap-2 border-b hive-line bg-state-warning/[0.07] px-3.5 py-2">
+            <ShieldAlert className="size-3.5 text-state-warning" />
             <span className="min-w-0 flex-1 truncate text-[12.5px]">
               <span className="font-semibold">{a.agent ?? 'An agent'}</span> wants to {a.kind === 'server' ? 'start a server' : 'run a command'}
             </span>
             {riskyCommand(a.command) && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-state-error/12 px-1.5 py-0.5 text-[10.5px] font-medium text-state-error">
+              <span className="inline-flex items-center gap-1 rounded-[var(--hv-r-chip)] bg-state-error/12 px-1.5 py-0.5 text-[10.5px] font-medium text-state-error">
                 <TriangleAlert className="size-3" /> destructive
               </span>
             )}
-            {approvals.length > 1 && <span className="rounded-full bg-state-warning/20 px-1.5 text-[11px] font-semibold text-state-warning">+{approvals.length - 1}</span>}
-            <button type="button" onClick={() => setMin(true)} className="grid size-6 place-items-center rounded-md text-text-muted hover:bg-text-primary/[0.07]" aria-label="Minimise">
+            {approvals.length > 1 && <span className="hv-num rounded-[var(--hv-r-chip)] bg-state-warning/20 px-1.5 text-[11px] font-semibold text-state-warning">+{approvals.length - 1}</span>}
+            <button type="button" onClick={() => setMin(true)} className="grid size-6 place-items-center rounded-[var(--hv-r-btn)] text-text-muted hover:bg-[var(--hv-fill-hover)]" aria-label="Minimise">
               <X className="size-3.5" />
             </button>
           </div>
           <div className="px-3.5 py-3">
-            <pre className="hive-term max-h-28 overflow-auto rounded-lg px-3 py-2 text-[12px]">$ {a.command}</pre>
+            <pre className="hive-term max-h-28 overflow-auto rounded-[var(--hv-r-btn)] border border-[var(--hv-border)] px-3 py-2 text-[12px]">$ {a.command}</pre>
             <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-text-muted">
               <Server className="size-3" /> {a.machine} · <span className="truncate font-mono">{a.folder}</span>
             </div>
@@ -519,11 +628,11 @@ function ApprovalsTray() {
               <button type="button" onClick={() => answerApproval(a.id, true)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[var(--hv-r-btn)] bg-[var(--hv-accent)] text-[12.5px] font-medium text-[var(--hv-accent-fg)] hover:bg-[var(--hv-accent-hover)]">
                 <Check className="size-3.5" /> Run it
               </button>
-              <button type="button" onClick={() => answerApproval(a.id, false)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[var(--hv-r-btn)] text-[12.5px] font-medium ring-1 ring-inset ring-[var(--hv-border-strong)] hover:bg-[var(--hv-surface-2)]">
+              <button type="button" onClick={() => answerApproval(a.id, false)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[var(--hv-r-btn)] border border-[var(--hv-border-strong)] bg-[var(--hv-surface-1)] text-[12.5px] font-medium hover:bg-[var(--hv-surface-2)]">
                 <X className="size-3.5" /> Deny
               </button>
               {a.taskId && a.projectId && (
-                <button type="button" onClick={() => navigate(`/hive/p/${a.projectId}/t/${a.taskId}`)} className="h-8 rounded-lg px-2.5 text-[12px] text-text-muted hover:bg-text-primary/[0.06] hover:text-text-primary" title={projectName(a.projectId)}>
+                <button type="button" onClick={() => navigate(`/hive/p/${a.projectId}/t/${a.taskId}`)} className="h-8 rounded-[var(--hv-r-btn)] px-2.5 text-[12px] text-text-muted hover:bg-[var(--hv-fill-hover)] hover:text-text-primary" title={projectName(a.projectId)}>
                   Open
                 </button>
               )}
@@ -545,18 +654,18 @@ function TeamDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[900] flex justify-end" role="dialog" aria-label="Team">
-          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} type="button" className="absolute inset-0 bg-[color-mix(in_oklab,var(--hv-text-1)_18%,transparent)]" onClick={onClose} aria-label="Close" />
-          <motion.aside initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 36 }} className="relative flex h-full w-full max-w-[420px] flex-col border-l hive-line bg-[var(--hv-bg-app)]">
-            <div className="flex items-center justify-between border-b hive-line px-5 py-4">
+          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} type="button" className="absolute inset-0 bg-[color-mix(in_oklab,var(--hv-text-1)_20%,transparent)]" onClick={onClose} aria-label="Close" />
+          <motion.aside initial={{ x: 32, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 32, opacity: 0 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }} className="relative flex h-full w-full max-w-[400px] flex-col border-l hive-line bg-[var(--hv-bg-app)]">
+            <div className="flex items-center justify-between border-b hive-line px-4 py-3">
               <div>
                 <div className="hv-eyebrow">Staff</div>
-                <h2 className="hv-serif mt-1 text-[22px] leading-none">Team</h2>
+                <h2 className="hv-serif mt-0.5 text-[17px] leading-tight">Team</h2>
               </div>
-              <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-lg text-text-muted hover:bg-text-primary/[0.06]" aria-label="Close">
+              <button type="button" onClick={onClose} className="hv-icon-btn" aria-label="Close">
                 <X className="size-4" />
               </button>
             </div>
-            <div className="space-y-0.5 px-3 pt-2">
+            <div className="space-y-0.5 px-2.5 pt-2">
               {[...boot.members]
                 .sort((a, b) => Number(onlineSet.has(b.username)) - Number(onlineSet.has(a.username)))
                 .map((m) => {
@@ -570,21 +679,21 @@ function TeamDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                         if (o?.view?.projectId) select(o.view.projectId, o.view.taskId)
                         onClose()
                       }}
-                      className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left enabled:hover:bg-text-primary/5"
+                      className="flex w-full items-center gap-3 rounded-[var(--hv-r-btn)] px-2 py-2 text-left transition-colors enabled:hover:bg-[var(--hv-surface-2)]"
                     >
                       <span className="relative">
                         <UserDot username={m.username} size={8} />
                         <span className={cn('absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-bg-surface', o ? 'bg-state-success' : 'bg-text-muted/40')} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] text-text-primary">{m.display_name || m.username}</span>
+                        <span className="block truncate text-[13px] font-medium text-text-primary">{m.display_name || m.username}</span>
                         <span className="block truncate text-[12px] text-text-muted">{o ? (o.view?.projectId ? `In ${nameOf(o.view.projectId) ?? 'a project'}` : `Online · ${timeAgo(o.since)}`) : m.role}</span>
                       </span>
                     </button>
                   )
                 })}
             </div>
-            <div className="mt-4 flex min-h-0 flex-1 flex-col border-t hive-line">
+            <div className="mt-3 flex min-h-0 flex-1 flex-col border-t hive-line">
               <TeamChat />
             </div>
           </motion.aside>
@@ -704,10 +813,10 @@ function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[1000] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-label="Command palette">
-          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} type="button" className="absolute inset-0 bg-[color-mix(in_oklab,var(--hv-text-1)_18%,transparent)]" onClick={onClose} aria-label="Close" />
-          <motion.div initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.98 }} transition={{ duration: 0.16 }} className="hive-card relative w-full max-w-[640px] overflow-hidden border-[var(--hv-border-strong)] bg-[var(--hv-bg-app)]">
-            <label className="flex items-center gap-3 border-b hive-line px-5">
-              <Search className="size-4 text-text-muted" />
+          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} type="button" className="absolute inset-0 bg-[color-mix(in_oklab,var(--hv-text-1)_20%,transparent)]" onClick={onClose} aria-label="Close" />
+          <motion.div initial={{ opacity: 0, y: -8, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.985 }} transition={{ duration: 0.14 }} className="relative w-full max-w-[580px] overflow-hidden rounded-[var(--hv-r-dialog)] border border-[var(--hv-border-strong)] bg-[var(--hv-surface-1)]">
+            <label className="flex items-center gap-2.5 border-b hive-line px-4">
+              <Search className="size-4 shrink-0 text-[var(--hv-text-3)]" />
               <input
                 autoFocus
                 value={q}
@@ -722,30 +831,30 @@ function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
                   else if (e.key === 'Escape') onClose()
                 }}
                 placeholder="Search pages, projects, chats…"
-                className="hv-serif h-16 flex-1 bg-transparent text-[18px] outline-none placeholder:italic placeholder:text-text-muted"
+                className="h-12 flex-1 bg-transparent text-[14px] text-[var(--hv-text-1)] outline-none placeholder:text-[var(--hv-text-3)]"
               />
               <span className="hive-kbd">esc</span>
             </label>
-            <ul ref={listRef} className="hive-scroll max-h-[min(440px,60vh)] overflow-y-auto p-2">
+            <ul ref={listRef} className="hive-scroll max-h-[min(420px,60vh)] overflow-y-auto p-1.5">
               {items.map((x, j) => {
                 const head = x.group !== lastGroup ? (lastGroup = x.group) : null
                 return (
                   <li key={x.id}>
-                    {head && <div className="hv-eyebrow px-3 pb-1.5 pt-3">{head}</div>}
-                    <button type="button" data-i={j} onMouseMove={() => setI(j)} onClick={() => pick(x)} className={cn('relative flex w-full items-center gap-3 rounded-[var(--hv-r-btn)] px-3 py-2 text-left', j === i && 'bg-[var(--hv-surface-2)]')}>
-                      {j === i && <span className="absolute bottom-2 left-0 top-2 w-[2px] rounded bg-[var(--hv-accent)]" aria-hidden="true" />}
-                      <span className="grid size-6 shrink-0 place-items-center text-text-secondary">{x.icon}</span>
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] text-text-primary">{sq ? <Highlight text={x.label} query={sq} /> : x.label}</span>
-                      {x.hint && <span className="max-w-[45%] shrink-0 truncate text-[11.5px] text-text-muted">{x.hint}</span>}
+                    {head && <div className="hv-eyebrow px-2.5 pb-1 pt-2.5">{head}</div>}
+                    <button type="button" data-i={j} onMouseMove={() => setI(j)} onClick={() => pick(x)} className={cn('relative flex w-full items-center gap-2.5 rounded-[var(--hv-r-btn)] px-2.5 py-1.5 text-left transition-colors', j === i && 'bg-[var(--hv-surface-2)]')}>
+                      {j === i && <span className="absolute bottom-1.5 left-0 top-1.5 w-[2px] rounded bg-[var(--hv-accent)]" aria-hidden="true" />}
+                      <span className="grid size-5 shrink-0 place-items-center text-[var(--hv-text-3)]">{x.icon}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--hv-text-1)]">{sq ? <Highlight text={x.label} query={sq} /> : x.label}</span>
+                      {x.hint && <span className="max-w-[42%] shrink-0 truncate text-[11.5px] text-[var(--hv-text-3)]">{x.hint}</span>}
                       {x.keys && <span className="hive-kbd">{x.keys}</span>}
-                      {j === i && <CornerDownLeft className="size-3.5 text-text-muted" />}
+                      {j === i && <CornerDownLeft className="size-3.5 text-[var(--hv-text-3)]" />}
                     </button>
                   </li>
                 )
               })}
-              {!items.length && <li className="p-6 text-center text-[13px] text-text-muted">Nothing matches “{q}”.</li>}
+              {!items.length && <li className="p-6 text-center text-[13px] text-[var(--hv-text-3)]">Nothing matches “{q}”.</li>}
             </ul>
-            <div className="flex items-center gap-3 border-t hive-line px-4 py-2 text-[11px] text-text-muted">
+            <div className="flex items-center gap-3 border-t hive-line bg-[var(--hv-bg-app)] px-3.5 py-2 text-[11px] text-[var(--hv-text-3)]">
               <span className="flex items-center gap-1"><span className="hive-kbd">↑</span><span className="hive-kbd">↓</span> navigate</span>
               <span className="flex items-center gap-1"><span className="hive-kbd">↵</span> open</span>
               <span className="flex items-center gap-1"><span className="hive-kbd">&gt;</span> commands</span>
@@ -772,5 +881,3 @@ function fuzzy(text: string, q: string): number {
   }
   return score
 }
-
-/* ── Mobile navigation ──────────────────────────────────────────────────── */

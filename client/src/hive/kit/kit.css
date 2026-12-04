@@ -1,88 +1,77 @@
 /* ────────────────────────────────────────────────────────────────────────
-   Hive kit: the semantic layer every new Hive component uses.
+   Hive kit: the semantic layer every Hive component uses.
 
-   These are aliases onto the site's own tokens (index.css), so a user's
-   NexoraGuru theme, palette and light/dark mode carry straight into Hive.
-   Components use only these names, never raw colours. Two themes come
-   for free: the site's light and dark palettes remap the --color-* roles
-   these point at.
+   Unified directly onto Nexora's OKLCH design system tokens (index.css +
+   themes.css) so Light and Dark modes share one crisp luminance ladder,
+   1px hairlines, tight radii (6px controls/tabs/chips, 10px cards/panels),
+   and tabular numerals for all telemetry, budgets, and token counts.
    ──────────────────────────────────────────────────────────────────────── */
 .hive-root {
-  /* The desk: Hive sits on the site's own paper (the Field Journal tokens,
-     --ed-*, which follow whichever theme and mode the person chose). The
-     sidebar and the page share the canvas; cards are the theme's card
-     surface; edges are hairlines, never shadows. */
-  --hv-bg-app: var(--ed-canvas, var(--color-bg-app));
-  --hv-bg-sidebar: var(--hv-bg-app);
-  --hv-surface-1: var(--ed-card, var(--color-bg-surface));
-  --hv-surface-2: color-mix(in oklab, var(--ed-ink, var(--color-text-primary)) 4%, var(--hv-surface-1));
-  --hv-surface-3: color-mix(in oklab, var(--ed-ink, var(--color-text-primary)) 8%, var(--hv-surface-1));
+  /* Surface ladder: canvas -> elevated surface -> recessed/hover surface. */
+  --hv-bg-app: var(--color-bg-app);
+  --hv-bg-sidebar: var(--color-bg-surface);
+  --hv-surface-1: var(--color-bg-surface);
+  --hv-surface-2: var(--color-bg-surface-2);
+  --hv-surface-3: var(--color-bg-surface-3, color-mix(in oklab, var(--color-text-primary) 7%, var(--color-bg-surface-2)));
 
-  /* Quiet studio: edges are faint; fills separate things. */
-  --hv-border-subtle: color-mix(in oklab, var(--ed-line, var(--color-border)) 40%, transparent);
-  --hv-border: color-mix(in oklab, var(--ed-line, var(--color-border)) 70%, transparent);
-  --hv-border-strong: var(--ed-line, var(--color-border));
-  --hv-fill: color-mix(in oklab, var(--ed-ink, var(--color-text-primary)) 5%, transparent);
-  --hv-fill-hover: color-mix(in oklab, var(--ed-ink, var(--color-text-primary)) 9%, transparent);
+  /* Crisp 1px hairlines and calm interactive fills. */
+  --hv-border-subtle: color-mix(in oklab, var(--color-border) 55%, transparent);
+  --hv-border: var(--color-border);
+  --hv-border-strong: var(--color-border-strong);
+  --hv-fill: color-mix(in oklab, var(--color-text-primary) 4.5%, transparent);
+  --hv-fill-hover: color-mix(in oklab, var(--color-text-primary) 8.5%, transparent);
 
-  --hv-text-1: var(--ed-ink, var(--color-text-primary));
-  --hv-text-2: var(--ed-ink-2, var(--color-text-secondary));
-  /* Hints: the site's muted text nudged a quarter of the way toward the main
-     text, so small hints stay at 4.5:1 on Hive's cards and inputs in both
-     modes (axe, WCAG 1.4.3). Older Hive classes (text-text-muted) pick this
-     up too. */
-  --color-text-muted: color-mix(in oklab, var(--oklch-fg-2) 75%, var(--color-text-primary));
+  /* Ink hierarchy (WCAG 1.4.3 safe in both Light and Dark). */
+  --hv-text-1: var(--color-text-primary);
+  --hv-text-2: var(--color-text-secondary);
+  --color-text-muted: color-mix(in oklab, var(--oklch-fg-2) 78%, var(--color-text-primary));
   --hv-text-3: var(--color-text-muted);
 
-  /* The one action colour (clay in the house style). Never used for text. */
-  --hv-accent: var(--ed-clay, var(--color-accent-brand));
-  --hv-accent-hover: var(--ed-clay-deep, var(--color-accent-brand-hover));
-  --hv-accent-fg: var(--ed-on-clay, var(--color-on-accent-brand));
+  /* Single semantic accent (primary actions and active location only). */
+  --hv-accent: var(--color-accent-brand);
+  --hv-accent-hover: var(--color-accent-brand-hover);
+  --hv-accent-fg: var(--color-on-accent-brand);
   --hv-accent-soft: color-mix(in oklab, var(--hv-accent) 12%, transparent);
 
   --hv-success: var(--color-state-success);
   --hv-warning: var(--color-state-warning);
   --hv-danger: var(--color-state-error);
   --hv-info: var(--color-state-info);
-  --hv-focus-ring: var(--ed-focus, var(--color-focus, var(--color-accent-brand)));
+  --hv-focus-ring: var(--color-focus, var(--color-accent-brand));
 
-  /* Faces: headings and big figures in the theme's display face, controls
-     in its interface face, data in its code face. */
-  /* The person's theme's own faces, exactly as on the rest of the site. */
-  --hv-serif: var(--ed-serif, var(--font-display));
-  --hv-prose: var(--ed-prose, var(--hv-serif));
-  --hv-sans: var(--ed-sans, var(--font-body));
-  --hv-mono: var(--ed-mono, var(--font-mono));
+  /* Typography: aligned with Nexora unified Light & Dark design system. */
+  --hv-serif: var(--kit-display, var(--font-display, 'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif));
+  --hv-prose: var(--kit-read, var(--font-body, ui-sans-serif, system-ui, sans-serif));
+  --hv-sans: var(--font-body, ui-sans-serif, system-ui, sans-serif);
+  --hv-mono: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 
-  /* Shape and rhythm. Corners follow the site's own radius vars
-     ([data-radius] / [data-corners] rescale --radius-*). */
-  /* Corners follow the theme but are capped for a dense work tool: sharp
-     themes stay sharp, round themes get a calm 10px card. */
-  --hv-r-chip: min(var(--radius-xs, 2px), 4px);
-  --hv-r-btn: min(var(--radius-control), 8px);
-  --hv-r-card: min(var(--radius-card), 10px);
-  --hv-r-dialog: min(var(--radius-sheet), 14px);
-  --hv-row-h: 40px;
+  /* Tight developer-tool radii: 6px controls/tabs/chips, 10px cards/panels. */
+  --hv-r-chip: 6px;
+  --hv-r-btn: 6px;
+  --hv-r-card: 10px;
+  --hv-r-dialog: 12px;
+  --hv-row-h: 38px;
 
-  /* Type scale (px): meta 12 · body-sm 12.5 · body 13.5 · emphasis 14 · section 18 · page 32. */
-  --hv-fs-meta: 12px;
+  /* Type scale (px): meta 11.5 · body-sm 12.5 · body 13.5 · emphasis 14 · section 17 · page 26. */
+  --hv-fs-meta: 11.5px;
   --hv-fs-sm: 12.5px;
   --hv-fs-body: 13.5px;
   --hv-fs-md: 14px;
-  --hv-fs-lg: 18px;
-  --hv-fs-page: 32px;
+  --hv-fs-lg: 17px;
+  --hv-fs-page: 26px;
 
-  /* No elevation anywhere inside Hive: hairlines separate things. */
+  /* Zero heavy shadows inside Hive: surface steps and 1px hairlines separate panels. */
   --elev-1: none;
   --elev-2: none;
   --elev-3: none;
 
-/* Motion: only transform and opacity; 120 hover, 180 menus, 240 panels. */
+  /* Motion: transform and opacity only; 120 hover, 180 menus, 220 panels. */
   --hv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --hv-d-fast: 120ms;
   --hv-d-menu: 180ms;
-  --hv-d-panel: 240ms;
+  --hv-d-panel: 220ms;
 }
+
 /* Compact density (Settings › Appearance). */
 .hive-root[data-density="compact"] {
   --hv-row-h: 32px;
@@ -103,7 +92,7 @@
   outline-offset: 2px;
 }
 .hive-root :where(a, button, input, textarea, select, [tabindex]) {
-  scroll-margin-block: 72px;
+  scroll-margin-block: 64px;
 }
 
 /* A soft live dot: 1.6s opacity pulse. */
@@ -149,14 +138,14 @@
 
 /* Right panel: slides in (transform + opacity only). */
 .hv-panel { animation: hv-slide-in var(--hv-d-panel) var(--hv-ease); }
-@keyframes hv-slide-in { from { transform: translateX(16px); opacity: 0; } }
+@keyframes hv-slide-in { from { transform: translateX(14px); opacity: 0; } }
 
-/* Route and tab changes: a 150ms cross-fade where View Transitions exist. */
+/* Route and tab changes: a 140ms cross-fade where View Transitions exist. */
 ::view-transition-old(root),
-::view-transition-new(root) { animation-duration: 150ms; animation-timing-function: var(--hv-ease, ease); }
+::view-transition-new(root) { animation-duration: 140ms; animation-timing-function: var(--hv-ease, ease); }
 
 /* Project → session: the session title moves from its row into the header. */
-::view-transition-group(hv-session-title) { animation-duration: 260ms; animation-timing-function: var(--hv-ease, ease); }
+::view-transition-group(hv-session-title) { animation-duration: 240ms; animation-timing-function: var(--hv-ease, ease); }
 ::view-transition-old(hv-session-title),
 ::view-transition-new(hv-session-title) { height: 100%; width: auto; object-fit: none; object-position: left center; }
 
@@ -174,10 +163,10 @@
 @keyframes hv-peek-in { from { transform: translateX(-8px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hv-peek { animation: none; } }
 
-/* Composer: on focus its edge turns to ink (like the site's search line). */
+/* Composer: on focus its hairline sharpens to strong border / ink. */
 .hv-composer:focus-within {
-  border-color: var(--hv-text-2);
-  box-shadow: none;
+  border-color: var(--hv-border-strong);
+  box-shadow: 0 0 0 1px var(--hv-border-strong);
 }
 
 /* Loaders: an arc spinner for contained waits, a breathing skeleton block.
@@ -185,7 +174,7 @@
 .hv-spinner-svg { animation: hv-spin 0.8s linear infinite; }
 @keyframes hv-spin { to { transform: rotate(360deg); } }
 .hv-skeleton {
-  background: color-mix(in oklab, var(--hv-text-1) 8%, transparent);
+  background: color-mix(in oklab, var(--hv-text-1) 7%, transparent);
   border-radius: var(--hv-r-btn);
   animation: hv-skel 1.6s ease-in-out infinite;
 }
@@ -207,26 +196,29 @@
 }
 
 /* ── Live terminal ─────────────────────────────────────────────────────
-   One calm surface (a step below the page in dark, near-white in light),
-   hairline chrome, tabs like an editor's. No glow, no gradient. */
+   One calm surface (a step below the page in dark, crisp recessed surface
+   in light), hairline chrome, tabs like Zed/VS Code. No glow, no gradient. */
 .hive-root {
-  --hv-term-bg: color-mix(in oklab, var(--color-bg-app) 82%, black);
+  --hv-term-bg: color-mix(in oklab, var(--color-bg-app) 84%, black);
 }
 :root[data-mode="light"] .hive-root {
-  --hv-term-bg: color-mix(in oklab, var(--color-bg-app) 70%, white);
+  --hv-term-bg: var(--color-bg-surface);
 }
 .hv-term {
   background: var(--hv-term-bg);
   color: var(--hv-text-1);
 }
-.hv-term-bar { background: color-mix(in oklab, var(--hv-term-bg) 92%, var(--hv-text-1)); }
+.hv-term-bar {
+  background: var(--hv-surface-2);
+  border-bottom: 1px solid var(--hv-border);
+}
 .hv-term-tab {
   position: relative;
   color: var(--hv-text-3);
   border-right: 1px solid var(--hv-border-subtle);
   transition: color var(--hv-d-fast) var(--hv-ease), background-color var(--hv-d-fast) var(--hv-ease);
 }
-.hv-term-tab:hover { color: var(--hv-text-2); }
+.hv-term-tab:hover { color: var(--hv-text-2); background: var(--hv-fill); }
 .hv-term-tab.is-active { color: var(--hv-text-1); background: var(--hv-term-bg); }
 .hv-term-tab.is-active::after {
   content: "";
@@ -251,7 +243,7 @@
   color: var(--hv-text-3);
   transition: color var(--hv-d-fast) var(--hv-ease), background-color var(--hv-d-fast) var(--hv-ease);
 }
-.hv-term-icon:hover { color: var(--hv-text-1); background: var(--hv-border-subtle); }
+.hv-term-icon:hover { color: var(--hv-text-1); background: var(--hv-fill-hover); }
 .hv-term-icon:focus-visible, .hv-term-tab:focus-visible, .hv-term-key:focus-visible { outline: 2px solid var(--hv-focus-ring); outline-offset: -2px; }
 /* Padding sits on .xterm itself: the fit addon subtracts it when sizing. */
 .hv-term-host .xterm { padding: 10px 6px 6px 12px; height: 100%; }
@@ -260,12 +252,12 @@
 .hv-term-live { box-shadow: 0 0 0 3px color-mix(in oklab, var(--hv-success) 22%, transparent); }
 .hv-term-key {
   flex-shrink: 0;
-  min-width: 40px;
-  height: 32px;
+  min-width: 38px;
+  height: 30px;
   padding: 0 10px;
   border: 1px solid var(--hv-border);
   border-radius: var(--hv-r-btn);
-  font: 500 12px/1 var(--font-mono);
+  font: 500 12px/1 var(--hv-mono);
   color: var(--hv-text-2);
   background: var(--hv-surface-1);
 }
@@ -278,7 +270,6 @@
 .hv-av-sweep {
   position: absolute;
   inset: -2px;
-  border-radius: calc(var(--r, 6px) + 2px);
   border-radius: inherit;
   padding: 1.5px;
   background: conic-gradient(from var(--hv-av-a, 0deg), transparent 0 62%, var(--av) 86%, transparent 100%);
@@ -298,7 +289,7 @@
   height: 7px;
   border-radius: 999px;
   background: var(--av);
-  box-shadow: 0 0 0 2px var(--hv-bg-app, var(--color-bg-app));
+  box-shadow: 0 0 0 2px var(--hv-bg-app);
 }
 @media (prefers-reduced-motion: reduce) {
   .hv-av-sweep { animation: none; background: conic-gradient(var(--av) 0 25%, transparent 25%); }
@@ -307,8 +298,8 @@
 /* ── Chat: your message is a quiet surface, not a coloured bubble ──── */
 .hv-user-msg {
   background: var(--hv-surface-2);
-  border: 1px solid var(--hv-border-subtle);
-  border-radius: var(--radius-card) var(--radius-card) var(--radius-xs) var(--radius-card);
+  border: 1px solid var(--hv-border);
+  border-radius: var(--hv-r-card) var(--hv-r-card) 4px var(--hv-r-card);
   color: var(--hv-text-1);
 }
 .hv-jump {
@@ -319,13 +310,13 @@
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--hv-border);
-  background: var(--hv-surface-2);
+  background: var(--hv-surface-1);
   color: var(--hv-text-2);
   font-size: 12px;
   font-weight: 500;
-  transition: color var(--hv-d-fast) var(--hv-ease), border-color var(--hv-d-fast) var(--hv-ease);
+  transition: color var(--hv-d-fast) var(--hv-ease), border-color var(--hv-d-fast) var(--hv-ease), background-color var(--hv-d-fast) var(--hv-ease);
 }
-.hv-jump:hover { color: var(--hv-text-1); border-color: var(--hv-border-strong); }
+.hv-jump:hover { color: var(--hv-text-1); border-color: var(--hv-border-strong); background: var(--hv-surface-2); }
 
 /* ── Chart series (categorical, fixed order; validated for colour-blind
    separation in both modes). Dark steps are their own, not a flip. ──── */

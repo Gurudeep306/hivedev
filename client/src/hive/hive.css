@@ -1,89 +1,90 @@
 /* ════════════════════════════════════════════════════════════════════════
-   Nexora Hive — "the desk".
+   Nexora Hive — Mission-Control Workspace Styles.
 
-   Hive is the team's working room inside NexoraGuru, so it is dressed in the
-   site's own Field Journal grammar (docs/ui/field-journal.md), tuned for a
-   tool people sit in all day:
+   Engineered for high-density multi-agent orchestration (Linear / Vercel /
+   Cursor / Zed discipline) unified onto Nexora's OKLCH Light & Dark system:
 
-     · paper, not panels: the page, the sidebar and the top bar share one
-       canvas; cards are the theme's card surface; edges are hairlines;
-       there are no shadows, glows or gradients anywhere;
-     · type carries the hierarchy: page titles and big figures in the
-       theme's display face, labels in small spaced capitals, data in the
-       code face, everything else in the interface face;
-     · colour means something: the accent (clay in the house style) is for
-       the one main action and the current place, never for text; success,
-       warning and error are for state only;
-     · motion only shows something real (an agent working, a reply
-       arriving) and stops under prefers-reduced-motion.
-
-   Every token comes from the site (kit/kit.css maps them), so all ten
-   themes, light and dark, carry straight into Hive.
+     · surface ladder: canvas (--hv-bg-app), elevated sidebar & cards
+       (--hv-surface-1), interactive wells (--hv-surface-2);
+     · 1px hairlines everywhere: zero muddy shadows, zero noisy gradients;
+     · tight radii: 6px controls/tabs/chips, 10px cards/panels;
+     · 220px Linear-style sidebar discipline with grouped nav sections;
+     · tabular-nums globally for telemetry, budgets, tokens, and counts;
+     · monochrome-first icons; semantic accent reserved for primary actions
+       and active location indicators.
    ════════════════════════════════════════════════════════════════════════ */
 
-/* Component rules sit in the components layer, so Tailwind utilities on an
-   element (hidden, md:flex, a padding) still win over them. */
 @layer components {
 .hive-root {
   --hive-line: var(--hv-border);
   --hive-line-strong: var(--hv-border-strong);
-  --hive-sunken: color-mix(in oklab, var(--hv-text-1) 3%, var(--hv-bg-app));
+  --hive-sunken: var(--hv-surface-2);
   --hive-accent-soft: var(--hv-accent-soft);
   --hive-add: color-mix(in oklab, var(--color-state-success) 14%, transparent);
-  --hive-add-ink: color-mix(in oklab, var(--color-state-success) 70%, var(--hv-text-1));
+  --hive-add-ink: color-mix(in oklab, var(--color-state-success) 74%, var(--hv-text-1));
   --hive-del: color-mix(in oklab, var(--color-state-error) 13%, transparent);
-  --hive-del-ink: color-mix(in oklab, var(--color-state-error) 70%, var(--hv-text-1));
+  --hive-del-ink: color-mix(in oklab, var(--color-state-error) 74%, var(--hv-text-1));
   --hive-ease: cubic-bezier(0.22, 1, 0.36, 1);
   background: var(--hv-bg-app);
   color: var(--hv-text-1);
   font-family: var(--hv-sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
-/* One canvas everywhere: no washes, patterns or glows. */
-.hive-main,
+/* Spatial surface hierarchy: canvas vs. calm 220px sidebar. */
+.hive-main { background: var(--hv-bg-app); }
 .hive-rail,
-.hive-side { background: var(--hv-bg-app); }
+.hive-side { background: var(--hv-bg-sidebar); }
+.hive-bar { background: var(--hv-bg-app); }
 .hive-sunken { background: var(--hive-sunken); }
 .hive-line { border-color: var(--hive-line); }
 .hive-line-strong { border-color: var(--hive-line-strong); }
 .hive-divide > * + * { border-top: 1px solid var(--hive-line); }
 
-
 /* ── Surfaces ───────────────────────────────────────────────────────────── */
-/* Cards are for real objects: the card surface and one hairline. Hover
-   darkens the hairline only (nothing moves, nothing lifts). */
 .hive-card {
   background: var(--hv-surface-1);
   border: 1px solid var(--hv-border);
   border-radius: var(--hv-r-card);
 }
-.hive-card-hover { transition: border-color 120ms var(--hive-ease), background-color 120ms var(--hive-ease); }
-.hive-card-hover:hover { border-color: var(--hv-border-strong); }
+.hive-card-hover {
+  transition: border-color 120ms var(--hive-ease), background-color 120ms var(--hive-ease);
+}
+.hive-card-hover:hover {
+  border-color: var(--hv-border-strong);
+}
 
-/* A ledger: rows divided by hairlines, no boxes. */
+/* Ledger: rows separated by crisp 1px hairlines. */
 .hv-ledger > * + * { border-top: 1px solid var(--hv-border); }
-/* Stat strip: figures side by side with hairline columns, a rule on top. */
+
+/* Stat strip: structured telemetry panel with 1px column dividers. */
 .hv-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  border-top: 1px solid var(--hv-text-1);
+  background: var(--hv-surface-1);
+  border: 1px solid var(--hv-border);
+  border-radius: var(--hv-r-card);
+  overflow: hidden;
 }
-.hv-stats > * { padding: 14px 16px 16px 0; }
-.hv-stats > * + * { padding-left: 16px; border-left: 1px solid var(--hv-border); }
+.hv-stats > * { padding: 14px 16px; }
+.hv-stats > * + * { border-left: 1px solid var(--hv-border); }
 
-/* Composer: the most used surface. Its edge turns to ink on focus. */
+/* Composer: crisp bordered surface; sharpens cleanly on focus. */
 .hive-composer {
   background: var(--hv-surface-1);
   border: 1px solid var(--hv-border-strong);
+  border-radius: var(--hv-r-card);
   transition: border-color 140ms var(--hive-ease);
 }
-.hive-composer:focus-within { border-color: var(--hv-text-2); box-shadow: none; }
+.hive-composer:focus-within {
+  border-color: var(--hv-text-2);
+  box-shadow: none;
+}
 
-/* Icon tiles are neutral: a surface step with a hairline, the icon in
-   secondary ink. Colour is kept for state, never for decoration
-   (--tile is accepted but ignored on purpose). */
+/* Monochrome-first icon tiles: neutral surface step + 1px hairline. */
 .hive-tile {
   display: inline-grid;
   place-items: center;
@@ -93,41 +94,56 @@
   box-shadow: inset 0 0 0 1px var(--hv-border);
 }
 
-/* Chips: a hairline tag, like a ledger label. */
+/* Chips: tight 6px radius, 1px hairline, tabular numerals. */
 .hive-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
+  height: 24px;
+  padding: 0 9px;
   border-radius: var(--hv-r-chip);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--hv-text-2);
   background: var(--hv-fill);
-  transition: color 120ms, background-color 120ms;
+  border: 1px solid var(--hv-border-subtle);
+  transition: color 120ms var(--hive-ease), background-color 120ms var(--hive-ease), border-color 120ms var(--hive-ease);
 }
-button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background: var(--hv-fill-hover); }
+button.hive-chip:hover,
+a.hive-chip:hover {
+  color: var(--hv-text-1);
+  background: var(--hv-fill-hover);
+  border-color: var(--hv-border);
+}
 
+/* Raycast-grade keyboard shortcut keycap. */
 .hive-kbd {
   display: inline-grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: var(--radius-xs, 3px);
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 5px;
   font: 500 10.5px/1 var(--hv-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--hv-text-3);
-  background: var(--hv-surface-1);
-  box-shadow: inset 0 0 0 1px var(--hv-border), inset 0 -1px 0 var(--hv-border);
+  background: var(--hv-surface-2);
+  border: 1px solid var(--hv-border);
+  box-shadow: inset 0 -1px 0 var(--hv-border-strong);
 }
 
 .hive-scroll {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in oklab, var(--hv-text-3) 35%, transparent) transparent;
+  scrollbar-color: color-mix(in oklab, var(--hv-text-3) 32%, transparent) transparent;
 }
-.hive-code { font-family: var(--hv-mono); font-size: 12.5px; line-height: 1.6; tab-size: 2; }
+.hive-code {
+  font-family: var(--hv-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  tab-size: 2;
+}
 
-/* Terminal output: the site's own code surface, in both modes. */
+/* Terminal output: recessed code surface in both Light and Dark modes. */
 .hive-term {
   font-family: var(--hv-mono);
   font-size: 12px;
@@ -139,16 +155,24 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 }
 
 /* Inline diff lines. */
-.hive-diff { font-family: var(--hv-mono); font-size: 12px; line-height: 1.55; }
+.hive-diff {
+  font-family: var(--hv-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
 .hive-diff .add { background: var(--hive-add); color: var(--hive-add-ink); }
 .hive-diff .del { background: var(--hive-del); color: var(--hive-del-ink); }
 .hive-diff .ln { user-select: none; color: var(--hv-text-3); opacity: 0.75; }
 
-/* Project swatch: a small square of the project's colour (no hexagons). */
-.hive-hex { border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hv-text-1) 14%, transparent); }
+/* Project swatch: small crisp square. */
+.hive-hex {
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--hv-text-1) 14%, transparent);
+}
 
 /* ── Live state ─────────────────────────────────────────────────────────── */
-/* A card whose agent is working: one accent hairline on its left edge. */
+/* Active agent card: 2px accent bar on left edge. */
 .hive-working { position: relative; isolation: isolate; }
 .hive-working::before {
   content: "";
@@ -159,7 +183,6 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   background: var(--hv-accent);
 }
 
-/* A running dot breathes slowly; a ping marks one new thing. */
 @keyframes hive-blink { 50% { opacity: 0.3; } }
 .hive-dot-run { animation: hive-blink 1.4s ease-in-out infinite; }
 @keyframes hive-ping {
@@ -174,7 +197,7 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   background: inherit;
   animation: hive-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
-/* The streaming caret: a thin ink bar. */
+
 @keyframes hive-caret { 50% { opacity: 0; } }
 .hive-caret::after {
   content: "";
@@ -186,8 +209,8 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   background: var(--hv-text-1);
   animation: hive-caret 1s steps(1) infinite;
 }
-/* Skeletons: a flat block that breathes, no sweep. */
-@keyframes hive-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+@keyframes hive-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .hive-shimmer {
   background: color-mix(in oklab, var(--hv-text-1) 7%, transparent);
   animation: hive-pulse 1.6s ease-in-out infinite;
@@ -195,19 +218,25 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 .hive-shine,
 .hive-thinking-text { color: var(--hv-text-3); }
 @keyframes hive-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-.hive-in { animation: hive-in 260ms var(--hive-ease) both; }
+.hive-in { animation: hive-in 240ms var(--hive-ease) both; }
 
 /* ── Markdown inside chat and transcripts ───────────────────────────────── */
-.hive-prose { font-size: 14.5px; line-height: 1.7; color: var(--hv-text-1); }
-.hive-prose :where(p, ul, ol, pre, table, blockquote) { margin: 0.6em 0; }
-.hive-prose :where(h1, h2, h3) { margin: 1.1em 0 0.4em; font-family: var(--hv-serif); font-weight: var(--kit-heading-weight, 500); letter-spacing: -0.01em; }
+.hive-prose { font-size: 14px; line-height: 1.65; color: var(--hv-text-1); }
+.hive-prose :where(p, ul, ol, pre, table, blockquote) { margin: 0.55em 0; }
+.hive-prose :where(h1, h2, h3) {
+  margin: 1.05em 0 0.4em;
+  font-family: var(--hv-serif);
+  font-weight: var(--kit-heading-weight, 600);
+  letter-spacing: -0.02em;
+}
 .hive-prose :where(code):not(pre code) {
   padding: 0.1em 0.35em;
-  border-radius: var(--radius-xs, 3px);
+  border-radius: 4px;
   font-size: 0.88em;
-  background: color-mix(in oklab, var(--hv-text-1) 7%, transparent);
+  background: var(--hv-surface-2);
+  border: 1px solid var(--hv-border-subtle);
 }
-.hive-root .ai-md :not(pre) > code { border-radius: var(--radius-xs); }
+.hive-root .ai-md :not(pre) > code { border-radius: 4px; }
 .hive-root .ai-code {
   border: 1px solid var(--hv-border);
   border-radius: var(--hv-r-card);
@@ -215,19 +244,23 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   box-shadow: none;
 }
 .hive-root .ai-code-head {
-  padding: 5px 6px 5px 12px;
+  padding: 6px 8px 6px 12px;
   border-bottom: 1px solid var(--hv-border);
   background: transparent;
 }
 .hive-root .ai-code-lang {
   font: 600 10.5px/1 var(--hv-mono);
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--hv-text-3);
 }
 .hive-root .ai-code pre { padding: 10px 12px 12px; }
 .hive-root .ai-copy { border-radius: var(--hv-r-chip); }
-.hive-root .ai-table-wrap { overflow-x: auto; border: 1px solid var(--hv-border); border-radius: var(--hv-r-card); }
+.hive-root .ai-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--hv-border);
+  border-radius: var(--hv-r-card);
+}
 .hive-root .ai-md blockquote { border-radius: 0; }
 .hive-root .ai-md hr { border-top-color: var(--hv-border); }
 .hive-root .ai-md a { text-decoration-thickness: 1px; }
@@ -235,11 +268,15 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 /* ── Agent avatars: live state rings ────────────────────────────────────── */
 .hive-av-ring {
   box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--av) 55%, transparent);
-  transition: box-shadow 300ms var(--hive-ease);
+  transition: box-shadow 260ms var(--hive-ease);
 }
-.hive-av--done .hive-av-ring, .hive-av--stopped .hive-av-ring, .hive-av--queued .hive-av-ring { box-shadow: 0 0 0 1px var(--hive-line-strong); }
+.hive-av--done .hive-av-ring,
+.hive-av--stopped .hive-av-ring,
+.hive-av--queued .hive-av-ring { box-shadow: 0 0 0 1px var(--hive-line-strong); }
 .hive-av--failed .hive-av-ring { box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--color-state-error) 60%, transparent); }
-.hive-av-halo, .hive-av-orbit, .hive-av-scan::after { display: none; }
+.hive-av-halo,
+.hive-av-orbit,
+.hive-av-scan::after { display: none; }
 @keyframes hive-spin { to { transform: rotate(360deg); } }
 .hive-av-type { animation: hive-av-type 1s ease-in-out infinite; }
 @keyframes hive-av-type { 0%, 100% { transform: translateY(0); opacity: 0.5; } 40% { transform: translateY(-2px); opacity: 1; } }
@@ -267,21 +304,30 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 .hive-stage-chip[data-state="active"] { box-shadow: inset 0 0 0 1px var(--hv-text-2); }
 .hive-launcher-tile { transition: background-color 120ms, border-color 120ms; }
 
-/* ── Clay is never text ─────────────────────────────────────────────────── */
-.hive-root ::selection { background: color-mix(in oklab, var(--hv-accent) 26%, transparent); }
+/* ── Selection & scrollbars ─────────────────────────────────────────────── */
+.hive-root ::selection { background: color-mix(in oklab, var(--hv-accent) 24%, transparent); }
 
-/* Thin, quiet scrollbars. */
-.hive-root ::-webkit-scrollbar { width: 10px; height: 10px; }
-.hive-root ::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--hv-text-1) 12%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
-.hive-root ::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--hv-text-1) 22%, transparent); background-clip: padding-box; border: 3px solid transparent; }
+.hive-root ::-webkit-scrollbar { width: 8px; height: 8px; }
+.hive-root ::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--hv-text-1) 12%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.hive-root ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--hv-text-1) 24%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
 
-/* Focus: a 2px ring in the focus ink for buttons and links (text fields
-   show focus through their own edge). */
-.hive-root :is(a, button, [role="button"], [role="tab"], [role="switch"]):focus-visible { outline: 2px solid var(--hv-focus-ring); outline-offset: 2px; }
+.hive-root :is(a, button, [role="button"], [role="tab"], [role="switch"]):focus-visible {
+  outline: 2px solid var(--hv-focus-ring);
+  outline-offset: 2px;
+}
 
-/* The Tailwind rounded-* scale follows the site's corner choice. */
+/* Clamp Tailwind rounded-* scale inside Hive for crisp developer geometry. */
 .hive-root {
-  --radius-xs: var(--hv-r-btn);
+  --radius-xs: 4px;
   --radius-sm: var(--hv-r-btn);
   --radius-md: var(--hv-r-btn);
   --radius-lg: var(--hv-r-card);
@@ -291,43 +337,64 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   --radius-4xl: var(--hv-r-dialog);
 }
 
-/* ── Shell ──────────────────────────────────────────────────────────────── */
-/* Navigation item: the current place gets an ink rule on its left and
-   heavier ink, like the contents list on Admin. */
+/* ── Shell & 220px Linear-style sidebar ─────────────────────────────────── */
+.hv-nav-section {
+  padding: 12px 10px 4px;
+  font-family: var(--hv-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hv-text-3);
+}
+
 .hv-nav {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 32px;
-  padding: 0 10px 0 12px;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 8px 0 10px;
   border-radius: var(--hv-r-btn);
-  font-size: 13.5px;
+  font-size: 13px;
+  font-weight: 450;
   color: var(--hv-text-2);
   transition: color 120ms var(--hive-ease), background-color 120ms var(--hive-ease);
 }
-.hv-nav:hover { color: var(--hv-text-1); background: var(--hv-fill); }
-.hv-nav svg { color: var(--hv-text-3); transition: color 120ms var(--hive-ease); }
+.hv-nav:hover {
+  color: var(--hv-text-1);
+  background: var(--hv-fill);
+}
+.hv-nav svg {
+  color: var(--hv-text-3);
+  transition: color 120ms var(--hive-ease);
+}
 .hv-nav:hover svg { color: var(--hv-text-2); }
-.hv-nav[data-on="true"] { color: var(--hv-text-1); font-weight: 500; background: var(--hv-fill-hover); }
+.hv-nav[data-on="true"] {
+  color: var(--hv-text-1);
+  font-weight: 550;
+  background: var(--hv-surface-2);
+  box-shadow: inset 0 0 0 1px var(--hv-border-subtle);
+}
 .hv-nav[data-on="true"] svg { color: var(--hv-text-1); }
-.hv-nav[data-on="true"]::before { display: none;
+.hv-nav[data-on="true"]::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 7px;
-  bottom: 7px;
+  top: 6px;
+  bottom: 6px;
   width: 2px;
   border-radius: 2px;
   background: var(--hv-accent);
 }
-/* The rail's icon buttons. */
+
 .hv-rail-btn {
   position: relative;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--hv-r-btn);
   color: var(--hv-text-3);
   transition: color 120ms var(--hive-ease), background-color 120ms var(--hive-ease);
@@ -338,46 +405,53 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   content: "";
   position: absolute;
   left: -10px;
-  top: 9px;
-  bottom: 9px;
+  top: 8px;
+  bottom: 8px;
   width: 2px;
   border-radius: 2px;
   background: var(--hv-accent);
 }
-/* Quiet icon button (top bar, sidebar footer). */
+
+/* Quiet monochrome icon button (top bar, sidebar header). */
 .hv-icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--hv-r-btn);
   color: var(--hv-text-3);
   transition: color 120ms var(--hive-ease), background-color 120ms var(--hive-ease);
 }
-.hv-icon-btn:hover { color: var(--hv-text-1); background: var(--hv-surface-2); }
-/* The top bar's search: the site's "ledger line" pill. */
+.hv-icon-btn:hover { color: var(--hv-text-1); background: var(--hv-fill-hover); }
+
+/* Linear/Raycast-style command search trigger. */
 .hv-search-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 8px 0 12px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--hv-text-1) 5%, var(--hv-bg-app));
+  height: 30px;
+  padding: 0 7px 0 9px;
+  border-radius: var(--hv-r-btn);
+  border: 1px solid var(--hv-border);
+  background: var(--hv-bg-app);
   color: var(--hv-text-3);
-  font-family: var(--hv-serif);
-  font-style: italic;
-  font-size: 14px;
-  transition: background-color 140ms var(--hive-ease), color 140ms var(--hive-ease);
+  font-family: var(--hv-sans);
+  font-style: normal;
+  font-size: 12.5px;
+  transition: background-color 120ms var(--hive-ease), border-color 120ms var(--hive-ease), color 120ms var(--hive-ease);
 }
-.hv-search-pill:hover { background: color-mix(in oklab, var(--hv-text-1) 8%, var(--hv-bg-app)); color: var(--hv-text-2); }
+.hv-search-pill:hover {
+  background: var(--hv-surface-2);
+  border-color: var(--hv-border-strong);
+  color: var(--hv-text-2);
+}
 
-/* A floating layer (the sidebar peeking over the rail): a hairline, no shadow. */
-.hv-float { background: var(--hv-bg-app); border-right: 1px solid var(--hv-border-strong); }
+.hv-float {
+  background: var(--hv-bg-sidebar);
+  border-right: 1px solid var(--hv-border);
+}
 
 /* ── A model at work (kit/Thinking.tsx) ─────────────────────────────────── */
-/* Waiting for the first word: a short ink rule that draws and fades on a
-   loop beside an honest line (who was asked, seconds so far). */
 .hv-wait { display: flex; align-items: center; gap: 12px; min-height: 28px; font-size: 13px; }
 .hv-wait-rule { position: relative; width: 28px; height: 1.5px; flex-shrink: 0; overflow: hidden; background: var(--hv-border); border-radius: 2px; }
 .hv-wait-rule::after {
@@ -389,9 +463,7 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   animation: hv-wait-draw 1.4s var(--hive-ease) infinite;
 }
 @keyframes hv-wait-draw { 0% { transform: scaleX(0); opacity: 1; } 65% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
-/* The shared reasoning: a quiet header, then the text in the reading face
-   behind a hairline. Live, it is a short window that follows the newest
-   line, with the older lines fading out at the top. */
+
 .hv-thought { margin: 2px 0 12px; }
 .hv-thought-head {
   display: inline-flex;
@@ -408,12 +480,12 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 .hv-thought[data-live] .hv-thought-mark { background: var(--hv-accent); animation: hive-blink 1.4s ease-in-out infinite; }
 .hv-thought-body {
   margin: 4px 0 0 3px;
-  padding: 2px 0 2px 16px;
+  padding: 2px 0 2px 14px;
   border-left: 1px solid var(--hv-border-strong);
   max-height: 320px;
   overflow-y: auto;
   font-family: var(--hv-prose);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.6;
   color: var(--hv-text-2);
   white-space: pre-wrap;
@@ -425,8 +497,6 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
   mask-image: linear-gradient(to bottom, transparent 0, #000 36px);
 }
 
-/* The answer still streaming: the pen rests at the end of the text as a
-   clay full stop (the same stop as the marks) and breathes until it lifts. */
 .hive-root .ai-md[data-streaming] > :last-child::after {
   content: "";
   display: inline-block;
@@ -452,8 +522,7 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 }
 .hv-pen { flex-shrink: 0; }
 
-/* "Thinking" in chat and sessions: a word that changes and three dots. */
-.hive-word-swap { display: inline-block; animation: hive-word-in 320ms var(--hive-ease) both; }
+.hive-word-swap { display: inline-block; animation: hive-word-in 300ms var(--hive-ease) both; }
 @keyframes hive-word-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .hive-dots { display: inline-flex; align-items: center; gap: 3px; }
 .hive-dots i {
@@ -465,60 +534,71 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 }
 .hive-dots i:nth-child(2) { animation-delay: 0.18s; }
 .hive-dots i:nth-child(3) { animation-delay: 0.36s; }
-
 }
 
-/* Phones: code in answers wraps instead of scrolling sideways. */
 @media (max-width: 640px) {
   .hive-root .ai-code pre,
   .hive-root .ai-code pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 
-/* Hive's type classes are a deliberate choice on an element, so they beat the
-   site's generic heading rules (they sit outside the layer). */
-/* ── Type ───────────────────────────────────────────────────────────────── */
-/* The display face, for page titles, section titles and big figures. */
-/* Type follows the person's theme exactly like the site's own pages: the
-   display face for titles and figures (the ed-display scale), the reading
-   face for leads, small spaced capitals for labels (ed-label). */
-.hive-root .hv-serif, .hv-serif { font-family: var(--hv-serif); font-weight: var(--kit-heading-weight, 400); letter-spacing: -0.01em; }
+/* ── Type (unlayered so intentional typography classes beat site defaults) ─ */
+.hive-root .hv-serif,
+.hv-serif {
+  font-family: var(--hv-serif);
+  font-weight: var(--kit-heading-weight, 600);
+  letter-spacing: -0.02em;
+}
 .hv-eyebrow {
   font-family: var(--hv-sans);
-  font-size: 11px;
+  font-size: 10.5px;
   line-height: 1.2;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--hv-text-3);
 }
-.hive-root .hv-title, .hv-title {
+.hive-root .hv-title,
+.hv-title {
   font-family: var(--hv-serif);
-  font-weight: var(--kit-heading-weight, 400);
-  font-size: clamp(26px, 3vw, 34px);
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  font-weight: var(--kit-heading-weight, 600);
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   color: var(--hv-text-1);
   text-wrap: balance;
 }
-.hive-root .hv-h2, .hv-h2 {
+.hive-root .hv-h2,
+.hv-h2 {
   font-family: var(--hv-serif);
-  font-weight: var(--kit-heading-weight, 400);
-  font-size: 19px;
+  font-weight: var(--kit-heading-weight, 600);
+  font-size: 16.5px;
   line-height: 1.25;
+  letter-spacing: -0.015em;
   color: var(--hv-text-1);
 }
-.hive-root .hv-lead, .hv-lead { font-family: var(--hv-prose); font-size: 15px; line-height: 1.55; color: var(--hv-text-2); text-wrap: pretty; }
-.hive-root .hv-figure, .hv-figure {
+.hive-root .hv-lead,
+.hv-lead {
+  font-family: var(--hv-prose);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--hv-text-2);
+  text-wrap: pretty;
+}
+.hive-root .hv-figure,
+.hv-figure {
   font-family: var(--hv-serif);
-  font-weight: var(--kit-heading-weight, 400);
-  font-size: 28px;
+  font-weight: var(--kit-heading-weight, 600);
+  font-size: 26px;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--hv-text-1);
 }
-.hv-mono { font-family: var(--hv-mono); font-size: 0.92em; font-variant-numeric: tabular-nums; }
-/* A link written like the site's: ink with a hairline underline. */
+.hv-mono {
+  font-family: var(--hv-mono);
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+}
 .hv-link {
   color: var(--hv-text-1);
   text-decoration: underline;
@@ -529,83 +609,92 @@ button.hive-chip:hover, a.hive-chip:hover { color: var(--hv-text-1); background:
 }
 .hv-link:hover { text-decoration-color: currentColor; }
 
-/* Hive is its own full-window page (owner's choice): the Hive bar on top,
-   the page below it. */
 .hive-frame { height: 100dvh; }
-/* Hive's section tabs: the site's tab style (an accent rule under the
-   current one). */
+
+/* Section tabs (used inside sub-views). */
 .hive-tab {
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 7px;
-  height: 40px;
+  gap: 6px;
+  height: 36px;
   padding: 0 10px;
-  font-size: 13.5px;
+  border-radius: var(--hv-r-btn);
+  font-size: 13px;
   color: var(--hv-text-2);
   white-space: nowrap;
-  transition: color 120ms var(--hive-ease);
+  transition: color 120ms var(--hive-ease), background-color 120ms var(--hive-ease);
 }
 .hive-tab svg { color: var(--hv-text-3); }
-.hive-tab:hover { color: var(--hv-text-1); }
-.hive-tab[data-on="true"] { color: var(--hv-text-1); font-weight: 600; }
+.hive-tab:hover { color: var(--hv-text-1); background: var(--hv-fill); }
+.hive-tab[data-on="true"] { color: var(--hv-text-1); font-weight: 550; }
 .hive-tab[data-on="true"] svg { color: var(--hv-text-1); }
-.hive-tab[data-on="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--hv-accent); }
+.hive-tab[data-on="true"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--hv-accent);
+}
 
-/* Quiet studio: hairline rings on small labels and chips become soft fills. */
+/* Quiet chrome: tame loud rings, tinted tags, arbitrary shadows, and gradients. */
 .hive-root :is(span, a, button):is([class~="ring-1"][class~="ring-inset"]):not(:focus-visible):not([data-variant]) {
-  --tw-ring-color: transparent !important;
+  --tw-ring-color: var(--hv-border) !important;
   background-color: var(--hv-fill);
 }
-.hive-root :is(a, button):is([class~="ring-1"][class~="ring-inset"]):not([data-variant]):hover { background-color: var(--hv-fill-hover); }
+.hive-root :is(a, button):is([class~="ring-1"][class~="ring-inset"]):not([data-variant]):hover {
+  background-color: var(--hv-fill-hover);
+}
 
-/* These must beat utilities (and the kit's focus ring), so they stay outside the layer. */
-/* Older screens tint small tags and selected rows with the accent. Inside
-   Hive those read as hairline labels: the accent stays for fills that mean
-   "the action" and for the current place. */
 .hive-root :is([class~="bg-accent-brand/10"], [class~="bg-accent-brand/12"], [class~="bg-accent-brand/15"], [class~="bg-accent-brand/[0.08]"], [class~="bg-accent-brand/[0.06]"]) {
   background-color: var(--hv-fill);
   box-shadow: none;
 }
-/* Arbitrary shadows (glows, drop shadows) never show inside Hive. */
 .hive-root [class*="shadow-["] { box-shadow: none; }
-/* The site's shared Button, dressed for the desk: the primary and the brand
-   button are a flat accent fill; secondary and subtle are a hairline on the
-   page (no raised surface, no gradient). The rest of the site is untouched. */
-.hive-root :is([data-variant="primary"], [data-variant="accent"]) { background-image: none; box-shadow: none; }
+
+.hive-root :is([data-variant="primary"], [data-variant="accent"]) {
+  background-image: none;
+  box-shadow: none;
+}
 .hive-root [data-variant="accent"] { background-color: var(--hv-accent); }
 .hive-root [data-variant="accent"]:hover { filter: none; background-color: var(--hv-accent-hover); }
 .hive-root :is([data-variant="secondary"], [data-variant="subtle"]) {
   background: var(--hv-fill);
-  border-color: transparent;
+  border-color: var(--hv-border);
   box-shadow: none;
 }
-.hive-root :is([data-variant="secondary"], [data-variant="subtle"]):hover { background: var(--hv-fill-hover); border-color: transparent; }
-.hive-root :is([data-variant="destructive"], [data-variant="danger"], [data-variant="success"]) { box-shadow: none; }
-/* A main action that can't run yet is an outline, not a faded fill. */
+.hive-root :is([data-variant="secondary"], [data-variant="subtle"]):hover {
+  background: var(--hv-fill-hover);
+  border-color: var(--hv-border-strong);
+}
+.hive-root :is([data-variant="destructive"], [data-variant="danger"], [data-variant="success"]) {
+  box-shadow: none;
+}
+
 .hive-root :is(button, a):is(:disabled, [aria-disabled="true"]):is([class~="bg-accent-brand"], [class~="bg-[var(--hv-accent)]"], [data-variant="primary"], [data-variant="accent"]) {
   background: transparent;
   color: var(--hv-text-3);
   box-shadow: inset 0 0 0 1px var(--hv-border-strong);
   opacity: 1;
 }
-/* Text fields show focus through their own edge, not a ring. */
 .hive-root :is(input, textarea):focus-visible { outline: none; }
-/* Inside Hive nothing floats on a shadow: hairlines do the separating.
-   (Menus and dialogs portal out to the site's own layer.) */
 .hive-root :is(.shadow-xs, .shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl) { box-shadow: none; }
-/* Older Hive screens tint text with the accent; inside Hive it reads as
-   ink, and the accent stays for fills, marks and the current place. */
 .hive-root .text-accent-brand { color: var(--hv-text-1); }
 
-/* Reduced motion: every Hive animation stops (state is still shown by words and icons). */
 @media (prefers-reduced-motion: reduce) {
   .hive-root *,
   .hive-root *::before,
   .hive-root *::after,
   .hive-boot *,
-  .hive-boot *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .hive-boot *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
   .hive-boot-rule::after { transform: scaleX(1); opacity: 1; }
 }
 @media (forced-colors: active) {
