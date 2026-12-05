@@ -341,11 +341,9 @@ a.hive-chip:hover {
 .hv-nav-section {
   padding: 12px 10px 4px;
   font-family: var(--hv-sans);
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1.2;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--hv-text-3);
 }
 
@@ -553,8 +551,6 @@ a.hive-chip:hover {
   font-size: 10.5px;
   line-height: 1.2;
   font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: var(--hv-text-3);
 }
 .hive-root .hv-title,

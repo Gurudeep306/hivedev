@@ -212,7 +212,7 @@ export function ModelsAtWork() {
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[360px] p-2">
-        <div className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Working now</div>
+        <div className="mb-1.5 px-1 text-[12px] font-medium text-text-muted">Working now</div>
         <div className="hive-scroll max-h-[380px] space-y-1 overflow-y-auto">
           {live.map((a) => {
             const fam = FAMILY[familyOf(a.provider, a.model)]

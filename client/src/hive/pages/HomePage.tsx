@@ -8,8 +8,6 @@ import {
   Cpu,
   FolderGit2,
   KeyRound,
-  MessageSquare,
-  Network,
   Server,
   Sparkles,
   Wallet,
@@ -107,13 +105,13 @@ export default function HomePage() {
     <div className="mx-auto w-full max-w-[960px] px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
       {/* Claude-inspired centered Multi-Agent Hero & Prompt Surface */}
       <section className="mx-auto max-w-[760px] text-center" aria-label="Start a conversation or multi-agent team">
-        <div className="inline-flex items-center gap-2 rounded-md border border-[var(--hv-border)] bg-[var(--hv-surface-1)] px-3 py-1 text-[12px] text-[var(--hv-text-2)]">
+        <div className="inline-flex items-center gap-2 text-[12.5px] text-[var(--hv-text-2)]">
           <span
             className={cn('size-2 rounded-full', live.length > 0 ? 'bg-[var(--hv-accent)] hv-live' : 'bg-[var(--hv-success)]')}
             aria-hidden="true"
           />
           <span className="hv-num font-medium text-[var(--hv-text-1)]">
-            {live.length > 0 ? `${live.length} agent${live.length === 1 ? '' : 's'} active` : 'Multi-Agent Hive Ready'}
+            {live.length > 0 ? `${live.length} agent${live.length === 1 ? '' : 's'} active` : 'Ready'}
           </span>
           <span className="text-[var(--hv-text-3)]">·</span>
           <span className="hv-num">{healthyKeys} models</span>
@@ -131,38 +129,8 @@ export default function HomePage() {
           {hello}, {boot.me.username}
         </h1>
         <p className="mx-auto mt-2 max-w-[52ch] text-[14px] text-[var(--hv-text-2)]">
-          Chat directly with any model, run an autonomous Copilot, or orchestrate a full multi-agent specialist team across your projects.
+          Ask a model, give the Copilot a job, or plan a team of agents.
         </p>
-
-        {/* Quick Mode Switcher Pills */}
-        <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-lg border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-1">
-          {(
-            [
-              { id: 'team', label: 'Multi-Agent Team', icon: Network },
-              { id: 'do', label: 'Copilot Agent', icon: Bot },
-              { id: 'ask', label: 'Direct Chat', icon: MessageSquare },
-            ] as const
-          ).map((m) => {
-            const IconComp = m.icon
-            const active = intent === m.id
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setIntent(m.id)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors',
-                  active
-                    ? 'bg-[var(--hv-accent)] text-[var(--hv-accent-fg)]'
-                    : 'text-[var(--hv-text-2)] hover:bg-[var(--hv-surface-2)] hover:text-[var(--hv-text-1)]',
-                )}
-              >
-                <IconComp className="size-3.5" />
-                {m.label}
-              </button>
-            )
-          })}
-        </div>
 
         {/* Centered Claude-style Composer */}
         <div className="mt-4 text-left">
@@ -253,7 +221,7 @@ export default function HomePage() {
                 setIntent(qp.intent)
                 setText(qp.prompt)
               }}
-              className="rounded-md border border-[var(--hv-border)] bg-[var(--hv-surface-1)] px-2.5 py-1 text-[12px] text-[var(--hv-text-2)] transition-colors hover:border-[var(--hv-border-strong)] hover:text-[var(--hv-text-1)]"
+              className="rounded-full bg-[var(--hv-surface-2)] px-3 py-1 text-[12px] text-[var(--hv-text-2)] transition-colors hover:text-[var(--hv-text-1)]"
             >
               {qp.label}
             </button>
@@ -262,7 +230,7 @@ export default function HomePage() {
       </section>
 
       {/* Compact 4-Card Workspace Telemetry Strip */}
-      <section className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Workspace telemetry">
+      <section className="hv-stats mt-8 grid grid-cols-2 overflow-hidden rounded-2xl bg-[var(--hv-surface-1)] shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)] sm:grid-cols-4" aria-label="Workspace telemetry">
         <MetricTile icon={<Activity className="size-3.5" />} label="Tokens today" value={fmtTokens(today?.tokens ?? 0)} sub={`${today?.requests ?? 0} requests`} />
         <MetricTile icon={<Wallet className="size-3.5" />} label="Spend today" value={fmtCost(today?.cost) ?? '$0'} sub="Budgets & savings" onClick={() => navigate('/hive/spend')} />
         <MetricTile icon={<Cpu className="size-3.5" />} label="Healthy keys" value={`${healthyKeys}/${boot.keys.length}`} sub="AI providers" onClick={() => navigate('/hive/keys')} />
@@ -271,9 +239,9 @@ export default function HomePage() {
 
       {/* Setup Checklist (only shown until workspace setup is complete) */}
       {doneCount < setup.length && (
-        <section className="mt-6 rounded-xl border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-4" aria-label="Workspace setup">
+        <section className="mt-6 rounded-2xl bg-[var(--hv-surface-1)] p-4 shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)]" aria-label="Workspace setup">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="m-0 font-display text-[14px] font-semibold text-[var(--hv-text-1)]">Complete Workspace Setup</h2>
+            <h2 className="m-0 font-display text-[14px] font-semibold text-[var(--hv-text-1)]">Finish setting up</h2>
             <span className="hv-num text-[12px] text-[var(--hv-text-3)]">
               {doneCount} / {setup.length} ready
             </span>
@@ -286,7 +254,7 @@ export default function HomePage() {
                   key={st.id}
                   type="button"
                   onClick={() => navigate(st.to)}
-                  className="flex items-center gap-3 rounded-lg border border-[var(--hv-border)] bg-[var(--hv-bg-app)] px-3 py-2.5 text-left transition-colors hover:border-[var(--hv-border-strong)]"
+                  className="flex items-center gap-3 rounded-lg bg-[var(--hv-surface-2)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--hv-surface-3,var(--hv-surface-2))]"
                 >
                   <span className={cn('grid size-7 shrink-0 place-items-center rounded-md', st.done ? 'bg-[color-mix(in_oklab,var(--hv-success)_14%,transparent)] text-[var(--hv-success)]' : 'bg-[var(--hv-surface-2)] text-[var(--hv-text-2)]')}>
                     {st.done ? <Check className="size-3.5" /> : <IconComp className="size-3.5" />}
@@ -305,7 +273,7 @@ export default function HomePage() {
       {/* Needs Attention */}
       {needs.count > 0 && (
         <section className="mt-6" aria-label="Needs attention">
-          <SectionHead title="Needs Attention" count={needs.count} />
+          <SectionHead title="Needs attention" count={needs.count} />
           <NeedsList needs={needs} />
         </section>
       )}
@@ -313,7 +281,7 @@ export default function HomePage() {
       {/* Live Multi-Agent Swarm Strip */}
       {live.length > 0 && (
         <section className="mt-6" aria-label="Active agents">
-          <SectionHead title="Active Multi-Agent Team" count={live.length} action={<LinkBtn onClick={() => navigate('/hive/machines')}>Inspect machines</LinkBtn>} />
+          <SectionHead title="Agents at work" count={live.length} action={<LinkBtn onClick={() => navigate('/hive/machines')}>Inspect machines</LinkBtn>} />
           <div className="grid gap-2.5 sm:grid-cols-2">
             {live.slice(0, 6).map((a) => {
               const p = boot.projects.find((x) => x.id === a.projectId)
@@ -322,7 +290,7 @@ export default function HomePage() {
                   key={a.id}
                   type="button"
                   onClick={() => navigate(`/hive/p/${a.projectId}/t/${a.taskId}`)}
-                  className="flex items-start gap-3 rounded-xl border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-3.5 text-left transition-colors hover:border-[var(--hv-border-strong)]"
+                  className="flex items-start gap-3 rounded-xl bg-[var(--hv-surface-1)] p-3.5 text-left shadow-[0_0_0_1px_var(--ui-edge)] transition-colors hover:bg-[var(--hv-surface-2)]"
                 >
                   <AgentMark provider={a.provider} model={a.model} size={28} />
                   <span className="min-w-0 flex-1">
@@ -341,10 +309,10 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* Active & Recent Sessions */}
+      {/* Active & Recent sessions */}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-4" aria-label="Running sessions">
-          <SectionHead title="Running Sessions" count={running.length || undefined} />
+        <section className="rounded-2xl bg-[var(--hv-surface-1)] p-4 shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)]" aria-label="Running sessions">
+          <SectionHead title="Running sessions" count={running.length || undefined} />
           {running.length ? (
             <RowList label="Running">
               {running.map((t) => (
@@ -368,8 +336,8 @@ export default function HomePage() {
           )}
         </section>
 
-        <section className="rounded-xl border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-4" aria-label="Recent sessions">
-          <SectionHead title="Recent Sessions" action={<LinkBtn onClick={() => navigate('/hive/projects')}>All projects</LinkBtn>} />
+        <section className="rounded-2xl bg-[var(--hv-surface-1)] p-4 shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)]" aria-label="Recent sessions">
+          <SectionHead title="Recent sessions" action={<LinkBtn onClick={() => navigate('/hive/projects')}>All projects</LinkBtn>} />
           {recent.length ? (
             <RowList label="Recent work">
               {recent.slice(0, 5).map((t) => (
@@ -401,16 +369,16 @@ function MetricTile({ icon, label, value, sub, onClick }: { icon: React.ReactNod
   const inner = (
     <>
       <div className="flex items-center justify-between text-[var(--hv-text-3)]">
-        <span className="font-mono text-[10.5px] font-semibold tracking-wider uppercase">{label}</span>
+        <span className="text-[12.5px] font-medium">{label}</span>
         {icon}
       </div>
       <div className="hv-num mt-2 font-display text-xl font-semibold tracking-tight text-[var(--hv-text-1)]">{value}</div>
       <div className="mt-0.5 text-[11.5px] text-[var(--hv-text-3)]">{sub}</div>
     </>
   )
-  const cls = 'rounded-xl border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-3.5 text-left transition-colors'
+  const cls = 'hv-stat p-4 text-left transition-colors'
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(cls, 'cursor-pointer hover:border-[var(--hv-border-strong)]')}>
+    <button type="button" onClick={onClick} className={cn(cls, 'cursor-pointer hover:bg-[var(--hv-surface-2)]')}>
       {inner}
     </button>
   ) : (
@@ -422,7 +390,7 @@ function SectionHead({ title, count, action }: { title: string; count?: number; 
   return (
     <div className="mb-2.5 flex items-center gap-2">
       <h2 className="m-0 font-display text-[14px] font-semibold tracking-tight text-[var(--hv-text-1)]">{title}</h2>
-      {count != null && <span className="hv-num rounded bg-[var(--hv-surface-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--hv-text-2)]">{count}</span>}
+      {count != null && <span className="hv-num rounded-full bg-[var(--hv-surface-2)] px-2 py-0.5 text-[11.5px] text-[var(--hv-text-2)]">{count}</span>}
       <span className="ml-auto">{action}</span>
     </div>
   )

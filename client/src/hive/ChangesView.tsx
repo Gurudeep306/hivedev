@@ -60,7 +60,7 @@ export function ChangesView({ taskId, agents }: { taskId: string; agents: AgentR
     <div className="flex h-full min-h-0 flex-col gap-3">
       {compareAgents.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 hive-card p-2">
-          <span className="px-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Results</span>
+          <span className="px-1 text-[12px] font-medium text-text-muted">Results</span>
           {[{ id: 'main', name: 'Adopted', provider: null as AgentRow['provider'] | null, status: '' }, ...compareAgents].map((a) => (
             <button
               key={a.id}

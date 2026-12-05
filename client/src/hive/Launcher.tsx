@@ -56,7 +56,7 @@ export function Launcher({ open, onClose, groups }: { open: boolean; onClose: ()
                 {shown.map((g) => (
                   <section key={g.title}>
                     <div className="mb-2.5 flex items-baseline gap-2">
-                      <h3 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-text-secondary">{g.title}</h3>
+                      <h3 className="text-[12px] font-medium text-text-secondary">{g.title}</h3>
                       <span className="truncate text-[12px] text-text-muted">{g.blurb}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">

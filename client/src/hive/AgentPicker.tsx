@@ -276,7 +276,7 @@ function ModelPanel({ boot, spec, need, onChange }: { boot: Bootstrap; spec: Age
         <div ref={listRef} className="hive-scroll mt-2 min-h-0 flex-1 overflow-y-auto p-1.5">
           {need !== 'images' && vendor === 'all' && !q.trim() && (
             <div className="mb-1.5">
-              <div className="px-2 pb-1.5 pt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-text-muted">Let Hive choose</div>
+              <div className="px-2 pb-1.5 pt-1.5 text-[12px] font-medium text-text-muted">Let Hive choose</div>
               <div className="grid gap-1.5 px-1 sm:grid-cols-2">
               {[
                 { free: false, title: 'Auto', sub: 'The best model for this kind of job — free and plan models first' },
@@ -300,7 +300,7 @@ function ModelPanel({ boot, spec, need, onChange }: { boot: Bootstrap; spec: Age
           )}
           {groups.map((g) => (
             <div key={g.title} className="mb-1.5">
-              <div className="px-2 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-text-muted">{g.title}</div>
+              <div className="px-2 pb-1 pt-2.5 text-[12px] font-medium text-text-muted">{g.title}</div>
               {g.items.map((r) => {
                 i++
                 const idx = i

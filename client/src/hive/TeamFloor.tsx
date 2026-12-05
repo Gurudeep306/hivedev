@@ -122,7 +122,7 @@ export function TeamFloor({ task, agents, events, focus, onFocus }: { task: Task
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-muted">The brief</span>
+                <span className="text-[12px] font-medium text-text-muted">The brief</span>
                 {task.kind && <span className="hive-chip h-5 px-2 text-[10.5px]">{KIND_LABEL[task.kind] ?? task.kind}</span>}
                 <span className="ml-auto text-[11.5px] tabular-nums text-text-muted">
                   {running > 0 ? (
@@ -267,7 +267,7 @@ function Station({
 
       {/* what it's doing right now */}
       <div className="relative mt-3 rounded-xl bg-text-primary/[0.035] px-3 py-2.5">
-        <div className="mb-0.5 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em]" style={{ color: st.color }}>
+        <div className="mb-0.5 flex items-center gap-1.5 text-[12px] font-medium" style={{ color: st.color }}>
           {working && <span className="size-1.5 rounded-full hive-dot-run" style={{ background: st.color }} />}
           {st.label}
         </div>
@@ -447,7 +447,7 @@ export function FloorFeed({ events, agents }: { events: HiveEvent[]; agents: Age
   if (!items.length) return null
   return (
     <div className="mx-auto mt-10 max-w-3xl">
-      <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-muted">Latest</div>
+      <div className="mb-2 text-[12px] font-medium text-text-muted">Latest</div>
       <div className="hive-card hive-divide overflow-hidden">
         {items.map((e) => {
           const a = e.agent_id ? byId.get(e.agent_id) : null

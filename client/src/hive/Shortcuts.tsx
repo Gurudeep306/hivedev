@@ -157,7 +157,7 @@ export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () =>
           if (!rows.length) return null
           return (
             <section key={g.title} aria-label={g.title}>
-              <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--hv-text-3)]">{g.title}</h3>
+              <h3 className="mb-1.5 text-[12px] font-medium text-[var(--hv-text-3)]">{g.title}</h3>
               <dl className="grid grid-cols-[minmax(140px,auto)_1fr] gap-x-6 gap-y-1.5 text-[13px]">
                 {rows.map(([k, v]) => (
                   <div key={k} className="contents">

@@ -338,3 +338,16 @@
   --hv-series-5: #e87ba4;
   --hv-series-6: #6250d6;
 }
+
+/* Hive home: the four workspace numbers share one card, split by hairlines. */
+.hv-stats > .hv-stat + .hv-stat {
+  border-left: 1px solid var(--ui-edge);
+}
+@media (max-width: 639px) {
+  .hv-stats > .hv-stat:nth-child(3) {
+    border-left: 0;
+  }
+  .hv-stats > .hv-stat:nth-child(n + 3) {
+    border-top: 1px solid var(--ui-edge);
+  }
+}

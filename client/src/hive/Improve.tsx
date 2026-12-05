@@ -72,14 +72,14 @@ export function ImproveButton({
           <div className="space-y-4">
             <div className="grid gap-3 md:grid-cols-[1fr_auto_1.35fr]">
               <div className="min-w-0">
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Yours</div>
+                <div className="mb-1.5 text-[12px] font-medium text-text-muted">Yours</div>
                 <div className="hive-scroll max-h-[46vh] overflow-y-auto whitespace-pre-wrap rounded-xl bg-text-primary/[0.04] p-3 text-[13px] leading-relaxed text-text-secondary">{res.original}</div>
               </div>
               <div className="hidden items-center md:flex">
                 <ArrowRight className="size-4 text-text-muted" />
               </div>
               <div className="min-w-0">
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-accent-brand">
+                <div className="mb-1.5 flex items-center justify-between text-[12px] font-medium text-accent-brand">
                   <span>Improved — edit freely</span>
                   {draft !== res.prompt && (
                     <button type="button" onClick={() => setDraft(res.prompt)} className="inline-flex items-center gap-1 normal-case tracking-normal text-text-muted hover:text-text-primary">
