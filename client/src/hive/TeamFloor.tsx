@@ -401,7 +401,7 @@ function VerdictBanner({ ev, agents }: { ev: HiveEvent; agents: AgentRow[] }) {
   const d = ev.data as { winner: string | null; noVerdict?: boolean; name?: string; model?: string; reason?: string; ranking?: { agentId: string; name: string; score: number; strengths?: string; weaknesses?: string }[]; judge?: { model: string } | null; adopted?: boolean }
   const win = agents.find((a) => a.id === d.winner)
   return (
-    <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="relative mx-auto mb-8 max-w-3xl overflow-hidden rounded-2xl border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-4">
+    <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="relative mx-auto mb-8 max-w-3xl overflow-hidden rounded-2xl ui-solid bg-[var(--hv-surface-1)] p-4">
       <div className="flex items-start gap-3">
         <span className="hive-tile size-9 shrink-0" style={{ ['--tile' as string]: 'oklch(78% 0.14 80)' }}>
           <Gavel className="size-4" />

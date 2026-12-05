@@ -112,7 +112,7 @@ export default function KeysPage() {
       </p>
 
       {keys.length > 4 && (
-        <label className="mb-4 flex h-9 max-w-sm items-center gap-2 rounded-[var(--hv-r-btn)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)] px-3 focus-within:ring-2 focus-within:ring-[var(--hv-accent)]">
+        <label className="mb-4 flex h-9 max-w-sm items-center gap-2 rounded-[var(--hv-r-btn)] ui-solid bg-[var(--hv-surface-1)] px-3 focus-within:ring-2 focus-within:ring-[var(--hv-accent)]">
           <Search className="size-4 text-text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter keys" placeholder="Filter keys, providers, models" className="flex-1 bg-transparent text-[13px] outline-none placeholder:text-text-muted" />
         </label>
@@ -256,7 +256,7 @@ function ProviderGroup({ vendor, keys, onAdd }: { vendor: string; keys: HiveKey[
   const limit = keys.every((k) => k.tokenLimit != null) ? keys.reduce((s, k) => s + (k.tokenLimit ?? 0), 0) : null
   const live = keys.reduce((s, k) => s + k.active, 0)
   return (
-    <section aria-label={vendorName(vendor)} className="overflow-hidden rounded-[var(--hv-r-card)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)]">
+    <section aria-label={vendorName(vendor)} className="overflow-hidden rounded-[var(--hv-r-card)] ui-solid bg-[var(--hv-surface-1)]">
       <header className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
         <ProviderGlyph provider={vendor} size="lg" pulse={live > 0} />
         <div className="min-w-0 flex-1">
@@ -585,7 +585,7 @@ export function AddKeysDialog({ provider, onClose }: { provider: string | null; 
                 rows={5}
                 spellCheck={false}
                 placeholder={`${info.keyHint}\n${info.keyHint}   ← paste several to add several accounts`}
-                className="hive-code w-full resize-y rounded-xl border hive-line bg-text-primary/[0.03] p-3 outline-none placeholder:text-text-muted focus:border-accent-brand/50"
+                className="hive-code w-full resize-y rounded-xl ui-solid bg-text-primary/[0.03] p-3 outline-none placeholder:text-text-muted focus:border-accent-brand/50"
               />
               {info.docs && (
                 <a href={info.docs} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[12px] text-accent-brand hover:underline">

@@ -144,7 +144,7 @@ export function FreeSetup() {
                       onChange={(e) => setKeys((k) => ({ ...k, [s.vendor]: e.target.value }))}
                       placeholder="Paste key"
                       autoComplete="new-password" data-1p-ignore="" data-lpignore="true" data-bwignore=""
-                      className="h-8 min-w-0 flex-1 rounded-lg border hive-line bg-bg-surface px-2.5 text-[12.5px] outline-none focus:border-accent-brand/50"
+                      className="h-8 min-w-0 flex-1 rounded-lg ui-solid bg-bg-surface px-2.5 text-[12.5px] outline-none focus:border-accent-brand/50"
                       aria-label={`${s.name} API key`}
                     />
                     <button type="submit" disabled={!keys[s.vendor]?.trim() || !!busy} className="inline-flex h-8 shrink-0 items-center rounded-lg bg-accent-brand px-3 text-[12px] font-medium text-on-accent-brand disabled:opacity-40">

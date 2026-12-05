@@ -169,7 +169,7 @@ function TeamTab({ models, cat }: { models: ConnectedModel[] | null; cat: Catalo
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-[var(--hv-r-btn)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)] px-3 text-[var(--hv-text-3)] focus-within:ring-2 focus-within:ring-[var(--hv-accent)]">
+        <label className="flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-[var(--hv-r-btn)] ui-solid bg-[var(--hv-surface-1)] px-3 text-[var(--hv-text-3)] focus-within:ring-2 focus-within:ring-[var(--hv-accent)]">
           <Search className="size-4" />
           <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search models" placeholder={`Search ${models.length} models, labs, hosts`} className="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--hv-text-1)] outline-none placeholder:text-[var(--hv-text-3)]" />
         </label>
@@ -184,7 +184,7 @@ function TeamTab({ models, cat }: { models: ConnectedModel[] | null; cat: Catalo
             { value: 'paid', label: 'Paid' },
           ]}
         />
-        <label className="inline-flex h-9 items-center gap-2 rounded-[var(--hv-r-btn)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)] px-2.5 text-[12.5px] text-[var(--hv-text-2)]">
+        <label className="inline-flex h-9 items-center gap-2 rounded-[var(--hv-r-btn)] ui-solid bg-[var(--hv-surface-1)] px-2.5 text-[12.5px] text-[var(--hv-text-2)]">
           Best for
           <select value={kind} onChange={(e) => setKind(e.target.value as TaskKind | 'all')} className="bg-transparent text-[var(--hv-text-1)] outline-none">
             <option value="all">Anything (overall)</option>

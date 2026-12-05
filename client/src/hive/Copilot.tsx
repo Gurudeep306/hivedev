@@ -144,7 +144,7 @@ function ActiveWork({ items, compact }: { items: CopilotWork[]; compact?: boolea
       {items.map((w) => {
         const live = w.status === 'running' || w.status === 'queued'
         return (
-          <Link key={w.id} to={`/hive/p/${w.projectId}/t/${w.id}`} className="hv-row flex max-w-[300px] shrink-0 items-center gap-2 rounded-lg border border-[var(--hv-border)] bg-[var(--hv-surface-1)] py-1 pl-1.5 pr-2 hover:border-[var(--hv-border-strong)]">
+          <Link key={w.id} to={`/hive/p/${w.projectId}/t/${w.id}`} className="hv-row flex max-w-[300px] shrink-0 items-center gap-2 rounded-lg ui-solid bg-[var(--hv-surface-1)] py-1 pl-1.5 pr-2 hover:border-[var(--hv-border-strong)]">
             <span className="flex -space-x-1.5">
               {w.agents.slice(0, 3).map((a, i) => (
                 <AgentAvatar key={i} provider={a.provider} model={a.model} state={a.status === 'running' ? 'editing' : a.status === 'done' ? 'done' : a.status === 'failed' ? 'failed' : 'queued'} size={22} />
@@ -354,7 +354,7 @@ function TokenSaver({ settings, onChange }: { settings: CopilotSettings; onChang
               setDraft('')
             }}
           >
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add an area, e.g. Payments" className="h-7 min-w-0 flex-1 rounded-lg border hive-line bg-bg-surface px-2 text-[11.5px] outline-none focus:border-accent-brand/50" />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add an area, e.g. Payments" className="h-7 min-w-0 flex-1 rounded-lg ui-solid bg-bg-surface px-2 text-[11.5px] outline-none focus:border-accent-brand/50" />
             <button type="submit" disabled={!draft.trim()} className="h-7 rounded-lg bg-text-primary/[0.06] px-2 text-[11.5px] font-medium disabled:opacity-40">
               Add
             </button>

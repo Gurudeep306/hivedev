@@ -73,7 +73,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mt-8">
       <h2 className="mb-2 px-1 text-[13px] font-semibold text-[var(--hv-text-1)]">{title}</h2>
-      <div className="divide-y divide-[var(--hv-border-subtle)] rounded-[var(--hv-r-card)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)]">{children}</div>
+      <div className="divide-y divide-[var(--hv-border-subtle)] rounded-[var(--hv-r-card)] ui-solid bg-[var(--hv-surface-1)]">{children}</div>
     </section>
   )
 }

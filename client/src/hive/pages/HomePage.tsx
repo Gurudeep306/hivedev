@@ -7,6 +7,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { AgentChip, defaultSpec } from '../AgentPicker'
 import { useHive } from '../store'
 import type { AgentSpec, Project } from '../types'
+import { BlurFade } from '@/components/sc/blur-fade'
 import { Composer, SegmentedControl, type Intent } from '../kit'
 import { ProjectAvatar, setFocusProject } from '../Showcase'
 
@@ -44,9 +45,11 @@ export default function HomePage() {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[808px] flex-col justify-center px-4 pb-[18vh] pt-8 sm:px-6">
       <section className="text-center" aria-label="Start a conversation or multi-agent team">
+        <BlurFade delay={0.05}>
         <h1 className="m-0 font-display text-2xl font-semibold tracking-tight text-[var(--hv-text-1)] sm:text-4xl">
           {hello}, {boot.me.username}
         </h1>
+        </BlurFade>
 
         <div className="mt-6 text-left">
           <Composer

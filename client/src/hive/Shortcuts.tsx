@@ -150,7 +150,7 @@ export function ShortcutSheet({ open, onClose }: { open: boolean; onClose: () =>
   }
   return (
     <Modal open={open} onClose={onClose} title="Keyboard shortcuts" description="Everything in Hive is two keystrokes away.">
-      <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus aria-label="Search shortcuts" placeholder="Search shortcuts" className="mb-3 h-9 w-full rounded-[var(--hv-r-btn)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)] px-3 text-[13px] outline-none placeholder:text-[var(--hv-text-3)] focus-visible:ring-2 focus-visible:ring-[var(--hv-accent)]" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus aria-label="Search shortcuts" placeholder="Search shortcuts" className="mb-3 h-9 w-full rounded-[var(--hv-r-btn)] ui-solid bg-[var(--hv-surface-1)] px-3 text-[13px] outline-none placeholder:text-[var(--hv-text-3)] focus-visible:ring-2 focus-visible:ring-[var(--hv-accent)]" />
       <div className="hive-scroll max-h-[55vh] space-y-4 overflow-y-auto">
         {GROUPS.map((g) => {
           const rows = g.rows.filter(([k, v]) => !q.trim() || `${k} ${v} ${g.title}`.toLowerCase().includes(q.trim().toLowerCase()))

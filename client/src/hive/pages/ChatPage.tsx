@@ -35,6 +35,8 @@ import { AiMarkdown } from '@/components/ai/AiMarkdown'
 import { ConfirmDialog, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Modal, Popover, PopoverContent, PopoverTrigger, Tooltip, useToast } from '@/components/ui'
 import { apiUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { Sprinkles } from '@/components/effects/Sprinkles'
+import { ShineBorder } from '@/components/sc/shine-border'
 import { hiveApi } from '../api'
 import { AgentChip, defaultSpec, noteRecentModel, shortModel, vendorInfo } from '../AgentPicker'
 import { FileChips, useUploads } from '../uploads'
@@ -888,8 +890,10 @@ function ChatComposer({
           setDrag(false)
           if (e.dataTransfer.files.length) up.add(e.dataTransfer.files)
         }}
-        className={cn('hv-composer relative mx-auto w-full max-w-[860px] rounded-2xl bg-[var(--hv-surface-1)] p-2.5 transition-shadow duration-[var(--hv-d-fast)]', drag && 'ring-2 ring-accent-brand/60')}
+        className={cn('hv-composer has-sprinkles ui-shine-on-focus relative mx-auto w-full max-w-[860px] rounded-2xl bg-[var(--hv-surface-1)] p-2.5 transition-shadow duration-[var(--hv-d-fast)]', drag && 'ring-2 ring-accent-brand/60')}
       >
+        <Sprinkles />
+      <ShineBorder data-shine="" aria-hidden="true" borderWidth={1} duration={14} shineColor={['var(--color-accent-brand)', 'transparent', 'var(--color-accent-brand)']} />
         <AnimatePresence>{drag && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-10 grid place-items-center rounded-2xl bg-accent-brand/10 text-[13px] font-medium text-accent-brand">Drop files to attach</motion.div>}</AnimatePresence>
         {(up.files.length > 0 || repoRefs.length > 0) && (
           <div className="mb-2 flex flex-wrap gap-1.5 px-1.5 pt-1">
@@ -1042,7 +1046,7 @@ function InstructionsDialog({ open, convo, onClose, onSaved }: { open: boolean; 
   }, [open, convo])
   return (
     <Modal open={open} onClose={onClose} title="Instructions for this chat" description="A system prompt every reply in this chat follows — a persona, a format, a codebase’s conventions." size="lg">
-      <textarea value={v} onChange={(e) => setV(e.target.value)} rows={10} className="w-full rounded-xl border hive-line bg-text-primary/[0.03] p-3 text-[13.5px] outline-none focus:border-accent-brand/50" placeholder="e.g. You are a senior React + Node reviewer for the NexoraGuru codebase. Answer with code first." />
+      <textarea value={v} onChange={(e) => setV(e.target.value)} rows={10} className="w-full rounded-xl ui-solid bg-text-primary/[0.03] p-3 text-[13.5px] outline-none focus:border-accent-brand/50" placeholder="e.g. You are a senior React + Node reviewer for the NexoraGuru codebase. Answer with code first." />
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" onClick={onClose} className="h-9 rounded-lg px-4 text-[13px] text-text-secondary hover:bg-text-primary/[0.06]">
           Cancel

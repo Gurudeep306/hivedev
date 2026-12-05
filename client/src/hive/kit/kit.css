@@ -81,8 +81,13 @@
 .hv-num { font-variant-numeric: tabular-nums; }
 
 .hv-card {
-  background: var(--hv-surface-1);
-  border: 1px solid var(--hv-border);
+  background-color: var(--hv-surface-1);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-card);
 }
 
@@ -165,7 +170,7 @@
 
 /* Composer: a calm card (faint edge, soft depth). Focus only firms the edge
    a little; the caret says where you are. */
-.hv-composer { box-shadow: 0 0 0 1px var(--ui-edge), var(--ui-elev-1); }
+.hv-composer { box-shadow: var(--ui-solid); background-image: var(--ui-grain); background-position: var(--ui-grain-pos); background-size: var(--ui-grain-size); background-repeat: var(--ui-grain-repeat); }
 .hv-composer:focus-within { box-shadow: 0 0 0 1px color-mix(in oklab, var(--hv-text-1) 18%, transparent), var(--ui-elev-2); }
 @media (forced-colors: active) { .hv-composer { border: 1px solid CanvasText; } }
 
@@ -255,11 +260,16 @@
   min-width: 38px;
   height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--hv-border);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-btn);
   font: 500 12px/1 var(--hv-mono);
   color: var(--hv-text-2);
-  background: var(--hv-surface-1);
+  background-color: var(--hv-surface-1);
 }
 .hv-term-key.is-on { color: var(--hv-accent-fg); background: var(--hv-accent); border-color: var(--hv-accent); }
 
@@ -297,8 +307,13 @@
 
 /* ── Chat: your message is a quiet surface, not a coloured bubble ──── */
 .hv-user-msg {
-  background: var(--hv-surface-2);
-  border: 1px solid var(--hv-border);
+  background-color: var(--hv-surface-2);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-card) var(--hv-r-card) 4px var(--hv-r-card);
   color: var(--hv-text-1);
 }

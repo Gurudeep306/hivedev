@@ -187,7 +187,7 @@ export default function ReposPage() {
                 e.preventDefault()
                 addRepo()
               }}
-              className="mt-4 flex flex-col gap-2 rounded-[var(--hv-r-card)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-3 sm:flex-row sm:items-center"
+              className="mt-4 flex flex-col gap-2 rounded-[var(--hv-r-card)] ui-solid bg-[var(--hv-surface-1)] p-3 sm:flex-row sm:items-center"
             >
               <label className="sr-only" htmlFor="add-repo">
                 Repository
@@ -205,7 +205,7 @@ export default function ReposPage() {
           )}
 
           <div className="sticky top-[41px] z-10 -mx-4 mt-5 flex flex-col gap-2 bg-[var(--hv-bg-app)] px-4 py-2 sm:-mx-6 sm:flex-row sm:items-center sm:px-6">
-            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[var(--hv-r-btn)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)] px-3 focus-within:ring-2 focus-within:ring-[var(--hv-accent)]">
+            <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[var(--hv-r-btn)] ui-solid bg-[var(--hv-surface-1)] px-3 focus-within:ring-2 focus-within:ring-[var(--hv-accent)]">
               <Search className="size-4 text-[var(--hv-text-3)]" />
               <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search projects and repositories" placeholder={repos ? `Search ${items.length} projects and repositories` : 'Loading your repositories…'} className="min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--hv-text-1)] outline-none placeholder:text-[var(--hv-text-3)]" />
             </label>
@@ -334,7 +334,7 @@ export function ConnectGithub({ onDone }: { onDone?: () => void }) {
                 if (token.trim().length >= 10) connect()
               }}
             >
-              <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="ghp_… or github_pat_…" autoComplete="new-password" data-1p-ignore="" data-lpignore="true" data-bwignore="" className="h-9 min-w-0 flex-1 rounded-xl border hive-line bg-bg-surface px-3 font-mono text-[12.5px] outline-none focus:border-accent-brand/50" aria-label="GitHub token" />
+              <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="ghp_… or github_pat_…" autoComplete="new-password" data-1p-ignore="" data-lpignore="true" data-bwignore="" className="h-9 min-w-0 flex-1 rounded-xl ui-solid bg-bg-surface px-3 font-mono text-[12.5px] outline-none focus:border-accent-brand/50" aria-label="GitHub token" />
               <Button type="submit" loading={busy} disabled={token.trim().length < 10}>
                 Connect
               </Button>

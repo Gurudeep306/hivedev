@@ -487,7 +487,7 @@ function EmptyAutomations({ noProjects, onNew }: { noProjects: boolean; onNew: (
       <p className="mx-auto mt-1 max-w-lg text-[13px] text-text-muted">A schedule is a job Hive starts on its own, on a schedule — so tests get fixed, dependencies get updated and docs stay fresh without anyone asking.</p>
       <div className="mx-auto mt-6 grid max-w-3xl gap-3 text-left sm:grid-cols-3">
         {steps.map((x, i) => (
-          <motion.div key={x.t} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, delay: i * 0.05, ease: EASE }} className="rounded-2xl border hive-line bg-bg-app/40 p-3.5">
+          <motion.div key={x.t} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, delay: i * 0.05, ease: EASE }} className="rounded-2xl ui-solid bg-bg-app/40 p-3.5">
             <x.icon className="size-4 text-accent-brand" />
             <div className="mt-1.5 text-[13px] font-medium text-text-primary">{x.t}</div>
             <div className="text-[12px] text-text-muted">{x.s}</div>

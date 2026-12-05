@@ -1408,7 +1408,7 @@ function StagePanel({
                     </Select>
                   </FieldLabel>
                   <FieldLabel label="At most">
-                    <div className="flex h-9 items-center rounded-lg border hive-line bg-bg-surface p-0.5" role="radiogroup" aria-label="Max loops">
+                    <div className="flex h-9 items-center rounded-lg ui-solid bg-bg-surface p-0.5" role="radiogroup" aria-label="Max loops">
                       {[1, 2, 3].map((n) => (
                         <button
                           key={n}
@@ -1480,7 +1480,7 @@ function AgentRowEditor({ a, onChange, onRemove }: { a: StageAgent; onChange: (a
   ]
   const freeVendors = (boot?.keys ?? []).filter((k) => k.freeTier && !k.disabled).length
   return (
-    <div className="rounded-xl border hive-line bg-bg-surface p-3">
+    <div className="rounded-xl ui-solid bg-bg-surface p-3">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1" role="radiogroup" aria-label="Agent choice">
           {modes.map((m) => (

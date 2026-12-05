@@ -46,8 +46,13 @@
 
 /* ── Surfaces ───────────────────────────────────────────────────────────── */
 .hive-card {
-  background: var(--hv-surface-1);
-  border: 1px solid var(--hv-border);
+  background-color: var(--hv-surface-1);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-card);
 }
 .hive-card-hover {
@@ -64,8 +69,13 @@
 .hv-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  background: var(--hv-surface-1);
-  border: 1px solid var(--hv-border);
+  background-color: var(--hv-surface-1);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-card);
   overflow: hidden;
 }
@@ -74,8 +84,13 @@
 
 /* Composer: crisp bordered surface; sharpens cleanly on focus. */
 .hive-composer {
-  background: var(--hv-surface-1);
-  border: 1px solid var(--hv-border-strong);
+  background-color: var(--hv-surface-1);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-card);
   transition: border-color 140ms var(--hive-ease);
 }
@@ -105,8 +120,13 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--hv-text-2);
-  background: var(--hv-fill);
-  border: 1px solid var(--hv-border-subtle);
+  background-color: var(--hv-fill);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   transition: color 120ms var(--hive-ease), background-color 120ms var(--hive-ease), border-color 120ms var(--hive-ease);
 }
 button.hive-chip:hover,
@@ -233,15 +253,24 @@ a.hive-chip:hover {
   padding: 0.1em 0.35em;
   border-radius: 4px;
   font-size: 0.88em;
-  background: var(--hv-surface-2);
-  border: 1px solid var(--hv-border-subtle);
+  background-color: var(--hv-surface-2);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
 }
 .hive-root .ai-md :not(pre) > code { border-radius: 4px; }
 .hive-root .ai-code {
-  border: 1px solid var(--hv-border);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-card);
-  background: var(--hive-sunken);
-  box-shadow: none;
+  background-color: var(--hive-sunken);
 }
 .hive-root .ai-code-head {
   padding: 6px 8px 6px 12px;
@@ -289,8 +318,13 @@ a.hive-chip:hover {
 .hive-floor { background: var(--hv-bg-app); }
 .hive-station {
   position: relative;
-  background: var(--hv-surface-1);
-  border: 1px solid var(--hv-border);
+  background-color: var(--hv-surface-1);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
   border-radius: var(--hv-r-card);
   transition: border-color 120ms var(--hive-ease);
 }
@@ -428,8 +462,13 @@ a.hive-chip:hover {
   height: 30px;
   padding: 0 7px 0 9px;
   border-radius: var(--hv-r-btn);
-  border: 1px solid var(--hv-border);
-  background: var(--hv-bg-app);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-color: var(--hv-bg-app);
   color: var(--hv-text-3);
   font-family: var(--hv-sans);
   font-style: normal;

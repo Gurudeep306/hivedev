@@ -50,7 +50,7 @@ export default function MachinesPage() {
             { icon: Server, t: 'Always-on server', s: 'Oracle/AWS/GCP free tier — agents keep working when your laptop sleeps.' },
             { icon: MonitorSmartphone, t: 'From anywhere', s: 'Phone or any browser: watch, steer and approve commands.' },
           ].map((x) => (
-            <div key={x.t} className="rounded-[var(--hv-r-card)] border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-3.5">
+            <div key={x.t} className="rounded-[var(--hv-r-card)] ui-solid bg-[var(--hv-surface-1)] p-3.5">
               <x.icon className="size-4 text-[var(--hv-text-2)]" />
               <div className="mt-1.5 text-[13px] font-medium text-[var(--hv-text-1)]">{x.t}</div>
               <div className="text-[12px] text-[var(--hv-text-3)]">{x.s}</div>
