@@ -32,7 +32,7 @@ export default function MachinesPage() {
   const { machines, approvals, answerApproval, refreshMachines } = useHive()
   const [adding, setAdding] = useState(false)
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-4 pb-24 pt-8 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-8">
       <PageHeader
         title="Machines"
         sub="Give agents a real computer: your laptop, a home server or a free cloud VM. They read and write real folders, install packages, run tests and dev servers, and you approve from any browser. The bridge is one file, needs Node 18+ and opens no ports."

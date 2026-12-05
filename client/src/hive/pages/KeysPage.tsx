@@ -76,7 +76,7 @@ export default function KeysPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-5 pb-24 pt-8 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8 sm:px-8">
       <PageHeader
         title="Keys & limits"
         sub="Every AI account and plan the team shares, with its limits. Keys are encrypted and never reach a browser. Add several accounts per provider: Hive spreads the work and moves on when one hits a limit."

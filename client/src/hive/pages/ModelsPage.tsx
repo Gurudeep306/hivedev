@@ -49,7 +49,7 @@ export default function ModelsPage() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 pb-24 pt-8 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-8">
       <PageHeader
         className="mb-6"
         title="Models"

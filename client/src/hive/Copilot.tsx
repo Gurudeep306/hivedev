@@ -106,15 +106,6 @@ const STEP: Record<string, { icon: typeof Bot; label: (i: Record<string, unknown
   change_setting: { icon: Settings2, label: () => 'Changed a Hive setting' },
 }
 
-const SUGGESTIONS = [
-  { icon: Eye, text: "What's happening in the hive right now?" },
-  { icon: Network, text: 'Plan a team to add a dark-mode toggle to the settings page, with tests — free models where they are good enough' },
-  { icon: Gavel, text: 'Review the most recent session: is it really done? Fix what is missing.' },
-  { icon: Radar, text: 'Research which free model is best for coding right now, and remember it' },
-  { icon: HeartPulse, text: 'Which agents are failing and why? Test them all.' },
-  { icon: Coins, text: 'How much did we spend this month, and where can we save without losing quality?' },
-]
-
 const QUICK: { label: string; icon: typeof Bot; send?: string; fill?: string }[] = [
   { label: 'Status', icon: Eye, send: "Give me a short status: what's running, what finished, what needs me." },
   { label: 'Build something', icon: Network, fill: 'Build this, using free models where they are good enough: ' },
@@ -667,15 +658,7 @@ export function CopilotThread({ compact = false }: { compact?: boolean }) {
             <div className={cn('text-center', compact ? 'py-4' : 'py-10')}>
               <HiveLogo size={compact ? 28 : 36} className="mx-auto mb-4" />
               <h2 className={cn('hv-title m-0', compact && 'text-[20px]')}>Your Copilot runs the hive</h2>
-              <p className="mx-auto mt-1 max-w-md text-[13px] text-[var(--hv-text-3)]">Say what you want built or checked. It plans the work, writes the prompts, puts the right agents on it, reviews what they did and tells you when it's ready.</p>
-              <div className={cn('mx-auto mt-5 grid gap-2 text-left', compact ? '' : 'max-w-2xl sm:grid-cols-2')}>
-                {SUGGESTIONS.slice(0, compact ? 4 : 6).map((s) => (
-                  <button key={s.text} type="button" onClick={() => send(s.text)} className="flex items-start gap-2.5 rounded-[var(--hv-r-card)] bg-[var(--hv-fill)] p-3 text-left text-[13px] text-[var(--hv-text-2)] transition-colors duration-[var(--hv-d-fast)] hover:bg-[var(--hv-fill-hover)] hover:text-[var(--hv-text-1)]">
-                    <s.icon className="mt-0.5 size-4 shrink-0 text-[var(--hv-text-3)]" />
-                    {s.text}
-                  </button>
-                ))}
-              </div>
+              <p className="mx-auto mt-1 max-w-md text-[13px] text-[var(--hv-text-3)]">Say what you want built or checked.</p>
             </div>
           ) : (
             <div className="space-y-5">

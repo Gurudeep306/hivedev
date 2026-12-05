@@ -154,7 +154,7 @@ export default function ReposPage() {
   const projectCount = items.filter((i) => i.projectId).length
 
   return (
-    <div className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <PageHeader
         title="Projects"
         sub="Your projects first, then every repository you can reach. Open one and Hive writes a brief from its code for the agents."

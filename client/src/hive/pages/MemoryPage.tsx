@@ -24,7 +24,7 @@ const PERSONAL_MAX = 200
 export default function MemoryPage() {
   const [view, setView] = useState<'project' | 'you'>('project')
   return (
-    <div className="mx-auto w-full max-w-[820px] px-4 pb-20 pt-10 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-10 sm:px-8">
       <PageTitle icon={<Brain />} title="Memory" sub="What agents know before they start, and what chats know about you." />
       <SegmentedControl
         label="Kind of memory"

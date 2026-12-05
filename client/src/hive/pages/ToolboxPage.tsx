@@ -121,7 +121,7 @@ export default function ToolboxPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-20 pt-10 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-10 sm:px-8">
       <PageTitle icon={<Boxes />} title="Toolbox" sub={`${data?.tools.length ?? '300+'} open-source AI tools — connect what Hive can use, discover the rest. Shared by the whole team.`}>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setConnect({ kind: 'skill' })}>

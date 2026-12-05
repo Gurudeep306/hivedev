@@ -73,7 +73,7 @@ export default function InboxPage() {
   }, [alerts])
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-20 pt-8 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-8 sm:px-6">
       <PageHeader title="Inbox" sub="What needs you, and everything Hive told you about." />
 
       <section aria-label="Needs you" className="mt-8">

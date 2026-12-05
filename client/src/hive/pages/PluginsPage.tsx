@@ -71,7 +71,7 @@ export default function PluginsPage() {
   const enabledCount = (data?.builtins ?? []).filter((p) => p.enabled).length + custom.filter((c) => c.enabled).length
 
   return (
-    <div className="mx-auto w-full max-w-[920px] px-4 pb-20 pt-10 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-10 sm:px-8">
       <PageTitle icon={<Puzzle />} title="Plugins" sub={`${enabledCount} active · they cut token use, keep work going when limits hit, and share context between agents.`}>
         <Button onClick={() => setEditing('new')}>
           <Plus /> New plugin

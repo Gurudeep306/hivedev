@@ -18,7 +18,7 @@ export default function SettingsPage() {
     }
   }
   return (
-    <div className="mx-auto w-full max-w-[720px] px-4 pb-20 pt-6 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-6 sm:px-6">
       <PageHeader title="Settings" sub="How Hive looks and behaves for you, in this browser." />
 
       <Section title="Appearance">
