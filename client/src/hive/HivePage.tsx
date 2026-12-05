@@ -17,6 +17,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   Command,
   CornerDownLeft,
   FolderGit2,
@@ -472,11 +474,98 @@ function Recents({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+/* The sidebar folds to a slim rail of icons (shadcn sidebar-07, "collapsible
+   to icons"): the button at its top or Ctrl/⌘ + B, remembered on this device. */
+const SIDE_KEY = 'hive:sidebar-collapsed'
+function useSidebarCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggle = useCallback(() => {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(SIDE_KEY, c ? '0' : '1')
+      } catch {
+        /* private mode */
+      }
+      return !c
+    })
+  }, [])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        toggle()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggle])
+  return [collapsed, toggle]
+}
+
+function HiveRail({ onPalette }: { onPalette: () => void }) {
+  const { rail } = useNav()
+  const { pathname } = useLocation()
+  const navFade = useNavFade()
+  const settingsOn = pathname.startsWith('/hive/settings')
+  const icon = (it: { to: string; label: string; icon: typeof Home; end?: boolean; match?: RegExp; badge?: number }) => {
+    const on = it.match ? it.match.test(pathname) : it.end ? pathname === it.to || pathname === `${it.to}/` : pathname.startsWith(it.to)
+    return (
+      <Tooltip key={it.label} label={it.label} side="right">
+        <NavLink to={it.to} end={it.end} onClick={(e) => navFade(e, it.to)} aria-label={it.label} aria-current={on ? 'page' : undefined} className="hv-rail-icon" data-on={on}>
+          <it.icon className="size-4" strokeWidth={on ? 2 : 1.75} aria-hidden="true" />
+          {it.badge ? <span className="hv-rail-badge" aria-hidden="true" /> : null}
+        </NavLink>
+      </Tooltip>
+    )
+  }
+  return (
+    <nav aria-label="Hive" className="hive-scroll flex flex-1 flex-col items-center gap-1 overflow-y-auto py-2">
+      <Tooltip label="Search (⌘K)" side="right">
+        <button type="button" onClick={onPalette} className="hv-rail-icon" aria-label="Search">
+          <Search className="size-4" aria-hidden="true" />
+        </button>
+      </Tooltip>
+      <span className="my-1 h-px w-6 bg-[var(--hv-border)]" aria-hidden="true" />
+      {rail.map(icon)}
+      <span className="mt-auto" />
+      {icon({ to: '/hive/settings', label: 'Settings', icon: Settings2 })}
+      <span className="sr-only">{settingsOn ? 'Settings is open' : ''}</span>
+    </nav>
+  )
+}
+
 function HiveSidebar({ onPalette }: { onPalette: () => void }) {
   const { live } = useHive()
   const { pathname } = useLocation()
   const navFade = useNavFade()
   const settingsOn = pathname.startsWith('/hive/settings')
+  const [collapsed, toggle] = useSidebarCollapsed()
+  const toggleBtn = (
+    <Tooltip label={collapsed ? 'Expand sidebar (Ctrl/⌘ B)' : 'Collapse sidebar (Ctrl/⌘ B)'} side="right">
+      <button type="button" onClick={toggle} className="hv-icon-btn" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
+        {collapsed ? <PanelLeftOpen className="size-4" aria-hidden="true" /> : <PanelLeftClose className="size-4" aria-hidden="true" />}
+      </button>
+    </Tooltip>
+  )
+  if (collapsed) {
+    return (
+      <aside className="hive-side hidden h-full w-[56px] shrink-0 flex-col items-center border-r hive-line md:flex" data-collapsed="">
+        <div className="flex h-12 w-full shrink-0 items-center justify-center border-b hive-line">
+          <Link to="/hive" title="Hive home" aria-label="Hive home">
+            <HiveLogo size={18} live={live.length > 0} />
+          </Link>
+        </div>
+        <div className="pt-2">{toggleBtn}</div>
+        <HiveRail onPalette={onPalette} />
+      </aside>
+    )
+  }
   return (
     <aside className="hive-side hidden h-full w-[220px] shrink-0 flex-col border-r hive-line md:flex">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b hive-line px-3">
@@ -486,10 +575,11 @@ function HiveSidebar({ onPalette }: { onPalette: () => void }) {
           </Link>
         </Tooltip>
         <span className="h-4 w-px bg-[var(--hv-border)]" aria-hidden="true" />
-        <Link to="/hive" className="flex min-w-0 items-center gap-2" title="Hive home">
+        <Link to="/hive" className="flex min-w-0 flex-1 items-center gap-2" title="Hive home">
           <HiveLogo size={18} live={live.length > 0} />
           <span className="hv-serif truncate text-[15px] leading-none text-[var(--hv-text-1)]">Hive</span>
         </Link>
+        {toggleBtn}
       </div>
       <div className="shrink-0 px-2.5 pb-1 pt-2.5">
         <button type="button" onClick={onPalette} className="hv-search-pill w-full">

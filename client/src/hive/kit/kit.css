@@ -88,6 +88,7 @@
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-card);
 }
 
@@ -170,7 +171,7 @@
 
 /* Composer: a calm card (faint edge, soft depth). Focus only firms the edge
    a little; the caret says where you are. */
-.hv-composer { box-shadow: var(--ui-solid); background-image: var(--ui-grain); background-position: var(--ui-grain-pos); background-size: var(--ui-grain-size); background-repeat: var(--ui-grain-repeat); }
+.hv-composer { box-shadow: var(--ui-solid); background-image: var(--ui-grain); background-position: var(--ui-grain-pos); background-size: var(--ui-grain-size); background-repeat: var(--ui-grain-repeat); background-blend-mode: var(--ui-grain-blend); }
 .hv-composer:focus-within { box-shadow: 0 0 0 1px color-mix(in oklab, var(--hv-text-1) 18%, transparent), var(--ui-elev-2); }
 @media (forced-colors: active) { .hv-composer { border: 1px solid CanvasText; } }
 
@@ -266,6 +267,7 @@
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-btn);
   font: 500 12px/1 var(--hv-mono);
   color: var(--hv-text-2);
@@ -314,6 +316,7 @@
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-card) var(--hv-r-card) 4px var(--hv-r-card);
   color: var(--hv-text-1);
 }

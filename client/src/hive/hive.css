@@ -53,6 +53,7 @@
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-card);
 }
 .hive-card-hover {
@@ -76,6 +77,7 @@
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-card);
   overflow: hidden;
 }
@@ -91,6 +93,7 @@
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-card);
   transition: border-color 140ms var(--hive-ease);
 }
@@ -127,6 +130,7 @@
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   transition: color 120ms var(--hive-ease), background-color 120ms var(--hive-ease), border-color 120ms var(--hive-ease);
 }
 button.hive-chip:hover,
@@ -260,6 +264,7 @@ a.hive-chip:hover {
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
 }
 .hive-root .ai-md :not(pre) > code { border-radius: 4px; }
 .hive-root .ai-code {
@@ -269,6 +274,7 @@ a.hive-chip:hover {
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-card);
   background-color: var(--hive-sunken);
 }
@@ -325,6 +331,7 @@ a.hive-chip:hover {
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   border-radius: var(--hv-r-card);
   transition: border-color 120ms var(--hive-ease);
 }
@@ -468,6 +475,7 @@ a.hive-chip:hover {
   background-position: var(--ui-grain-pos);
   background-size: var(--ui-grain-size);
   background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
   background-color: var(--hv-bg-app);
   color: var(--hv-text-3);
   font-family: var(--hv-sans);
@@ -738,3 +746,26 @@ a.hive-chip:hover {
 /* Sidebar recents: plain titles, quieter than the page links. */
 .hv-recent { min-height: 28px; font-size: 13px; color: var(--hv-text-2); }
 .hv-recent[data-on="true"]::before { display: none; }
+
+/* The collapsed sidebar's rail of icons. */
+.hv-rail-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--hv-text-3);
+  transition: background-color 120ms var(--hive-ease), color 120ms var(--hive-ease);
+}
+.hv-rail-icon:hover { color: var(--hv-text-1); background: var(--hv-fill); }
+.hv-rail-icon[data-on="true"] { color: var(--hv-text-1); background: var(--hv-surface-2); }
+.hv-rail-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-state-warning);
+}
