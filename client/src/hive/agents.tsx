@@ -435,7 +435,7 @@ export function roleOf(a: Pick<AgentRow, 'role' | 'title' | 'routed_kind'>): { l
 export function RoleTag({ a, className }: { a: Pick<AgentRow, 'role' | 'title' | 'routed_kind'>; className?: string }) {
   const r = roleOf(a)
   return (
-    <span className={cn('inline-flex h-[18px] items-center rounded-full px-1.5 text-[10px] font-semibold uppercase tracking-[0.06em]', className)} style={{ color: 'var(--hv-text-2)', boxShadow: 'inset 0 0 0 1px var(--hv-border)' }}>
+    <span className={cn('inline-flex h-[18px] items-center rounded-full px-1.5 text-[12px] font-medium', className)} style={{ color: 'var(--hv-text-2)', boxShadow: 'inset 0 0 0 1px var(--hv-border)' }}>
       {r.label}
     </span>
   )

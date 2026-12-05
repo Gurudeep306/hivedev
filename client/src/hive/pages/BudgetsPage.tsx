@@ -363,7 +363,7 @@ function Breakdown({ boot, spend }: { boot: Bootstrap; spend: Spend | null }) {
             ]}
           />
         </div>
-        <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_80px_80px] gap-4 px-5 pt-3 text-[11px] font-medium uppercase tracking-wide text-text-muted sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_80px_80px] gap-4 px-5 pt-3 text-[12px] font-medium text-text-muted sm:grid">
           <span>Name</span>
           <span>Tokens</span>
           <span className="text-right">Est. $</span>

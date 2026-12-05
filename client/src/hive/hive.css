@@ -250,8 +250,6 @@ a.hive-chip:hover {
 }
 .hive-root .ai-code-lang {
   font: 600 10.5px/1 var(--hv-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--hv-text-3);
 }
 .hive-root .ai-code pre { padding: 10px 12px 12px; }

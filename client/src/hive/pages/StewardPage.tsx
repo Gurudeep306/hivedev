@@ -99,13 +99,13 @@ function Hero({ rep }: { rep: StewardReport }) {
             <PiggyBank className="absolute -bottom-1 -right-1 size-7 rounded-full bg-bg-surface p-1 text-state-success shadow" />
           </div>
           <div className="md:hidden">
-            <div className="text-[12px] uppercase tracking-wider text-text-muted">Efficiency</div>
+            <div className="text-[12px] text-text-muted">Efficiency</div>
             <div className="text-[15px] font-semibold">{verdict}</div>
           </div>
         </div>
         <div className="min-w-0">
           <div className="hidden md:block">
-            <div className="text-[12px] font-medium uppercase tracking-wider text-text-muted">Efficiency score</div>
+            <div className="text-[12px] font-medium text-text-muted">Efficiency score</div>
             <div className="text-[19px] font-semibold tracking-tight">{verdict}</div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -362,7 +362,7 @@ function Planner() {
 function PickCard({ title, pick, good }: { title: string; pick: NonNullable<StewardPlan['cheapest']>; good?: boolean }) {
   return (
     <div className={cn('rounded-2xl border p-3', good ? 'border-state-success/30 bg-state-success/[0.05]' : 'hive-line')}>
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">{title}</div>
+      <div className="mb-2 text-[12px] font-medium text-text-muted">{title}</div>
       <div className="flex items-center gap-2.5">
         <AgentMark provider={pick.provider} model={pick.model} size={30} />
         <div className="min-w-0 flex-1">

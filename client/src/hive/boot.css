@@ -68,10 +68,8 @@
 }
 .hive-boot-name small {
   font-family: var(--hv-sans);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--hv-text-3);
 }
 .hive-boot-line {

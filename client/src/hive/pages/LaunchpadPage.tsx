@@ -41,7 +41,7 @@ export default function LaunchpadPage() {
         <button type="button" onClick={() => navigate('/hive/projects/ideas')} className={cn('mb-3 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium', !ideaId ? 'bg-accent-brand/12 text-accent-brand' : 'text-text-secondary hover:bg-text-primary/[0.05]')}>
           <Plus className="size-4" /> New idea
         </button>
-        <div className="px-1 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-text-muted">Ideas</div>
+        <div className="px-1 pb-1 text-[12px] font-medium text-text-muted">Ideas</div>
         {ideas.map((i) => (
           <button key={i.id} type="button" onClick={() => navigate(`/hive/projects/ideas/${i.id}`)} className={cn('mb-1 w-full rounded-xl px-3 py-2 text-left', i.id === ideaId ? 'bg-text-primary/[0.07]' : 'hover:bg-text-primary/[0.04]')}>
             <div className="flex items-center gap-2">
@@ -118,7 +118,7 @@ function NewIdea({ onCreated }: { onCreated: (i: Idea) => void }) {
       </AnimatePresence>
       {!busy && (
         <div className="mt-6 space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">Try one</div>
+          <div className="text-[12px] font-medium text-text-muted">Try one</div>
           {EXAMPLES.map((e) => (
             <button key={e} type="button" onClick={() => setPitch(e)} className="hive-card hive-card-hover block w-full p-3 text-left text-[13px] text-text-secondary">
               {e}
@@ -168,7 +168,7 @@ function IdeaView({ idea, onChanged }: { idea: Idea; onChanged: () => void }) {
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="hive-card relative overflow-hidden p-7">
         <div className="relative flex flex-wrap items-start gap-5">
           <div className="min-w-0 flex-1">
-            <div className="text-[11.5px] font-medium uppercase tracking-[0.1em] text-accent-brand">{idea.status === 'launched' ? 'Launched' : 'Plan'}{plan._model ? ` · drafted by ${plan._model}` : ''}</div>
+            <div className="text-[12px] font-medium text-accent-brand">{idea.status === 'launched' ? 'Launched' : 'Plan'}{plan._model ? ` · drafted by ${plan._model}` : ''}</div>
             <h1 className="mt-1 text-[32px] font-semibold tracking-[-0.03em]">{plan.name}</h1>
             {plan.tagline && <p className="mt-1 text-[16px] text-text-secondary">{plan.tagline}</p>}
             {plan.summary && <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-text-secondary">{plan.summary}</p>}

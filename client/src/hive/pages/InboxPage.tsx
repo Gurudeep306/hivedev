@@ -101,7 +101,7 @@ export default function InboxPage() {
           <div className="space-y-5">
             {groups.map(([key, list], gi) => (
               <section key={key} aria-label={dayLabel(key)} className={gi ? 'mt-5' : undefined}>
-                <h3 className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--hv-text-3)]">{dayLabel(key)}</h3>
+                <h3 className="mb-1 px-2.5 text-[12px] font-medium text-[var(--hv-text-3)]">{dayLabel(key)}</h3>
                 <RowList label={`Alerts ${dayLabel(key)}`}>
                   {list.map((a) => {
                     const L = LEVEL[a.level] ?? LEVEL.info

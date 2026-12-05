@@ -288,7 +288,7 @@ function ModelDetail({ m, cat, onClose }: { m: ConnectedModel | null; cat: Catal
         <p className="text-[13px] text-text-secondary">{FAMILY[fam].tagline}.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Fit for each kind of job</div>
+            <div className="text-[12px] font-medium text-text-muted">Fit for each kind of job</div>
             {KIND_ORDER.map((k) => (
               <ScoreBar key={k} label={cat?.kinds[k]?.label ?? k} value={c.scores[k]} hue={c.scores[k] >= (cat?.minQuality[k] ?? 60) ? 150 : 40} />
             ))}
@@ -296,7 +296,7 @@ function ModelDetail({ m, cat, onClose }: { m: ConnectedModel | null; cat: Catal
           <div className="space-y-3">
             {c.strengths.length > 0 && (
               <div>
-                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-state-success">Strengths</div>
+                <div className="mb-1 text-[12px] font-medium text-state-success">Strengths</div>
                 <ul className="space-y-1 text-[12.5px]">
                   {c.strengths.map((s) => (
                     <li key={s} className="flex gap-2">
@@ -308,7 +308,7 @@ function ModelDetail({ m, cat, onClose }: { m: ConnectedModel | null; cat: Catal
             )}
             {c.weaknesses.length > 0 && (
               <div>
-                <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-state-warning">Watch out for</div>
+                <div className="mb-1 text-[12px] font-medium text-state-warning">Watch out for</div>
                 <ul className="space-y-1 text-[12.5px]">
                   {c.weaknesses.map((s) => (
                     <li key={s} className="flex gap-2">
@@ -329,7 +329,7 @@ function ModelDetail({ m, cat, onClose }: { m: ConnectedModel | null; cat: Catal
         </div>
         {m.measured.length > 0 && (
           <div>
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">On your work</div>
+            <div className="mb-2 text-[12px] font-medium text-text-muted">On your work</div>
             <div className="hive-card hive-divide overflow-hidden text-[12.5px]">
               {m.measured.map((s) => (
                 <div key={s.kind} className="flex items-center gap-3 px-3 py-2">
@@ -391,7 +391,7 @@ function BenchLine({ m }: { m: ConnectedModel }) {
   return (
     <div className="hive-card flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-[12.5px]">
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Coding test</div>
+        <div className="text-[12px] font-medium text-text-muted">Coding test</div>
         {res === undefined ? (
           <span className="text-text-muted">Loading…</span>
         ) : res?.score != null ? (
@@ -441,7 +441,7 @@ function FreeTab({ cat }: { cat: CatalogInfo | null }) {
           </div>
         </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {list.map((s, i) => {
           const on = connected.has(s.vendor)
           return (

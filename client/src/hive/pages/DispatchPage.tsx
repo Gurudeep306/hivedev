@@ -462,7 +462,7 @@ function PlanView({ d, onChange, onClose, onOpenTask }: { d: Dispatch; onChange:
           </svg>
           {cols.map((col, ci) => (
             <div key={ci} className="relative flex w-full flex-col gap-4 md:w-[280px]">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-muted">{ci === 0 ? 'First' : `Then · wave ${ci + 1}`}</div>
+              <div className="text-[12px] font-medium text-text-muted">{ci === 0 ? 'First' : `Then · wave ${ci + 1}`}</div>
               {col.map((p, i) => (
                 <PartNode key={p.id} d={d} part={p} status={statusOf(p.id)} delay={ci * 0.08 + i * 0.05} editable={editable} onChange={onChange} />
               ))}
@@ -470,7 +470,7 @@ function PlanView({ d, onChange, onClose, onOpenTask }: { d: Dispatch; onChange:
           ))}
           {plan.review && (
             <div className="relative flex w-full flex-col gap-4 md:w-[240px]">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-muted">Finally</div>
+              <div className="text-[12px] font-medium text-text-muted">Finally</div>
               <div data-part="review" className={cn('hive-card relative overflow-hidden p-3.5', statusOf('review') === 'running' && 'hive-working')} style={{ boxShadow: `inset 3px 0 0 ${kindColor('review')}` }}>
                 <div className="flex items-center gap-2 text-[12px] font-medium" style={{ color: kindColor('review', 52) }}>
                   <ShieldCheck className="size-3.5" /> Team review
