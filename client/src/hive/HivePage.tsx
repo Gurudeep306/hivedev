@@ -16,6 +16,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  ChevronRight,
   Command,
   CornerDownLeft,
   FolderGit2,
@@ -40,6 +41,7 @@ import { CopilotMark as Bot } from './marks'
 import { LogoMark } from '@/components/brand/Logo'
 import { Highlight, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip } from '@/components/ui'
 import { cn } from '@/lib/utils'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/sc/collapsible'
 import { hiveApi } from './api'
 import { TeamChat } from './TeamChat'
 import { InboxBell } from './Inbox'
@@ -339,19 +341,37 @@ function useNav(): { main: NavItem[]; config: NavItem[]; rail: NavItem[]; groups
   }
 }
 
-/* ── 220px Linear-style sidebar ───────────────────────────────────────── */
+/* ── 220px sidebar ────────────────────────────────────────────────────── */
+const FOLD_KEY = 'hive:nav-folds'
 function HiveNavList({ onNavigate }: { onNavigate?: () => void }) {
   const { sections } = useNav()
   const { pathname } = useLocation()
   const navFade = useNavFade()
+  const [folds, setFolds] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') as Record<string, boolean>
+    } catch {
+      return {}
+    }
+  })
+  const setFold = (title: string, v: boolean) =>
+    setFolds((f) => {
+      const next = { ...f, [title]: v }
+      try {
+        localStorage.setItem(FOLD_KEY, JSON.stringify(next))
+      } catch {
+        /* private mode */
+      }
+      return next
+    })
   return (
     <nav aria-label="Hive" className="hive-scroll flex-1 overflow-y-auto px-2 pb-3 pt-1">
-      {sections.map((section, idx) => (
-        <div key={section.title || idx} className={idx > 0 ? 'mt-1' : undefined}>
-          {section.title && <div className="hv-nav-section">{section.title}</div>}
+      {sections.map((section, idx) => {
+        const isOn = (it: NavItem) => (it.match ? it.match.test(pathname) : it.end ? pathname === it.to || pathname === `${it.to}/` : pathname.startsWith(it.to))
+        const links = (
           <div className="space-y-0.5">
             {section.items.map((it) => {
-              const on = it.match ? it.match.test(pathname) : it.end ? pathname === it.to || pathname === `${it.to}/` : pathname.startsWith(it.to)
+              const on = isOn(it)
               return (
                 <NavLink
                   key={it.label}
@@ -377,9 +397,78 @@ function HiveNavList({ onNavigate }: { onNavigate?: () => void }) {
               )
             })}
           </div>
-        </div>
-      ))}
+        )
+        if (!section.title) return <div key={idx}>{links}</div>
+        // shadcn sidebar-07: a group folds under its label. The group with the
+        // current page always shows; the rest remember what you chose.
+        const hasOn = section.items.some(isOn)
+        const badge = section.items.reduce((n, it) => n + (it.badge ?? 0), 0)
+        const open = hasOn || (folds[section.title] ?? section.title === 'Work')
+        return (
+          <Collapsible key={section.title} open={open} onOpenChange={(v) => !hasOn && setFold(section.title, v)} className="mt-1">
+            <CollapsibleTrigger className="hv-nav-section group/fold flex w-full items-center gap-1 rounded-md text-left hover:text-[var(--hv-text-1)] focus-visible:outline-2 focus-visible:outline-[var(--hv-accent)]">
+              <span className="flex-1">{section.title}</span>
+              {!open && badge > 0 && <span className="hv-num text-[10.5px] text-[color:var(--color-state-warning)]">{badge}</span>}
+              <ChevronRight className="size-3 transition-transform duration-150 group-data-[panel-open]/fold:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
+            </CollapsibleTrigger>
+            <CollapsibleContent>{links}</CollapsibleContent>
+          </Collapsible>
+        )
+      })}
+      <Recents onNavigate={onNavigate} />
     </nav>
+  )
+}
+
+/* Recents, the way Claude lists them: chats and agent sessions, newest
+   first, in the sidebar instead of on the home page. */
+function Recents({ onNavigate }: { onNavigate?: () => void }) {
+  const { taskIndex } = useHive()
+  const { pathname } = useLocation()
+  const navFade = useNavFade()
+  const [convos, setConvos] = useState<Convo[]>([])
+  useEffect(() => {
+    let off = false
+    hiveApi
+      .convos()
+      .then((r) => !off && setConvos(r.convos))
+      .catch(() => {})
+    return () => {
+      off = true
+    }
+  }, [pathname])
+  const items = useMemo(() => {
+    const chats = convos.map((c) => ({ key: `c:${c.id}`, to: `/hive/chat/${c.id}`, title: c.title || 'New chat', at: c.updated_at, live: false }))
+    const tasks = Object.values(taskIndex).map((t) => ({ key: `t:${t.id}`, to: `/hive/p/${t.project_id}/t/${t.id}`, title: t.title, at: t.updated_at, live: t.status === 'running' || t.status === 'queued' }))
+    return [...chats, ...tasks].sort((a, b) => b.at - a.at).slice(0, 20)
+  }, [convos, taskIndex])
+  if (!items.length) return null
+  return (
+    <div className="mt-3">
+      <div className="hv-nav-section">Recents</div>
+      <div className="space-y-px">
+        {items.map((it) => {
+          const on = pathname === it.to
+          return (
+            <NavLink
+              key={it.key}
+              to={it.to}
+              title={it.title}
+              onClick={(e) => {
+                navFade(e, it.to)
+                onNavigate?.()
+              }}
+              aria-current={on ? 'page' : undefined}
+              className="hv-nav hv-recent"
+              data-on={on}
+            >
+              <span className="min-w-0 flex-1 truncate">{it.title}</span>
+              {it.live && <span className="hive-dot-run size-1.5 shrink-0 rounded-full bg-[var(--hv-accent)]" aria-label="Running" />}
+            </NavLink>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

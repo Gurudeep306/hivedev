@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
+import { TextShimmerLoader } from '@/components/sc/loader'
 
 /**
  * Loading primitives for Hive. The spinner is a crisp 2.5px arc ring (16–24px)
@@ -24,9 +25,10 @@ export function Skeleton({ className, style }: { className?: string; style?: CSS
 }
 
 /**
- * A small honest "working" line for agent streams: a spinner, one word for
- * what is really happening (the caller knows: "Writing code", "Typing"…)
- * and the seconds so far. It never cycles through invented phases.
+ * A small honest "working" line for agent streams: the word for what is really
+ * happening (the caller knows: "Writing code", "Typing"…) in prompt-kit's
+ * shimmering text loader, and the seconds so far. It never cycles through
+ * invented phases. Still text under reduced motion (nexora-ui.css).
  */
 export function ThinkingIndicator({ words = ['Working'], className }: { words?: string[]; className?: string }) {
   const [t0] = useState(() => Date.now())
@@ -39,8 +41,7 @@ export function ThinkingIndicator({ words = ['Working'], className }: { words?: 
   const word = words[0] ?? 'Working'
   return (
     <span role="status" className={cn('inline-flex items-center gap-2 text-[13px] text-[var(--hv-text-2)]', className)}>
-      <Spinner size={13} label={word} />
-      <span className="font-medium">{word}</span>
+      <TextShimmerLoader text={word} size="sm" className="text-[13px]" />
       {secs >= 3 && <span className="tabular-nums text-[var(--hv-text-3)]">{secs}s</span>}
     </span>
   )

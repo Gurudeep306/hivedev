@@ -86,7 +86,7 @@ export function Composer({
         e.preventDefault()
         if (canSend) onSubmit()
       }}
-      className={cn('hv-composer rounded-[var(--hv-r-card)] border border-[var(--hv-border-strong)] bg-[var(--hv-surface-1)] px-3 pb-2.5 pt-2 transition-colors duration-[var(--hv-d-fast)]', className)}
+      className={cn('hv-composer rounded-2xl bg-[var(--hv-surface-1)] px-3 pb-2.5 pt-2 transition-shadow duration-[var(--hv-d-fast)]', className)}
     >
       {intent && onIntent && intents.length > 1 && (
         <div className="mb-1 flex flex-wrap items-center gap-2 border-b border-[var(--hv-border-subtle)] pb-1">
@@ -130,7 +130,7 @@ export function Composer({
       </div>
       {options && showOpts && <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-[var(--hv-border-subtle)] pt-2">{options}</div>}
       {intent && (
-        <p id={helpId} className="m-0 pt-1.5 text-[11.5px] text-[var(--hv-text-3)]">
+        <p id={helpId} className="sr-only">
           {INTENT_HELP[intent]}
         </p>
       )}

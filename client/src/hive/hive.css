@@ -695,3 +695,7 @@ a.hive-chip:hover {
   .hive-card, .hive-station, .hive-composer { border-color: CanvasText; }
   .hv-nav[data-on="true"]::before, .hv-rail-btn[data-on="true"]::before { background: Highlight; }
 }
+
+/* Sidebar recents: plain titles, quieter than the page links. */
+.hv-recent { min-height: 28px; font-size: 13px; color: var(--hv-text-2); }
+.hv-recent[data-on="true"]::before { display: none; }

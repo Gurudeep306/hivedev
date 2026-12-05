@@ -1,58 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Activity,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Cpu,
-  FolderGit2,
-  KeyRound,
-  Server,
-  Sparkles,
-  Wallet,
-} from 'lucide-react'
+import { Check, ChevronsUpDown, FolderGit2, Plus } from 'lucide-react'
 import { CopilotMark as Bot } from '../marks'
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '@/components/ui'
-import { cn } from '@/lib/utils'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/sc/command'
 import { AgentChip, defaultSpec } from '../AgentPicker'
-import { AgentMark } from '../agents'
-import { projectColor } from '../projectColor'
 import { useHive } from '../store'
-import type { AgentSpec } from '../types'
-import { fmtCost, fmtTokens, timeAgo } from '../ui'
-import { Composer, Row, RowList, SegmentedControl, StatusPill, type Intent } from '../kit'
-import { setFocusProject } from '../Showcase'
-import { Dot, NeedsList, useNeeds, useOverview } from '../Inbox'
-
-const QUICK_PROMPTS: { label: string; intent: Intent; prompt: string }[] = [
-  {
-    label: 'Multi-agent feature build',
-    intent: 'team',
-    prompt: 'Plan and build a complete feature end-to-end with parallel specialist agents (frontend, backend, and tests).',
-  },
-  {
-    label: 'Audit & fix codebase issues',
-    intent: 'team',
-    prompt: 'Run a multi-pass audit across the repository for bugs, UI inconsistencies, and failing tests, then fix them cleanly.',
-  },
-  {
-    label: 'Debug a failing test or PR',
-    intent: 'do',
-    prompt: 'Investigate the latest failing CI check, trace the root cause, and push a verified fix.',
-  },
-  {
-    label: 'Architecture & design brainstorm',
-    intent: 'ask',
-    prompt: 'Compare architectural approaches and recommend the cleanest, most maintainable implementation.',
-  },
-]
+import type { AgentSpec, Project } from '../types'
+import { Composer, SegmentedControl, type Intent } from '../kit'
+import { ProjectAvatar, setFocusProject } from '../Showcase'
 
 export default function HomePage() {
-  const { boot, live, machines, approvals } = useHive()
+  const { boot } = useHive()
   const navigate = useNavigate()
-  const { tasks, today } = useOverview()
-  const needs = useNeeds(tasks)
   const [target, setTarget] = useState<string>(() => {
     try {
       return localStorage.getItem('hive:lastProject') ?? ''
@@ -70,24 +30,7 @@ export default function HomePage() {
 
   const hour = new Date().getHours()
   const hello = hour < 5 ? 'Working late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const project = boot?.projects.find((p) => p.id === target) ?? null
-  const setup = useMemo(
-    () =>
-      boot
-        ? [
-            { id: 'keys', done: boot.keys.length > 0, label: 'Add an AI key', to: '/hive/keys', icon: KeyRound },
-            { id: 'github', done: boot.github.length > 0, label: 'Connect GitHub repositories', to: '/hive/projects', icon: FolderGit2 },
-            { id: 'project', done: boot.projects.length > 0, label: 'Open NexoraGuru as a project', to: '/hive/projects/guide', icon: Sparkles },
-            { id: 'machine', done: machines.length > 0, label: 'Connect a local machine (optional)', to: '/hive/machines', icon: Server },
-          ]
-        : [],
-    [boot, machines.length],
-  )
   if (!boot) return null
-  const doneCount = setup.filter((s) => s.done).length
-
-  const running = tasks.filter((t) => t.status === 'running' || t.status === 'queued')
-  const recent = tasks.filter((t) => !['running', 'queued', 'review'].includes(t.status) && !needs.failed.includes(t)).slice(0, 8)
 
   const go = () => {
     const body = text.trim()
@@ -98,42 +41,14 @@ export default function HomePage() {
     else navigate('/hive/copilot', { state: { send: body, quick, projectId: target || undefined } })
   }
 
-  const onlineMachines = machines.filter((m) => m.online).length
-  const healthyKeys = boot.keys.filter((k) => k.status === 'ok' && !k.disabled).length
-
   return (
-    <div className="mx-auto w-full max-w-[960px] px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
-      {/* Claude-inspired centered Multi-Agent Hero & Prompt Surface */}
-      <section className="mx-auto max-w-[760px] text-center" aria-label="Start a conversation or multi-agent team">
-        <div className="inline-flex items-center gap-2 text-[12.5px] text-[var(--hv-text-2)]">
-          <span
-            className={cn('size-2 rounded-full', live.length > 0 ? 'bg-[var(--hv-accent)] hv-live' : 'bg-[var(--hv-success)]')}
-            aria-hidden="true"
-          />
-          <span className="hv-num font-medium text-[var(--hv-text-1)]">
-            {live.length > 0 ? `${live.length} agent${live.length === 1 ? '' : 's'} active` : 'Ready'}
-          </span>
-          <span className="text-[var(--hv-text-3)]">·</span>
-          <span className="hv-num">{healthyKeys} models</span>
-          <span className="text-[var(--hv-text-3)]">·</span>
-          <span className="hv-num">{onlineMachines} online</span>
-          {approvals.length > 0 && (
-            <>
-              <span className="text-[var(--hv-text-3)]">·</span>
-              <span className="font-semibold text-[var(--hv-warning)]">{approvals.length} awaiting approval</span>
-            </>
-          )}
-        </div>
-
-        <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight text-[var(--hv-text-1)] sm:text-4xl">
+    <div className="mx-auto flex min-h-full w-full max-w-[808px] flex-col justify-center px-4 pb-[18vh] pt-8 sm:px-6">
+      <section className="text-center" aria-label="Start a conversation or multi-agent team">
+        <h1 className="m-0 font-display text-2xl font-semibold tracking-tight text-[var(--hv-text-1)] sm:text-4xl">
           {hello}, {boot.me.username}
         </h1>
-        <p className="mx-auto mt-2 max-w-[52ch] text-[14px] text-[var(--hv-text-2)]">
-          Ask a model, give the Copilot a job, or plan a team of agents.
-        </p>
 
-        {/* Centered Claude-style Composer */}
-        <div className="mt-4 text-left">
+        <div className="mt-6 text-left">
           <Composer
             value={text}
             onChange={setText}
@@ -152,32 +67,7 @@ export default function HomePage() {
             }
             chips={
               <>
-                <Menu>
-                  <MenuTrigger asChild>
-                    <button
-                      type="button"
-                      className="inline-flex h-7 max-w-[220px] items-center gap-1.5 rounded-[var(--hv-r-btn)] px-2.5 text-[12px] text-[var(--hv-text-2)] ring-1 ring-inset ring-[var(--hv-border)] hover:text-[var(--hv-text-1)] hover:ring-[var(--hv-border-strong)]"
-                    >
-                      {project ? <span className="hive-hex size-2.5 shrink-0" style={{ background: projectColor(project.color) }} /> : <FolderGit2 className="size-3.5" />}
-                      <span className="truncate">{project ? project.name : 'Any project'}</span>
-                      <ChevronDown className="size-3 text-[var(--hv-text-3)]" />
-                    </button>
-                  </MenuTrigger>
-                  <MenuContent align="start" className="w-64">
-                    <MenuItem onSelect={() => setTarget('')}>
-                      <Bot className="size-3.5" /> Any project — auto-detect
-                    </MenuItem>
-                    {boot.projects.length > 0 && <MenuLabel>Projects</MenuLabel>}
-                    {boot.projects.map((p) => (
-                      <MenuItem key={p.id} onSelect={() => setTarget(p.id)}>
-                        <span className="hive-hex size-3" style={{ background: projectColor(p.color) }} /> {p.name}
-                      </MenuItem>
-                    ))}
-                    <MenuItem onSelect={() => navigate('/hive/projects')}>
-                      <FolderGit2 className="size-3.5" /> Browse all GitHub repos…
-                    </MenuItem>
-                  </MenuContent>
-                </Menu>
+                <ProjectChip projects={boot.projects} value={target} onChange={setTarget} onBrowse={() => navigate('/hive/projects')} />
                 {spec && intent === 'ask' && <AgentChip boot={boot} spec={spec} onChange={setSpec} need="chat" />}
               </>
             }
@@ -211,195 +101,77 @@ export default function HomePage() {
           />
         </div>
 
-        {/* Starter Prompt Chips */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          {QUICK_PROMPTS.map((qp) => (
-            <button
-              key={qp.label}
-              type="button"
-              onClick={() => {
-                setIntent(qp.intent)
-                setText(qp.prompt)
-              }}
-              className="rounded-full bg-[var(--hv-surface-2)] px-3 py-1 text-[12px] text-[var(--hv-text-2)] transition-colors hover:text-[var(--hv-text-1)]"
-            >
-              {qp.label}
-            </button>
-          ))}
-        </div>
       </section>
 
-      {/* Compact 4-Card Workspace Telemetry Strip */}
-      <section className="hv-stats mt-8 grid grid-cols-2 overflow-hidden rounded-2xl bg-[var(--hv-surface-1)] shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)] sm:grid-cols-4" aria-label="Workspace telemetry">
-        <MetricTile icon={<Activity className="size-3.5" />} label="Tokens today" value={fmtTokens(today?.tokens ?? 0)} sub={`${today?.requests ?? 0} requests`} />
-        <MetricTile icon={<Wallet className="size-3.5" />} label="Spend today" value={fmtCost(today?.cost) ?? '$0'} sub="Budgets & savings" onClick={() => navigate('/hive/spend')} />
-        <MetricTile icon={<Cpu className="size-3.5" />} label="Healthy keys" value={`${healthyKeys}/${boot.keys.length}`} sub="AI providers" onClick={() => navigate('/hive/keys')} />
-        <MetricTile icon={<Server className="size-3.5" />} label="Machines" value={`${onlineMachines}/${machines.length}`} sub={`${boot.projects.length} projects`} onClick={() => navigate('/hive/machines')} />
-      </section>
-
-      {/* Setup Checklist (only shown until workspace setup is complete) */}
-      {doneCount < setup.length && (
-        <section className="mt-6 rounded-2xl bg-[var(--hv-surface-1)] p-4 shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)]" aria-label="Workspace setup">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="m-0 font-display text-[14px] font-semibold text-[var(--hv-text-1)]">Finish setting up</h2>
-            <span className="hv-num text-[12px] text-[var(--hv-text-3)]">
-              {doneCount} / {setup.length} ready
-            </span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {setup.map((st) => {
-              const IconComp = st.icon
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => navigate(st.to)}
-                  className="flex items-center gap-3 rounded-lg bg-[var(--hv-surface-2)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--hv-surface-3,var(--hv-surface-2))]"
-                >
-                  <span className={cn('grid size-7 shrink-0 place-items-center rounded-md', st.done ? 'bg-[color-mix(in_oklab,var(--hv-success)_14%,transparent)] text-[var(--hv-success)]' : 'bg-[var(--hv-surface-2)] text-[var(--hv-text-2)]')}>
-                    {st.done ? <Check className="size-3.5" /> : <IconComp className="size-3.5" />}
-                  </span>
-                  <span className={cn('min-w-0 flex-1 truncate text-[13px]', st.done ? 'text-[var(--hv-text-3)] line-through' : 'font-medium text-[var(--hv-text-1)]')}>
-                    {st.label}
-                  </span>
-                  <ArrowRight className="size-3.5 shrink-0 text-[var(--hv-text-3)]" />
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Needs Attention */}
-      {needs.count > 0 && (
-        <section className="mt-6" aria-label="Needs attention">
-          <SectionHead title="Needs attention" count={needs.count} />
-          <NeedsList needs={needs} />
-        </section>
-      )}
-
-      {/* Live Multi-Agent Swarm Strip */}
-      {live.length > 0 && (
-        <section className="mt-6" aria-label="Active agents">
-          <SectionHead title="Agents at work" count={live.length} action={<LinkBtn onClick={() => navigate('/hive/machines')}>Inspect machines</LinkBtn>} />
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {live.slice(0, 6).map((a) => {
-              const p = boot.projects.find((x) => x.id === a.projectId)
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => navigate(`/hive/p/${a.projectId}/t/${a.taskId}`)}
-                  className="flex items-start gap-3 rounded-xl bg-[var(--hv-surface-1)] p-3.5 text-left shadow-[0_0_0_1px_var(--ui-edge)] transition-colors hover:bg-[var(--hv-surface-2)]"
-                >
-                  <AgentMark provider={a.provider} model={a.model} size={28} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate text-[13px] font-semibold text-[var(--hv-text-1)]">{a.name}</span>
-                      <span className="hive-dot-run size-1.5 shrink-0 rounded-full bg-[var(--hv-accent)]" aria-hidden="true" />
-                    </span>
-                    <span className="hv-mono block truncate text-[11px] text-[var(--hv-text-3)]">{a.model}</span>
-                    <span className="mt-1 block truncate text-[12px] text-[var(--hv-text-2)]">{a.doing || a.taskTitle}</span>
-                    {p && <span className="mt-0.5 block truncate text-[11px] text-[var(--hv-text-3)]">{p.name}</span>}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Active & Recent sessions */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl bg-[var(--hv-surface-1)] p-4 shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)]" aria-label="Running sessions">
-          <SectionHead title="Running sessions" count={running.length || undefined} />
-          {running.length ? (
-            <RowList label="Running">
-              {running.map((t) => (
-                <Row
-                  key={t.id}
-                  leading={<Dot color={t.project_color} />}
-                  title={t.title}
-                  meta={`${t.project_name} · ${(t.agents ?? []).map((a) => a.name).join(', ') || 'starting'}`}
-                  trailing={
-                    <>
-                      <StatusPill size="sm" status={t.status} />
-                      <span className="hv-num w-10 text-right text-[var(--hv-text-3)]">{timeAgo(t.updated_at)}</span>
-                    </>
-                  }
-                  onOpen={() => navigate(`/hive/p/${t.project_id}/t/${t.id}`)}
-                />
-              ))}
-            </RowList>
-          ) : (
-            <p className="m-0 py-4 text-[13px] text-[var(--hv-text-3)]">No sessions running right now. Launch a team or Copilot task above.</p>
-          )}
-        </section>
-
-        <section className="rounded-2xl bg-[var(--hv-surface-1)] p-4 shadow-[0_0_0_1px_var(--ui-edge),var(--ui-elev-1)]" aria-label="Recent sessions">
-          <SectionHead title="Recent sessions" action={<LinkBtn onClick={() => navigate('/hive/projects')}>All projects</LinkBtn>} />
-          {recent.length ? (
-            <RowList label="Recent work">
-              {recent.slice(0, 5).map((t) => (
-                <Row
-                  key={t.id}
-                  leading={<Dot color={t.project_color} />}
-                  title={t.title}
-                  meta={t.project_name}
-                  trailing={
-                    <>
-                      <StatusPill size="sm" status={t.status} />
-                      <span className="hv-num w-10 text-right text-[var(--hv-text-3)]">{timeAgo(t.updated_at)}</span>
-                    </>
-                  }
-                  onOpen={() => navigate(`/hive/p/${t.project_id}/t/${t.id}`)}
-                />
-              ))}
-            </RowList>
-          ) : (
-            <p className="m-0 py-4 text-[13px] text-[var(--hv-text-3)]">Completed agent sessions will appear here.</p>
-          )}
-        </section>
-      </div>
     </div>
   )
 }
 
-function MetricTile({ icon, label, value, sub, onClick }: { icon: React.ReactNode; label: string; value: string; sub: string; onClick?: () => void }) {
-  const inner = (
-    <>
-      <div className="flex items-center justify-between text-[var(--hv-text-3)]">
-        <span className="text-[12.5px] font-medium">{label}</span>
-        {icon}
-      </div>
-      <div className="hv-num mt-2 font-display text-xl font-semibold tracking-tight text-[var(--hv-text-1)]">{value}</div>
-      <div className="mt-0.5 text-[11.5px] text-[var(--hv-text-3)]">{sub}</div>
-    </>
-  )
-  const cls = 'hv-stat p-4 text-left transition-colors'
-  return onClick ? (
-    <button type="button" onClick={onClick} className={cn(cls, 'cursor-pointer hover:bg-[var(--hv-surface-2)]')}>
-      {inner}
-    </button>
-  ) : (
-    <div className={cls}>{inner}</div>
-  )
-}
-
-function SectionHead({ title, count, action }: { title: string; count?: number; action?: React.ReactNode }) {
+/* The composer's project chip: the same searchable command menu as the
+   top bar's project switcher (shadcn team switcher on cmdk). */
+function ProjectChip({ projects, value, onChange, onBrowse }: { projects: Project[]; value: string; onChange: (id: string) => void; onBrowse: () => void }) {
+  const [open, setOpen] = useState(false)
+  const project = projects.find((p) => p.id === value) ?? null
+  const pick = (id: string) => {
+    onChange(id)
+    setOpen(false)
+  }
   return (
-    <div className="mb-2.5 flex items-center gap-2">
-      <h2 className="m-0 font-display text-[14px] font-semibold tracking-tight text-[var(--hv-text-1)]">{title}</h2>
-      {count != null && <span className="hv-num rounded-full bg-[var(--hv-surface-2)] px-2 py-0.5 text-[11.5px] text-[var(--hv-text-2)]">{count}</span>}
-      <span className="ml-auto">{action}</span>
-    </div>
-  )
-}
-
-function LinkBtn({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--hv-text-2)] hover:text-[var(--hv-text-1)]">
-      {children} <ArrowRight className="size-3" />
-    </button>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex h-7 max-w-[220px] items-center gap-1.5 rounded-[var(--hv-r-btn)] px-2 text-[12px] text-[var(--hv-text-2)] hover:bg-[var(--hv-surface-2)] hover:text-[var(--hv-text-1)] data-[state=open]:bg-[var(--hv-surface-2)]"
+        >
+          {project ? <ProjectAvatar project={project} size={16} /> : <FolderGit2 className="size-3.5" />}
+          <span className="truncate">{project ? project.name : 'Any project'}</span>
+          <ChevronsUpDown className="size-3 text-[var(--hv-text-3)]" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[300px] p-0">
+        <Command>
+          <CommandInput placeholder="Find a project" />
+          <CommandList className="hive-scroll max-h-[320px]">
+            <CommandEmpty>No projects match.</CommandEmpty>
+            <CommandGroup>
+              <CommandItem value="any project auto" onSelect={() => pick('')} className="gap-2.5">
+                <span className="grid size-[22px] place-items-center rounded-md bg-ui-muted">
+                  <Bot className="size-3.5" />
+                </span>
+                <span className="flex-1">Any project, chosen for you</span>
+                {!project && <Check className="size-3.5 text-ui-primary" aria-label="Selected" />}
+              </CommandItem>
+            </CommandGroup>
+            {projects.length > 0 && (
+              <CommandGroup heading="Projects">
+                {projects.map((p) => (
+                  <CommandItem key={p.id} value={`${p.name} ${p.repo_owner ?? ''}/${p.repo_name ?? ''} ${p.id}`} onSelect={() => pick(p.id)} className="gap-2.5">
+                    <ProjectAvatar project={p} size={22} />
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    {project?.id === p.id && <Check className="size-3.5 text-ui-primary" aria-label="Selected" />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            <CommandSeparator />
+            <CommandGroup>
+              <CommandItem
+                value="browse github repositories"
+                onSelect={() => {
+                  setOpen(false)
+                  onBrowse()
+                }}
+                className="gap-2.5"
+              >
+                <span className="grid size-[22px] place-items-center rounded-md border border-dashed border-ui-border">
+                  <Plus className="size-3.5" />
+                </span>
+                Add a repository
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }

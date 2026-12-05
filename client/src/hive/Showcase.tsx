@@ -7,9 +7,9 @@
    ──────────────────────────────────────────────────────────────────────── */
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ChevronDown, FolderGit2, MessagesSquare, Plus, Search } from 'lucide-react'
+import { Check, ChevronsUpDown, FolderGit2, MessagesSquare, Plus } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger, useToast } from '@/components/ui'
-import { cn } from '@/lib/utils'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/sc/command'
 import { AgentMark, FAMILY, familyOf } from './agents'
 import { hiveApi } from './api'
 import { projectColor } from './projectColor'
@@ -82,7 +82,6 @@ export function ProjectSwitcher() {
   const navigate = useNavigate()
   const toast = useToast()
   const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
   const projects = useMemo(() => boot?.projects ?? [], [boot])
   // The project in the URL, else the one you last worked on.
   const focusId = useFocusId()
@@ -95,7 +94,6 @@ export function ProjectSwitcher() {
     for (const a of live) m.set(a.projectId, (m.get(a.projectId) ?? 0) + 1)
     return m
   }, [live])
-  const list = projects.filter((p) => `${p.name} ${p.repo_owner}/${p.repo_name}`.toLowerCase().includes(q.toLowerCase().trim()))
   const go = (p: Project, to: 'project' | 'chat') => {
     setOpen(false)
     setFocusProject(p.id)
@@ -107,71 +105,87 @@ export function ProjectSwitcher() {
         .catch((e) => toast.error(e instanceof Error ? e.message : String(e)))
   }
   const n = project ? (liveBy.get(project.id) ?? 0) : 0
+  // shadcn "team switcher" (block sidebar-07) on the cmdk command menu:
+  // a quiet trigger, a searchable list with arrow keys and Enter, one action.
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className={cn('group flex h-9 min-w-0 max-w-[300px] items-center gap-2 rounded-[var(--hv-r-btn)] border px-1.5 pr-2.5 text-left transition-colors', project ? 'hive-line hover:border-[var(--hv-border-strong)]' : 'hive-line text-text-muted hover:border-[var(--hv-border-strong)] hover:text-text-primary')} title="Switch project">
+        <button
+          type="button"
+          className="group flex h-9 min-w-0 max-w-[300px] items-center gap-2.5 rounded-[var(--hv-r-btn)] px-1.5 pr-2 text-left transition-colors hover:bg-[var(--hv-surface-2)] data-[state=open]:bg-[var(--hv-surface-2)]"
+          title="Switch project"
+        >
           <span className="sr-only">Switch project: </span>
           {project ? (
             <ProjectAvatar project={project} size={24} live={n} />
           ) : (
-            <span className="grid size-6 place-items-center rounded-lg bg-text-primary/[0.06]">
+            <span className="grid size-6 place-items-center rounded-lg bg-[var(--hv-surface-2)] text-[var(--hv-text-2)]">
               <FolderGit2 className="size-3.5" />
             </span>
           )}
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[12.5px] font-semibold">{project ? project.name : 'Pick a project'}</span>
-            {project && (
-              <span className="block truncate text-[10.5px] text-text-muted">
-                {project.repo_owner ? `${project.repo_owner}/${project.repo_name}` : 'local folder'}
-                {n > 0 && <span className="text-accent-brand"> · {n} working</span>}
-              </span>
-            )}
+            <span className="block truncate text-[13px] font-medium text-[var(--hv-text-1)]">{project ? project.name : 'All projects'}</span>
+            {project && n > 0 && <span className="block truncate text-[11.5px] text-[var(--hv-text-3)]">{n} working</span>}
           </span>
-          <ChevronDown className="size-3.5 shrink-0 text-text-muted transition-transform group-data-[state=open]:rotate-180" />
+          <ChevronsUpDown className="size-3.5 shrink-0 text-[var(--hv-text-3)]" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[340px] p-1.5">
-        <label className="mb-1 flex h-9 items-center gap-2 rounded-lg bg-text-primary/[0.05] px-2.5">
-          <Search className="size-3.5 text-text-muted" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a project…" className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
-        </label>
-        <div className="hive-scroll max-h-[360px] overflow-y-auto">
-          {list.map((p) => {
-            const k = liveBy.get(p.id) ?? 0
-            return (
-              <div key={p.id} className={cn('group flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-text-primary/[0.05]', project?.id === p.id && 'bg-accent-brand/[0.07]')}>
-                <button type="button" onClick={() => go(p, 'project')} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                  <ProjectAvatar project={p} size={30} live={k} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 truncate text-[13px] font-medium">
-                      {p.name}
-                      {project?.id === p.id && <Check className="size-3.5 text-accent-brand" />}
+      <PopoverContent align="start" className="w-[320px] p-0">
+        <Command>
+          <CommandInput placeholder="Find a project" />
+          <CommandList className="hive-scroll max-h-[360px]">
+            <CommandEmpty>No projects match.</CommandEmpty>
+            {projects.length > 0 && (
+            <CommandGroup heading="Projects">
+              {projects.map((p) => {
+                const k = liveBy.get(p.id) ?? 0
+                const repo = p.repo_owner ? `${p.repo_owner}/${p.repo_name}` : 'local folder'
+                return (
+                  <CommandItem key={p.id} value={`${p.name} ${repo} ${p.id}`} onSelect={() => go(p, 'project')} className="group gap-2.5 py-1.5">
+                    <ProjectAvatar project={p} size={26} live={k} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium">{p.name}</span>
+                      <span className="block truncate text-[11.5px] text-ui-muted-foreground">
+                        {repo}
+                        {k > 0 && ` · ${k} working`}
+                      </span>
                     </span>
-                    <span className="block truncate text-[11px] text-text-muted">
-                      {p.repo_owner ? `${p.repo_owner}/${p.repo_name}` : 'local folder'}
-                      {k > 0 && <span className="text-accent-brand"> · {k} agent{k === 1 ? '' : 's'} working</span>}
-                    </span>
-                  </span>
-                </button>
-                <button type="button" onClick={() => go(p, 'chat')} className="grid size-7 shrink-0 place-items-center rounded-lg text-text-muted opacity-0 hover:bg-text-primary/[0.08] hover:text-text-primary group-hover:opacity-100" aria-label={`Chat about ${p.name}`} title="Chat about this project">
-                  <MessagesSquare className="size-3.5" />
-                </button>
-              </div>
-            )
-          })}
-          {!list.length && <div className="px-2 py-4 text-center text-[12px] text-text-muted">No projects match.</div>}
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false)
-            navigate('/hive/projects')
-          }}
-          className="mt-1 flex w-full items-center gap-2 rounded-lg border-t hive-line px-2 pt-2 pb-1.5 text-[12.5px] font-medium text-accent-brand hover:bg-accent-brand/[0.06]"
-        >
-          <Plus className="size-3.5" /> Add a repository
-        </button>
+                    {project?.id === p.id && <Check className="size-3.5 text-ui-primary" aria-label="Current project" />}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        go(p, 'chat')
+                      }}
+                      className="grid size-7 shrink-0 place-items-center rounded-md text-ui-muted-foreground opacity-0 group-data-[selected=true]:opacity-100 hover:text-ui-foreground focus-visible:opacity-100"
+                      aria-label={`Chat about ${p.name}`}
+                      title="Chat about this project"
+                    >
+                      <MessagesSquare className="size-3.5" />
+                    </button>
+                  </CommandItem>
+                )
+              })}
+            </CommandGroup>
+            )}
+            {projects.length > 0 && <CommandSeparator />}
+            <CommandGroup>
+              <CommandItem
+                value="add a repository"
+                onSelect={() => {
+                  setOpen(false)
+                  navigate('/hive/projects')
+                }}
+                className="gap-2.5"
+              >
+                <span className="grid size-[26px] place-items-center rounded-md border border-dashed border-ui-border">
+                  <Plus className="size-3.5" />
+                </span>
+                Add a repository
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
       </PopoverContent>
     </Popover>
   )

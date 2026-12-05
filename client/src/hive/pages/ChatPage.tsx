@@ -888,7 +888,7 @@ function ChatComposer({
           setDrag(false)
           if (e.dataTransfer.files.length) up.add(e.dataTransfer.files)
         }}
-        className={cn('hv-composer relative mx-auto w-full max-w-[860px] rounded-2xl border border-[var(--hv-border)] bg-[var(--hv-surface-1)] p-2.5 transition-shadow duration-[var(--hv-d-fast)]', drag && 'ring-2 ring-accent-brand/60')}
+        className={cn('hv-composer relative mx-auto w-full max-w-[860px] rounded-2xl bg-[var(--hv-surface-1)] p-2.5 transition-shadow duration-[var(--hv-d-fast)]', drag && 'ring-2 ring-accent-brand/60')}
       >
         <AnimatePresence>{drag && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-10 grid place-items-center rounded-2xl bg-accent-brand/10 text-[13px] font-medium text-accent-brand">Drop files to attach</motion.div>}</AnimatePresence>
         {(up.files.length > 0 || repoRefs.length > 0) && (

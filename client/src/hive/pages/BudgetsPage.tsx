@@ -4,8 +4,11 @@
    ──────────────────────────────────────────────────────────────────────── */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { StackedBars } from '../kit'
-import { AlertTriangle, Bell, BellOff, CheckCheck, Coins, Gauge, Globe2, Info, Lock, Plus, ShieldAlert, ShieldCheck, Sparkles, Trash2, XCircle, Zap, Wallet } from 'lucide-react'
+import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/sc/card'
+import { Badge } from '@/components/sc/badge'
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/sc/chart'
+import { AlertTriangle, Bell, BellOff, CheckCheck, Gauge, Globe2, Info, Lock, Plus, ShieldAlert, ShieldCheck, Sparkles, Trash2, TrendingDown, TrendingUp, XCircle, Wallet } from 'lucide-react'
 import { AnimatedNumber, Button, ConfirmDialog, Input, Modal, Select, Tabs, Tooltip, useToast } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { hiveApi } from '../api'
@@ -130,7 +133,7 @@ export default function BudgetsPage() {
         </div>
       </PageTitle>
 
-      <Headline boot={boot} spend={spend} />
+      <Headline boot={boot} spend={spend} days={days} />
       <DailyChart spend={spend} days={days} />
       <Breakdown boot={boot} spend={spend} />
 
@@ -188,7 +191,7 @@ export default function BudgetsPage() {
 }
 
 /* ── Headline tiles ───────────────────────────────────────────────────── */
-function Headline({ boot, spend }: { boot: Bootstrap; spend: Spend | null }) {
+function Headline({ boot, spend, days }: { boot: Bootstrap; spend: Spend | null; days: number }) {
   const t = useMemo(() => {
     if (!spend) return null
     const free = freeVendors(boot)
@@ -203,121 +206,123 @@ function Headline({ boot, spend }: { boot: Bootstrap; spend: Spend | null }) {
       requests += r.requests
       if (free.has(r.key)) freeTokens += n
     }
-    return { tokens, dollars, requests, freeShare: tokens ? freeTokens / tokens : 0, freeTokens }
-  }, [boot, spend])
+    // Trend: the second half of the period against the first half.
+    const half = Math.floor(days / 2)
+    // Anchored on the latest day in the data, so the split never depends on the clock.
+    const last = spend.byDay.reduce((m, r) => (String(r.key) > m ? String(r.key) : m), '')
+    const cut = last ? new Date(Date.parse(last) - (half - 1) * 86400e3).toISOString().slice(0, 10) : ''
+    const sum = (rows: SpendRow[], f: (r: SpendRow) => number) => rows.reduce((a, r) => a + f(r), 0)
+    const early = spend.byDay.filter((r) => String(r.key) < cut)
+    const late = spend.byDay.filter((r) => String(r.key) >= cut)
+    const change = (f: (r: SpendRow) => number) => {
+      const a = sum(early, f)
+      const b = sum(late, f)
+      return a > 0 ? ((b - a) / a) * 100 : null
+    }
+    return { tokens, dollars, requests, freeShare: tokens ? freeTokens / tokens : 0, trend: { tokens: change(tot), dollars: change((r) => r.dollars), requests: change((r) => r.requests) } }
+  }, [boot, spend, days])
 
-  const tiles: { label: string; icon: ReactNode; hue: number; value: number; format: (n: number) => string; hint: string }[] = [
-    { label: 'Tokens', icon: <Sparkles className="size-4" />, hue: 285, value: t?.tokens ?? 0, format: (n) => fmtTokens(Math.round(n)), hint: 'Input, output and cached tokens across every model.' },
-    { label: 'Estimated spend', icon: <Coins className="size-4" />, hue: 80, value: t?.dollars ?? 0, format: (n) => fmtDollars(n), hint: 'Based on list prices. Free tiers and plans count as $0.' },
-    {
-      label: 'On free & plan models',
-      icon: <Zap className="size-4" />,
-      hue: 155,
-      value: (t?.freeShare ?? 0) * 100,
-      format: (n) => `${Math.round(n)}%`,
-      hint: 'Share of tokens on free tiers or flat-rate subscriptions (Claude Code, Codex…) — work that adds nothing to the bill. Approximate.',
-    },
-    { label: 'Requests', icon: <Globe2 className="size-4" />, hue: 220, value: t?.requests ?? 0, format: (n) => Math.round(n).toLocaleString(), hint: 'Model calls made by chats and agents.' },
+  // shadcn/ui block "dashboard-01" section cards: label, big tabular figure,
+  // a trend chip, and one quiet line saying what the number means.
+  const cards: { label: string; value: number; format: (n: number) => string; trend: number | null; note: string }[] = [
+    { label: 'Tokens', value: t?.tokens ?? 0, format: (n) => fmtTokens(Math.round(n)), trend: t?.trend.tokens ?? null, note: 'Input, output and cached, every model' },
+    { label: 'Estimated spend', value: t?.dollars ?? 0, format: (n) => fmtDollars(n), trend: t?.trend.dollars ?? null, note: 'List prices; free tiers and plans count as $0' },
+    { label: 'On free and plan models', value: (t?.freeShare ?? 0) * 100, format: (n) => `${Math.round(n)}%`, trend: null, note: 'Work that adds nothing to the bill' },
+    { label: 'Requests', value: t?.requests ?? 0, format: (n) => Math.round(n).toLocaleString(), trend: t?.trend.requests ?? null, note: 'Model calls by chats and agents' },
   ]
   return (
-    <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map((x, i) => (
-        <motion.div key={x.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, delay: i * 0.04, ease: EASE }} className="hive-card p-4">
-          <div className="flex items-center gap-2">
-            <span className="hive-tile size-8" style={{ ['--tile' as string]: `oklch(68% 0.13 ${x.hue})` }}>
-              {x.icon}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[12px] text-text-muted">{x.label}</span>
-            <Tooltip label={x.hint}>
-              <button type="button" aria-label={`About ${x.label}`} className="grid size-7 place-items-center rounded-full text-text-muted hover:text-text-secondary">
-                <Info className="size-3.5" />
-              </button>
-            </Tooltip>
-          </div>
-          {t ? (
-            <AnimatedNumber value={x.value} format={x.format} className="mt-3 block text-[26px] font-semibold tracking-[-0.02em] text-text-primary" />
-          ) : (
-            <div className="hive-shimmer mt-3 h-8 w-24 rounded-lg" />
-          )}
-          {x.label === 'On free & plan models' && t && (
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-text-primary/8">
-              <motion.div className="h-full rounded-full" style={{ background: 'oklch(68% 0.13 155)' }} initial={{ width: 0 }} animate={{ width: `${Math.round(t.freeShare * 100)}%` }} transition={{ duration: 0.8, ease: EASE }} />
-            </div>
-          )}
-        </motion.div>
+    <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {cards.map((c) => (
+        <Card key={c.label} className="gap-3">
+          <CardHeader>
+            <CardDescription>{c.label}</CardDescription>
+            <CardTitle className="text-[28px] font-semibold tracking-[-0.02em] tabular-nums">
+              {t ? <AnimatedNumber value={c.value} format={c.format} /> : <span className="hive-shimmer inline-block h-8 w-24 rounded-lg align-middle" />}
+            </CardTitle>
+            {c.trend != null && Number.isFinite(c.trend) && (
+              <CardAction>
+                <Badge variant="outline" className="gap-1 tabular-nums">
+                  {c.trend >= 0 ? <TrendingUp className="size-3" aria-hidden="true" /> : <TrendingDown className="size-3" aria-hidden="true" />}
+                  {c.trend >= 0 ? '+' : ''}
+                  {Math.round(c.trend)}%
+                </Badge>
+              </CardAction>
+            )}
+          </CardHeader>
+          <p className="m-0 px-(--card-spacing) text-[12.5px] text-ui-muted-foreground">{c.note}</p>
+        </Card>
       ))}
     </div>
   )
 }
 
-/* ── Daily chart ──────────────────────────────────────────────────────── */
+/* ── Daily chart: shadcn/ui interactive area chart (block "dashboard-01") ── */
+const chartConfig = {
+  input: { label: 'Input', color: 'var(--chart-1)' },
+  output: { label: 'Output', color: 'var(--chart-2)' },
+  cached: { label: 'Cached', color: 'var(--chart-3)' },
+} satisfies ChartConfig
+
 function DailyChart({ spend, days }: { spend: Spend | null; days: number }) {
   const data = useMemo(() => {
     const byKey = new Map((spend?.byDay ?? []).map((r) => [String(r.key), r]))
-    const out: { day: string; label: string; input: number; output: number; cached: number; dollars: number; requests: number }[] = []
+    const out: { day: string; input: number; output: number; cached: number }[] = []
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date(Date.now() - i * 86400e3).toISOString().slice(0, 10)
       const r = byKey.get(d)
-      const label = new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-      out.push({ day: d, label, input: r?.input ?? 0, output: r?.output ?? 0, cached: r?.cached ?? 0, dollars: r?.dollars ?? 0, requests: r?.requests ?? 0 })
+      out.push({ day: d, input: r?.input ?? 0, output: r?.output ?? 0, cached: r?.cached ?? 0 })
     }
     return out
   }, [spend, days])
-  const totals = useMemo(() => Object.fromEntries(SERIES.map((s) => [s.key, data.reduce((a, d) => a + d[s.key], 0)])) as Record<(typeof SERIES)[number]['key'], number>, [data])
   const empty = spend && data.every((d) => !tot(d))
+  const fmtDay = (v: string) => new Date(`${v}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
   return (
-    <div className="hive-card mb-10 p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <h2 className="mr-auto text-[14px] font-semibold text-text-primary">Tokens per day</h2>
-        {SERIES.map((s) => (
-          <span key={s.key} className="inline-flex items-center gap-1.5 text-[12px] text-text-secondary">
-            <span className="size-2.5 rounded-sm" style={{ background: s.color }} />
-            {s.label}
-            <span className="tabular-nums text-text-muted">{fmtTokens(totals[s.key])}</span>
-          </span>
-        ))}
-      </div>
-      <div className="relative min-h-[232px]">
+    <Card className="mb-10">
+      <CardHeader>
+        <CardTitle>Tokens per day</CardTitle>
+        <CardDescription>Last {days} days, by kind of token</CardDescription>
+      </CardHeader>
+      <CardContent className="px-2 sm:px-6">
         {!spend ? (
-          <div className="hive-shimmer h-[232px] w-full rounded-xl" />
+          <div className="hive-shimmer h-[250px] w-full rounded-xl" />
         ) : (
-          <StackedBars
-            ariaLabel={`Tokens per day, last ${days} days`}
-            rows={data}
-            series={SERIES.map((x) => ({ key: x.key, label: x.label, color: x.color }))}
-            value={(d, k) => Number(d[k as (typeof SERIES)[number]['key']] ?? 0)}
-            label={(d) => d.label}
-            yFormat={fmtTokens}
-            height={232}
-            tip={(d) => (
-              <>
-                <div className="mb-1.5 font-medium text-text-primary">{new Date(`${d.day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</div>
-                {SERIES.map((x) => (
-                  <div key={x.key} className="flex items-center gap-2 text-text-secondary">
-                    <span className="size-2 rounded-sm" style={{ background: x.color }} />
-                    <span className="flex-1">{x.label}</span>
-                    <span className="tabular-nums text-text-primary">{fmtTokens(d[x.key])}</span>
+          <div className="relative">
+            <ChartContainer config={chartConfig} className="aspect-auto h-[250px] w-full">
+              <AreaChart data={data} accessibilityLayer>
+                <defs>
+                  {(['input', 'output', 'cached'] as const).map((k) => (
+                    <linearGradient key={k} id={`fill-${k}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={`var(--color-${k})`} stopOpacity={0.5} />
+                      <stop offset="95%" stopColor={`var(--color-${k})`} stopOpacity={0.05} />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} tickFormatter={fmtDay} />
+                <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dot" labelFormatter={(v) => fmtDay(String(v))} formatter={(value, name) => (
+                  <div className="flex w-full items-center justify-between gap-4">
+                    <span className="text-ui-muted-foreground">{chartConfig[name as keyof typeof chartConfig]?.label ?? name}</span>
+                    <span className="font-medium tabular-nums">{fmtTokens(Number(value))}</span>
                   </div>
-                ))}
-                <div className="mt-1.5 flex justify-between border-t hive-line pt-1.5 text-text-muted">
-                  <span className="tabular-nums">{d.requests.toLocaleString()} requests</span>
-                  <span className="tabular-nums">{fmtDollars(d.dollars)}</span>
+                )} />} />
+                <Area dataKey="cached" type="monotone" fill="url(#fill-cached)" stroke="var(--color-cached)" stackId="a" />
+                <Area dataKey="output" type="monotone" fill="url(#fill-output)" stroke="var(--color-output)" stackId="a" />
+                <Area dataKey="input" type="monotone" fill="url(#fill-input)" stroke="var(--color-input)" stackId="a" />
+              </AreaChart>
+            </ChartContainer>
+            {empty && (
+              <div className="absolute inset-0 grid place-items-center">
+                <div className="text-center">
+                  <div className="text-[13.5px] font-medium text-ui-foreground">No usage in this period</div>
+                  <div className="text-[12.5px] text-ui-muted-foreground">Start a chat or a session and its tokens show up here.</div>
                 </div>
-              </>
+              </div>
             )}
-          />
-        )}
-        {empty && (
-          <div className="absolute inset-0 grid place-items-center">
-            <div className="rounded-2xl bg-bg-surface/80 px-4 py-3 text-center backdrop-blur-sm">
-              <div className="text-[13.5px] font-medium text-text-primary">No usage in this period</div>
-              <div className="text-[12px] text-text-muted">Start a chat or a session and its tokens show up here within seconds.</div>
-            </div>
           </div>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   )
 }
 

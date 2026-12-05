@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { TextShimmerLoader } from '@/components/sc/loader'
 import { HiveLogo } from '../HiveLogo'
 
 /**
@@ -70,8 +71,12 @@ export function Thought({ text, live = false, answering = false, startedAt, ms, 
   return (
     <div className={cn('hv-thought', className)} data-live={thinking || undefined}>
       <button type="button" onClick={() => setUserOpen(!open)} aria-expanded={open} className="hv-thought-head">
-        {thinking ? <HiveLogo size={15} loop className="hv-pen" /> : <span className="hv-thought-mark" aria-hidden="true" />}
-        <span className={cn('font-medium', thinking ? 'text-[var(--hv-text-1)]' : 'text-[var(--hv-text-2)]')}>{label}</span>
+        {!thinking && <span className="hv-thought-mark" aria-hidden="true" />}
+        {thinking ? (
+          <TextShimmerLoader text={label} size="sm" className="text-[13px]" />
+        ) : (
+          <span className="font-medium text-[var(--hv-text-2)]">{label}</span>
+        )}
         {thinking && (
           <span className="hv-num text-[var(--hv-text-3)]" aria-hidden="true">
             {secs}s
