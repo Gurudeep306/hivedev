@@ -6,3 +6,6 @@ client/dist/
 *.db-wal
 .env
 .DS_Store
+app/web/dist/
+app/data/
+app/web/node_modules/

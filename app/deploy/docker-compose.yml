@@ -1,0 +1,16 @@
+# Runs Hive on 127.0.0.1:3100 only. The web server already on the machine
+# (nginx or Caddy) serves hivedev.in over HTTPS and forwards to it.
+services:
+  hive:
+    build: ..
+    restart: unless-stopped
+    env_file: hive.env
+    environment:
+      TRUST_PROXY: "1"
+    ports:
+      - "127.0.0.1:3100:3000"
+    volumes:
+      - hive-data:/data
+    mem_limit: 512m
+volumes:
+  hive-data:

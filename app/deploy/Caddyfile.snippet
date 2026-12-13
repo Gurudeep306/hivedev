@@ -1,0 +1,7 @@
+# Add to /etc/caddy/Caddyfile, then: sudo systemctl reload caddy
+# Caddy gets the HTTPS certificate by itself.
+hivedev.in, www.hivedev.in {
+    reverse_proxy 127.0.0.1:3100 {
+        flush_interval -1
+    }
+}
