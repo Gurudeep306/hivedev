@@ -569,12 +569,6 @@ function HiveSidebar({ onPalette }: { onPalette: () => void }) {
   return (
     <aside className="hive-side hidden h-full w-[220px] shrink-0 flex-col border-r hive-line md:flex">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b hive-line px-3">
-        <Tooltip label="Back to NexoraGuru">
-          <Link to="/hub" className="hv-icon-btn -ml-1" aria-label="Back to NexoraGuru">
-            <LogoMark size={16} />
-          </Link>
-        </Tooltip>
-        <span className="h-4 w-px bg-[var(--hv-border)]" aria-hidden="true" />
         <Link to="/hive" className="flex min-w-0 flex-1 items-center gap-2" title="Hive home">
           <HiveLogo size={18} live={live.length > 0} />
           <span className="hv-serif truncate text-[15px] leading-none text-[var(--hv-text-1)]">Hive</span>
@@ -618,10 +612,6 @@ function MobileSidebar({ open, onClose, onPalette }: { open: boolean; onClose: (
           <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} type="button" className="absolute inset-0 bg-[color-mix(in_oklab,var(--hv-text-1)_24%,transparent)]" onClick={onClose} aria-label="Close navigation" />
           <motion.aside initial={{ x: -240 }} animate={{ x: 0 }} exit={{ x: -240 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }} className="hive-side relative flex h-full w-[240px] max-w-[82vw] flex-col border-r hive-line">
             <div className="flex h-12 shrink-0 items-center gap-2 border-b hive-line px-3">
-              <Link to="/hub" onClick={onClose} className="hv-icon-btn -ml-1" aria-label="Back to NexoraGuru">
-                <LogoMark size={16} />
-              </Link>
-              <span className="h-4 w-px bg-[var(--hv-border)]" aria-hidden="true" />
               <Link to="/hive" onClick={onClose} className="flex min-w-0 flex-1 items-center gap-2">
                 <HiveLogo size={18} live={live.length > 0} />
                 <span className="hv-serif truncate text-[15px] leading-none text-[var(--hv-text-1)]">Hive</span>

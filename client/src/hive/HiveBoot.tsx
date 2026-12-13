@@ -29,9 +29,6 @@ export function BootScreen({ failed }: { failed?: string }) {
               <button type="button" onClick={() => window.location.reload()} className="hv-link cursor-pointer border-0 bg-transparent p-0">
                 Try again
               </button>
-              <Link to="/hub" className="hv-link">
-                Back to NexoraGuru
-              </Link>
             </div>
           </>
         ) : (

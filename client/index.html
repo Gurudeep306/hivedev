@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f1013" />
+    <meta name="robots" content="noindex" />
+    <title>Hive</title>
+    <meta name="description" content="Hive: one shared workspace where your team runs AI coding agents from any provider." />
+    <script>
+      /* Apply the whole look before the first paint, so the page never
+         flashes the wrong theme, mode, accent, font or card style while React
+         boots. The validator and its tables are injected by vite.config.ts
+         from src/theme/look.ts — the same code ThemeProvider runs — so the
+         two can never disagree. */
+      (function () {
+        var d = document.documentElement;
+        var T = /*__LOOK_TABLES__*/{};
+        var P = /*__PALETTE_MODES__*/{};
+        var sanitize = /*__SANITIZE_LOOK__*/null;
+        var raw = null;
+        /* Two modes, dark by default (owner's choice, 2026-12); the admin's default is cached in nexora:appearance-site. */
+        var appearance = 'dark';
+        try {
+          raw = JSON.parse(localStorage.getItem('nexora:look') || 'null');
+          var a = localStorage.getItem('nexora:appearance') || localStorage.getItem('nexora:appearance-site');
+          if (a === 'light' || a === 'dark' || a === 'system') appearance = a;
+        } catch (e) { /* storage blocked or unreadable — defaults apply */ }
+        var look = T.defaults;
+        try { if (sanitize) look = sanitize(raw, T); } catch (e) {}
+        /* Hive wears the person's own look too (theme/look.ts hiveLook). */
+        var system = 'dark';
+        try { if (matchMedia('(prefers-color-scheme: light)').matches) system = 'light'; } catch (e) {}
+        var want = appearance === 'system' ? system : appearance;
+        var modes = P[look.theme] || [1, 1];
+        var mode = modes[want === 'dark' ? 0 : 1] ? want : modes[0] ? 'dark' : 'light';
+
+        d.setAttribute('data-style', look.style);
+        if (T.kits && T.kits[look.style]) d.setAttribute('data-kit', T.kits[look.style]); else d.removeAttribute('data-kit');
+        d.setAttribute('data-pattern', look.pattern);
+        d.setAttribute('data-palette', look.theme);
+        d.setAttribute('data-mode', mode);
+        d.classList.toggle('dark', mode === 'dark');
+        if (look.accent && look.accent !== 'theme') d.setAttribute('data-accent', look.accent); else d.removeAttribute('data-accent');
+        d.setAttribute('data-font', look.font);
+        d.setAttribute('data-code-font', look.codeFont);
+        d.setAttribute('data-solution-font', look.solutionFont);
+        d.setAttribute('data-text-size', look.textSize);
+        d.setAttribute('data-card-style', look.cardStyle);
+        d.setAttribute('data-radius', look.radius);
+        d.setAttribute('data-icon-set', look.iconSet);
+        d.setAttribute('data-icon-style', look.iconStyle);
+        d.setAttribute('data-icon-container', look.iconContainer);
+        d.setAttribute('data-icon-shape', look.iconShape);
+        /* Personal choices on top of the theme (v6); 'theme' = none. */
+        var own = { 'data-ink': look.ink, 'data-ui-font': look.uiFont, 'data-heading-font': look.headingFont, 'data-read-font': look.readFont, 'data-corners': look.corners };
+        for (var a in own) { if (own[a] && own[a] !== 'theme') d.setAttribute(a, own[a]); else d.removeAttribute(a); }
+        var color = modes[mode === 'dark' ? 0 : 1];
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta && typeof color === 'string') meta.setAttribute('content', color);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root">
+      <!-- Shown until the app renders (React replaces it). -->
+      <style>
+        .boot { position: fixed; inset: 0; display: grid; place-items: center; background: #f0eee6; color: #141413; font: 14px system-ui, sans-serif; }
+        [data-mode='dark'] .boot { background: #1a1917; color: #f0eee6; }
+      </style>
+      <div class="boot" role="status">Opening Hive…</div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
