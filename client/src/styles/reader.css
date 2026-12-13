@@ -1,0 +1,1627 @@
+/*
+  The one reading layout for every set of notes on the site (GATE notes,
+  DSA lessons, subject courses): lessons rail (collapsible to a mini strip),
+  a full-width reading column, and a live 'On this page' outline.
+*/
+/* ═══ Lesson reader layout (2026): lessons · reading column · on this page ═══
+   Docs-style three columns. The reading column is centred and keeps the
+   measure; the side rails are sticky and scroll on their own. */
+.nr-layout {
+  /* The two side panels, each folding to a slim strip (components/reader/panels). */
+  --nr-left: 16.5rem;
+  --nr-right: 15rem;
+  display: grid;
+  gap: 2rem;
+}
+.nr-layout.is-tree-hidden {
+  --nr-left: 3rem;
+}
+.nr-layout.is-toc-hidden {
+  --nr-right: 3rem;
+}
+@media (min-width: 1024px) {
+  .nr-layout {
+    grid-template-columns: var(--nr-left) minmax(0, 1fr);
+    gap: 2.5rem;
+    transition: grid-template-columns 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@media (min-width: 1280px) {
+  .nr-layout {
+    grid-template-columns: var(--nr-left) minmax(0, 1fr) var(--nr-right);
+    gap: 3rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nr-layout {
+    transition: none;
+  }
+}
+/* A reading page uses the whole window (AppLayout drops the page width cap). */
+.nr-page {
+  --nr-top: 4.75rem;
+  max-width: 120rem;
+  margin-inline: auto;
+}
+
+/* Rails */
+.nr-tree,
+.nr-toc {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .nr-tree {
+    display: block;
+    position: sticky;
+    top: var(--nr-top, 7.5rem);
+    align-self: start;
+    max-height: calc(100dvh - var(--nr-top, 7.5rem) - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 14px 1.25rem 0;
+    border-right: 1px solid var(--color-border);
+    font-size: 13px;
+    scrollbar-width: thin;
+  }
+}
+@media (min-width: 1280px) {
+  .nr-toc {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    position: sticky;
+    top: var(--nr-top, 7.5rem);
+    align-self: start;
+    max-height: calc(100dvh - var(--nr-top, 7.5rem) - 1rem);
+    overflow-y: auto;
+    font-size: 12.5px;
+    scrollbar-width: thin;
+  }
+}
+.nr-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+.nr-tree-subject {
+  min-width: 0;
+  font-family: var(--font-display, var(--font-body));
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--color-text-primary) !important;
+  text-decoration: none !important;
+}
+.nr-tree-subject:hover {
+  color: var(--read-accent) !important;
+}
+.nr-tree .notes-tree-chapter {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.nr-tree .notes-tree-link {
+  min-height: 30px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.nr-tree .notes-tree-link.is-current {
+  background: color-mix(in oklab, var(--read-accent) 10%, transparent);
+  box-shadow: inset 2px 0 0 var(--read-accent);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.nr-toc-head {
+  margin: 0 0 8px;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.nr-toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-left: 1px solid var(--color-border);
+}
+.nr-toc li.is-sub a {
+  padding-left: 20px;
+}
+.nr-toc a {
+  display: block;
+  margin-left: -1px;
+  padding: 4px 0 4px 12px;
+  border-left: 1px solid transparent;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+.nr-toc a:hover {
+  color: var(--color-text-primary);
+}
+.nr-toc a.is-active {
+  border-left-color: var(--read-accent);
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+.nr-toc-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.nr-toc-bar {
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-bg-surface-3);
+}
+.nr-toc-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--read-accent);
+  transform-origin: 0 50%;
+}
+.nr-toc-link {
+  display: flex !important;
+  flex-direction: row;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary) !important;
+  text-decoration: none !important;
+}
+.nr-toc-link:hover {
+  color: var(--color-text-primary) !important;
+}
+
+/* Centre column */
+.nr-main {
+  min-width: 0;
+}
+@media (min-width: 1536px) {
+  .notes-root .nr-main {
+    --read-size: 18px;
+  }
+}
+.nr-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 1.25rem;
+}
+.nr-bar .notes-crumbs {
+  margin: 0;
+}
+.nr-show-tree {
+  display: none !important;
+}
+@media (min-width: 1024px) {
+  .is-tree-hidden .nr-show-tree {
+    display: inline-flex !important;
+  }
+}
+.nr-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+.nr-icon:hover {
+  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
+  color: var(--color-text-primary);
+}
+.nr-icon.is-on {
+  color: var(--read-accent);
+}
+.nr-icon:focus-visible,
+.nr-btn:focus-visible,
+.nr-pager-link:focus-visible,
+.nr-toc a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.nr-head {
+  margin-bottom: 2rem;
+  padding-bottom: 1.375rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.nr-kicker {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.nr-title {
+  margin: 0;
+  font-family: var(--read-heading);
+  font-size: clamp(1.75rem, 1.35rem + 1.25vw, 2.35rem);
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.028em;
+  color: var(--read-ink);
+  text-wrap: balance;
+}
+.nr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 0.875rem;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.nr-meta > span:not(.nr-meta-actions) + span:not(.nr-meta-actions)::before {
+  content: '·';
+  margin-right: 14px;
+  color: var(--color-text-muted);
+}
+.nr-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.nr-prereq {
+  margin: 1rem 0 0;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+.nr-prereq a {
+  color: var(--read-accent);
+  /* Told apart from the text by more than colour (WCAG 1.4.1). */
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.nr-head .notes-resume {
+  margin-top: 1rem;
+}
+
+.nr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
+}
+.nr-btn:hover {
+  border-color: var(--color-border-strong);
+}
+.nr-btn--main {
+  border-color: transparent;
+  background: var(--color-accent-brand);
+  color: var(--color-on-accent-brand);
+}
+.nr-btn--main:hover {
+  background: var(--color-accent-brand-hover);
+}
+.nr-btn.is-done {
+  color: var(--color-state-success);
+  border-color: color-mix(in oklab, var(--color-state-success) 40%, var(--color-border));
+}
+/* What is left to finish a lesson: one step for reading, one per check
+   question; done steps fill in the accent (docs/courses/PLAN.md §4). */
+.nr-btn--status {
+  gap: 10px;
+  color: var(--color-text-secondary);
+  cursor: default;
+  /* The line of what is left wraps on a phone instead of pushing the page wider. */
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+  white-space: normal;
+  text-align: left;
+}
+.nr-btn--status.nr-btn--big {
+  min-height: 42px;
+}
+.nr-btn--status:hover {
+  border-color: transparent;
+}
+.nr-finish {
+  display: inline-flex;
+  gap: 3px;
+}
+.nr-finish-step {
+  width: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: color-mix(in oklab, var(--color-text-primary) 16%, transparent);
+  transition: background-color 300ms var(--ease-standard);
+}
+.nr-finish-step:first-child {
+  width: 16px;
+}
+.nr-finish-step.is-on {
+  background-color: var(--color-accent-brand);
+}
+.nr-btn--big {
+  height: 42px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.nr-pyqs {
+  margin-top: 2.5rem;
+}
+.nr-done {
+  display: flex;
+  justify-content: center;
+  margin-top: 3rem;
+}
+.nr-pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--read-rule);
+}
+.nr-pager-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  background-color: var(--color-bg-surface);
+  text-decoration: none !important;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+.nr-pager-link:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg-surface-2);
+}
+.nr-pager-link.is-next {
+  text-align: right;
+}
+.nr-pager-dir {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.nr-pager-title {
+  font-size: 14.5px;
+  font-weight: 550;
+  color: var(--color-text-primary);
+}
+@media (max-width: 639px) {
+  .nr-pager {
+    grid-template-columns: 1fr;
+  }
+  .nr-meta-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+@media print {
+  .nr-tree,
+  .nr-toc,
+  .nr-bar,
+  .nr-meta-actions,
+  .nr-done,
+  .nr-pager {
+    display: none !important;
+  }
+}
+
+/* Collapsed lesson list: chapter rings and lesson dots. */
+.nr-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.nr-mini ol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nr-mini li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.nr-mini-ch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: conic-gradient(var(--color-state-success) var(--p), var(--read-rule) 0);
+  color: var(--color-text-secondary) !important;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none !important;
+}
+.nr-mini-ch > span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 999px;
+  background: var(--color-bg-app);
+}
+.nr-mini-ch:hover,
+.nr-mini-ch.is-here {
+  color: var(--color-text-primary) !important;
+}
+.nr-mini-ch.is-here > span {
+  box-shadow: inset 0 0 0 1.5px var(--read-accent);
+}
+.nr-mini-lessons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0 4px;
+}
+.nr-mini-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--read-rule-strong);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+.nr-mini-dot:hover {
+  transform: scale(1.5);
+}
+.nr-mini-dot.is-done {
+  background: var(--color-state-success);
+}
+.nr-mini-dot.is-current {
+  height: 14px;
+  background: var(--read-accent);
+}
+.nr-mini-ch:focus-visible,
+.nr-mini-dot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* DSA lessons: the prose takes the whole reading column too. */
+.nr-main .nx-read--wide :is(p, ul, ol, blockquote) {
+  max-width: none;
+}
+
+
+/* Lesson list and breadcrumbs, shared by every reader (also in gate/notes/notes.css). */
+.notes-tree-list > li + li {
+  margin-top: 14px;
+}
+.notes-tree-chapter {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+.notes-tree-n {
+  color: var(--notes-subject-ink);
+}
+.notes-tree-count {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.notes-tree-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  line-height: 1.35;
+}
+.notes-tree-link:hover {
+  background: var(--color-bg-surface-2);
+  color: var(--color-text-primary);
+}
+.notes-tree-link.is-current {
+  background: color-mix(in oklab, var(--notes-subject) 12%, transparent);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--notes-subject-ink);
+}
+.notes-tree-mobile {
+  margin-bottom: 1rem;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 12px;
+  background-color: var(--color-bg-surface);
+  font-size: 14px;
+}
+.notes-tree-mobile > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--color-text-primary);
+}
+.notes-tree-mobile > .notes-tree-list {
+  padding: 4px 10px 12px;
+}
+.notes-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-border-strong);
+}
+.notes-status.is-done {
+  border-color: var(--color-state-success);
+  background: var(--color-state-success);
+  color: var(--color-bg-surface);
+}
+.notes-status.is-started {
+  border-color: var(--notes-subject-ink);
+  background: linear-gradient(90deg, var(--notes-subject-ink) 50%, transparent 50%);
+}
+.notes-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  -webkit-text-stroke: 0;
+  color: var(--color-text-secondary);
+}
+.notes-crumbs li + li::before {
+  content: '/';
+  margin-right: 4px;
+  color: var(--color-text-muted);
+}
+.notes-crumbs a {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+.notes-crumbs a:hover {
+  color: var(--notes-subject-ink);
+  text-decoration: underline;
+}
+@media (min-width: 1024px) {
+  .notes-tree-mobile {
+    display: none;
+  }
+}
+.notes-tree-link > span:first-child + span { line-height: 1.35; }
+
+/* Top bar: crumbs on the left, the lesson's other doors on the right. */
+.nr-bar-links {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.nr-bar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary) !important;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none !important;
+  white-space: nowrap;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+.nr-bar-link:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary) !important;
+}
+.nr-bar-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ═══ The reader, phase 4: one reading column, figures that break out ════════
+   Prose sits in one centred column (--nr-col, about 68 characters of the
+   reading face); figures, tables, code and question sets break out wider, up
+   to 960px (Distill's "outset"). Notes go in the right margin when the reading
+   area is wide enough (Sidenote decides), and a walkthrough beside a figure
+   scroll-syncs with it (ScrollyFigure). These layout rules apply in every
+   style; the journal look is in theme/styles.css. */
+.nr-main {
+  /* The measure grows a little with the window, and more when a panel is
+     folded; figures, tables and code break out wider still. */
+  --nr-col: clamp(40rem, 44vw, 46rem);
+  --nr-wide: min(100%, 64rem);
+}
+.nr-layout.is-tree-hidden .nr-main,
+.nr-layout.is-toc-hidden .nr-main {
+  --nr-col: clamp(42rem, 50vw, 50rem);
+  --nr-wide: min(100%, 72rem);
+}
+.nr-layout.is-tree-hidden.is-toc-hidden .nr-main {
+  --nr-col: clamp(44rem, 52vw, 54rem);
+  --nr-wide: min(100%, 80rem);
+}
+.nr-main > :is(.nr-bar, .notes-tree-mobile, .nr-end, .nr-pyqs, .nr-done) {
+  max-width: var(--nr-col);
+  margin-inline: auto;
+}
+.nr-main .nr-head {
+  max-width: var(--nr-col);
+  margin-inline: auto;
+}
+.nr-main .nr-prose,
+.notes-root .nr-main .notes-prose {
+  max-width: none;
+  counter-reset: nr-fig;
+}
+.nr-main .nr-prose > *,
+.notes-root .nr-main .notes-prose > * {
+  max-width: var(--nr-col);
+  margin-inline: auto;
+}
+.nr-main .nr-prose > :is(.nr-figure, .nr-scrolly, .nr-table, .nr-check, .card),
+.notes-root .nr-main .notes-prose > :is(.nr-figure, figure, .nxv-slot, .notes-table, .nb-table, .np, .notes-pre, pre, .table-wrap) {
+  max-width: var(--nr-wide);
+}
+
+/* Figures: numbered, captioned, on their own spread. */
+.nr-figure {
+  counter-increment: nr-fig;
+  margin-block: 2.5rem;
+}
+.nr-figure-label {
+  display: block;
+  margin: 0 0 0.75rem;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.nr-fig-no::before {
+  content: 'Figure ' counter(nr-fig) ' · ';
+}
+.nr-figure-caption {
+  margin: 0.75rem 0 0;
+  font-size: 0.95em;
+  color: var(--color-text-secondary);
+}
+
+/* Sidenotes */
+.nr-sidenote.is-margin {
+  float: right;
+  clear: right;
+  width: 14rem;
+  /* left edge = column edge + 2rem, whatever the reading area's width */
+  margin: 0.35rem calc(50% - var(--nr-col) / 2 - 16rem) 1rem 0 !important;
+  max-width: none !important;
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+.nr-sidenote-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.nr-sidenote .nr-sidenote-body > :first-child {
+  margin-top: 0;
+}
+.nr-sidenote .nr-sidenote-body > :last-child {
+  margin-bottom: 0;
+}
+.nr-sidenote.is-inline details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+.nr-sidenote.is-inline details > summary::-webkit-details-marker {
+  display: none;
+}
+.nr-sidenote.is-inline details[open] > summary {
+  color: var(--color-text-primary);
+}
+.nr-sidenote.is-inline .nr-sidenote-body {
+  margin-top: 0.6rem;
+  padding-left: 0.9rem;
+  border-left: 1px solid var(--color-border-strong);
+  font-size: 0.95em;
+}
+.nr-sidenote-mark {
+  font-size: 11px;
+}
+.nr-sidenote summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Scrollytelling: the figure stays while its walkthrough scrolls past. */
+.nr-scrolly {
+  margin-block: 2.5rem;
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .nr-scrolly {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+  .nr-scrolly-figure {
+    position: sticky;
+    top: 5.5rem;
+  }
+  .nr-scrolly-figure .nr-figure {
+    margin-block: 0;
+  }
+  .nr-scrolly-text .nx-steps > li {
+    min-height: 38vh;
+    transition: color 300ms var(--ease-smooth);
+  }
+  .nr-scrolly-text .nx-steps > li:not([data-current]) {
+    color: var(--color-text-secondary);
+  }
+}
+
+/* The outline's tick slides to the section being read. */
+.nr-toc-wrap {
+  position: relative;
+}
+.nr-toc-wrap > .nr-toc-list {
+  border-left: 1px solid var(--read-rule);
+}
+.nr-toc-tick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 2px;
+  background: var(--color-accent-brand);
+  transition:
+    transform 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nr-toc-wrap a.is-active {
+  border-left-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nr-toc-tick {
+    transition: none;
+  }
+}
+
+/* The end of a lesson */
+.nr-end {
+  margin-top: 3.5rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--color-border);
+}
+.nr-end-next {
+  display: block;
+  padding: 1.125rem 1.25rem;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 10px;
+  background-color: var(--color-bg-surface);
+  text-decoration: none !important;
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nr-end-next:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg-surface-2);
+}
+.nr-end-kicker {
+  display: block;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.nr-end-title {
+  display: block;
+  margin-top: 0.35rem;
+  font-family: var(--read-heading);
+  font-size: clamp(1.25rem, 1.05rem + 0.65vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+.nr-end-next:hover .nr-end-title {
+  color: var(--color-accent-brand);
+}
+.nr-end-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2rem;
+}
+.nr-end-dot {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  position: relative;
+}
+.nr-end-dot::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+}
+.nr-end-dot.is-done::after {
+  background: var(--color-text-primary);
+  border-color: var(--color-text-primary);
+}
+.nr-end-dot.is-current::after {
+  inset: 6px;
+  border: 2px solid var(--color-accent-brand);
+}
+.nr-end-prev {
+  display: inline-block;
+  margin-top: 1.5rem;
+  font-size: 13.5px;
+  color: var(--color-text-secondary) !important;
+}
+.nr-end-next:focus-visible,
+.nr-end-dot:focus-visible,
+.nr-end-prev:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+/* Kicker, dek and meta line under the title */
+.nr-dek {
+  margin: 0.9rem 0 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.nr-meta {
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ── "On this page", folded: a strip with a reading meter ── */
+.nr-toc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.nr-toc-top .nr-toc-head {
+  margin: 0;
+}
+.nr-toc-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+.nr-toc-meter {
+  position: relative;
+  display: block;
+  width: 3px;
+  height: 9rem;
+  border-radius: 2px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.nr-toc-meter > span {
+  position: absolute;
+  inset: 0;
+  background: var(--read-accent, var(--color-accent-brand));
+  transform-origin: top center;
+  transition: transform 200ms linear;
+}
+.nr-toc-meter-no {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+.nr-toc.is-folded {
+  align-items: center;
+}
+
+
+/* ═══ One reading column, everywhere (2026-11) ═══════════════════════════════
+   Text, headings, lists and the boxed blocks (intuition, definition…) share
+   one column, centred in the reading area, so their left edges line up.
+   Figures, animations, tables and code break out wider. The column grows as
+   the window does and again when a side panel is folded (--nr-col above).
+   Higher specificity than the older per-block rules, on purpose. */
+.nr-main .notes-prose.notes-prose,
+.nr-main .nr-prose.nr-prose {
+  max-width: none;
+  margin-inline: 0;
+}
+.nr-main .notes-prose.notes-prose > *,
+.nr-main .nr-prose.nr-prose > * {
+  max-width: var(--nr-col);
+  margin-inline: auto;
+}
+.nr-main .notes-prose.notes-prose > :is(figure, .nr-figure, .nb-viz, .nxv-slot, .nb-table, .notes-table, .table-wrap, pre, .notes-pre, .np, .nr-scrolly),
+.nr-main .nr-prose.nr-prose > :is(figure, .nr-figure, .nr-scrolly, .nr-table, .nr-check, .card, pre, .table-wrap) {
+  max-width: var(--nr-wide);
+}
+/* The page head and the end of the lesson keep the same column. */
+.nr-main > :is(.nr-head, .nr-bar, .notes-tree-mobile, .nr-end, .nr-pyqs, .nr-done) {
+  max-width: var(--nr-col);
+  margin-inline: auto;
+}
+/* Reading size follows the space: a touch larger on wide screens. */
+@media (min-width: 1600px) {
+  .notes-root .nr-main,
+  .nr-main {
+    --read-size: 1.25rem;
+  }
+}
+
+/* A derivation: each line of maths with the reason it follows (AI courses). */
+.nr-derive ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+.nr-derive li {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr) minmax(0, 15rem);
+  gap: 0.25rem 1rem;
+  align-items: center;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.nr-derive-n {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.nr-derive-tex {
+  min-width: 0;
+  overflow-x: auto;
+}
+.nr-derive-tex .katex-display {
+  margin: 0.2rem 0;
+  text-align: left;
+}
+.nr-derive-why {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.nr-derive-why p {
+  margin: 0;
+}
+.nr-derive-result {
+  margin-top: 0.75rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--color-accent-brand);
+}
+@media (max-width: 640px) {
+  .nr-derive li {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+  .nr-derive-why {
+    grid-column: 2;
+  }
+}
+/* "Read more": books and chapters, a quiet list. */
+.nr-readmore ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.6rem;
+}
+.nr-readmore li {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 14.5px;
+}
+.nr-readmore li p {
+  display: inline;
+  margin: 0;
+}
+/* AI courses: the course web inside a lesson (what you need, where next, stuck?). */
+.nr-web {
+  padding: 0.9rem 0 1rem;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+.nr-web-h {
+  margin: 0 0 0.5rem !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.nr-web-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+}
+.nr-web-item::before {
+  content: '→ ';
+  color: var(--color-text-muted);
+}
+.nr-stuck {
+  margin: 1.5rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+/* AI course pages: numbered topics with what each needs. */
+.ai-topics {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+.ai-topic {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--color-border);
+  scroll-margin-top: 6rem;
+}
+.ai-topic:target {
+  background: color-mix(in oklab, var(--color-text-primary) 5%, transparent);
+}
+.ai-topic-n {
+  padding-top: 0.15rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+/* A Python example: code, step-through, output (AI courses). */
+.py-block {
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 10px;
+  background-color: var(--color-bg-surface);
+  overflow: hidden;
+}
+.py-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem 0.45rem 0.9rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-surface-2);
+}
+.py-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.py-tag {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+.py-code {
+  margin: 0;
+  padding: 0.6rem 0;
+  overflow-x: auto;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13.5px;
+  line-height: 1.6;
+  background: var(--color-bg-surface);
+}
+.py-line {
+  display: flex;
+  padding: 0 1rem 0 0;
+  border-left: 3px solid transparent;
+  white-space: pre;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+.py-line.is-active {
+  border-left-color: var(--color-accent-brand);
+  background: color-mix(in oklab, var(--color-text-primary) 8%, transparent);
+}
+.py-line.is-error {
+  border-left-color: var(--color-state-error);
+  background: color-mix(in oklab, var(--color-state-error) 10%, transparent);
+}
+.py-ln {
+  flex: none;
+  width: 2.6rem;
+  padding-right: 0.9rem;
+  text-align: right;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+.py-editor {
+  border-bottom: 1px solid var(--color-border);
+}
+.py-step {
+  border-top: 1px solid var(--color-border);
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+.py-step-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.py-scrub {
+  width: clamp(80px, 30vw, 220px);
+  accent-color: var(--color-accent-brand);
+}
+.py-step-n {
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.py-vars-wrap {
+  margin-top: 0.5rem;
+  overflow-x: auto;
+}
+.py-stack {
+  margin: 0 0 0.35rem;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+.py-vars {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.py-vars th,
+.py-vars td {
+  padding: 0.25rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  white-space: pre;
+}
+.py-vars th {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.py-vars tr.is-changed td {
+  animation: py-flash 0.9s ease;
+}
+.py-vars tr.is-changed td:first-child {
+  font-weight: 700;
+}
+.py-vars tr.no-motion td {
+  animation: none;
+}
+@keyframes py-flash {
+  from {
+    background: color-mix(in oklab, var(--color-accent-brand) 18%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .py-line {
+    transition: none;
+  }
+  .py-vars tr.is-changed td {
+    animation: none;
+  }
+}
+.py-out {
+  border-top: 1px solid var(--color-border);
+  padding: 0.5rem 0.9rem 0.75rem;
+  background: var(--color-bg-app);
+}
+.py-out-label {
+  margin: 0 0 0.25rem;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.py-out-text {
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre;
+  color: var(--color-text-primary);
+}
+.py-out-text.is-error {
+  color: var(--color-state-error);
+}
+.py-fig {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.py-note {
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-top: 1px solid var(--color-border);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.py-line.is-done {
+  border-left-color: var(--color-border-strong);
+  background: color-mix(in oklab, var(--color-text-primary) 4%, transparent);
+}
+.py-legend {
+  margin: 0.5rem 0 0;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+.py-key {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin: 0 0.25rem 0 0.5rem;
+  vertical-align: -0.1rem;
+  border-left: 3px solid var(--color-border-strong);
+  background: color-mix(in oklab, var(--color-text-primary) 4%, transparent);
+}
+.py-key:first-child {
+  margin-left: 0;
+}
+.py-key.is-active {
+  border-left-color: var(--color-accent-brand);
+  background: color-mix(in oklab, var(--color-text-primary) 8%, transparent);
+}
+
+/* A chapter still being written: shown in the strip, but nothing to open. */
+.nr-mini-ch.is-soon {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Listen: the lesson read aloud. The bar sits at the foot of the screen so it
+   stays in reach while the page follows the voice; the paragraph being read
+   gets a quiet tint and a rule in the margin (no glow, no motion when reduced). */
+.nr-listen {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+  transform: translateX(-50%);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: var(--radius-card, 12px);
+  /* The app colour is always solid; surface can be see-through in some themes. */
+  background-color: var(--color-bg-app);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.nr-listen-main {
+  color: var(--color-text-primary);
+}
+.nr-listen-pos {
+  min-width: 4.5ch;
+  padding: 0 6px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.nr-listen-rate {
+  height: 32px;
+  min-width: 44px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.nr-listen-rate:hover {
+  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
+  color: var(--color-text-primary);
+}
+.nr-listen-rate:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.notes-prose .is-reading {
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--read-accent) 10%, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-prose .is-reading {
+    transition: none;
+  }
+}
+@media print {
+  .nr-listen {
+    display: none;
+  }
+}
+
+/* ═══ Reading width (2026-12): Standard · Wide · Full ════════════════════════
+   The reader chooses how much of the window the lesson takes (ReaderTools,
+   remembered with the panels). Wide is the default: text and figures share
+   one generous column, so animations line up with the text instead of
+   standing out past it. Standard keeps the classic book measure above;
+   Full uses the whole reading area. Higher specificity than the column rules
+   above and the journal kit's (theme/styles.css), on purpose. */
+.nr-layout[data-width='wide'] .nr-main.nr-main.nr-main {
+  --nr-col: min(100%, 60rem);
+  --nr-wide: min(100%, 60rem);
+}
+.nr-layout[data-width='wide']:is(.is-tree-hidden, .is-toc-hidden) .nr-main.nr-main.nr-main {
+  --nr-col: min(100%, 66rem);
+  --nr-wide: min(100%, 66rem);
+}
+.nr-layout[data-width='wide'].is-tree-hidden.is-toc-hidden .nr-main.nr-main.nr-main {
+  --nr-col: min(100%, 72rem);
+  --nr-wide: min(100%, 72rem);
+}
+.nr-layout[data-width='full'] .nr-main.nr-main.nr-main,
+.nr-layout[data-width='full']:is(.is-tree-hidden, .is-toc-hidden) .nr-main.nr-main.nr-main {
+  --nr-col: 100%;
+  --nr-wide: 100%;
+}
+/* Wider lines read better a touch larger. */
+@media (min-width: 1440px) {
+  .nr-layout:is([data-width='wide'], [data-width='full']) .nr-main.nr-main.nr-main {
+    --read-size: 1.25rem;
+  }
+}
+@media (min-width: 1800px) {
+  .nr-layout:is([data-width='wide'], [data-width='full']) .nr-main.nr-main.nr-main {
+    --read-size: 1.3rem;
+  }
+}
+/* In wide and full, the reading area loses its 120rem cap. */
+.nr-page[data-width='full'] {
+  max-width: none;
+}
+
+/* Reader tools: width menu and focus. */
+.nr-tools {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.nr-tools-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 10.5rem;
+  padding: 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+  box-shadow: var(--elev-2);
+  font-family: var(--font-body);
+}
+.nr-tools-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  text-align: left;
+}
+.nr-tools-opt:hover {
+  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
+  color: var(--color-text-primary);
+}
+.nr-tools-opt.is-on {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+.nr-tools-opt:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+/* Focus and width need the room only wide screens have. */
+@media (max-width: 1023px) {
+  .nr-tools {
+    display: none;
+  }
+}
+
+/* ═══ Animations beside their story (2026-12) ═══════════════════════════════
+   When a figure is wide, the drawing takes the left and the step's caption
+   and controls sit beside it, so a figure is about half as tall and its box
+   is filled with the lesson, not empty margin. Only when the drawing itself
+   still gets about 680 px: below that the deck goes under it, so labels stay
+   at their drawn size (scripts/gate-notes/viz-audit.mjs checks 12 px). */
+.nr-main .nr-figure {
+  container-type: inline-size;
+  container-name: nr-fig;
+}
+@container nr-fig (min-width: 1040px) {
+  .nr-main .nr-figure .nxv.nxv:not(.nxv--static, .nxv--full) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(15rem, 34%, 21rem);
+    grid-template-rows: 1fr auto;
+    padding: 0;
+  }
+  .nr-main .nr-figure .nxv.nxv:not(.nxv--static, .nxv--full) > .nxv-stage {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+    padding: 1.5rem 1.25rem;
+  }
+  .nr-main .nr-figure .nxv.nxv:not(.nxv--static, .nxv--full) > .nxv-deck {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 1.5rem 1.25rem 1rem;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+  .nr-main .nr-figure .nxv.nxv:not(.nxv--static, .nxv--full) .nxv-caption {
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 7.5em;
+    font-size: 1.02rem;
+  }
+  .nr-main .nr-figure .nxv.nxv:not(.nxv--static, .nxv--full) .nxv-transport {
+    margin-top: 0;
+  }
+  .nr-main .nr-figure .nxv.nxv:not(.nxv--static, .nxv--full) > .nxv-figcaption {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding: 0 1.25rem 1rem;
+    border-left: 1px solid var(--color-border);
+  }
+}
+
+/* ═══ Questions inside a lesson (2026-12) ════════════════════════════════════
+   A past or practice question in the reader reads at the lesson's own size
+   and face, not the smaller display face of the practice page; its tables
+   take the width they need, not the whole card. */
+.nr-main .qc .qc-text,
+.nr-main .qc .qc-text .md {
+  font-family: var(--read-font, var(--kit-read, var(--font-body)));
+  font-size: calc(var(--read-size, 1.2rem) * 0.92);
+  line-height: 1.6;
+}
+.nr-main .qc .qc-text .md table {
+  font-size: 0.9em;
+}
+.nr-main .qc .qc-text .md-table-wrap {
+  width: fit-content;
+  max-width: 100%;
+  margin-block: 0.75rem 1rem;
+}
+.nr-main .qc .qc-text .md-table-wrap table {
+  width: auto;
+  min-width: 16rem;
+}
+.nr-main .qc .qc-option {
+  font-size: calc(var(--read-size, 1.2rem) * 0.88);
+}
+.nr-main .qc .qc-option :is(.md, p) {
+  font-family: var(--read-font, var(--kit-read, var(--font-body)));
+}

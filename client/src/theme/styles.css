@@ -1,0 +1,1687 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Design styles and page patterns (see styles.ts).
+
+   [data-style]   the design language: heading face and weight, rules, labels.
+   [data-pattern] the page pattern painted behind everything.
+
+   Both work on any element, so the Theme Centre can scope a style or a
+   pattern to a preview. Everything reads the semantic colour roles, so every
+   style and pattern works with every palette, light or dark.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Page patterns (the drawings behind each theme) and each theme's own
+   rules live in theme/themes.css. Specimen buttons stay specimen-sized. */
+[data-ui='button'].sx-btn {
+  font-size: 9px;
+}
+
+/* ═══ Field Journal — the house style (docs/ui/field-journal.md) ══════════
+   Parchment and ivory, a Newsreader serif for titles and prose, Geist for
+   controls, hairlines instead of shadows and one clay action per screen.
+   Everything here is keyed on [data-kit='journal']: every NexoraGuru theme
+   dresses this kit, and theme/themes.css adds each theme's own type, shapes
+   and drawings on top. The editorial classes themselves (ed-*) live in
+   styles/journal.css; these rules dress the shared kit (data-ui hooks), the
+   shell and the Dock. */
+
+/* Hooks that only some styles draw. */
+.tab-ink,
+.topbar-wordmark {
+  display: none;
+}
+
+/* Each theme names its heading and reading faces (theme/themes.css);
+   Field Journal's are Newsreader. */
+[data-kit='journal'] {
+  --kit-display: 'Inter Tight Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --kit-read: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+}
+[data-kit='journal'][data-font],
+[data-kit='journal'] [data-font] {
+  --font-display: var(--kit-display);
+  --heading-tracking: var(--kit-heading-tracking, -0.02em);
+}
+
+/* No shadows: elevation is tone and a hairline. Composite shadows can't take
+   `none`, so they get an empty shadow. */
+[data-kit='journal'][data-mode],
+[data-kit='journal'] [data-mode] {
+  --elev-1: 0 0 #0000;
+  --elev-2: 0 0 #0000;
+  --elev-3: 0 0 #0000;
+  --specular: transparent;
+  --field-shadow: transparent;
+  --focus-ring-color: var(--color-focus);
+  --shadow-input-focus: 0 0 0 3px color-mix(in oklab, var(--color-focus) 22%, transparent);
+  --hairline: var(--color-border);
+}
+
+/* Corners: generous cards and 12px controls, unless the theme sets its own. */
+[data-kit='journal'][data-radius],
+[data-kit='journal'] [data-radius] {
+  --radius-control: var(--kit-control-radius, 0.375rem);
+  --radius-card: var(--kit-card-radius, 0.75rem);
+  --radius-sheet: var(--kit-card-radius, 0.75rem);
+}
+
+/* ── Type ── */
+/* Headings that use the editorial classes (ed-*) keep their own setting. */
+[data-kit='journal'] :is(h1, h2, .sx-h):not([class*='ed-']) {
+  font-weight: var(--kit-heading-weight, 600);
+  letter-spacing: -0.02em;
+  font-optical-sizing: auto;
+  text-wrap: balance;
+}
+/* Small headings are labels for controls: the sans. */
+[data-kit='journal'] :is(h3, h4, h5, h6):not([class*='ed-']) {
+  font-family: var(--font-body);
+  letter-spacing: -0.01em;
+}
+[data-kit='journal'] .font-display {
+  font-optical-sizing: auto;
+}
+[data-kit='journal'] ::selection {
+  background: var(--color-bg-surface-3);
+  color: var(--color-text-primary);
+}
+[data-kit='journal'] .prose-link,
+[data-kit='journal'] :where(article, .reading) a:not([class]) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.14em;
+}
+
+/* ── Cards: the solid material (styles/nexora-ui.css --ui-solid): a filled
+   surface with soft depth, no drawn line ── */
+[data-kit='journal'][data-card-style='flat'],
+[data-kit='journal'] [data-card-style='flat'] {
+  --card-bg: var(--color-bg-surface);
+  --card-border: transparent;
+  --card-shadow: var(--ui-solid);
+  --card-hover-border: transparent;
+  --card-hover-shadow: var(--ui-solid-hover);
+}
+[data-kit='journal'][data-card-style='flat'] .card-interactive:is(:hover, :focus-visible),
+[data-kit='journal'] [data-card-style='flat'] .card-interactive:is(:hover, :focus-visible) {
+  background-color: var(--card-bg);
+  border-color: var(--card-hover-border);
+}
+[data-kit='journal'] [data-ui='card-title'] {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* ── Buttons: one clay action, ivory tabs, outlined and quiet ── */
+[data-kit='journal'] [data-ui='button'] {
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow: none;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-kit='journal'] [data-ui='button']:is([data-variant='primary'], [data-variant='accent']) {
+  background: var(--color-accent-brand);
+  color: var(--color-on-accent-brand);
+  border: 0;
+  border-radius: var(--kit-btn-radius, 0 0 8px 8px);
+  filter: none;
+}
+[data-kit='journal'] [data-ui='button']:is([data-variant='primary'], [data-variant='accent']):hover {
+  background: var(--color-accent-brand-hover);
+}
+[data-kit='journal'] [data-ui='button']:is([data-variant='secondary'], [data-variant='subtle']) {
+  background-color: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: var(--kit-btn-radius, 0 0 8px 8px);
+}
+[data-kit='journal'] [data-ui='button']:is([data-variant='secondary'], [data-variant='subtle']):hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg-surface);
+}
+[data-kit='journal'] [data-ui='button']:is([data-variant='outline'], [data-variant='ghost']) {
+  border-radius: 12px;
+}
+[data-kit='journal'] [data-ui='button'][data-variant='outline'] {
+  border-color: var(--color-border-strong);
+}
+[data-kit='journal'] [data-ui='button'][data-variant='outline']:hover {
+  background: var(--color-bg-surface);
+}
+[data-kit='journal'] [data-ui='button']:is([data-variant='destructive'], [data-variant='danger'], [data-variant='success']) {
+  border-radius: var(--kit-btn-radius, 0 0 8px 8px);
+}
+[data-kit='journal'] [data-ui='button'][data-variant='link'] {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+[data-kit='journal'] [data-ui='button'][data-variant='link']:hover {
+  text-decoration-thickness: 2px;
+}
+[data-kit='journal'] [data-ui='button']:active {
+  transform: translateY(1px);
+}
+
+/* ── Fields: a solid filled box, an accent ring on focus. (Search fields are the
+   ledger line of styles/search.css: their focus is the ink line.) ── */
+[data-kit='journal'] .input-base {
+  background-color: var(--color-bg-surface);
+  border-color: transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 12px;
+}
+[data-kit='journal'] .input-base:hover {
+  border-color: transparent;
+  box-shadow: var(--ui-solid-hover);
+}
+[data-kit='journal'] .input-base:focus {
+  background-color: var(--color-bg-surface);
+  border-color: var(--color-focus);
+  box-shadow: var(--shadow-input-focus);
+}
+
+/* ── Tabs: words with an ink underline that slides ── */
+[data-kit='journal'] [data-ui='tabs'][data-variant='underline'] {
+  gap: 1.25rem;
+  border-bottom-color: var(--color-border);
+}
+[data-kit='journal'] [data-ui='tabs'][data-variant='underline'] [data-ui='tab'] {
+  border-bottom-color: transparent;
+  padding-inline: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  transition: color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-kit='journal'] [data-ui='tabs'][data-variant='underline'] [data-ui='tab']:hover,
+[data-kit='journal'] [data-ui='tabs'] [data-ui='tab'][aria-selected='true'] {
+  color: var(--color-text-primary);
+}
+[data-kit='journal'] .tab-ink {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--color-text-primary);
+}
+[data-kit='journal'] [data-ui='tabs'][data-variant='pill'] [data-ui='tab'] {
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  padding-inline: 0.25rem;
+  margin-inline: 0.5rem;
+}
+[data-kit='journal'] [data-ui='tabs'][data-variant='pill'] [data-ui='tab'][aria-selected='true'] {
+  color: var(--color-text-primary);
+  box-shadow: inset 0 -2px 0 var(--color-text-primary);
+}
+[data-kit='journal'] [data-ui='tab'] > span > span:last-child:not(:only-child) {
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  padding: 0;
+  margin-left: 0.25rem;
+}
+
+/* ── Badges: small and quietly filled; state keeps its colour ── */
+[data-kit='journal'] [data-ui='badge'] {
+  background: var(--color-bg-surface-2);
+  border-color: transparent;
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-weight: 500;
+}
+[data-kit='journal'] [data-ui='badge']:is([data-variant='secondary'], [data-variant='default'], [data-variant='outline']) {
+  color: var(--color-text-secondary);
+}
+[data-kit='journal'] [data-ui='badge']:is([data-variant='primary'], [data-variant='accent']) {
+  color: var(--color-text-primary);
+  background: color-mix(in oklab, var(--color-accent-brand) 14%, var(--color-bg-surface));
+}
+[data-kit='journal'] [data-ui='badge']:is([data-variant='success'], [data-variant='warning'], [data-variant='destructive'], [data-variant='danger'], [data-variant='info'], [data-variant='cyan'], [data-variant='gold']) {
+  background: color-mix(in oklab, currentColor 12%, var(--color-bg-surface));
+}
+
+/* ── Tables: a quiet sentence-case head, hairline rows ── */
+[data-kit='journal'] [data-ui='thead'] th {
+  font-family: var(--font-body);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] [data-ui='table'] :is(thead, tbody) tr {
+  border-color: var(--color-border);
+}
+[data-kit='journal'] [data-ui='table'] tbody tr:hover {
+  background: color-mix(in oklab, var(--color-bg-surface-3) 45%, transparent);
+}
+
+/* ── Sheets, menus, tooltips: a solid surface lifted off the page, no blur ── */
+[data-kit='journal'] .pop-surface {
+  background-color: var(--ui-popover);
+  border-color: transparent;
+  box-shadow: var(--ui-elev-2);
+}
+[data-kit='journal'] [data-ui='scrim'] {
+  background: color-mix(in oklab, var(--color-text-primary) 30%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-kit='journal'] [data-ui='sheet-title'] {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+[data-kit='journal'] :is(.glass, .glass-thick) {
+  background-color: var(--color-bg-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+}
+/* Command palette: quiet sentence-case group titles. */
+[data-kit='journal'] [data-ui='sheet'] [data-ui='group-title'] {
+  font-family: var(--font-body);
+  font-size: 0.78125rem;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] [data-ui='kbd'] {
+  box-shadow: none;
+  font-family: var(--font-mono);
+}
+
+/* ── Progress: a 2px ink line, clay once complete ── */
+[data-kit='journal'] [data-ui='progress'] {
+  height: 2px;
+  border-radius: 0;
+  background: var(--color-border);
+}
+[data-kit='journal'] [data-ui='progress-bar'] {
+  border-radius: 0;
+  background: var(--color-text-primary);
+}
+[data-kit='journal'] [data-ui='progress'][data-done] [data-ui='progress-bar'] {
+  background: var(--color-accent-brand);
+}
+
+/* ── Page header: a serif title, a label above, one line of prose below ── */
+[data-kit='journal'] [data-ui='page-title'] {
+  font-weight: 400;
+  font-size: 2rem;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 768px) {
+  [data-kit='journal'] [data-ui='page-title'] {
+    font-size: 2.5rem;
+  }
+}
+[data-kit='journal'] [data-ui='eyebrow'] {
+  color: var(--color-text-muted);
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+}
+[data-kit='journal'] [data-ui='page-lead'] {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+[data-kit='journal'] [data-ui='page-header'] > div:first-child > :is(.icon-badge, [data-ui='page-icon']) {
+  display: none;
+}
+
+/* ── Stat cards: a label, a serif figure, an optional line of recent days ── */
+[data-kit='journal'] [data-ui='stat-label'] {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] [data-ui='stat-value'] {
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  font-size: 2rem;
+}
+@media (min-width: 640px) {
+  [data-kit='journal'] [data-ui='stat-value'] {
+    font-size: 2.25rem;
+  }
+}
+[data-kit='journal'] [data-ui='stat'] .icon-badge {
+  display: none;
+}
+
+/* ── Empty states: a serif line ── */
+[data-kit='journal'] [data-ui='empty-title'] {
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+/* Ranks wear their tier colour (--rank-N, index.css): the colour says the tier. */
+
+/* ── The top bar: flat canvas; a hairline once the page scrolls under it ── */
+[data-kit='journal'] [data-ui='topbar'] {
+  background-color: var(--color-bg-app);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+  transition: border-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-kit='journal'] [data-ui='topbar'][data-scrolled] {
+  border-bottom-color: var(--color-border);
+}
+[data-kit='journal'] .topbar-wordmark {
+  display: inline;
+  color: var(--color-text-primary);
+}
+[data-kit='journal'] [data-ui='crumb-section'] {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+
+/* ── The Dock: one solid block (owner's choice, 2026-12): a single filled
+   slab a step above the page, one soft shadow under it, no rings or lines
+   around it. The icons are the buttons on it. ── */
+[data-kit='journal'] .dock-glass {
+  background-color: var(--color-bg-surface);
+  background-image: none;
+  border: 0;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px -12px rgb(15 23 42 / 0.28), 0 2px 6px -2px rgb(15 23 42 / 0.12);
+  backdrop-filter: none;
+}
+[data-kit='journal'][data-mode='dark'] .dock-glass,
+[data-mode='dark'] [data-kit='journal'] .dock-glass,
+[data-mode='dark'][data-kit='journal'] .dock-glass {
+  background-color: var(--color-bg-surface-2);
+  background-image: none;
+  box-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.65), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+}
+/* Icon plates: bare glyphs on the block; the hovered and current icon sit
+   on a small filled square (no ring). */
+/* The current page: a short accent bar under the icon, no glow. */
+[data-kit='journal'] .dock-dot {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent-brand) !important;
+  box-shadow: none !important;
+}
+[data-kit='journal'] .dock-dot[data-side='bottom'] { bottom: -6px; }
+[data-kit='journal'] .dock-dot:not([data-side='bottom']) { width: 2px; height: 14px; }
+[data-kit='journal'] .dock-dot[data-side='left'] { left: -6px; }
+[data-kit='journal'] .dock-dot[data-side='right'] { right: -6px; }
+[data-kit='journal'] .dock[data-surface='ink'] .dock-dot { background: var(--color-bg-app) !important; }
+/* Names: a small solid tooltip. */
+[data-kit='journal'] .dock-label {
+  background-color: var(--color-text-primary);
+  color: var(--color-bg-app);
+  border-color: transparent;
+  border-radius: 8px !important;
+  font-family: var(--font-body);
+  box-shadow: var(--ui-elev-2);
+}
+[data-kit='journal'] .dock-divider {
+  background-color: var(--ui-edge);
+}
+/* Mono icons (the default): bare glyphs. A soft fill shows on hover and
+   under the current page; no outlined box around every icon. */
+[data-kit='journal'] .dock-plate {
+  border-radius: 11px;
+  background-color: transparent;
+  box-shadow: none;
+}
+[data-kit='journal'] .group:hover .dock-plate,
+[data-kit='journal'] .dock-plate[data-active] {
+  background-color: var(--color-bg-surface-2);
+}
+[data-mode='dark'] [data-kit='journal'] .group:hover .dock-plate,
+[data-mode='dark'] [data-kit='journal'] .dock-plate[data-active],
+[data-kit='journal'][data-mode='dark'] .group:hover .dock-plate,
+[data-kit='journal'][data-mode='dark'] .dock-plate[data-active] {
+  background-color: var(--color-bg-surface-3);
+}
+[data-kit='journal'] .dock-badge--mono.icon-badge.icon-badge {
+  --ib-c: var(--color-text-secondary);
+}
+[data-kit='journal'] .dock-badge--mono.icon-badge.icon-badge[data-tone='accent'] {
+  --ib-c: var(--color-text-primary);
+}
+
+/* ── The phone tab bar: canvas, a top hairline, a clay tick over the current tab ── */
+[data-kit='journal'] .tabbar {
+  background-color: var(--color-bg-app);
+  border-top-color: var(--color-border);
+}
+[data-kit='journal'] .tabbar-tick {
+  background: var(--color-accent-brand);
+  height: 2px;
+  border-radius: 0 0 1px 1px;
+}
+[data-kit='journal'] .tabbar :is(a, button) {
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-kit='journal'] :is([data-ui='button'], [data-ui='tab'], [data-ui='topbar']) {
+    transition-duration: 0ms;
+  }
+}
+
+/* ═══ Field Journal — the reader (phase 4) ═════════════════════════════════
+   Lessons and GATE notes read like a printed essay: Newsreader prose at
+   1.2rem / 1.6, a serif title with a label kicker and a mono meta line,
+   figures on the manilla spread, notes in the margin, callouts as a label
+   and one hairline, tables in hairlines, code on ivory. The two animation
+   engines (learn/engine for DSA, viz/ for notes) take journal roles: ivory
+   cells, ink for done, clay for the current step, muted and dashed for
+   discarded. */
+[data-kit='journal'] .nr-main {
+  --read-font: var(--kit-read);
+  --read-size: var(--kit-read-size, 1.2rem);
+  --read-leading: 1.6;
+  /* The column grows with the window, and again when a side panel folds;
+     figures, tables and code break out to --nr-wide. */
+  --nr-col: clamp(36rem, 48vw, 48rem);
+  --nr-wide: min(100%, 68rem);
+}
+[data-kit='journal'] .nr-layout:is(.is-tree-hidden, .is-toc-hidden) .nr-main {
+  --nr-col: clamp(40rem, 54vw, 56rem);
+  --nr-wide: min(100%, 78rem);
+}
+[data-kit='journal'] .nr-layout.is-tree-hidden.is-toc-hidden .nr-main {
+  --nr-col: clamp(44rem, 60vw, 62rem);
+  --nr-wide: 100%;
+}
+/* One column for text, headings, lists and the boxed blocks, so their left
+   edges line up; figures, animations, tables and code break out wider. */
+[data-kit='journal'] .nr-main {
+  --read-measure: var(--nr-col);
+}
+[data-kit='journal'] .nr-main :is(.notes-prose, .nr-prose) > *,
+[data-kit='journal'] .nr-main.nr-main :is(.notes-prose, .nr-prose) > :is(p, ul, ol, blockquote, h2, h3, h4, .notes-h, .nm-display, .nb:not(.nb-viz), .notes-table, .table-wrap) {
+  max-width: var(--nr-col);
+  margin-inline: auto;
+}
+[data-kit='journal'] .nr-main.nr-main .notes-prose {
+  max-width: none;
+}
+[data-kit='journal'] .nr-main .notes-prose > :is(figure:not(.nb-table), .nr-figure, .nb-viz, .nxv-slot, pre, .notes-pre, .np, .nr-scrolly),
+[data-kit='journal'] .nr-main .nr-prose > :is(figure, .nr-figure, .nr-scrolly, .nr-table, .nr-check, .card, pre, .table-wrap) {
+  max-width: var(--nr-wide);
+}
+@media (max-width: 639px) {
+  [data-kit='journal'] .nr-main {
+    --read-size: 1.125rem;
+  }
+}
+[data-kit='journal'] .nr-main .nx-read,
+[data-kit='journal'] .notes-root .nr-main .notes-prose {
+  font-family: var(--read-font);
+  font-size: var(--read-size);
+  line-height: var(--read-leading);
+  font-optical-sizing: auto;
+}
+/* Controls inside the prose stay in the UI face. */
+[data-kit='journal'] .nr-main :is(.viz-player, .nxv-controls, .nr-sidenote summary, .q-card, [data-ui='button'], button, input, select) {
+  font-family: var(--font-body);
+}
+[data-kit='journal'] .nr-kicker {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .nr-title {
+  font-family: var(--kit-display);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 1.5rem + 2.4vw, 3.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+[data-kit='journal'] .nr-dek {
+  font-family: var(--kit-read);
+  font-size: 1.25rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+[data-kit='journal'] .nr-meta {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .nr-head {
+  border-bottom-color: var(--color-border);
+}
+[data-kit='journal'] .nr-toc-head,
+[data-kit='journal'] .nr-tree-head .nr-tree-subject {
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .nr-toc-tick,
+[data-kit='journal'] .nr-end-dot.is-current::after {
+  background: var(--color-accent-brand);
+  border-color: var(--color-accent-brand);
+}
+[data-kit='journal'] .nr-end-dot.is-current::after {
+  background: transparent;
+}
+[data-kit='journal'] .nr-end-next:hover .nr-end-title {
+  text-decoration-color: var(--color-accent-brand);
+}
+[data-kit='journal'] .nr-bar-link {
+  border-radius: 12px;
+}
+
+/* Figures: a specimen plate. Paper, one hairline, a slim header with the
+   figure number; the drawing sits straight on the plate (no box in a box). */
+[data-kit='journal'] .nr-figure {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 20px;
+  background-color: var(--color-bg-surface);
+}
+[data-kit='journal'] .nr-figure > .nr-figure-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.8rem 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-display, var(--font-body));
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--color-text-primary);
+}
+[data-kit='journal'] .nr-figure > .nr-figure-label .nr-fig-no {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .nr-figure > .nr-figure-label .nr-fig-no::before {
+  content: 'Fig. ' counter(nr-fig);
+}
+/* An animation's plate (notes or DSA) has no frame at rest: the title and the
+   drawing sit on the page. Hover or keyboard focus brings in the solid plate
+   and the controls (owner, 2026-12). Touch screens keep them shown. */
+[data-kit='journal'] .nr-figure:has(.nxv, .viz-player) {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  overflow: visible;
+  transition:
+    background-color 220ms var(--ease-standard, ease-out),
+    box-shadow 220ms var(--ease-standard, ease-out);
+}
+[data-kit='journal'] .nr-figure:has(.nxv, .viz-player):is(:hover, :focus-within, :has(.nxv--full, .viz-focus)) {
+  background-color: var(--color-bg-surface);
+  background-image: var(--ui-grain);
+  box-shadow: var(--ui-solid);
+}
+[data-kit='journal'] .nr-figure:has(.nxv, .viz-player) > .nr-figure-label {
+  border-bottom-color: transparent;
+  transition: border-color 220ms var(--ease-standard, ease-out);
+}
+[data-kit='journal'] .nr-figure:has(.nxv, .viz-player):is(:hover, :focus-within) > .nr-figure-label {
+  border-bottom-color: var(--color-border);
+}
+/* The plate is the frame: the notes player inside never draws a second one. */
+[data-kit='journal'] .nr-figure .nxv:is(:hover, :focus-within):not(.nxv--full) {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+/* DSA player at rest: its inner dividers go too, so nothing reads as a box
+   until the reader reaches for it. */
+[data-kit='journal'] .nr-figure:has(.viz-player):not(:hover, :focus-within) .viz-player:not(.viz-focus) :is(.viz-head, .viz-note, .viz-predict, .viz-footnote, .viz-controls, .viz-after, .lg\:border-r) {
+  border-color: transparent;
+}
+[data-kit='journal'] .nr-figure:has(.viz-player) .viz-player :is(.viz-head, .viz-note, .viz-predict, .viz-footnote, .viz-controls, .viz-after, .lg\:border-r) {
+  transition: border-color 220ms var(--ease-standard, ease-out);
+}
+/* DSA player: its transport appears with the plate. */
+[data-kit='journal'] .nr-figure .viz-player:not(.viz-focus) .viz-controls {
+  opacity: 0;
+  transition: opacity 200ms var(--ease-standard, ease-out);
+}
+[data-kit='journal'] .nr-figure:is(:hover, :focus-within) .viz-player .viz-controls {
+  opacity: 1;
+}
+@media (hover: none) {
+  [data-kit='journal'] .nr-figure:has(.nxv, .viz-player) {
+    background-color: var(--color-bg-surface);
+    background-image: var(--ui-grain);
+    box-shadow: var(--ui-solid);
+  }
+  [data-kit='journal'] .nr-figure .viz-player .viz-controls {
+    opacity: 1;
+  }
+}
+[data-kit='journal'] .nr-figure > :not(.nr-figure-label, .nxv, .nxv-slot) {
+  margin-inline: 1.25rem;
+}
+[data-kit='journal'] .nr-figure .nxv {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 1.25rem 1.25rem 0.625rem;
+}
+[data-kit='journal'] .nr-figure .nxv .nxv-deck {
+  margin: 0.75rem -1.25rem -0.625rem;
+  padding: 0.875rem 1.25rem 0.75rem;
+}
+@media (max-width: 639px) {
+  [data-kit='journal'] .nr-figure {
+    border-radius: 16px;
+  }
+  [data-kit='journal'] .nr-figure > .nr-figure-label {
+    padding: 0.7rem 1rem;
+  }
+  [data-kit='journal'] .nr-figure > .nxv {
+    padding: 1rem 0.75rem 0.5rem;
+  }
+  [data-kit='journal'] .nr-figure .nxv .nxv-deck {
+    margin: 0.5rem -0.75rem -0.5rem;
+    padding: 0.75rem;
+  }
+}
+[data-kit='journal'] .nr-figure-caption {
+  font-family: var(--kit-read);
+  font-style: italic;
+  color: var(--color-text-muted);
+}
+
+/* Callouts: a label and one hairline, no fill */
+[data-kit='journal'] .nx-aside {
+  padding: 0.1rem 0 0.1rem 1.1rem;
+  border: 0;
+  border-left: 2px solid var(--color-border-strong);
+  border-radius: 0;
+  background: none;
+}
+[data-kit='journal'] .nx-aside[data-tone='danger'] { border-left-color: var(--color-state-error); }
+[data-kit='journal'] .nx-aside[data-tone='good'] { border-left-color: var(--color-state-success); }
+[data-kit='journal'] .nx-aside[data-tone='warn'] { border-left-color: var(--color-state-warning); }
+[data-kit='journal'] .nx-aside[data-tone='accent'] { border-left-color: var(--color-accent-brand); }
+[data-kit='journal'] .nx-aside-label,
+[data-kit='journal'] .nx-aside[data-tone] .nx-aside-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+[data-kit='journal'] .nr-check > h3 {
+  padding-left: 1.1rem;
+  border-left: 2px solid var(--color-accent-brand);
+}
+
+/* Sidenotes: italic serif under a hairline */
+[data-kit='journal'] .nr-sidenote.is-margin {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--color-border);
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+[data-kit='journal'] .nr-sidenote[data-tone='good'].is-margin { border-top-color: var(--color-state-success); }
+[data-kit='journal'] .nr-sidenote[data-tone='accent'].is-margin { border-top-color: var(--color-accent-brand); }
+
+/* Tables: hairlines only, label headers, tabular figures */
+[data-kit='journal'] .nr-main .nx-read :is(table),
+[data-kit='journal'] .notes-root .nr-main .notes-prose table {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+[data-kit='journal'] .nr-main .nx-read th,
+[data-kit='journal'] .notes-root .nr-main .notes-prose th {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: none;
+  border-bottom: 1px solid var(--color-text-primary);
+}
+[data-kit='journal'] .nr-main .nx-read td,
+[data-kit='journal'] .notes-root .nr-main .notes-prose td {
+  background: none;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Code on ivory */
+[data-kit='journal'] .nr-main .nx-read pre,
+[data-kit='journal'] .nr-main .md-pre {
+  background-color: var(--color-bg-surface);
+  border: 1px solid transparent;
+  border-radius: 16px;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+}
+[data-kit='journal'] .nr-main .nx-read :not(pre) > code {
+  background: color-mix(in oklab, var(--color-bg-surface-2) 70%, transparent);
+  border: 0;
+}
+
+/* ── The DSA animation player (learn/engine/VizPlayer) ─────────────────── */
+[data-kit='journal'] .viz-player {
+  --viz-cell: var(--color-bg-surface);
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background-color: var(--color-bg-surface);
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+}
+/* Inside a figure plate the player sits flush: the plate is the frame, and
+   the plate's header already names the figure, so the player's own title
+   (and its badge) step aside; inputs and full screen stay. */
+[data-kit='journal'] .nr-figure .viz-player:not(.viz-focus) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+[data-kit='journal'] .nr-figure > .viz-player:not(.viz-focus),
+[data-kit='journal'] .nr-figure > :not(.nr-figure-label) > .viz-player:not(.viz-focus) {
+  margin: 0;
+}
+[data-kit='journal'] .nr-figure:has(.viz-player) > :not(.nr-figure-label, .nr-figure-caption) {
+  margin-inline: 0;
+}
+[data-kit='journal'] .nr-figure .viz-player:not(.viz-focus) .viz-head :is(.viz-badge, p, .viz-blurb) {
+  display: none;
+}
+/* Full screen moves up into the plate's header line instead of a row of its own. */
+[data-kit='journal'] .nr-figure:has(.viz-player) {
+  position: relative;
+}
+[data-kit='journal'] .nr-figure .viz-player:not(.viz-focus) {
+  overflow: visible;
+}
+[data-kit='journal'] .nr-figure .viz-player:not(.viz-focus) .viz-head > :first-child {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.75rem;
+}
+[data-kit='journal'] .nr-figure:has(.viz-player) > .nr-figure-label {
+  padding-right: 3.5rem;
+}
+[data-kit='journal'] .nr-figure .viz-player:not(.viz-focus) .viz-head:not(:has(> :nth-child(2))) {
+  display: none;
+}
+[data-kit='journal'] .nr-figure .viz-player:not(.viz-focus) .viz-head > :nth-child(2) {
+  margin-top: 0;
+}
+[data-kit='journal'] .viz-head,
+[data-kit='journal'] .viz-side,
+[data-kit='journal'] .viz-note {
+  background: none;
+}
+[data-kit='journal'] .viz-head .text-accent-brand {
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .viz-badge {
+  background: none;
+  color: var(--color-text-secondary);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+[data-kit='journal'] .viz-stage {
+  background: var(--color-bg-app);
+  background-image: none;
+}
+/* Every lesson animation shares one calm look (owner, 2026-12; the GATE notes
+   player draws the same way in viz/VizScene.tsx): plain cells and nodes are
+   softly filled tiles with a faint edge, never bright outlines; a role keeps
+   its colour, which is what marks the step. */
+[data-kit='journal'] .viz-cell {
+  background: color-mix(in oklab, var(--color-text-primary) 6%, var(--color-bg-surface));
+  border-color: color-mix(in oklab, var(--color-text-primary) 18%, transparent);
+  border-width: 1px;
+  box-shadow: none;
+}
+[data-kit='journal'] :is(.viz-tnode, .viz-gnode):not([class*='viz-role-']) :is(circle, rect) {
+  fill: color-mix(in oklab, var(--color-text-primary) 6%, var(--color-bg-surface));
+  stroke: color-mix(in oklab, var(--color-text-primary) 22%, transparent);
+  stroke-width: 1.2;
+}
+[data-kit='journal'] :is(.viz-tedge, .viz-link):not([class*='viz-role-']),
+[data-kit='journal'] .viz-gedge:not([class*='viz-role-']) .viz-gedge-line {
+  stroke: color-mix(in oklab, var(--color-text-primary) 40%, transparent);
+  stroke-width: 1.6;
+}
+/* A cell with a role keeps its colour: a light tint and a ring in the role's
+   colour (the plain rule above must not wipe it). */
+[data-kit='journal'] .viz-cell[class*='viz-role-'] {
+  background: color-mix(in oklab, var(--rc) 16%, var(--color-bg-surface));
+  border-color: var(--rc);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--rc) 22%, transparent);
+}
+[data-kit='journal'] .viz-role-active,
+[data-kit='journal'] .viz-range-active { --rc: var(--color-accent-brand); }
+[data-kit='journal'] .viz-role-compare,
+[data-kit='journal'] .viz-range-compare { --rc: var(--color-state-warning); }
+[data-kit='journal'] .viz-role-swap { --rc: var(--color-accent-brand-hover); }
+[data-kit='journal'] .viz-role-write,
+[data-kit='journal'] .viz-role-window,
+[data-kit='journal'] .viz-range-window { --rc: var(--color-state-info); }
+[data-kit='journal'] .viz-role-pivot { --rc: oklch(0.45 0.08 340); }
+[data-kit='journal'][data-mode='dark'] .viz-role-pivot { --rc: oklch(0.72 0.08 340); }
+[data-kit='journal'] .viz-role-best,
+[data-kit='journal'] .viz-range-best { --rc: var(--color-accent-brand-hover); }
+[data-kit='journal'] .viz-role-new { --rc: var(--color-state-success); }
+[data-kit='journal'] .viz-role-removed { --rc: var(--color-state-error); }
+/* done / found: the visited look, ink fill and canvas text */
+[data-kit='journal'] .viz-cell:is(.viz-role-done, .viz-role-found) {
+  --rc: var(--color-text-primary);
+  background: var(--color-text-primary);
+  border-color: var(--color-text-primary);
+}
+[data-kit='journal'] .viz-cell:is(.viz-role-done, .viz-role-found) .viz-value {
+  color: var(--color-bg-app);
+}
+[data-kit='journal'] .viz-range-done { --rc: var(--color-text-primary); }
+/* discarded: muted and dashed, not faded (a fade fails contrast) */
+[data-kit='journal'] .viz-cell.viz-role-dim,
+[data-kit='journal'] .viz-cell.viz-role-removed {
+  opacity: 1;
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  background: transparent;
+}
+[data-kit='journal'] .viz-cell.viz-role-dim .viz-value,
+[data-kit='journal'] .viz-cell.viz-role-removed .viz-value {
+  color: var(--color-text-muted);
+}
+/* Edge letters (a trie's characters) are ink: clay is never text. */
+[data-kit='journal'] .viz-tedge-label {
+  fill: var(--color-text-primary);
+  stroke: var(--color-bg-app);
+}
+[data-kit='journal'] .viz-legend-dot {
+  box-shadow: none;
+  border: 1px solid var(--color-border-strong);
+}
+[data-kit='journal'] .viz-pointer-name,
+[data-kit='journal'] .viz-var-name {
+  font-family: var(--font-mono);
+}
+[data-kit='journal'] .viz-var {
+  background: var(--color-bg-surface);
+}
+[data-kit='journal'] .viz-var-changed {
+  background: color-mix(in oklab, var(--color-accent-brand) 14%, var(--color-bg-surface));
+  border-color: var(--color-accent-brand);
+}
+/* narration: one serif line that explains why */
+[data-kit='journal'] .viz-note p {
+  font-family: var(--kit-read);
+  font-size: 1.08rem;
+  line-height: 1.5;
+}
+[data-kit='journal'] .viz-step-chip {
+  background: none;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+/* code: ivory, the active line in oat, journal syntax colours */
+[data-kit='journal'] .viz-code {
+  background: var(--color-bg-surface);
+  border-color: var(--color-border);
+}
+[data-kit='journal'] .viz-code-bar {
+  background: color-mix(in oklab, var(--color-bg-surface-2) 85%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-accent-brand);
+}
+:root[data-kit='journal'] .tok-kw { color: var(--color-accent-brand-hover, var(--color-accent-brand-hover)); }
+:root[data-kit='journal'] .tok-str { color: var(--color-state-success); }
+:root[data-kit='journal'] .tok-num { color: var(--color-state-warning); }
+:root[data-kit='journal'] .tok-fn { color: var(--color-text-primary); }
+:root[data-kit='journal'] .tok-com { color: var(--color-text-muted); font-style: italic; }
+/* tabs underlined, not pills */
+[data-kit='journal'] .viz-tabs {
+  background: none;
+  box-shadow: none;
+}
+[data-kit='journal'] .viz-tab-on {
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--color-text-primary);
+  border-radius: 0;
+}
+/* controls: quiet tool buttons, one clay play */
+[data-kit='journal'] .viz-icon-btn {
+  border-radius: 12px;
+}
+[data-kit='journal'] .viz-icon-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-bg-surface-2) 70%, transparent);
+}
+[data-kit='journal'] .viz-icon-btn-on {
+  background: none;
+  color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 1px var(--color-text-primary);
+}
+/* Play: the same ink circle as the notes animations (viz/viz.css .nxv-key--play). */
+[data-kit='journal'] .viz-play {
+  background: var(--color-text-primary);
+  color: var(--color-bg-surface);
+  box-shadow: none;
+  border-radius: 999px;
+}
+[data-kit='journal'] .viz-play:hover {
+  background: color-mix(in oklab, var(--color-text-primary) 86%, var(--color-bg-surface));
+  transform: none !important;
+}
+[data-kit='journal'] .viz-progress > div {
+  background: var(--color-text-primary);
+}
+[data-kit='journal'] .viz-scrub {
+  accent-color: var(--color-text-primary);
+}
+[data-kit='journal'] .viz-head .font-display {
+  font-family: var(--kit-read);
+  font-weight: 400;
+  font-size: 1.15rem;
+}
+
+/* Phase 4 contrast: clay is never text. Small labels on the manilla figure use
+   the figure's own muted ink; the selected code tab is ink with a clay rule. */
+[data-kit='journal'] .nr-figure :is(.viz-addr, .viz-idx) {
+  color: var(--color-text-secondary);
+}
+[data-kit='journal'] .bg-accent-brand\/15.text-accent-brand {
+  background: transparent;
+  color: var(--color-text-primary);
+  box-shadow: inset 0 -2px 0 var(--color-accent-brand);
+  border-radius: 0;
+}
+[data-kit='journal'] .viz-slot {
+  opacity: 1;
+}
+
+/* Field Journal — GATE notes animations (client/src/viz). The figure is a
+   specimen plate (from .nr-figure); the drawing sits straight on it; the
+   "current" colour is clay (marks only, never text). */
+[data-kit='journal'] .nr-figure .nxv {
+  --viz-subject: var(--color-accent-brand);
+}
+[data-kit='journal'] .nr-figure .nxv-stage {
+  /* The drawing sits straight on the plate; it stays capped inside (viz.css). */
+  max-width: none;
+}
+[data-kit='journal'] .nr-figure :is(.nxv-caption, .nxv-captions) {
+  font-family: var(--kit-read, var(--font-display));
+  color: var(--color-text-primary);
+}
+[data-kit='journal'] .nr-figure .nxv-figcaption {
+  font-family: var(--font-body);
+  color: var(--color-text-muted);
+}
+
+/* Notes front page: the subject's animation on a manilla plate. */
+[data-kit='journal'] .nh-thumb {
+  background: var(--color-bg-surface-2);
+  border-radius: 16px;
+  --viz-subject: var(--color-accent-brand);
+}
+[data-kit='journal'] .nh-soon li {
+  color: var(--color-text-muted);
+}
+
+/* Notes subject page as a book's contents (brief 4.3). */
+[data-kit='journal'] .nh-chapter-head .notes-ring,
+[data-kit='journal'] .nh-chapter-head > svg,
+[data-kit='journal'] .nh-n-arabic {
+  display: none;
+}
+[data-kit='journal'] :is(.nh-chapter-roman, .nh-n-roman) {
+  display: inline;
+}
+[data-kit='journal'] .nh-chapter-done {
+  display: inline;
+}
+[data-kit='journal'] .nh-chapter-roman {
+  min-width: 2.5rem;
+  padding-top: 0.3rem;
+  font-size: 1.6rem;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .nh-n-roman {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 13px;
+}
+[data-kit='journal'] .nh-chapter-meta {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+[data-kit='journal'] .nh-chapter-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.75rem;
+  letter-spacing: -0.01em;
+}
+[data-kit='journal'] .nh-lessons {
+  border-top: 1px solid var(--color-border);
+  gap: 0 2rem;
+}
+[data-kit='journal'] .nh-lesson {
+  margin-inline: 0;
+  padding: 12px 4px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+[data-kit='journal'] .nh-lesson:hover {
+  background: var(--color-bg-surface);
+}
+[data-kit='journal'] .nh-lesson.is-next {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--color-accent-brand);
+  padding-left: 12px;
+}
+[data-kit='journal'] .nh-lesson-meta {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+/* ── Field Journal — phase 5: Problems ("The Workshop") ───────────────── */
+/* Filters: an underlined row of words, not pills. */
+[data-kit='journal'] .pf-pill select {
+  height: 30px;
+  padding: 0 22px 0 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13.5px;
+}
+[data-kit='journal'] .pf-pill select:hover {
+  border-bottom-color: var(--color-text-primary);
+}
+[data-kit='journal'] .pf-pill-chev {
+  right: 2px;
+}
+[data-kit='journal'] .pf-icon,
+[data-kit='journal'] .pf-ask {
+  border-radius: 8px;
+  background: transparent;
+}
+[data-kit='journal'] .pf-ask svg {
+  color: var(--color-text-secondary);
+}
+/* Active filters: ink chips with × */
+[data-kit='journal'] .pf-chip {
+  border-color: var(--color-text-primary);
+  border-radius: 6px;
+  background: var(--color-text-primary);
+  color: var(--color-bg-app);
+  font-size: 12px;
+}
+[data-kit='journal'] .pf-chip button:hover {
+  background: color-mix(in oklab, var(--color-bg-app) 20%, transparent);
+}
+/* Results: a hairline table */
+[data-kit='journal'] .pt-table,
+[data-kit='journal'] .pt-empty {
+  border: 0;
+  border-top: 1px solid var(--color-text-primary);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 0 #0000;
+}
+[data-kit='journal'] .pt-title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+[data-kit='journal'] .pt-meta {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .pt-meta [data-ui='badge'],
+[data-kit='journal'] .pt-platform [data-ui='badge'],
+[data-kit='journal'] .pt-diff [data-ui='badge'] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 0 #0000;
+}
+[data-kit='journal'] .pt-meta [data-ui='badge'] {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .pt-meta [data-ui='badge']::before {
+  content: '·';
+  margin-right: 0.4em;
+}
+[data-kit='journal'] .pt-platform [data-ui='badge'] {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+/* Difficulty is a quiet coloured word (state colours), in the interface face. */
+[data-kit='journal'] .pt-diff [data-ui='badge'] {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  font-style: normal;
+  text-transform: capitalize;
+}
+[data-kit='journal'] .pt-diff [data-ui='badge'][data-variant='success'] {
+  color: var(--color-state-success);
+}
+[data-kit='journal'] .pt-diff [data-ui='badge'][data-variant='warning'] {
+  color: var(--color-state-warning);
+}
+[data-kit='journal'] .pt-diff [data-ui='badge'][data-variant='destructive'] {
+  color: var(--color-state-error);
+}
+
+/* ── Field Journal — phase 5: Solve (statement and verdict) ───────────── */
+[data-kit='journal'] .sp-mast,
+[data-kit='journal'] .sp-meta {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+[data-kit='journal'] .sp-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 2.4vw, 2rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+/* Statement prose in serif; Input / Output / Note as small-caps labels. */
+[data-kit='journal'] .nx-statement {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+[data-kit='journal'] :is(.nx-statement :is(.section-title, h1, h2, h3, h4), .sp-label) {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+/* Examples: ivory mono blocks with a hairline */
+[data-kit='journal'] .sp-sample {
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 12px;
+  background-color: var(--color-bg-surface);
+}
+/* Verdict: a paper slip; the verdict word in serif, in its meaning colour */
+[data-kit='journal'] .vb {
+  border-color: var(--color-border);
+  background: var(--color-bg-surface);
+  box-shadow: 0 0 #0000;
+  backdrop-filter: none;
+}
+[data-kit='journal'] .vb [data-ui='badge'] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+[data-kit='journal'] .vb[data-ok] [data-ui='badge'],
+[data-kit='journal'] .vb-xp {
+  color: var(--color-state-success);
+  text-shadow: none;
+}
+[data-kit='journal'] .vb:not([data-ok]) [data-ui='badge'] {
+  color: var(--color-state-error);
+}
+[data-kit='journal'] .vb-xp {
+  font-family: var(--font-mono);
+}
+
+/* ── Field Journal — phase 5: verdicts are words, in their meaning colour ── */
+[data-kit='journal'] .verdict-word {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 0 #0000;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 400;
+}
+/* Clay is never text: runtime errors read brick, memory limits ink-blue. */
+[data-kit='journal'] .verdict-word.text-accent {
+  color: var(--color-state-error);
+}
+[data-kit='journal'] .verdict-word.text-cyan {
+  color: var(--color-state-info);
+}
+
+/* ── Field Journal — phase 5: judged tests as hairline rows ───────────── */
+[data-kit='journal'] .rp-cases {
+  border-top: 1px solid var(--color-border);
+}
+[data-kit='journal'] .rp-cases > * + * {
+  margin-top: 0;
+}
+[data-kit='journal'] .rp-case {
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+}
+[data-kit='journal'] .rp-case:not([data-passed]) {
+  box-shadow: inset 2px 0 0 var(--color-state-error);
+}
+[data-kit='journal'] .verdict-word.text-success {
+  color: var(--color-state-success);
+}
+[data-kit='journal'] .verdict-word.text-destructive {
+  color: var(--color-state-error);
+}
+[data-kit='journal'] .verdict-word.text-warning {
+  color: var(--color-state-warning);
+}
+[data-kit='journal'] .verdict-word.text-info {
+  color: var(--color-state-info);
+}
+/* In tables a platform is a mono word, not a pill. */
+[data-kit='journal'] table .platform-word {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 0 #0000;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+/* Editorials (Solve → Solution, Learn problems): reader prose. */
+[data-kit='journal'] .learn-prose :is(p, li) {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+[data-kit='journal'] .learn-prose h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+  margin-top: 1.75rem;
+}
+
+/* ── Field Journal — phase 5: contests as a calendar list ─────────────── */
+.cr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-text-primary);
+}
+.cr-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.25rem 1.25rem;
+  align-items: center;
+  padding: 1rem 0.25rem;
+  border-bottom: 1px solid var(--color-border);
+}
+@media (min-width: 768px) {
+  .cr-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr) 9rem auto;
+  }
+}
+.cr-row[data-bucket='live'] {
+  box-shadow: inset 2px 0 0 var(--color-accent-brand);
+}
+.cr-row[data-bucket='live'] .cr-date {
+  padding-left: 0.5rem;
+}
+.cr-when * {
+  color: var(--color-text-primary);
+}
+.cr-row[data-bucket='past'] .cr-name {
+  color: var(--color-text-secondary);
+}
+.cr-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
+}
+.cr-day {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.cr-month {
+  margin-top: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.cr-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.cr-name {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+.cr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+.cr-meta .platform-word {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+}
+.cr-live {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent-brand);
+  text-underline-offset: 3px;
+}
+.cr-when {
+  grid-column: 2;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.cr-actions {
+  grid-column: 2;
+  display: flex;
+  gap: 1rem;
+}
+@media (min-width: 768px) {
+  .cr-when,
+  .cr-actions {
+    grid-column: auto;
+  }
+  .cr-actions {
+    justify-content: flex-end;
+  }
+}
+.cr-link {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+}
+.cr-link:hover {
+  text-decoration-color: var(--color-accent-brand);
+}
+
+/* ── Field Journal — phase 6: the Atlas key ───────────────────────────── */
+.nx-legend-stars {
+  display: none;
+}
+[data-kit='journal'] .nx-legend-badges {
+  display: none;
+}
+[data-kit='journal'] .nx-legend-stars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+}
+.nx-legend-stars li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.nx-star {
+  position: relative;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-app);
+}
+.nx-star.is-open {
+  border: 1.5px solid var(--color-accent-brand);
+}
+.nx-star.is-done {
+  border-color: var(--color-text-primary);
+  background: var(--color-text-primary);
+}
+.nx-star.is-done::before,
+.nx-star.is-done::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: var(--color-bg-app);
+  translate: -50% -50%;
+}
+.nx-star.is-done::before {
+  width: 6px;
+  height: 1.5px;
+}
+.nx-star.is-done::after {
+  width: 1.5px;
+  height: 6px;
+}
+/* The zone rail as the chart's ring names (Bit → ∞ Overflow). */
+.nx-ring-no,
+.nx-ring-name {
+  display: none;
+}
+[data-kit='journal'] .nx-ring-glyph,
+[data-kit='journal'] .nx-ring-zone {
+  display: none;
+}
+[data-kit='journal'] .nx-ring-no {
+  display: inline-block;
+  min-width: 1.6rem;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-style: italic;
+  line-height: 1;
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .nx-ring-name {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--color-text-primary);
+}
+
+/* ── Field Journal — phase 7: Analytics ("The Ledger") ─────────────────── */
+/* Serif chart titles, figures in ink, today's bars in ink with the latest
+   day in clay; sections as plain serif headings. */
+[data-kit='journal'] .an-page [data-ui='card-title'] {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.1875rem;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+[data-kit='journal'] .an-page [data-ui='card-title'] svg,
+[data-kit='journal'] .an-today-icon,
+[data-kit='journal'] .an-icon {
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .an-today-num {
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--color-text-primary);
+}
+[data-kit='journal'] .an-day-bar {
+  background: var(--color-text-secondary);
+}
+[data-kit='journal'] .an-section {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.75rem;
+  letter-spacing: -0.015em;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+[data-kit='journal'] .an-next {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+/* ── Field Journal — phase 7: Social ───────────────────────────────────── */
+/* One reading column: posts on ivory with the body in serif, reactions as
+   quiet counts, the margin as hairline lists, no floating shadows. */
+[data-kit='journal'] .so-body {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+[data-kit='journal'] .so-body code,
+[data-kit='journal'] .so-body pre {
+  font-family: var(--font-mono);
+}
+[data-kit='journal'] .so-act {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+[data-kit='journal'] .so-fresh {
+  box-shadow: 0 0 #0000;
+}
+[data-kit='journal'] .so-aside .card h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.25rem;
+}
+[data-kit='journal'] .so-aside .card h2 svg {
+  color: var(--color-text-muted);
+}
+[data-kit='journal'] .so-live {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+/* Mentions and #tags: ink with an underline (clay is never text). */
+[data-kit='journal'] .rt-mention,
+[data-kit='journal'] .rt-tag {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+}
+
+/* ── Field Journal — phase 5: custom contests as ivory cards ───────────── */
+[data-kit='journal'] .cc-heading {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.75rem;
+  letter-spacing: -0.015em;
+}
+[data-kit='journal'] .cc-card {
+  border-radius: 20px;
+  border-color: var(--color-border);
+  background: var(--color-bg-surface);
+  box-shadow: 0 0 #0000;
+}
+[data-kit='journal'] .cc-card.cc-live {
+  border-color: var(--color-border-strong);
+  box-shadow: inset 3px 0 0 var(--color-accent-brand);
+}
+[data-kit='journal'] .cc-live-badge {
+  animation: none;
+}
+[data-kit='journal'] .cc-title {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  letter-spacing: -0.005em;
+  text-transform: none;
+}
+
+/* ── Field Journal — page changes: an ink line with a clay nib at its tip ── */
+[data-kit='journal'] .route-progress {
+  background: var(--color-text-primary);
+  border-radius: 0;
+}
+[data-kit='journal'] .route-progress::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-accent-brand);
+}

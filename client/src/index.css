@@ -1,0 +1,1656 @@
+@import 'tailwindcss';
+@import './styles/nexora-ui.css';
+@import './styles/box-textures.css';
+@import './theme/legacy.css';
+@import './learn/learn.css';
+@import './components/ai/ai.css';
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NEXORA — the theme layer
+   ═══════════════════════════════════════════════════════════════════════════
+
+   Three tiers, from raw to role:
+
+     1. Palette tokens (--oklch-bg-0 … --syn-comment) — generated from
+        src/theme/palettes.ts by vite.config.ts into virtual:nexora-theme.css
+        as [data-palette="id"][data-mode="dark|light"] rules, plus accent
+        overrides ([data-accent]) and the font families ([data-font],
+        [data-code-font]).
+     2. Mode tokens (shadows, specular edge, field wells) — [data-mode] below.
+     3. Semantic roles (--color-bg-app, --color-text-primary,
+        --color-accent-brand … and the legacy aliases) — mapped once in the
+        [data-palette] block below and exposed to Tailwind through @theme.
+
+   The roles are re-declared on every [data-palette] element, not only on
+   :root: a custom property is resolved where it is declared, so redefining
+   the raw palette on an element alone would change nothing for its subtree.
+   This is what lets the Theme Centre render any theme, in any mode, inside a
+   preview box — and it means <html> is just the outermost preview.
+
+   ThemeProvider (and, before the first paint, the script in index.html)
+   writes the user's look onto <html>:
+     data-palette  data-mode  data-accent  data-font  data-code-font
+     data-text-size  data-card-style  data-radius
+     data-icon-set  data-icon-style  data-icon-container  data-icon-shape */
+
+/* Tailwind's dark: variant follows the resolved mode, not the OS. */
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+
+/* ── Mode tokens ─────────────────────────────────────────────────────────── */
+:root,
+[data-mode='dark'] {
+  color-scheme: dark;
+  --specular: oklch(1 0 0 / 0.06);
+  --overlay-ink: oklch(1 0 0);
+  --field: color-mix(in oklab, var(--oklch-bg-0) 82%, oklch(0 0 0));
+  --field-shadow: oklch(0 0 0 / 0.3);
+  --rank-ink: color-mix(in oklab, var(--oklch-bg-0) 80%, oklch(0 0 0));
+  /* Rank tiers (components/ui/RankGlyph.tsx): ≥3.2:1 on every theme's page and card. */
+  --rank-1: oklch(0.68 0 0);
+  --rank-2: oklch(0.68 0.07 250);
+  --rank-3: oklch(0.67 0.09 195);
+  --rank-4: oklch(0.66 0.12 150);
+  --rank-5: oklch(0.69 0.11 60);
+  --rank-6: oklch(0.69 0.13 35);
+  --rank-7: oklch(0.69 0.13 18);
+  --rank-8: oklch(0.69 0.13 305);
+  --rank-9: oklch(0.68 0.13 272);
+  --rank-10: oklch(0.68 0.13 85);
+  --rank-11: var(--oklch-accent-0);
+  --shadow-ink: oklch(0 0 0);
+  /* Elevation: a tight contact shadow plus one soft ambient layer. Dark
+     surfaces separate by tone, so the ambient layer stays short. */
+  --elev-1: 0 1px 2px oklch(0 0 0 / 0.28), 0 2px 6px -2px oklch(0 0 0 / 0.24);
+  --elev-2: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px -8px oklch(0 0 0 / 0.42);
+  --elev-3: 0 2px 4px oklch(0 0 0 / 0.3), 0 18px 44px -14px oklch(0 0 0 / 0.55);
+}
+
+[data-mode='light'] {
+  color-scheme: light;
+  --specular: oklch(1 0 0 / 0.75);
+  --overlay-ink: var(--oklch-fg-0);
+  --field: var(--oklch-bg-1);
+  --field-shadow: oklch(0 0 0 / 0.06);
+  --rank-ink: var(--oklch-bg-1);
+  /* Rank tiers: ≥3.2:1 on every theme's page and card. */
+  --rank-1: oklch(0.55 0 0);
+  --rank-2: oklch(0.55 0.07 250);
+  --rank-3: oklch(0.54 0.09 195);
+  --rank-4: oklch(0.54 0.12 150);
+  --rank-5: oklch(0.56 0.11 60);
+  --rank-6: oklch(0.56 0.13 35);
+  --rank-7: oklch(0.57 0.16 18);
+  --rank-8: oklch(0.56 0.15 305);
+  --rank-9: oklch(0.56 0.15 272);
+  --rank-10: oklch(0.55 0.13 85);
+  --rank-11: var(--oklch-accent-0);
+  --shadow-ink: color-mix(in oklab, var(--oklch-fg-0) 70%, oklch(0 0 0));
+  --elev-1: 0 1px 2px oklch(0 0 0 / 0.05), 0 1px 4px -1px oklch(0 0 0 / 0.05);
+  --elev-2: 0 1px 2px oklch(0 0 0 / 0.05), 0 8px 24px -10px oklch(0 0 0 / 0.13);
+  --elev-3: 0 2px 6px oklch(0 0 0 / 0.06), 0 20px 48px -16px oklch(0 0 0 / 0.2);
+}
+
+/* ── Semantic roles ──────────────────────────────────────────────────────────
+   Unlayered, so it wins over the @theme defaults below wherever a palette is
+   set; the @theme block mirrors it only so Tailwind knows the names. */
+:root,
+[data-palette] {
+  /* Derived palette tokens */
+  --oklch-fg-3: var(--oklch-bg-1);
+  --accent-bright: color-mix(in oklab, var(--oklch-accent-0) 72%, var(--oklch-fg-0));
+  --oklch-emerald: var(--oklch-success);
+  --oklch-amber: var(--oklch-warning);
+  --oklch-red: var(--oklch-danger);
+  --oklch-cyan: var(--oklch-info);
+  --oklch-gold: var(--oklch-warning);
+  --hairline: color-mix(in oklab, var(--oklch-border) 80%, transparent);
+  /* Chart series (shadcn-style --chart-1..5): derived from the palette's own
+     roles, so every theme × mode × accent gets a coherent, distinct set. */
+  --chart-1: var(--oklch-accent-0);
+  --chart-2: var(--oklch-info);
+  --chart-3: var(--oklch-success);
+  --chart-4: var(--oklch-warning);
+  --chart-5: color-mix(in oklab, var(--oklch-danger) 70%, var(--oklch-accent-0));
+
+  --color-bg-app: var(--oklch-bg-0);
+  --color-bg-surface: var(--oklch-bg-1);
+  --color-bg-surface-2: var(--oklch-bg-2);
+  --color-bg-surface-3: var(--oklch-bg-3);
+  --color-bg-surface-4: var(--oklch-bg-4);
+  --color-text-primary: var(--oklch-fg-0);
+  --color-text-secondary: var(--oklch-fg-1);
+  --color-text-muted: var(--oklch-fg-2);
+  --color-text-invert: var(--oklch-fg-3);
+  --color-border: var(--oklch-border);
+  --color-border-strong: color-mix(in oklab, var(--oklch-border) 45%, var(--oklch-fg-2));
+  --color-border-hover: color-mix(in oklab, var(--oklch-border) 60%, var(--oklch-fg-2));
+  --color-border-input: var(--color-border-strong);
+  --color-accent-brand: var(--oklch-accent-0);
+  --color-accent-brand-hover: var(--oklch-accent-1);
+  --color-on-accent-brand: var(--on-accent);
+  --color-state-success: var(--oklch-success);
+  --color-state-warning: var(--oklch-warning);
+  --color-state-error: var(--oklch-danger);
+  --color-state-info: var(--oklch-info);
+  --color-state-gold: var(--oklch-warning);
+  --color-bg-glass: color-mix(in oklab, var(--oklch-bg-2) 88%, transparent);
+  --color-bg-glass-hover: color-mix(in oklab, var(--oklch-bg-3) 80%, transparent);
+  --color-border-glass: var(--hairline);
+  --color-bg-field: var(--field);
+  --color-hairline: var(--overlay-ink);
+  --color-selection: color-mix(in oklab, var(--oklch-accent-0) 20%, var(--oklch-bg-1));
+  --color-focus: var(--oklch-accent-0);
+  --color-code-bg: var(--oklch-bg-2);
+  --color-syntax-keyword: var(--syn-keyword);
+  --color-syntax-string: var(--syn-string);
+  --color-syntax-number: var(--syn-number);
+  --color-syntax-function: var(--syn-function);
+  --color-syntax-type: var(--syn-type);
+  --color-syntax-comment: var(--syn-comment);
+
+  /* Legacy vocabulary (see the @theme note) */
+  --color-background: var(--oklch-bg-0);
+  --color-surface: var(--oklch-bg-1);
+  --color-surface-2: var(--oklch-bg-2);
+  --color-surface-3: var(--oklch-bg-3);
+  --color-muted: var(--oklch-bg-3);
+  /* Was a 45% accent "neon" edge; now a hairline that is only tinted. */
+  --color-border-glow: color-mix(in oklab, var(--oklch-accent-0) 22%, var(--oklch-border));
+  --color-foreground: var(--oklch-fg-0);
+  --color-foreground-dim: var(--oklch-fg-1);
+  --color-foreground-faint: var(--oklch-fg-2);
+  --color-foreground-muted: var(--oklch-fg-2);
+  --color-popover-foreground: var(--oklch-fg-0);
+  --color-primary: var(--oklch-accent-0);
+  --color-primary-light: var(--accent-bright);
+  --color-primary-bright: var(--accent-bright);
+  --color-on-primary: var(--on-accent);
+  --color-secondary: var(--oklch-accent-1);
+  --color-accent: var(--oklch-success);
+  --color-on-accent: var(--oklch-bg-0);
+  --color-cyan: var(--oklch-info);
+  --color-success: var(--oklch-success);
+  --color-warning: var(--oklch-warning);
+  --color-error: var(--oklch-danger);
+  --color-destructive: var(--oklch-danger);
+  --color-info: var(--oklch-info);
+  --color-gold: var(--oklch-warning);
+  --color-xp: var(--oklch-accent-1);
+  --color-primary-dark: color-mix(in oklab, var(--oklch-accent-0) 78%, var(--shadow-ink));
+  --color-accent-dark: color-mix(in oklab, var(--oklch-success) 78%, var(--shadow-ink));
+  --color-warning-dark: color-mix(in oklab, var(--oklch-warning) 80%, var(--shadow-ink));
+  --color-ring: var(--oklch-accent-0);
+
+  --shadow-sm: var(--elev-1);
+  --shadow: var(--elev-1);
+  --shadow-md: var(--elev-2);
+  --shadow-lg: var(--elev-2);
+  --shadow-xl: var(--elev-3);
+  --shadow-2xl: var(--elev-3);
+  --shadow-inner: inset 0 1px 2px var(--field-shadow);
+  --shadow-input-focus: 0 0 0 3px color-mix(in oklab, var(--oklch-accent-0) 18%, transparent);
+  --shadow-card: inset 0 1px 0 0 var(--specular), var(--elev-1);
+  --shadow-pop: inset 0 1px 0 0 var(--specular), var(--elev-3);
+
+  /* Focus: an outline (it follows each element's own corner radius and never
+     fights the element's shadows) in a slightly softened accent. */
+  --focus-ring-color: color-mix(in oklab, var(--oklch-accent-0) 80%, var(--oklch-fg-0));
+}
+
+/* A previewed theme paints its own page colour and text. */
+[data-palette] {
+  color: var(--color-text-primary);
+}
+
+/* ── Radius ──────────────────────────────────────────────────────────────── */
+[data-radius='sharp'] {
+  --radius-control: 0.25rem;
+  --radius-card: 0.375rem;
+  --radius-sheet: 0.5rem;
+}
+[data-radius='round'] {
+  --radius-control: 0.875rem;
+  --radius-card: 1.375rem;
+  --radius-sheet: 1.75rem;
+}
+
+/* ── Text size: one root scale, so rem-based spacing grows with it ────── */
+html[data-text-size='small'] { font-size: 93.75%; }
+html[data-text-size='large'] { font-size: 106.25%; }
+html[data-text-size='xl'] { font-size: 112.5%; }
+
+/* ── Typefaces ───────────────────────────────────────────────────────────── */
+[data-font] {
+  font-family: var(--font-body);
+}
+[data-code-font] {
+  --code-ligatures: normal;
+}
+
+@theme {
+  /* Semantic roles — Tailwind utilities are generated from these names.
+     The live values come from the [data-palette] block above. */
+  --color-bg-app: var(--oklch-bg-0);
+  --color-bg-surface: var(--oklch-bg-1);
+  --color-bg-surface-2: var(--oklch-bg-2);
+  --color-bg-surface-3: var(--oklch-bg-3);
+  --color-bg-surface-4: var(--oklch-bg-4);
+  --color-text-primary: var(--oklch-fg-0);
+  --color-text-secondary: var(--oklch-fg-1);
+  --color-text-muted: var(--oklch-fg-2);
+  --color-text-invert: var(--oklch-fg-3);
+  --color-border: var(--oklch-border);
+  --color-border-strong: var(--oklch-border);
+  --color-border-hover: var(--oklch-border);
+  --color-border-input: var(--oklch-border);
+  --color-accent-brand: var(--oklch-accent-0);
+  --color-accent-brand-hover: var(--oklch-accent-1);
+  --color-on-accent-brand: var(--on-accent);
+  --color-state-success: var(--oklch-success);
+  --color-state-warning: var(--oklch-warning);
+  --color-state-error: var(--oklch-danger);
+  --color-state-info: var(--oklch-info);
+  --color-state-gold: var(--oklch-warning);
+  --color-bg-glass: var(--oklch-bg-2);
+  --color-bg-glass-hover: var(--oklch-bg-3);
+  --color-border-glass: var(--oklch-border);
+  --color-bg-field: var(--oklch-bg-1);
+  --color-hairline: var(--oklch-fg-0);
+  --color-selection: var(--oklch-bg-3);
+  --color-focus: var(--oklch-accent-0);
+  --color-code-bg: var(--oklch-bg-2);
+  --color-syntax-keyword: var(--syn-keyword);
+  --color-syntax-string: var(--syn-string);
+  --color-syntax-number: var(--syn-number);
+  --color-syntax-function: var(--syn-function);
+  --color-syntax-type: var(--syn-type);
+  --color-syntax-comment: var(--syn-comment);
+
+  --shadow-sm: var(--elev-1);
+  --shadow: var(--elev-1);
+  --shadow-md: var(--elev-2);
+  --shadow-lg: var(--elev-2);
+  --shadow-xl: var(--elev-3);
+  --shadow-2xl: var(--elev-3);
+  --shadow-inner: inset 0 1px 2px var(--field-shadow);
+  --shadow-input-focus: 0 0 0 4px var(--oklch-bg-3);
+
+  --ring-color: var(--oklch-accent-0);
+  --ring-offset-color: var(--oklch-bg-0);
+  --ring-offset-width: 1px;
+  --ring-width: 2px;
+
+  /* Corner radii — [data-radius] rescales these. */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-sheet: 1rem;
+
+  --duration-50: 50ms;
+  --duration-75: 75ms;
+  --duration-100: 100ms;
+  --duration-150: 150ms;
+  --duration-200: 200ms;
+  --duration-300: 300ms;
+  --duration-500: 500ms;
+  --duration-700: 700ms;
+  --duration-1000: 1000ms;
+
+  /* One motion scale (mirrored in src/lib/motion.ts for framer-motion):
+     standard for state changes, emphasized for things entering the screen.
+     No overshoot anywhere: the old spring names alias the calm curves. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-smooth: var(--ease-emphasized);
+  --ease-spring: var(--ease-emphasized);
+  --ease-spring-bounce: var(--ease-emphasized);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 280ms;
+
+  /* ── Typography ── [data-font] / [data-code-font] (generated) override
+     these; the stacks here are the defaults, Geist and JetBrains Mono. */
+  --font-display: 'Geist Variable', 'Geist Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Geist Variable', 'Geist Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono Fallback', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* The NexoraGuru wordmark is always Geist (always loaded, see main.tsx),
+     matching the outlined lockups in public/brand/ whatever UI font is picked. */
+  --font-brand: 'Geist Variable', 'Geist Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* ── Legacy names ──
+     Most components were written against an older vocabulary — text-foreground,
+     bg-surface, text-primary-bright, border-border-glow … (about two thousand
+     class uses). They alias the semantic roles, so they follow the theme. */
+  --color-background: var(--oklch-bg-0);
+  --color-surface: var(--oklch-bg-1);
+  --color-surface-2: var(--oklch-bg-2);
+  --color-surface-3: var(--oklch-bg-3);
+  --color-muted: var(--oklch-bg-3);
+  --color-border-glow: var(--oklch-accent-0);
+  --color-foreground: var(--oklch-fg-0);
+  --color-foreground-dim: var(--oklch-fg-1);
+  --color-foreground-faint: var(--oklch-fg-2);
+  --color-foreground-muted: var(--oklch-fg-2);
+  --color-popover-foreground: var(--oklch-fg-0);
+  --color-primary: var(--oklch-accent-0);
+  --color-primary-light: var(--oklch-accent-0);
+  --color-primary-bright: var(--oklch-accent-0);
+  --color-on-primary: var(--on-accent);
+  --color-secondary: var(--oklch-accent-1);
+  --color-accent: var(--oklch-success);
+  --color-on-accent: var(--oklch-bg-0);
+  --color-cyan: var(--oklch-info);
+  --color-success: var(--oklch-success);
+  --color-warning: var(--oklch-warning);
+  --color-error: var(--oklch-danger);
+  --color-destructive: var(--oklch-danger);
+  --color-info: var(--oklch-info);
+  --color-gold: var(--oklch-warning);
+  --color-xp: var(--oklch-accent-1);
+  --color-primary-dark: var(--oklch-accent-0);
+  --color-accent-dark: var(--oklch-success);
+  --color-warning-dark: var(--oklch-warning);
+  --color-streak: oklch(0.72 0.18 50);
+  --color-ring: var(--oklch-accent-0);
+  /* Aliases a few GATE charts use (bg-bg-surface-1, text-bg-base). */
+  --color-bg-surface-1: var(--oklch-bg-1);
+  --color-bg-base: var(--oklch-bg-0);
+
+  --shadow-card: inset 0 1px 0 0 var(--specular), var(--elev-1);
+  --shadow-pop: inset 0 1px 0 0 var(--specular), var(--elev-3);
+
+  --animate-pulse-glow: pulse-glow 2.4s ease-in-out infinite;
+  /* Loading placeholders breathe gently instead of sweeping a highlight. */
+  --animate-shimmer: skeleton-pulse 1.8s ease-in-out infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-scan: scan 8s linear infinite;
+  --animate-glitch: glitch 0.3s linear;
+
+  @keyframes pulse-glow {
+    0%, 100% { opacity: 0.75; }
+    50% { opacity: 1; }
+  }
+  @keyframes skeleton-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  @keyframes scan {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(100vh); }
+  }
+  @keyframes glitch {
+    0% { transform: translate(0); }
+    20% { transform: translate(-2px, 2px); }
+    40% { transform: translate(2px, -2px); }
+    60% { transform: translate(-1px, -1px); }
+    80% { transform: translate(1px, 1px); }
+    100% { transform: translate(0); }
+  }
+
+  --animate-pulse-subtle: pulse-subtle 2.4s ease-in-out infinite;
+  --animate-slide-in-up: slide-in-up var(--dur-base) var(--ease-emphasized);
+  --animate-fade-in: fade-in var(--dur-base) var(--ease-standard);
+  --animate-scale-in: scale-in var(--dur-base) var(--ease-emphasized);
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.88; }
+}
+
+@keyframes slide-in-up {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-fadeIn {
+  animation: fade-in 220ms var(--ease-smooth);
+}
+
+.animate-flow-dash {
+  animation: nx-flow 0.9s linear infinite;
+}
+
+/* ── Utility Classes ── */
+
+/* Translucent chrome — sticky bars, the Dock, floating panels — a near-
+   opaque tint of the raised surface with a light blur, so content scrolling
+   beneath stays legible. */
+@utility glass {
+  background-color: color-mix(in oklab, var(--color-bg-surface-2) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--hairline);
+}
+
+/* A lighter pane for things that sit close to the page. */
+@utility glass-thin {
+  background-color: color-mix(in oklab, var(--color-bg-surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--hairline);
+}
+
+/* Menus, docks and sheets float above everything: opaque enough to read,
+   with the deepest shadow. */
+@utility glass-thick {
+  background-color: color-mix(in oklab, var(--color-bg-surface-2) 94%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid var(--hairline);
+  box-shadow: inset 0 1px 0 0 var(--specular), var(--elev-3);
+}
+
+/* A toolbar strip, as at the top of a window. */
+@utility titlebar {
+  background-color: color-mix(in oklab, var(--color-bg-app) 84%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The card every panel sits on. Its look comes from the --card-* tokens of
+   the active [data-card-style] (see CARDS below). */
+@utility card {
+  background-color: var(--card-bg, var(--color-bg-surface));
+  background-clip: var(--card-clip, border-box);
+  border: 1px solid var(--card-border, transparent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow, var(--ui-solid));
+  background-image: var(--card-images, var(--ui-grain));
+  background-position: var(--card-images-pos, var(--ui-grain-pos));
+  background-size: var(--card-images-size, var(--ui-grain-size));
+  background-repeat: var(--card-images-repeat, var(--ui-grain-repeat));
+  background-blend-mode: var(--card-images-blend, var(--ui-grain-blend));
+  transition:
+    border-color var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard),
+    background-color var(--dur-slow) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+/* The older name for the same surface; forty panels still use it. */
+@utility card-neon {
+  position: relative;
+  background-color: var(--card-bg, var(--color-bg-surface));
+  background-clip: var(--card-clip, border-box);
+  border: 1px solid var(--card-border, transparent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow, var(--ui-solid));
+  background-image: var(--card-images, var(--ui-grain));
+  background-position: var(--card-images-pos, var(--ui-grain-pos));
+  background-size: var(--card-images-size, var(--ui-grain-size));
+  background-repeat: var(--card-images-repeat, var(--ui-grain-repeat));
+  background-blend-mode: var(--card-images-blend, var(--ui-grain-blend));
+  transition:
+    border-color var(--dur-base) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard),
+    background-color var(--dur-slow) var(--ease-standard),
+    transform var(--dur-base) var(--ease-standard);
+}
+
+/* Headline emphasis: formerly a gradient; now the plain text ink (gradient
+   text read as decoration, not hierarchy). Kept as a utility so call sites
+   don't change. */
+@utility text-gradient {
+  color: var(--color-text-primary);
+}
+
+/* Premium button base */
+@utility btn-base {
+  font-weight: 500;
+  border-radius: var(--radius-control);
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: var(--duration-200);
+  transition-timing-function: var(--ease-in-out);
+}
+
+/* Input base styling */
+@utility input-base {
+  border-radius: var(--radius-control);
+  border-width: 1px;
+  border-color: var(--color-border-input);
+  /* A recessed well on ink, a plain white card on paper — a flat dark wash
+     works for the first and reads as "disabled" for the second. */
+  background-color: var(--color-bg-field);
+  box-shadow: inset 0 1px 2px var(--field-shadow);
+  color: var(--color-text-primary);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  transition: border-color var(--dur-fast) var(--ease-standard),
+              box-shadow var(--dur-fast) var(--ease-standard),
+              background-color var(--dur-fast) var(--ease-standard);
+
+  &:focus {
+    border-color: var(--color-accent-brand);
+    box-shadow: var(--shadow-input-focus);
+    outline: 2px solid transparent;
+    background-color: var(--color-bg-field);
+  }
+
+  &::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.7;
+  }
+}
+
+/* Suppress the OS-native search affordances so SearchInput's themed icon and
+   clear button are the only ones shown, identically on every platform. */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration,
+input[type='search']::-webkit-search-results-button,
+input[type='search']::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Text utilities */
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility text-pretty {
+  text-wrap: pretty;
+}
+
+/* ── Base Styles ── */
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-text-muted) transparent;
+  }
+
+  body {
+    @apply bg-bg-app text-text-primary;
+    @apply font-body text-base;
+    @apply antialiased;
+    line-height: 1.5;
+    letter-spacing: -0.006em;
+    -moz-osx-font-smoothing: grayscale;
+    /* Repainting every translucent layer as the palette swaps looks like a
+       flash; a short tint transition makes the switch feel deliberate. */
+    transition: background-color 220ms var(--ease-smooth), color 220ms var(--ease-smooth);
+  }
+
+
+  /* macOS overlay scrollbars: thin, dim, and only obvious on hover. */
+  ::-webkit-scrollbar {
+    @apply w-[11px] h-[11px];
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-text-muted) 45%, transparent);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--color-text-muted) 75%, transparent);
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::selection {
+    background-color: var(--color-selection);
+    color: var(--color-text-primary);
+  }
+
+  /* Keyboard focus: a crisp 2px outline just outside the element. Outlines
+     follow the element's own radius (a pill stays a pill, an avatar stays
+     round) and never replace its shadows. Text fields draw their own focus
+     (border + soft halo, see input-base), so they opt out. */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), textarea, select, [contenteditable='true']):focus-visible {
+    outline: none;
+  }
+  /* Components that draw their own Tailwind focus ring keep just that one. */
+  [class*='focus-visible:ring']:focus-visible,
+  [class*='focus:ring']:focus-visible {
+    outline: none;
+  }
+
+  /* Headings take the display face and its tracking from the chosen font
+     ([data-font] sets --font-display / --heading-tracking). */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    letter-spacing: var(--heading-tracking, -0.02em);
+    line-height: 1.2;
+  }
+
+  code, kbd, samp, pre {
+    font-family: var(--font-mono);
+    font-variant-ligatures: var(--code-ligatures, normal);
+  }
+
+  h1 { @apply text-4xl sm:text-5xl lg:text-6xl; }
+  h2 { @apply text-3xl sm:text-4xl lg:text-5xl; }
+  h3 { @apply text-2xl sm:text-3xl lg:text-4xl; }
+  h4 { @apply text-xl sm:text-2xl lg:text-3xl; }
+  h5 { @apply text-lg sm:text-xl lg:text-2xl; }
+  h6 { @apply text-base sm:text-lg lg:text-xl; }
+
+  p { @apply mb-4; }
+
+  a {
+    @apply text-text-primary hover:text-accent-brand transition-colors duration-200;
+  }
+
+  a:hover {
+    @apply text-accent-brand;
+  }
+
+  input, textarea, select, button {
+    @apply font-body;
+  }
+
+  button, [role="button"] {
+    @apply cursor-pointer;
+    @apply disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* No hover zoom (it blurs text and jiggles rows); a small press only. */
+  button:not(:disabled):active {
+    @apply scale-[0.98];
+  }
+
+  /* Remove default button styles in some contexts */
+  .btn-reset {
+    @apply p-0 m-0 bg-transparent border-none text-text-primary hover:text-accent-brand;
+    @apply hover:underline hover:underline-offset-2;
+  }
+}
+
+/* ── Component Utilities ── */
+@layer components {
+  /* Premium Button Variants */
+  .btn-primary {
+    @apply btn-base bg-accent-brand text-on-accent-brand px-4 py-2.5 text-sm font-medium;
+    @apply hover:bg-accent-brand-hover;
+    @apply active:bg-accent-brand/90;
+    @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply btn-base bg-bg-surface-2 text-text-primary px-4 py-2.5 text-sm font-medium border border-border-hover;
+    @apply hover:bg-bg-surface-3 hover:border-accent-brand/20;
+    @apply active:bg-border/20;
+  }
+
+  .btn-outline {
+    @apply btn-base border border-accent-brand/20 text-accent-brand px-4 py-2.5 text-sm font-medium bg-transparent;
+    @apply hover:bg-accent-brand/10 hover:border-accent-brand/30;
+    @apply active:bg-accent-brand/20;
+  }
+
+  .btn-ghost {
+    @apply btn-base text-text-secondary px-4 py-2.5 text-sm font-medium hover:text-accent-brand hover:bg-accent-brand/5;
+    @apply active:bg-accent-brand/10;
+  }
+
+  .btn-destructive {
+    @apply btn-base bg-state-error text-white px-4 py-2.5 text-sm font-medium;
+    @apply hover:bg-state-error/90;
+  }
+
+  .btn-success {
+    @apply btn-base bg-state-success text-white px-4 py-2.5 text-sm font-medium;
+    @apply hover:bg-state-success/90;
+  }
+
+  /* Input Variants */
+  .input-primary {
+    @apply input-base w-full;
+    @apply focus:border-accent-brand focus:shadow-input-focus;
+    @apply pl-3 pr-4;
+  }
+
+  .input-secondary {
+    @apply input-base bg-bg-surface-3;
+    @apply focus:border-accent-brand;
+  }
+
+  .textarea-primary {
+    @apply input-base w-full min-h-[100px] resize-y;
+    @apply focus:border-accent-brand focus:shadow-input-focus;
+    @apply pt-3 pb-2 pl-3 pr-4;
+  }
+
+  /* Card Variants */
+  .card-primary {
+    @apply card bg-bg-surface-3 border-border-hover;
+    @apply hover:shadow-md hover:border-border-strong;
+    @apply transition-[border-color,box-shadow] duration-200;
+  }
+
+  .card-elevated {
+    @apply card bg-bg-surface-4 border-border-strong;
+    @apply shadow-lg;
+  }
+
+  .card-interactive {
+    @apply card hover:shadow-md hover:border-border-strong;
+  }
+
+  /* Badge Styles */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-primary {
+    @apply bg-accent-brand/10 text-accent-brand;
+  }
+
+  .badge-secondary {
+    @apply bg-bg-surface-2 text-text-secondary border border-border-hover;
+  }
+
+  .badge-success {
+    @apply bg-state-success/10 text-state-success;
+  }
+
+  .badge-warning {
+    @apply bg-state-warning/10 text-state-warning;
+  }
+
+  .badge-error {
+    @apply bg-state-error/10 text-state-error;
+  }
+
+  /* Avatar Styles */
+  .avatar {
+    @apply relative flex-shrink-0 h-10 w-10;
+  }
+
+  .avatar-image {
+    @apply h-10 w-10 rounded-full object-cover border-2 border-border;
+  }
+
+  .avatar-online::after {
+    @apply content-[''] absolute -bottom-1 -right-1 h-2 w-2 bg-state-success rounded-full border-2 border-border;
+  }
+
+  /* Toast Notification Styles */
+  .toast {
+    @apply fixed bottom-4 right-4 max-w-sm w-full p-4 mb-4;
+    @apply shadow-lg rounded-lg border border-border-hover;
+    @apply bg-bg-surface-3 text-text-primary;
+    @apply transform translate-y-[16px] opacity-0;
+    animation: slide-in-up 150ms ease-out forwards, fade-in 150ms ease-out;
+    @apply z-50;
+  }
+
+  .toast-success {
+    @apply bg-state-success/90 border-state-success/20 text-state-success;
+  }
+
+  .toast-error {
+    @apply bg-state-error/90 border-state-error/20 text-state-error;
+  }
+
+  .toast-warning {
+    @apply bg-state-warning/90 border-state-warning/20 text-state-warning;
+  }
+
+  /* Tab Styles */
+  .tab {
+    @apply inline-flex items-center px-4 py-2 text-sm font-medium text-text-secondary border-b-2 border-transparent;
+    @apply hover:text-text-primary hover:border-accent-brand/20;
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-brand focus-visible:ring-offset-2;
+    @apply transition-all duration-200 ease-in-out;
+  }
+
+  .tab-active {
+    @apply text-accent-brand border-b-2 border-accent-brand;
+  }
+
+  /* Navigation Styles */
+  .nav-link {
+    @apply flex items-center px-3 py-2 text-sm font-medium text-text-secondary rounded-md;
+    @apply hover:bg-bg-surface-2 hover:text-text-primary;
+    @apply active:bg-bg-surface-2 active:text-text-primary;
+    @apply transition-all duration-200 ease-in-out;
+  }
+
+  /* Table Styles */
+  .table {
+    @apply w-full border-collapse;
+  }
+
+  .table th {
+    @apply px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider;
+    @apply bg-bg-surface-2 border-b border-border-hover;
+  }
+
+  .table td {
+    @apply px-6 py-4 text-sm text-text-primary border-t border-border-hover;
+  }
+
+  .table tr:hover {
+    @apply bg-bg-surface-2;
+  }
+
+  /* Form Styles */
+  .form-label {
+    @apply mb-2 block text-sm font-medium text-text-primary;
+  }
+
+  .form-input {
+    @apply w-full mt-1;
+  }
+
+  .form-help {
+    @apply mt-1 block text-sm text-text-secondary;
+  }
+
+  .form-error {
+    @apply mt-1 block text-sm text-state-error;
+  }
+
+  /* Layout Containers */
+  .container {
+    @apply mx-auto px-4 sm:px-6 lg:px-8;
+    @apply max-w-7xl;
+  }
+
+  .section {
+    @apply py-16;
+  }
+
+  .section-header {
+    @apply mb-12 text-center;
+  }
+
+  .section-title {
+    @apply text-3xl font-bold text-text-primary mb-4;
+    @apply sm:text-4xl;
+  }
+
+  .section-subtitle {
+    @apply text-lg text-text-secondary mb-8;
+    @apply sm:text-xl;
+  }
+
+  /* Gradient Utilities */
+  .bg-gradient-primary {
+    @apply bg-gradient-to-r from-accent-brand to-accent-brand-hover;
+  }
+
+  .bg-gradient-accent {
+    @apply bg-accent-brand;
+  }
+
+  /* Glassmorphism */
+  .glass-panel {
+    @apply glass bg-bg-surface-3/80 backdrop-blur-lg border border-border/50;
+  }
+}
+
+/* ── Syntax Highlighting for Code Blocks ──
+   Colours come from the theme's syntax tokens (palettes.ts → --syn-*). */
+.hljs {
+  background-color: var(--color-code-bg);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-control);
+  padding: 1rem;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+.hljs-comment, .hljs-quote { color: var(--color-syntax-comment); font-style: italic; }
+.hljs-string, .hljs-regexp { color: var(--color-syntax-string); }
+.hljs-keyword, .hljs-built_in, .hljs-selector-tag { color: var(--color-syntax-keyword); }
+.hljs-number, .hljs-literal { color: var(--color-syntax-number); }
+.hljs-title, .hljs-function { color: var(--color-syntax-function); }
+.hljs-type, .hljs-class { color: var(--color-syntax-type); }
+.hljs-variable { color: var(--color-text-primary); }
+
+/* ── Focus Enhancement Utilities ── */
+.reduce-motion\:animate-none {
+  @apply animate-none;
+}
+
+/* ── Print Styles ── */
+@media print {
+  body {
+    @apply bg-white text-black;
+  }
+
+  .no-print {
+    @apply hidden;
+  }
+
+  .card {
+    @apply border border-gray-300 shadow-none;
+  }
+}
+
+/* ── Dark Mode Specific Enhancements ── */
+/* These are already our defaults since we designed a dark theme */
+
+/* ── Accessibility Enhancements ── */
+.sr-only {
+  @apply absolute w-px h-px overflow-hidden whitespace-nowrap;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.focus-visible\:ring-2:focus-visible {
+  @apply ring-2 ring-accent-brand ring-offset-2;
+}
+
+.focus-visible\:ring-offset-2:focus-visible {
+  @apply ring-offset-2 ring-offset-bg-app;
+}
+
+/* ── Reduced Motion Support ── */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .card-interactive:hover {
+    @apply shadow-lg;
+  }
+
+  /* Disable motion-based utilities */
+  .animate-pulse-subtle,
+  .animate-slide-in-up,
+  .animate-fade-in,
+  .animate-scale-in {
+    animation: none !important;
+  }
+}
+
+/* ── High Contrast Support ── */
+@media (prefers-contrast: more) {
+  /* Solid chrome, stronger borders and secondary text at full strength —
+     on top of whichever theme is chosen (the Accessible themes go further). */
+  .glass, .glass-thin, .glass-thick, .titlebar {
+    background-color: var(--color-bg-surface-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root,
+  [data-palette] {
+    --color-border: color-mix(in oklab, var(--oklch-border) 45%, var(--oklch-fg-2));
+    --color-text-secondary: var(--oklch-fg-0);
+  }
+}
+
+/* ── Cursor-Reactive Surface Variables (for Motion) ── */
+/* These are set via JavaScript in components that need cursor reactivity */
+:root {
+  --cursor-x: 50%;
+  --cursor-y: 50%;
+}
+/* ── Elevated popover surface (menus, popovers, floating windows) ──
+   Opaque by design: these float above page content, so nothing underneath
+   may show through. */
+.pop-surface {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--hairline);
+  background-color: var(--color-bg-surface-2);
+  box-shadow: inset 0 1px 0 var(--specular), var(--elev-3);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CARDS — one surface vocabulary, eight styles
+   ═══════════════════════════════════════════════════════════════════════════
+
+   .card / .card-neon (and <Card>) read everything from --card-*; each
+   [data-card-style] sets them. Like the palette, the style can be scoped to
+   any element, which is how the Theme Centre previews all eight at once.
+   Values are color-mix()es of the semantic roles, so every style works on
+   every theme, light or dark. */
+[data-card-style] {
+  --card-bg: var(--color-bg-surface);
+  --card-images: var(--ui-grain); --card-clip: border-box;
+  --card-images-pos: var(--ui-grain-pos); --card-images-size: var(--ui-grain-size); --card-images-repeat: var(--ui-grain-repeat); --card-images-blend: var(--ui-grain-blend);
+  --card-border: transparent;
+  --card-shadow: var(--ui-solid);
+  --card-hover-border: transparent;
+  --card-hover-shadow: var(--ui-solid-hover);
+}
+
+/* Soft — the default — is the base above. */
+
+/* Elevated — a raised sheet with a deep, layered shadow and no hard edge. */
+[data-card-style='elevated'] {
+  --card-bg: var(--color-bg-surface);
+  --card-border: transparent;
+  --card-shadow: var(--ui-solid);
+  --card-hover-shadow: var(--ui-solid-hover);
+}
+
+/* Outline — no fill, just a clear border. */
+[data-card-style='outline'] {
+  --card-bg: transparent;
+  --card-border: var(--color-border-strong);
+  --card-shadow: none;
+  --card-hover-border: color-mix(in oklab, var(--color-accent-brand) 55%, var(--color-border-strong));
+  --card-hover-shadow: none;
+}
+
+/* Flat — a solid tint, no border, no shadow. */
+[data-card-style='flat'] {
+  --card-bg: color-mix(in oklab, var(--color-bg-surface-2) 45%, var(--color-bg-surface-3));
+  --card-border: transparent;
+  --card-shadow: none;
+  --card-hover-border: transparent;
+  --card-hover-shadow: none;
+}
+[data-card-style='flat'] .card-interactive:hover,
+[data-card-style='flat'] .card-interactive:focus-visible {
+  background-color: color-mix(in oklab, var(--color-bg-surface-3) 60%, var(--color-bg-surface-4));
+}
+
+/* Accent edge — a bar of the accent on the leading edge. */
+[data-card-style='accent'] {
+  --card-shadow: inset 3px 0 0 0 var(--color-accent-brand), var(--elev-1);
+  --card-hover-border: color-mix(in oklab, var(--color-accent-brand) 40%, var(--color-border));
+  --card-hover-shadow: inset 3px 0 0 0 var(--color-accent-brand), var(--elev-2);
+}
+
+/* Gradient border — accent to secondary, drawn on the border box. */
+[data-card-style='gradient'] {
+  --card-border: transparent;
+  --card-images:
+    linear-gradient(var(--color-bg-surface), var(--color-bg-surface)),
+    linear-gradient(
+      135deg,
+      var(--color-accent-brand),
+      color-mix(in oklab, var(--color-accent-brand-hover) 55%, var(--color-border)) 50%,
+      var(--color-border)
+    );
+  --card-clip: padding-box, border-box;
+  --card-shadow: var(--elev-1);
+  --card-hover-border: transparent;
+  --card-hover-shadow: 0 10px 30px -14px color-mix(in oklab, var(--color-accent-brand) 55%, transparent), var(--elev-1);
+}
+
+/* Inset — pressed into the page. */
+[data-card-style='inset'] {
+  --card-bg: color-mix(in oklab, var(--color-bg-app) 70%, var(--color-bg-field));
+  --card-border: color-mix(in oklab, var(--color-border) 70%, transparent);
+  --card-shadow: inset 0 1px 3px var(--field-shadow), inset 0 0 0 1px color-mix(in oklab, var(--shadow-ink) 4%, transparent);
+  --card-hover-shadow: inset 0 1px 3px var(--field-shadow);
+}
+
+/* Glow — an accent halo. */
+[data-card-style='glow'] {
+  --card-border: color-mix(in oklab, var(--color-accent-brand) 38%, var(--color-border));
+  --card-shadow:
+    inset 0 1px 0 0 var(--specular),
+    0 0 0 1px color-mix(in oklab, var(--color-accent-brand) 8%, transparent),
+    0 8px 24px -14px color-mix(in oklab, var(--color-accent-brand) 35%, transparent);
+  --card-hover-border: color-mix(in oklab, var(--color-accent-brand) 60%, var(--color-border));
+  --card-hover-shadow:
+    inset 0 1px 0 0 var(--specular),
+    0 0 0 1px color-mix(in oklab, var(--color-accent-brand) 14%, transparent),
+    0 10px 28px -14px color-mix(in oklab, var(--color-accent-brand) 45%, transparent);
+}
+
+/* A card inside a card is a quiet inset fill, never a second elevated sheet. */
+:is(.card, .card-neon) :is(.card, .card-neon) {
+  --card-bg: var(--color-bg-surface-2);
+  --card-images: none; --card-clip: border-box;
+  --card-images-pos: 0 0; --card-images-size: auto; --card-images-repeat: repeat; --card-images-blend: normal;
+  --card-border: color-mix(in oklab, var(--color-border) 70%, transparent);
+  --card-shadow: none;
+  --card-hover-shadow: none;
+}
+
+/* Interactive cards answer the pointer in their style's own way. */
+.card-interactive:hover,
+:is(a, button).card:hover,
+:is(a, button).card-neon:hover {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--card-hover-shadow);
+}
+
+/* ── The Rift Tree (components/nexus/SkillGraph.tsx) ─────────────────────── */
+.nx-band-line { stroke: var(--color-border); }
+.nx-link-locked { stroke: var(--color-border-strong); }
+.nx-link-open { animation: nx-flow 1.1s linear infinite; }
+@keyframes nx-flow { to { stroke-dashoffset: -24; } }
+
+.nx-orb-track { stroke: color-mix(in oklab, var(--zc) 22%, var(--color-border)); }
+.nx-orb .nx-orb-core {
+  transition: background-color 200ms var(--ease-smooth), box-shadow 200ms var(--ease-smooth), color 200ms;
+}
+/* Mastered: a lit orb in the zone's colour. */
+.nx-orb[data-state='done'] .nx-orb-core {
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--zc) 55%, white), var(--zc) 55%, color-mix(in oklab, var(--zc) 70%, black));
+  box-shadow: 0 0 18px color-mix(in oklab, var(--zc) 55%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.45);
+}
+/* Open: a glass orb tinted with the zone colour. */
+.nx-orb[data-state='open'] .nx-orb-core {
+  color: color-mix(in oklab, var(--zc) 70%, var(--color-text-primary));
+  background: color-mix(in oklab, var(--zc) 16%, var(--color-bg-surface-3));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 4px 14px -6px color-mix(in oklab, var(--zc) 60%, transparent);
+}
+/* Locked: present but quiet. */
+.nx-orb[data-state='locked'] .nx-orb-core {
+  color: var(--color-text-muted);
+  background: var(--color-bg-surface-2);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+.nx-orb:hover .nx-orb-core { box-shadow: 0 0 0 4px color-mix(in oklab, var(--zc) 22%, transparent), 0 6px 20px -6px color-mix(in oklab, var(--zc) 70%, transparent); }
+.nx-orb[data-selected] { transform: scale(1.08); }
+.nx-orb[data-selected]::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-accent-brand);
+  box-shadow: 0 0 16px color-mix(in oklab, var(--color-accent-brand) 50%, transparent);
+}
+/* What you can work on right now breathes, softly. */
+.nx-orb-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2px solid var(--zc);
+  opacity: 0;
+  animation: nx-pulse 2.4s var(--ease-smooth) infinite;
+}
+@keyframes nx-pulse {
+  0% { transform: scale(0.92); opacity: 0.7; }
+  80%, 100% { transform: scale(1.35); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-link-open, .nx-orb-pulse { animation: none; }
+}
+/* Cross-subject chips in the node panel: "Needs · X" (teal), "Unlocks · Y" (violet). */
+.nx-panel { --nx-b2: #7c3aed; --nx-b3: #0d9488; }
+[data-mode='dark'] .nx-panel { --nx-b2: #9b6bff; --nx-b3: #2dd4bf; }
+.nx-need {
+  border: 1px solid color-mix(in oklab, var(--nx-b3, #0d9488) 45%, var(--color-border));
+  border-radius: 9999px;
+  color: color-mix(in oklab, var(--nx-b3, #0d9488) 70%, var(--color-text-primary));
+  background: color-mix(in oklab, var(--nx-b3, #0d9488) 8%, var(--color-bg-surface));
+  transition: background-color 160ms, border-color 160ms;
+}
+.nx-need:hover { background: color-mix(in oklab, var(--nx-b3, #0d9488) 18%, var(--color-bg-surface)); border-color: var(--nx-b3, #0d9488); }
+.nx-need[data-done] { opacity: 0.75; }
+.nx-need.nx-unlock {
+  border-color: color-mix(in oklab, var(--nx-b2, #7c3aed) 45%, var(--color-border));
+  color: color-mix(in oklab, var(--nx-b2, #7c3aed) 70%, var(--color-text-primary));
+  background: color-mix(in oklab, var(--nx-b2, #7c3aed) 8%, var(--color-bg-surface));
+}
+.nx-need.nx-unlock:hover { background: color-mix(in oklab, var(--nx-b2, #7c3aed) 18%, var(--color-bg-surface)); border-color: var(--nx-b2, #7c3aed); }
+
+/* Chips in the linked subject's stream colour. */
+.nx-need[data-hue] {
+  border-color: color-mix(in oklab, var(--nx-chip) 45%, var(--color-border));
+  /* 45% hue, 55% ink: 60/40 missed 4.5:1 for some stream colours (the site crawl found one); this passes on every surface, light and dark. */
+  color: color-mix(in oklab, var(--nx-chip) 45%, var(--color-text-primary));
+  background: color-mix(in oklab, var(--nx-chip) 9%, var(--color-bg-surface));
+}
+.nx-need[data-hue]:hover { background: color-mix(in oklab, var(--nx-chip) 18%, var(--color-bg-surface)); border-color: var(--nx-chip); }
+
+/* ── Nexus craft: depth, motion, states ─────────────────────────────────── */
+/* Orbs: a soft contact shadow and a hairline highlight; crisp rings. */
+.nx-orb svg { shape-rendering: geometricPrecision; }
+.nx-orb::before {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -7px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.28), transparent);
+  transition: transform 220ms var(--ease-smooth), opacity 220ms;
+  pointer-events: none;
+}
+.nx-orb:hover::before { transform: scale(1.12, 1.2); opacity: 0.7; }
+.nx-orb .nx-orb-core::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.1), transparent 45%);
+  pointer-events: none;
+}
+.nx-orb:active { transform: translateY(0) scale(0.96) !important; }
+/* Rings fill in on load; orbs rise in, staggered. */
+@keyframes nx-ring-in { from { stroke-dasharray: 0 999; } }
+.nx-ring-in { animation: nx-ring-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Orbs settle in from a visible state: the tree is readable on its first frame. */
+@keyframes nx-rise { from { transform: translateY(3px) scale(0.985); } }
+.nx-rise { animation: nx-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(min(var(--i, 0), 12) * 18ms); }
+@media (prefers-reduced-motion: reduce) { .nx-rise { animation: none; } }
+.nx-orb-wrap { animation: nx-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(min(var(--i, 0), 20) * 5ms); }
+/* Goal steps and spaced-review hints. */
+.nx-step { color: #1a1300; background: linear-gradient(180deg, #ffd978, #f4b73f); box-shadow: 0 0 0 2px var(--color-bg-app), 0 2px 6px -1px rgb(0 0 0 / 0.35); }
+.nx-due-ring { stroke: var(--color-warning, #f59e0b); }
+.nx-due-note { color: color-mix(in oklab, var(--color-warning, #f59e0b) 80%, var(--color-text-primary)); background: color-mix(in oklab, var(--color-warning, #f59e0b) 10%, transparent); border: 1px solid color-mix(in oklab, var(--color-warning, #f59e0b) 35%, transparent); }
+/* Press feedback for Nexus buttons. */
+.nx-press { transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nx-press:active { transform: scale(0.97); }
+/* Skeletons that hold the layout (no shift). */
+.nx-skel { background: linear-gradient(90deg, var(--color-bg-surface-2), var(--color-bg-surface-3), var(--color-bg-surface-2)); background-size: 200% 100%; animation: nx-skel 1.4s ease-in-out infinite; }
+@keyframes nx-skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+/* The mobile bottom sheet. */
+.nx-sheet-handle { width: 40px; height: 4px; border-radius: 9999px; background: var(--color-border-strong); margin: 8px auto 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .nx-ring-in, .nx-orb-wrap, .nx-skel { animation: none; }
+  .nx-orb::before, .nx-press { transition: none; }
+}
+
+/* ── The Dock (components/layout/Deck.tsx) ───────────────────────────────── */
+/* Destination tiles (DockBadge.tsx) are IconBadges tinted with each item's
+   hue: oklch(var(--dock-l) c h). The container and shape come from the icon
+   system (components/icon/icon.css); this only tunes the tint's lightness per
+   mode, so glyphs stay legible on soft/bare containers and white glyphs read
+   on solid/gradient ones. */
+.dock-badge { --dock-l: 0.6; }
+[data-mode='dark'] .dock-badge { --dock-l: 0.7; }
+/* Solid and gradient tiles carry a white glyph: keep them deep enough. */
+/* (<html> and preview scopes carry data-mode and data-icon-container together.) */
+:is([data-mode='dark'][data-icon-container='solid'], [data-mode='dark'][data-icon-container='gradient']) .dock-badge { --dock-l: 0.62; }
+/* A filled tile glows a little, like an app icon. */
+:is([data-icon-container='solid'], [data-icon-container='gradient']) .dock-badge:not(.dock-badge--mono) {
+  box-shadow:
+    var(--ib-shadow),
+    inset 0 -1px 0 oklch(0 0 0 / 0.14);
+}
+/* The mono Dock's hover plate follows the icon shape too. */
+.dock-plate { border-radius: 30%; }
+[data-icon-shape='circle'] .dock-plate { border-radius: 9999px; }
+[data-icon-shape='rounded'] .dock-plate { border-radius: 22%; }
+[data-icon-shape='square'] .dock-plate { border-radius: 10%; }
+/* Bare glyphs fill less of a big Dock tile than they do inline. */
+.dock-tile.icon-badge[data-icon-container='none'],
+[data-icon-container='none'] .dock-tile.icon-badge { --ib-glyph: 58%; }
+/* The name floats out from the Dock on hover or keyboard focus: up from a
+   bottom Dock, sideways from a side one. */
+.dock-label {
+  opacity: 0;
+  transition: opacity 160ms var(--ease-smooth), translate 200ms var(--ease-smooth);
+}
+.dock-label[data-side='bottom'] { bottom: 100%; left: 50%; margin-bottom: 0.75rem; translate: -50% 4px; }
+.dock-label[data-side='left'] { left: 100%; top: 50%; margin-left: 0.875rem; translate: -4px -50%; }
+.dock-label[data-side='right'] { right: 100%; top: 50%; margin-right: 0.875rem; translate: 4px -50%; }
+.group:hover > div > .dock-label,
+.group:focus-visible > div > .dock-label {
+  opacity: 1;
+}
+.group:hover > div > .dock-label[data-side='bottom'],
+.group:focus-visible > div > .dock-label[data-side='bottom'] { translate: -50% 0; }
+.group:hover > div > .dock-label:not([data-side='bottom']),
+.group:focus-visible > div > .dock-label:not([data-side='bottom']) { translate: 0 -50%; }
+/* The current page's mark sits on the Dock's edge side. */
+.dock-dot[data-side='bottom'] { bottom: -7px; left: 50%; translate: -50% 0; }
+.dock-dot[data-side='left'] { left: -7px; top: 50%; translate: 0 -50%; }
+.dock-dot[data-side='right'] { right: -7px; top: 50%; translate: 0 -50%; }
+/* Names always shown: a small caption under each icon. */
+.dock-caption {
+  font-size: 10.5px;
+  line-height: 1.1;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+.group[aria-current='page'] .dock-caption { color: var(--color-text-primary); }
+/* Bar styles: paper (the theme's surface), tinted with the accent, or ink. */
+.dock[data-surface='tinted'] .dock-glass {
+  background-color: color-mix(in oklab, var(--color-accent-brand) 12%, var(--color-bg-surface)) !important;
+  border-color: color-mix(in oklab, var(--color-accent-brand) 30%, var(--color-border)) !important;
+}
+.dock[data-surface='ink'] .dock-glass {
+  background-color: var(--color-text-primary) !important;
+  border-color: transparent !important;
+}
+.dock[data-surface='ink'] .dock-badge--mono.icon-badge.icon-badge { --ib-c: color-mix(in oklab, var(--color-bg-app) 78%, var(--color-text-primary)); }
+.dock[data-surface='ink'] .dock-badge--mono.icon-badge.icon-badge[data-tone='accent'] { --ib-c: var(--color-bg-app); }
+.dock[data-surface='ink'] .dock-plate { background-color: transparent !important; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-bg-app) 22%, transparent) !important; }
+.dock[data-surface='ink'] .group:hover .dock-plate,
+.dock[data-surface='ink'] .group[aria-current='page'] .dock-plate { background-color: color-mix(in oklab, var(--color-bg-app) 14%, transparent) !important; }
+.dock[data-surface='ink'] .dock-caption { color: color-mix(in oklab, var(--color-bg-app) 80%, var(--color-text-primary)); }
+.dock[data-surface='ink'] .group[aria-current='page'] .dock-caption { color: var(--color-bg-app); }
+.dock[data-surface='ink'] .dock-divider { background-color: color-mix(in oklab, var(--color-bg-app) 30%, transparent) !important; }
+.dock[data-surface='ink'] [aria-label='More destinations'] { color: var(--color-bg-app); }
+.dock[data-surface='ink'] [aria-label='More destinations']:hover { background-color: color-mix(in oklab, var(--color-bg-app) 14%, transparent); }
+/* The page leaves room on the Dock's side (wide screens only; Deck.tsx sets
+   --dock-room from the Dock's size). */
+@media (min-width: 768px) {
+  /* A bottom Dock floats over the page's last strip. Fixed-height panels
+     (Messages) and things pinned to the bottom (toasts, banners) stay above
+     it with --dock-bottom; it is 0 when the Dock is elsewhere or hidden. */
+  html[data-dock='bottom'] { --dock-bottom: var(--dock-room, 80px); }
+  html[data-dock='left'] #main-content { padding-left: calc(var(--dock-room, 80px) + 0.75rem); padding-bottom: 3rem; }
+  html[data-dock='right'] #main-content { padding-right: calc(var(--dock-room, 80px) + 0.75rem); padding-bottom: 3rem; }
+}
+
+/* ── NexoraGuru mark (components/brand/Logo.tsx) ──
+   One solid tile in the text colour (set on the element), the graph cut out.
+   The first show fades it in once; nothing loops. */
+.ng-mark-intro { animation: ng-mark-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes ng-mark-in { from { opacity: 0; transform: translateY(3px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ng-mark-intro { animation: none; } }
+
+/* ── Nexus opening: the HUD arrives last, with a spring ── */
+[data-intro='full'] .nx-hud {
+  animation: nx-hud-in 950ms cubic-bezier(0.22, 0.8, 0.3, 1.06) both;
+  animation-delay: calc(2850ms + var(--nx-hud-d, 0ms) * 1.6);
+}
+[data-intro='short'] .nx-hud {
+  animation: nx-hud-in 620ms cubic-bezier(0.22, 0.8, 0.3, 1.06) both;
+  animation-delay: calc(980ms + var(--nx-hud-d, 0ms) * 0.7);
+}
+[data-intro='fade'] .nx-hud { animation: nx-hud-fade 220ms ease-out both; }
+@keyframes nx-hud-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nx-hud-fade { from { opacity: 0; } to { opacity: 1; } }
+/* YOU: the rank ring draws its arc as the emblem ignites. */
+.nx-core-ignite { animation: nx-core-arc 1300ms cubic-bezier(0.35, 0.1, 0.25, 1) 200ms both; }
+.nx-intro-done .nx-core-ignite { animation: none; }
+@keyframes nx-core-arc { from { stroke-dashoffset: var(--nx-arc); } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-intro] .nx-hud { animation: nx-hud-fade 200ms ease-out both; }
+  .nx-core-ignite { animation: none; }
+}
+
+/* ── Bloomed lesson: the path rail, the reading surface, the tools ── */
+.nx-bloom {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .nx-bloom { grid-template-columns: 236px minmax(0, 1fr); }
+}
+/* Each part keeps its own column, whatever else is shown. */
+@media (min-width: 1024px) {
+  .nx-bloom > .nx-rail { grid-column: 1; grid-row: 1; }
+  .nx-bloom > article { grid-column: 2; grid-row: 1; }
+  .nx-bloom > .nx-meta { grid-column: 3; grid-row: 1; }
+}
+@media (min-width: 1440px) {
+  .nx-bloom { grid-template-columns: 236px minmax(0, 1fr) 300px; }
+}
+.nx-rail {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 0.25rem 0.25rem 1rem 0;
+  scrollbar-width: thin;
+}
+.nx-rail-label {
+  margin: 0.25rem 0 0.25rem 0.5rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.nx-rail-line {
+  margin: 0.25rem 0 0.25rem 1.1rem;
+  height: 18px;
+  width: 1px;
+  background: linear-gradient(var(--color-border-strong), var(--color-border));
+}
+.nx-rail-current {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-bg-surface);
+  padding: 0.75rem;
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.45);
+}
+/* The fine connector from the node to the lesson it bloomed into. */
+@media (min-width: 1024px) {
+  .nx-rail-current::after {
+    content: '';
+    position: absolute;
+    top: 30px;
+    right: -2rem;
+    width: 2rem;
+    height: 1px;
+    background: linear-gradient(90deg, var(--color-border-strong), transparent);
+  }
+}
+.nx-just-unlocked { animation: nx-unlock-glow 1.8s ease-out 2; }
+@keyframes nx-unlock-glow {
+  0% { background: color-mix(in oklab, var(--color-accent-brand) 26%, transparent); }
+  100% { background: transparent; }
+}
+.nx-read-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 2px;
+  margin-bottom: 1rem;
+  background: var(--color-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.nx-read-bar > span {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  transition: transform 120ms linear;
+}
+.nx-lesson-head { max-width: 72ch; }
+.nx-learn-list {
+  margin-top: 1.75rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 14px;
+  background-color: color-mix(in oklab, var(--color-bg-surface) 92%, transparent);
+  max-width: 78ch;
+}
+.nx-lesson-paper { max-width: none; }
+.nx-lesson-md { max-width: none; font-size: var(--read-size); line-height: var(--read-leading); }
+.nx-coming-soon {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 1.4rem 1.5rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 16px;
+  max-width: 78ch;
+}
+.nx-lesson-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+  max-width: 78ch;
+}
+.nx-meta { display: none; }
+.nx-meta-inline { margin-top: 2rem; border-top: 1px solid var(--color-border); max-width: 78ch; }
+@media (min-width: 1440px) {
+  .nx-meta {
+    display: block;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .nx-meta-inline { display: none; }
+}
+/* Below desktop the rail sits above the lesson as a compact strip. */
+@media (max-width: 1023px) {
+  .nx-rail {
+    position: static;
+    max-height: none;
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-just-unlocked { animation: none; }
+  .nx-read-bar > span { transition: none; }
+}
+
+/* The rail on phones and tablets: a progress strip that opens the path. */
+.nx-rail-strip { display: none; }
+@media (max-width: 1023px) {
+  .nx-rail-strip {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 6;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 0.85rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-bg-surface);
+    box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.5);
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .nx-rail-strip-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--color-border);
+  }
+  .nx-rail-strip-bar > span {
+    display: block;
+    height: 100%;
+    transform-origin: left center;
+    transition: transform 160ms linear;
+  }
+  .nx-rail-body { display: none; padding: 0.75rem 0.25rem 0.25rem; }
+  .nx-rail-body.is-open { display: block; }
+  .nx-read-bar { display: none; }
+}
+
+/* ── Hubs: subject cards on /learn, subject rows on the GATE home ── */
+.nx-hub-card {
+  overflow: hidden;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 14px;
+  background-color: var(--color-bg-surface);
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.nx-hub-card:hover {
+  border-color: var(--color-border-strong);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px -18px rgb(0 0 0 / 0.5);
+}
+.nx-hub-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  white-space: nowrap;
+}
+a.nx-hub-chip:hover { color: var(--color-text-primary); border-color: var(--color-border-strong); }
+.nx-hub-chip.is-muted { border-style: dashed; color: var(--color-text-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .nx-hub-card, .nx-hub-card:hover { transition: none; transform: none; }
+}
+
+/* ── Light mode: accent-coloured text on accent tints (chips, counts, links)
+   is pulled a little toward the text ink so it keeps 4.5:1 (WCAG 1.4.3). ── */
+[data-mode='light'] .text-accent-brand {
+  color: color-mix(in oklab, var(--color-accent-brand) 80%, var(--color-text-primary));
+}
+
+/* ── A rank as a pill (RankBadge in components/ui/RankGlyph.tsx) ── */
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--tier) 9%, var(--color-bg-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tier) 28%, var(--color-border));
+}
+.rank-badge.is-sm { gap: 0.375rem; padding: 0.125rem 0.625rem 0.125rem 0.125rem; }
+.rank-badge.is-lg { gap: 0.75rem; padding: 0.375rem 1.25rem 0.375rem 0.375rem; }
+.rank-badge-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-text-primary);
+}
+.rank-badge.is-sm .rank-badge-name { font-size: 12px; }
+.rank-badge.is-lg .rank-badge-name { font-size: 16px; }
+.rank-badge-sub {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--color-text-muted);
+}

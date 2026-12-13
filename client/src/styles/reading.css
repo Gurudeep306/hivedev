@@ -1,0 +1,279 @@
+/*
+  Nexora technical documentation & lesson prose (GATE notes, DSA lessons,
+  subject courses). Modeled after Stripe Docs, Mintlify, and Vercel Docs:
+    • clean sans-serif prose (16px, 1.7 leading, ~68ch measure)
+    • crisp heading hierarchy with tight tracking and subtle section hairlines
+    • IDE-grade code blocks & inline code chips with 1px borders
+    • structured semantic callouts (accent / warn / danger / good) with soft
+      tonal surfaces and 3px semantic left bars
+    • 100% unified with Nexora OKLCH Light & Dark design tokens
+*/
+
+:root {
+  --read-font: var(--font-body);
+  --read-heading: var(--font-display, var(--font-body));
+  --read-size: 16px;
+  --read-leading: 1.7;
+  --read-measure: 68ch;
+  --read-ink: var(--color-text-primary);
+  --read-soft: color-mix(in oklab, var(--color-text-primary) 82%, var(--color-text-secondary));
+  --read-muted: var(--color-text-secondary);
+  --read-faint: var(--color-text-muted);
+  --read-rule: var(--color-border);
+  --read-rule-strong: var(--color-border-strong);
+  --read-accent: var(--color-accent-brand);
+  --read-warn: var(--color-state-warning);
+  --read-danger: var(--color-state-error);
+  --read-good: var(--color-state-success);
+  --read-code-bg: var(--color-code-bg, var(--color-bg-surface-2));
+}
+@media (max-width: 639px) {
+  :root {
+    --read-size: 15.5px;
+  }
+}
+
+/* ── Prose ─────────────────────────────────────────────────────────────── */
+.nx-read {
+  font-family: var(--read-font);
+  font-size: var(--read-size);
+  line-height: var(--read-leading);
+  color: var(--read-soft);
+  font-kerning: normal;
+  font-feature-settings: 'ss01', 'cv11';
+  overflow-wrap: break-word;
+}
+.nx-read :is(p, ul, ol, blockquote) {
+  max-width: var(--read-measure);
+}
+.nx-read strong,
+.nx-read b {
+  color: var(--read-ink);
+  font-weight: 600;
+}
+.nx-read a {
+  color: var(--read-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, currentColor 42%, transparent);
+  transition: text-decoration-color 140ms ease;
+}
+.nx-read a:hover {
+  text-decoration-color: currentColor;
+}
+.nx-read :is(h1, h2, h3, h4) {
+  font-family: var(--read-heading);
+  color: var(--read-ink);
+  text-transform: none;
+  letter-spacing: -0.022em;
+  line-height: 1.28;
+}
+.nx-read h2 {
+  margin: 2.25em 0 0.7em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--read-rule);
+  font-size: 1.4em;
+  font-weight: 650;
+}
+.nx-read h3 {
+  margin: 1.75em 0 0.5em;
+  font-size: 1.15em;
+  font-weight: 620;
+}
+.nx-read h4 {
+  margin: 1.4em 0 0.4em;
+  font-size: 1em;
+  font-weight: 620;
+  color: var(--read-ink);
+}
+.nx-read ul {
+  list-style: disc;
+  padding-left: 1.35em;
+}
+.nx-read ol {
+  list-style: decimal;
+  padding-left: 1.45em;
+}
+.nx-read li::marker {
+  color: var(--read-faint);
+}
+.nx-read li + li {
+  margin-top: 0.35em;
+}
+.nx-read blockquote {
+  padding: 0.25em 0 0.25em 1.05em;
+  border-left: 2px solid var(--read-rule-strong);
+  color: var(--read-muted);
+  font-style: normal;
+}
+.nx-read hr {
+  margin: 2.25em 0;
+  border: 0;
+  border-top: 1px solid var(--read-rule);
+}
+
+/* ── Inline code & IDE-grade code blocks ───────────────────────────────── */
+.nx-read code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.12em 0.38em;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 5px;
+  background-color: var(--read-code-bg);
+  color: var(--read-ink);
+}
+.nx-read pre {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.65;
+  padding: 1rem 1.2rem;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 10px;
+  background-color: var(--read-code-bg);
+  color: var(--read-ink);
+  overflow-x: auto;
+}
+.nx-read pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* ── Tables ────────────────────────────────────────────────────────────── */
+.nx-read table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+}
+.nx-read th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--read-ink);
+  background: var(--color-bg-surface);
+  border: 0;
+  border-bottom: 1px solid var(--read-rule-strong);
+  padding: 0.6em 0.85em;
+}
+.nx-read td {
+  border: 0;
+  border-bottom: 1px solid var(--read-rule);
+  padding: 0.6em 0.85em;
+  vertical-align: top;
+}
+.nx-read .katex {
+  font-size: 1.04em;
+  color: var(--read-ink);
+}
+
+/* ── Semantic callouts / admonitions (Stripe & Mintlify style) ─────────── */
+.nx-aside {
+  margin: 1.65em 0;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-left: 3px solid var(--read-rule-strong);
+  border-radius: 8px;
+  background-color: color-mix(in oklab, var(--color-bg-surface) 75%, transparent);
+}
+.nx-aside[data-tone='accent'] {
+  border-color: color-mix(in oklab, var(--read-accent) 24%, var(--read-rule));
+  border-left-color: var(--read-accent);
+  background: color-mix(in oklab, var(--read-accent) 5%, var(--color-bg-surface));
+}
+.nx-aside[data-tone='warn'] {
+  border-color: color-mix(in oklab, var(--read-warn) 28%, var(--read-rule));
+  border-left-color: var(--read-warn);
+  background: color-mix(in oklab, var(--read-warn) 6%, var(--color-bg-surface));
+}
+.nx-aside[data-tone='danger'] {
+  border-color: color-mix(in oklab, var(--read-danger) 28%, var(--read-rule));
+  border-left-color: var(--read-danger);
+  background: color-mix(in oklab, var(--read-danger) 6%, var(--color-bg-surface));
+}
+.nx-aside[data-tone='good'] {
+  border-color: color-mix(in oklab, var(--read-good) 28%, var(--read-rule));
+  border-left-color: var(--read-good);
+  background: color-mix(in oklab, var(--read-good) 6%, var(--color-bg-surface));
+}
+.nx-aside-label {
+  display: block;
+  margin: 0 0 0.35em;
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  font-weight: 600;
+  color: var(--read-muted);
+}
+.nx-aside[data-tone='accent'] .nx-aside-label {
+  color: var(--read-accent);
+}
+.nx-aside[data-tone='warn'] .nx-aside-label {
+  color: var(--read-warn);
+}
+.nx-aside[data-tone='danger'] .nx-aside-label {
+  color: var(--read-danger);
+}
+.nx-aside[data-tone='good'] .nx-aside-label {
+  color: var(--read-good);
+}
+.nx-aside > :last-child {
+  margin-bottom: 0;
+}
+
+/* ── Numbered steps: crisp architectural step badges ───────────────────── */
+.nx-steps {
+  counter-reset: nx-step;
+  list-style: none;
+  padding: 0;
+}
+.nx-steps > li {
+  position: relative;
+  padding-left: 2.25em;
+  counter-increment: nx-step;
+}
+.nx-steps > li::before {
+  content: counter(nx-step);
+  position: absolute;
+  left: 0;
+  top: 0.12em;
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  border: 1px solid transparent;
+  box-shadow: var(--ui-solid);
+  background-image: var(--ui-grain);
+  background-position: var(--ui-grain-pos);
+  background-size: var(--ui-grain-size);
+  background-repeat: var(--ui-grain-repeat);
+  background-blend-mode: var(--ui-grain-blend);
+  border-radius: 6px;
+  background-color: var(--color-bg-surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--read-ink);
+}
+.nx-steps > li + li {
+  margin-top: 1.1em;
+}

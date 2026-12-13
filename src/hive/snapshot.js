@@ -1,12 +1,13 @@
 // Read-only view of a repository at one commit, shared by every agent working
 // on it. The file list comes from the git tree API (fast); file contents come
 // from one streamed tarball download indexed in memory (so `search` can grep
-// the whole repo), with the contents API as a fallback while it loads or for
+// the whole repo), with the contents API as a fallback if the download is slow (after a short wait) or for
 // files too big to keep.
 const gh = require("./github");
 
 const MAX_FILE = 512 * 1024; // bytes kept per file
 const MAX_TOTAL = Number(process.env.HIVE_SNAPSHOT_MB || 64) * 1024 * 1024;
+const READ_WAIT_MS = 5000; // longest a read waits for the download before asking GitHub
 const MAX_SNAPSHOTS = 3;
 const SKIP_DIRS = /(^|\/)(node_modules|\.git|dist|build|\.next|vendor|coverage|__pycache__)\//;
 
@@ -86,6 +87,11 @@ async function getSnapshot(token, owner, repo, sha) {
 /** Text of one file at the snapshot's commit, or null when it doesn't exist. */
 async function readBase(snap, path) {
   if (!snap.entries.has(path)) return null;
+  // While the repository's one-download copy is still arriving, wait for it
+  // briefly (as search does) rather than spend a GitHub request on one file.
+  if (snap.status === "loading" && !snap.files.has(path)) {
+    await Promise.race([snap.contentReady, new Promise((r) => setTimeout(r, READ_WAIT_MS))]);
+  }
   const buf = snap.files.get(path);
   if (buf) return buf.toString("utf8");
   if (snap.rawCache.has(path)) return snap.rawCache.get(path);
