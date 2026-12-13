@@ -9,3 +9,4 @@ client/dist/
 app/web/dist/
 app/data/
 app/web/node_modules/
+*.tsbuildinfo
