@@ -306,7 +306,7 @@ function PasskeyLock({ lock, passkeys, tz, onChange }: { lock: LockState; passke
         </div>
         <p className="faint">
           {!lock.setUp ? 'Lock chosen keys with your passkey. A locked key opens only in a session where you unlocked it: never for unattended runs, and not from a copy of the server. Lose every passkey that opens them and you’ll need to add those keys again.'
-            : open ? `This session can use your ${lock.lockedItems === 1 ? 'locked key' : `${lock.lockedItems} locked keys`}. Signing out, locking, or a server restart locks them again.`
+            : open ? `This session can use your ${lock.lockedItems === 1 ? 'locked key' : `${lock.lockedItems} locked keys`}. Signing out, locking, or a server restart locks ${lock.lockedItems === 1 ? 'it' : 'them'} again.`
             : `${lock.lockedItems === 1 ? '1 key needs' : `${lock.lockedItems} keys need`} your passkey before this session can use ${lock.lockedItems === 1 ? 'it' : 'them'}. Runs skip locked keys.`}
         </p>
         {prf === false && <p className="warn-text" style={{ fontSize: 12.5, margin: 0 }}>This browser can’t use the passkey lock (no PRF support). Recent Chrome, Edge and Safari can.</p>}
@@ -345,7 +345,7 @@ function TryPrompt({ e, onClose }: { e: Entry; onClose: () => void }) {
   return (
     <Dialog open title={`Try ${e.name}`} onClose={onClose} wide footer={<button className="btn primary" disabled={busy || !model || !prompt.trim()} onClick={() => void run()}>{busy && <Spinner />}Send</button>}>
       <div className="col gap12">
-        {loadErr ? <Banner kind="warn" title="Couldn’t list models">{loadErr}</Banner> : !models ? <HexLoad label="Loading models…" /> : (
+        {loadErr ? <Banner kind="warn" title={e.locked ? 'This key is locked' : 'Couldn’t list models'}>{e.locked ? 'Unlock your keys with your passkey (top of the Keyring page) to use it in this session.' : loadErr}</Banner> : !models ? <HexLoad label="Loading models…" /> : (
           <Field id="tm" label="Model">
             <select id="tm" className="input" value={model} onChange={(x) => setModel(x.target.value)}>
               {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}</option>)}
