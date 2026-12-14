@@ -8,6 +8,7 @@ import { addDossier } from '../routes/projects.js';
 import { readiness } from './checks.js';
 import { worktreeOf, type Ctx, type Engine, type Outcome, type Run } from './engine.js';
 import { TurnError } from './turns.js';
+import { agentName } from './names.js';
 import * as P from './prompts.js';
 
 type Finding = { severity: 'high' | 'medium' | 'low'; file: string; line: number; message: string };
@@ -53,7 +54,7 @@ async function review(e: Engine, c: Ctx): Promise<Outcome> {
     try {
       const r = await e.turn(c, { agentId: who.agentId, worktree: wt, readOnly: true, label: `${who.name} reviews`, text: P.reviewPrompt(c.wo.title, c.body, d.diff, d.truncated) });
       const j = P.readJson<{ summary?: string; findings?: unknown }>(r.text);
-      rv = { reviewer: who.agentId, reviewerName: who.name, sha: c.run.headSha, summary: j?.summary ? String(j.summary).slice(0, 2000) : `The reviewer's reply wasn't in the expected form: ${r.text.slice(0, 600)}`, findings: findingsOf(j?.findings) };
+      rv = { reviewer: who.agentId, reviewerName: agentName(e.hive, who.agentId, c.run.bridgeId) ?? who.name, sha: c.run.headSha, summary: j?.summary ? String(j.summary).slice(0, 2000) : `The reviewer's reply wasn't in the expected form: ${r.text.slice(0, 600)}`, findings: findingsOf(j?.findings) };
       break;
     } catch (err) {
       if (err instanceof TurnError && err.kind === 'offline') throw err;
@@ -99,7 +100,7 @@ function prBody(e: Engine, c: Ctx) {
     ...(rv?.findings ?? []).map((f: Finding) => `  - ${f.severity}: \`${f.file}${f.line ? `:${f.line}` : ''}\` ${f.message}`),
     rd ? `- **Merge-readiness:** ${rd.score}/100` : '',
     decs.length ? `\n### Decisions\n${decs.map((x) => `- D-${x.number} ${x.title}${x.body ? `: ${x.body}` : ''}`).join('\n')}` : '',
-    '', `<sub>Built by Hive from Work Order v${c.wo.version} (${c.wo.hash.slice(0, 12)}), signed ${c.wo.signedAt ? new Date(c.wo.signedAt).toISOString().slice(0, 10) : ''}. Master: ${c.run.masterAgent}.</sub>`,
+    '', `<sub>Built by Hive from Work Order v${c.wo.version} (${c.wo.hash.slice(0, 12)}), signed ${c.wo.signedAt ? new Date(c.wo.signedAt).toISOString().slice(0, 10) : ''}. Master: ${agentName(e.hive, c.run.masterAgent, c.run.bridgeId)}.</sub>`,
   ].filter((x) => x !== '').join('\n');
 }
 

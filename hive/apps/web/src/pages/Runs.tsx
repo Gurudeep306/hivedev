@@ -8,7 +8,7 @@ import { useLoad } from './Settings';
 import type { Project } from './Projects';
 import { InboxCard, type InboxItem } from './Inbox';
 
-export type RunRow = { id: string; title: string; projectId: string; kind: string; stage: string; state: string; note: string | null; masterAgent: string | null; prNumber: number | null; startedAt: number; endedAt: number | null; turns: number };
+export type RunRow = { id: string; title: string; projectId: string; kind: string; stage: string; state: string; note: string | null; masterAgent: string | null; masterName?: string | null; prNumber: number | null; startedAt: number; endedAt: number | null; turns: number };
 export const STAGES: [string, string][] = [['plan', 'Plan'], ['build', 'Build'], ['integrate', 'Integrate'], ['evidence', 'Evidence'], ['push', 'Push'], ['ci', 'CI'], ['guard', 'Checks'], ['review', 'Review'], ['pr', 'PR'], ['merge', 'Merge'], ['deploy', 'Deploy'], ['done', 'Done']];
 export const stateSt = (s: string): 'live' | 'need' | 'done' | 'warn' | 'fail' => s === 'running' ? 'live' : s === 'waiting' ? 'need' : s === 'paused' ? 'warn' : s === 'done' ? 'done' : 'fail';
 export const STATE_TEXT: Record<string, string> = { running: 'Running', waiting: 'Waiting', paused: 'Paused', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' };
@@ -33,7 +33,7 @@ export function Runs() {
           <td>{pname(r.projectId)}</td>
           <td>{STAGES.find(([k]) => k === r.stage)?.[1] ?? r.stage}</td>
           <td><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state] ?? r.state}{r.note && <div className="faint" style={{ fontSize: 12, maxWidth: 360 }}>{r.note}</div>}</td>
-          <td className="mono faint">{r.masterAgent ?? '—'}</td>
+          <td className="faint">{r.masterName ?? r.masterAgent ?? '—'}</td>
           <td className="faint">{ago(r.startedAt)}</td>
         </tr>
       ))}</tbody>
@@ -59,7 +59,7 @@ type Step = { id: number; stage: string; status: string; title: string; detail: 
 type Ev = { id: number; kind: string; data: Record<string, any>; at: number };
 type RunDetail = {
   run: RunRow & { userId: string; branch: string; headSha: string | null; baseSha: string | null; mergeSha: string | null; plan: { content: string; status: string }[]; planText: string | null;
-    review: { reviewer: string | null; summary: string; findings: { severity: string; file: string; line: number; message: string }[] } | null;
+    review: { reviewer: string | null; reviewerName?: string | null; summary: string; findings: { severity: string; file: string; line: number; message: string }[] } | null;
     guard: { hits: { kind: string; file: string; detail: string }[]; secrets: { file: string; line: number; kind: string }[]; deps: { note: string; changes: { name: string; change: string; vulnerabilities: unknown[] }[] } | null } | null;
     ci: { checks: { name: string; conclusion: string | null; url: string }[]; rounds: number } | null;
     readiness: { score: number; reasons: { ok: boolean; text: string }[] } | null };
@@ -98,7 +98,7 @@ export function RunPage() {
   return (
     <>
       <div className="page-h">
-        <div><h1>{r.title}</h1><p className="lede"><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state]} · {STAGES.find(([k]) => k === r.stage)?.[1]} · started {ago(r.startedAt)} · {r.turns} agent turn{r.turns === 1 ? '' : 's'}{r.masterAgent ? <> · Master <span className="mono">{r.masterAgent}</span></> : null}</p></div>
+        <div><h1>{r.title}</h1><p className="lede"><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state]} · {STAGES.find(([k]) => k === r.stage)?.[1]} · started {ago(r.startedAt)} · {r.turns} agent turn{r.turns === 1 ? '' : 's'}{r.masterAgent ? <> · Master {r.masterName ?? r.masterAgent}</> : null}</p></div>
         {data.mine && <div className="row gap6 wrap">
           {(r.state === 'paused' || r.state === 'waiting') && <button className="btn ghost" disabled={!!busy} onClick={() => void act('resume', () => post(`/api/runs/${r.id}/resume`), 'Resumed')}>{busy === 'resume' ? <Spinner /> : <Icon name="play" />}Resume</button>}
           {live && <button className="btn quiet danger" disabled={!!busy} onClick={() => confirm('Cancel this run? Agents stop; their work stays on your Bridge.') && void act('cancel', () => post(`/api/runs/${r.id}/cancel`), 'Cancelled')}>Cancel run</button>}
@@ -159,7 +159,7 @@ function Evidence({ d }: { d: RunDetail }) {
         {r.guard && <><dt>Test guard</dt><dd>{r.guard.hits.length ? r.guard.hits.map((h, i) => <div key={i}><St kind="need" /> {h.detail} <span className="mono faint">{h.file}</span></div>) : <><St kind="done" /> Clean</>}</dd>
           <dt>Secrets</dt><dd>{r.guard.secrets.length ? r.guard.secrets.map((s, i) => <div key={i}><St kind="fail" /> {s.kind} in <span className="mono">{s.file}:{s.line}</span></div>) : <><St kind="done" /> None found</>}</dd>
           <dt>Dependencies</dt><dd>{r.guard.deps ? <>{r.guard.deps.note}{r.guard.deps.changes.map((c) => <div key={c.name} className="mono faint">{c.change} {c.name}{c.vulnerabilities.length ? ` · ${c.vulnerabilities.length} known vulnerabilities` : ''}</div>)}</> : '—'}</dd></>}
-        {r.review && <><dt>Review</dt><dd>{r.review.reviewer ? <>by <span className="mono">{r.review.reviewer}</span>: </> : null}{r.review.summary}{r.review.findings.map((f, i) => <div key={i} className={`finding ${f.severity === 'high' ? 'high' : ''}`}><b>{f.severity}</b> · <span className="mono">{f.file}:{f.line}</span> · {f.message}</div>)}</dd></>}
+        {r.review && <><dt>Review</dt><dd>{r.review.reviewer ? <>by {r.review.reviewerName ?? r.review.reviewer}: </> : null}{r.review.summary}{r.review.findings.map((f, i) => <div key={i} className={`finding ${f.severity === 'high' ? 'high' : ''}`}><b>{f.severity}</b> · <span className="mono">{f.file}:{f.line}</span> · {f.message}</div>)}</dd></>}
         {r.readiness && <><dt>Merge-readiness</dt><dd><b>{r.readiness.score}/100</b>{r.readiness.reasons.map((x, i) => <div key={i} className="faint"><St kind={x.ok ? 'done' : 'need'} /> {x.text}</div>)}</dd></>}
       </dl>
       {d.receipt && <Receipt receipt={d.receipt} />}
@@ -192,7 +192,7 @@ function Stream({ events }: { events: Ev[] }) {
         const prev = out.at(-1);
         if (prev && prev.kind === 'text') prev.text += e.data.text; else out.push({ key: `e${e.id}`, kind: 'text', text: String(e.data.text) });
       } else if (e.kind === 'tool') out.push({ key: `e${e.id}`, kind: 'tool', text: `${e.data.title}${e.data.status ? ` · ${e.data.status}` : ''}` });
-      else if (e.kind === 'turn') out.push({ key: `e${e.id}`, kind: 'turn', text: `${e.data.label} (${e.data.agentId}${e.data.readOnly ? ', read-only' : ''})` });
+      else if (e.kind === 'turn') out.push({ key: `e${e.id}`, kind: 'turn', text: `${e.data.label} (${e.data.agentName ?? e.data.agentId}${e.data.readOnly ? ', read-only' : ''})` });
       else if (e.kind === 'blocked') out.push({ key: `e${e.id}`, kind: 'blocked', text: `Blocked by your Bridge: ${e.data.what}` });
       else if (e.kind === 'permission') out.push({ key: `e${e.id}`, kind: 'ask', text: `Asked: ${e.data.title}` });
       else if (e.kind === 'error') out.push({ key: `e${e.id}`, kind: 'blocked', text: `Error: ${e.data.message}` });

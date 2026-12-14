@@ -1,0 +1,1 @@
+ALTER TABLE `keyring_entries` ADD `model` text;

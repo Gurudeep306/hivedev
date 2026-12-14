@@ -38,7 +38,7 @@ export async function keyringRoutes(app: FastifyInstance) {
     return {
       id: e.id, provider: e.provider, name: def?.name ?? e.provider, mono: def?.mono ?? '?', group: def?.group, cost: def?.cost, training: def?.training, auth: def?.auth,
       label: e.label, plan: e.plan, baseUrl: e.baseUrl, hint, vaultItemId: e.vaultItemId, locked: !!item?.locked, position: e.position, enabled: e.enabled,
-      monthlyCapUsd: e.monthlyCapUsd, dailyRequestCap: e.dailyRequestCap, allowPaidModels: e.allowPaidModels,
+      monthlyCapUsd: e.monthlyCapUsd, dailyRequestCap: e.dailyRequestCap, allowPaidModels: e.allowPaidModels, model: e.model,
       status: e.status, statusDetail: e.statusDetail, checkedAt: e.checkedAt, expiresAt: e.expiresAt, createdAt: e.createdAt,
       terms: terms.get(e.provider)?.status ?? null,
     };
@@ -105,7 +105,7 @@ export async function keyringRoutes(app: FastifyInstance) {
     const { e } = own(req, id);
     const body = z.object({
       label: z.string().trim().min(1).max(60).optional(), plan: z.string().trim().max(60).nullable().optional(), enabled: z.boolean().optional(),
-      monthlyCapUsd: Cap.optional(), dailyRequestCap: z.number().int().positive().max(1_000_000).nullable().optional(), allowPaidModels: z.boolean().optional(),
+      monthlyCapUsd: Cap.optional(), dailyRequestCap: z.number().int().positive().max(1_000_000).nullable().optional(), allowPaidModels: z.boolean().optional(), model: z.string().trim().min(1).max(200).nullable().optional(),
     }).parse(req.body);
     const def = provider(e.provider)!;
     const next = { ...e, ...body };

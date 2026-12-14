@@ -13,7 +13,7 @@ export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | 
 export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; freeTier: boolean; costsMoney: boolean; terms: Terms | null };
 export type Entry = {
   id: string; provider: string; name: string; mono: string; group: string; cost: string; training: string; auth: string; label: string; plan: string | null; hint: string | null; vaultItemId: string | null; locked: boolean;
-  position: number; enabled: boolean; monthlyCapUsd: number | null; dailyRequestCap: number | null; allowPaidModels: boolean;
+  position: number; enabled: boolean; monthlyCapUsd: number | null; dailyRequestCap: number | null; allowPaidModels: boolean; model?: string | null;
   status: 'ok' | 'failing' | 'unknown' | 'waiting'; statusDetail: string | null; checkedAt: number | null; expiresAt: number | null; terms: string | null;
 };
 const GROUPS: [string, string, string][] = [
@@ -238,8 +238,13 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
     try { await post(`/api/lock/items/${e.vaultItemId}`, { locked: v }); setLocked(v); toast({ kind: 'done', title: v ? 'Locked with your passkey' : 'Lock removed' }); onLock(); }
     catch (err) { toast({ kind: 'fail', title: message(err) }); } finally { setLocking(false); }
   };
-  const [f, setF] = useState({ label: e.label, plan: e.plan ?? '', enabled: e.enabled, daily: e.dailyRequestCap?.toString() ?? '', cap: e.monthlyCapUsd?.toString() ?? '', paid: e.allowPaidModels });
+  const [f, setF] = useState({ label: e.label, plan: e.plan ?? '', enabled: e.enabled, daily: e.dailyRequestCap?.toString() ?? '', cap: e.monthlyCapUsd?.toString() ?? '', paid: e.allowPaidModels, model: e.model ?? '' });
   const [busy, setBusy] = useState(false);
+  const [models, setModels] = useState<Model[] | null>(null);
+  useEffect(() => {
+    if (e.auth === 'bridge') return;
+    get<{ models: Model[] }>(`/api/keyring/${e.id}/models`).then((r) => setModels(r.models), () => setModels([]));
+  }, [e.id, e.auth]);
   const mayCost = e.cost === 'pay-per-use' || e.provider === 'openrouter';
   const save = async () => {
     setBusy(true);
@@ -247,6 +252,7 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
       await patch(`/api/keyring/${e.id}`, {
         label: f.label.trim() || e.label, ...(e.auth === 'bridge' ? { plan: f.plan.trim() || null } : {}), enabled: f.enabled,
         dailyRequestCap: f.daily ? Number(f.daily) : null, monthlyCapUsd: f.cap ? Number(f.cap) : null, ...(e.provider === 'openrouter' ? { allowPaidModels: f.paid } : {}),
+        ...(e.auth !== 'bridge' ? { model: f.model.trim() || null } : {}),
       });
       toast({ kind: 'done', title: 'Saved' }); onSaved();
     } catch (err) { toast({ kind: 'fail', title: message(err) }); } finally { setBusy(false); }
@@ -263,6 +269,17 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
         <Field id="el" label="Label"><input id="el" className="input" value={f.label} onChange={(x) => setF({ ...f, label: x.target.value })} maxLength={60} /></Field>
         {e.auth === 'bridge' && <Field id="ep" label="Plan"><input id="ep" className="input" value={f.plan} onChange={(x) => setF({ ...f, plan: x.target.value })} maxLength={60} /></Field>}
         <Switch on={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label="Use this source" />
+        {e.auth !== 'bridge' && (
+          <Field id="em" label="Model for leading and reviewing runs" hint="Hive uses this model when this source leads a run or reviews one. Leave it empty and Hive won’t use this source for runs.">
+            {models && models.length ? (
+              <select id="em" className="input" value={f.model} onChange={(x) => setF({ ...f, model: x.target.value })}>
+                <option value="">Not for runs</option>
+                {f.model && !models.some((m) => m.id === f.model) && <option value={f.model}>{f.model}</option>}
+                {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}</option>)}
+              </select>
+            ) : <input id="em" className="input mono" value={f.model} onChange={(x) => setF({ ...f, model: x.target.value })} placeholder={models === null ? 'Loading models…' : 'Model name'} maxLength={200} />}
+          </Field>
+        )}
         {e.auth !== 'bridge' && <Field id="ed" label="Daily request limit" hint="Hive stops at this many requests per UTC day."><input id="ed" className="input" inputMode="numeric" value={f.daily} onChange={(x) => setF({ ...f, daily: x.target.value.replace(/\D/g, '') })} placeholder="No limit" /></Field>}
         {mayCost && (
           <>

@@ -9,6 +9,7 @@ import { Inbox, type Item } from './inbox.js';
 import { TurnError, Turns, type TurnCtx, type TurnResult } from './turns.js';
 import * as P from './prompts.js';
 import { checkOwnership } from './ownership.js';
+import { agentName } from './names.js';
 import { secretGate } from './stages-checks.js';
 
 export type Run = typeof runs.$inferSelect;
@@ -280,7 +281,7 @@ export class Engine {
     try {
       this.update(c.run.id, { turns: c.run.turns + 1 });
       c.run.turns += 1;
-      this.event(c.run.id, c.run.userId, 'turn', { label: o.label, agentId: o.agentId, readOnly: !!o.readOnly });
+      this.event(c.run.id, c.run.userId, 'turn', { label: o.label, agentId: o.agentId, agentName: agentName(this.hive, o.agentId, c.run.bridgeId), readOnly: !!o.readOnly });
       return await this.turns.prompt(sessionId, o.text);
     } finally { this.turns.close(sessionId); }
   }

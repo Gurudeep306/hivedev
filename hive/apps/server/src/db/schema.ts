@@ -162,6 +162,8 @@ export const keyringEntries = sqliteTable('keyring_entries', {
   dailyRequestCap: integer('daily_request_cap'),
   /** OpenRouter: paid models allowed (spends credits). Off by default: free models only. */
   allowPaidModels: integer('allow_paid_models', { mode: 'boolean' }).notNull().default(false),
+  /** The model Hive uses when this source leads a run or reviews one. */
+  model: text('model'),
   status: text('status', { enum: ['ok', 'failing', 'unknown', 'waiting'] }).notNull().default('unknown'),
   statusDetail: text('status_detail'),
   checkedAt: integer('checked_at'),

@@ -84,6 +84,19 @@ export class FakeGitHub {
     return this.ciBySha.get(sha)!;
   }
 
+  /** A PR's files the way GitHub lists them: status, line counts and the patch without the diff header. */
+  pullFiles(repo: string, p: Pull) {
+    const bare = this.bare(repo), range = `${p.base}...${p.head}`;
+    const status: Record<string, string> = { A: 'added', M: 'modified', D: 'removed', R: 'renamed' };
+    const names = git(bare, 'diff', '--name-status', range).split('\n').filter(Boolean).map((l) => l.split('\t'));
+    const counts = new Map(git(bare, 'diff', '--numstat', range).split('\n').filter(Boolean).map((l) => { const [a, d, f] = l.split('\t'); return [f!, { a: Number(a), d: Number(d) }]; }));
+    return names.map(([st, file]) => {
+      const patch = git(bare, 'diff', range, '--', file!).split('\n');
+      const at = patch.findIndex((l) => l.startsWith('@@'));
+      return { filename: file, status: status[st![0]!] ?? 'modified', additions: counts.get(file!)?.a ?? 0, deletions: counts.get(file!)?.d ?? 0, patch: at >= 0 ? patch.slice(at).join('\n') : undefined };
+    });
+  }
+
   /** Squash or merge a PR inside the bare repo, the way GitHub would. */
   private mergePull(repo: string, p: Pull, method: string) {
     const work = mkdtempSync(join(this.root, 'merge-'));
@@ -127,6 +140,11 @@ export class FakeGitHub {
         const pr: Pull = { number: list.length + 1, title: body.title, head: body.head, base: body.base, body: body.body, state: 'open', merged: false, mergeSha: null };
         list.push(pr);
         return json({ number: pr.number, html_url: `https://github.test/${repo}/pull/${pr.number}`, head: { sha: this.sha(repo, body.head) } }, 201);
+      }
+      if ((m = rest.match(/^\/pulls\/(\d+)\/files$/))) {
+        const pr = (this.pulls.get(repo) ?? []).find((x) => x.number === Number(m![1]));
+        if (!pr) return json({ message: 'Not Found' }, 404);
+        return json(this.pullFiles(repo, pr));
       }
       if ((m = rest.match(/^\/pulls\/(\d+)(\/merge)?$/))) {
         const pr = (this.pulls.get(repo) ?? []).find((x) => x.number === Number(m![1]));

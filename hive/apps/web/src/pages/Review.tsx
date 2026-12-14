@@ -11,7 +11,7 @@ import type { InboxItem } from './Inbox';
 type File = { path: string; status: string; added: number; removed: number; patch: string };
 type Finding = { severity: string; file: string; line: number; message: string };
 type Detail = {
-  run: { id: string; title: string; state: string; stage: string; prNumber: number | null; masterAgent: string | null; branch: string;
+  run: { id: string; title: string; state: string; stage: string; prNumber: number | null; masterAgent: string | null; masterName?: string | null; branch: string;
     review: { reviewer: string | null; reviewerName?: string | null; summary: string; findings: Finding[] } | null;
     readiness: { score: number; reasons: { ok: boolean; text: string }[] } | null;
     ci: { checks: { name: string; conclusion: string | null; url: string }[]; rounds: number } | null;
@@ -100,7 +100,7 @@ export function ReviewDeck() {
         <div>
           <p className="faint" style={{ margin: 0, fontSize: 12.5 }}><Link to={`/runs/${id}`}>← Run</Link>{r.prNumber != null && <> · pull request #{r.prNumber}</>}</p>
           <h1>Review: {r.title}</h1>
-          <p className="lede">{files.length} file{files.length === 1 ? '' : 's'} changed by {r.masterAgent ?? 'the Master'}{r.review?.reviewerName ? `, reviewed by ${r.review.reviewerName}` : ''}. <span className="faint">j / k to move between files.</span></p>
+          <p className="lede">{files.length} file{files.length === 1 ? '' : 's'} changed by {r.masterName ?? r.masterAgent ?? 'the Master'}{r.review?.reviewerName ? `, reviewed by ${r.review.reviewerName}` : ''}. <span className="faint">j / k to move between files.</span></p>
         </div>
         {r.readiness && <div style={{ textAlign: 'right' }}><div className="score">{r.readiness.score}<span className="faint" style={{ fontSize: 16 }}>/100</span></div><small className="faint">merge-readiness</small></div>}
       </div>

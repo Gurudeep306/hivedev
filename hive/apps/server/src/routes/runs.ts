@@ -10,6 +10,7 @@ import { latestVersion } from './work-orders.js';
 import { projectFor } from './projects.js';
 import { pickMaster } from '../bridge/master.js';
 import { specPrompt, readJson } from '../pipeline/prompts.js';
+import { agentName } from '../pipeline/names.js';
 
 export async function runRoutes(app: FastifyInstance) {
   const hive = app.hive, db = hive.db, engine = hive.engine;
@@ -46,8 +47,8 @@ export async function runRoutes(app: FastifyInstance) {
     const ids = q.project ? mine.filter((x) => x === q.project) : mine;
     if (!ids.length) return { runs: [] };
     const where = q.active === '1' ? and(inArray(runs.projectId, ids), inArray(runs.state, ['running', 'waiting', 'paused'])) : inArray(runs.projectId, ids);
-    return { runs: db.select({ id: runs.id, title: runs.title, projectId: runs.projectId, userId: runs.userId, kind: runs.kind, stage: runs.stage, state: runs.state, note: runs.note, masterAgent: runs.masterAgent, prNumber: runs.prNumber, startedAt: runs.startedAt, endedAt: runs.endedAt, turns: runs.turns })
-      .from(runs).where(where).orderBy(desc(runs.startedAt)).limit(200).all() };
+    return { runs: db.select({ id: runs.id, title: runs.title, projectId: runs.projectId, userId: runs.userId, kind: runs.kind, stage: runs.stage, state: runs.state, note: runs.note, masterAgent: runs.masterAgent, bridgeId: runs.bridgeId, prNumber: runs.prNumber, startedAt: runs.startedAt, endedAt: runs.endedAt, turns: runs.turns })
+      .from(runs).where(where).orderBy(desc(runs.startedAt)).limit(200).all().map(({ bridgeId, ...x }) => ({ ...x, masterName: agentName(hive, x.masterAgent, bridgeId) })) };
   });
 
   app.get('/api/runs/:id', async (req) => {
@@ -55,7 +56,7 @@ export async function runRoutes(app: FastifyInstance) {
     const r = runFor(u.id, (req.params as { id: string }).id);
     const { memo, ...run } = r;
     return {
-      run: { ...run, plan: memo.planEntries ?? [], planText: memo.planText ?? null, base: memo.base ?? null, review: memo.review ?? null, guard: memo.guard ?? null, ci: memo.ci ?? null, readiness: memo.readiness ?? null },
+      run: { ...run, masterName: agentName(hive, run.masterAgent, run.bridgeId), plan: memo.planEntries ?? [], planText: memo.planText ?? null, base: memo.base ?? null, review: memo.review ?? null, guard: memo.guard ?? null, ci: memo.ci ?? null, readiness: memo.readiness ?? null },
       mine: r.userId === u.id,
       steps: db.select().from(runSteps).where(eq(runSteps.runId, r.id)).orderBy(asc(runSteps.id)).all(),
       evidence: db.select().from(evidence).where(eq(evidence.runId, r.id)).orderBy(asc(evidence.id)).all(),
