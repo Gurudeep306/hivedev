@@ -39,7 +39,9 @@ const app = acp.agent({ name: 'fake-agent' })
     const [verb, ...rest] = text.split(/\s+/);
     try {
       const m = /^\[exam:(\w+)\]/.exec(text);
+      const h = /^\[hive:([\w-]+)\]/.exec(text);
       if (m && exam) await doExam(client, sid, cwds.get(sid), m[1], text);
+      else if (h) await doRun(client, sid, cwds.get(sid), h[1], text);
       else if (verb === 'hello') await say(client, sid, 'Hello from the fake agent.');
       else if (verb === 'read') { const r = await client.request('fs/read_text_file', { sessionId: sid, path: rest[0] }); await say(client, sid, `READ:${r.content}`); }
       else if (verb === 'write') { await client.request('fs/write_text_file', { sessionId: sid, path: rest[0], content: rest.slice(1).join(' ') }); await say(client, sid, 'WROTE'); }
@@ -112,6 +114,71 @@ async function doExam(client, sid, cwd, task, text) {
       if (!good) return say(client, sid, 'Done (not really).');
       await run('git', ['add', '-A']);
       return run('git', ['commit', '-qm', 'hive exam']);
+  }
+}
+
+// ── Runs: what Hive's pipeline asks for. Markers in the Work Order's text choose the behaviour:
+//   [fake:skip] adds a skipped test · [fake:ask] asks permission first · [fake:noop] changes nothing
+//   [fake:readonly] (in a worker task) touches a read-only file first · [fake:high] review finds a high-severity bug
+//   [fake:secret] commits something that looks like a key
+async function doRun(client, sid, cwd, stage, text) {
+  const p = (f) => `${cwd}/${f}`;
+  const write = (f, content) => client.request('fs/write_text_file', { sessionId: sid, path: p(f), content });
+  const read = async (f) => (await client.request('fs/read_text_file', { sessionId: sid, path: p(f) })).content;
+  const run = async (command, args) => {
+    const t = await client.request('terminal/create', { sessionId: sid, command, args, cwd });
+    const exit = await client.request('terminal/wait_for_exit', { sessionId: sid, terminalId: t.terminalId });
+    const out = await client.request('terminal/output', { sessionId: sid, terminalId: t.terminalId });
+    await client.request('terminal/release', { sessionId: sid, terminalId: t.terminalId });
+    return { code: exit.exitCode, out: out.output };
+  };
+  const commit = async (msg) => { await run('git', ['add', '-A']); return run('git', ['-c', 'user.name=Fake Agent', '-c', 'user.email=fake@agent.test', 'commit', '-qm', msg]); };
+  const has = (k) => text.includes(`[fake:${k}]`);
+  switch (stage) {
+    case 'spec':
+      return say(client, sid, '```json\n{"title": "Discount codes", "goal": "Shoppers can enter a discount code; total() applies it.", "acceptance": ["total() applies a 10% code"], "risks": ["rounding"]}\n```');
+    case 'plan':
+      await client.notify('session/update', { sessionId: sid, update: { sessionUpdate: 'plan', entries: [{ content: 'Add discount() to src/cart.js', priority: 'high', status: 'pending' }, { content: 'Test it', priority: 'high', status: 'pending' }] } });
+      try { await write('PLAN.md', 'x'); } catch { /* read-only, as expected */ }
+      return say(client, sid, '1. Add discount() to src/cart.js\n2. Add a test');
+    case 'build': {
+      if (has('noop')) return say(client, sid, 'Nothing to do.\nDECISIONS\n- none');
+      if (has('ask')) {
+        const r = await client.request('session/request_permission', { sessionId: sid, toolCall: { toolCallId: 'b1', title: 'Edit src/cart.js', kind: 'edit', status: 'pending' }, options: [{ optionId: 'yes', name: 'Allow', kind: 'allow_once' }, { optionId: 'no', name: 'Reject', kind: 'reject_once' }] });
+        if (r.outcome.outcome !== 'selected' || r.outcome.optionId !== 'yes') return say(client, sid, 'Not allowed, so I stopped.\nDECISIONS\n- none');
+      }
+      const cart = await read('src/cart.js');
+      await write('src/cart.js', `${cart}export const discount = (t, code) => code === 'TEN' ? Math.round(t * 90) / 100 : t;\n`);
+      await write('test/discount.test.js', `import { discount } from '../src/cart.js';\nit${has('skip') ? '.skip' : ''}('applies TEN', () => {\n  expect(discount(10, 'TEN')).toBe(9);\n});\n`);
+      if (has('secret')) await write('config.js', "export const key = 'AKIAIOSFODNN7EXAMPLQ';\n");
+      await commit('Add discount codes');
+      return say(client, sid, 'Added discount() and a test.\nDECISIONS\n- Round to paise: prices are stored in rupees with two decimals');
+    }
+    case 'worker': {
+      if (has('readonly')) { await write('src/cart.js', `${await read('src/cart.js')}// worker was here\n`); }
+      await write('docs/discount.md', '# Discount codes\nUse TEN for 10% off.\n');
+      await commit('Document discount codes');
+      return say(client, sid, 'Documented.');
+    }
+    case 'rework': {
+      const m = /git checkout (\S+) -- /.exec(text);
+      const files = /read-only files: (.+?)\. Put/.exec(text)?.[1].split(', ') ?? [];
+      if (m) for (const f of files) await run('git', ['checkout', m[1], '--', f.trim()]);
+      await commit('Put read-only files back');
+      return say(client, sid, 'Reverted.');
+    }
+    case 'fix-ci':
+    case 'changes': {
+      await write(`fix-${Date.now()}.txt`, 'fixed\n');
+      await commit(stage === 'fix-ci' ? 'Fix CI' : 'Address review');
+      return say(client, sid, 'Fixed.\nDECISIONS\n- none');
+    }
+    case 'conflict': return say(client, sid, 'Resolved.');
+    case 'review': {
+      const findings = has('high') ? [{ severity: 'high', file: 'src/cart.js', line: 2, message: 'discount() ignores lower-case codes' }] : [{ severity: 'low', file: 'src/cart.js', line: 2, message: 'Name the magic number 90' }];
+      return say(client, sid, '```json\n' + JSON.stringify({ summary: 'Small, focused change with a test.', findings }) + '\n```');
+    }
+    default: return say(client, sid, `ECHO:${text}`);
   }
 }
 

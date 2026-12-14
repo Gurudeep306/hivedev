@@ -22,7 +22,7 @@ describe('GitHub client', () => {
     gh.connect(t.app);
     const g = new GitHub(t.app.hive, 77, 'acme/shop');
     expect((await g.getRepo()).full_name).toBe('acme/shop');
-    expect(gh.tokensIssued.at(-1)).toEqual({ installation: 77, repos: ['shop'] });
+    expect(gh.tokensIssued.at(-1)).toEqual({ installation: 77, repos: ['shop'], permissions: undefined });
     await g.getRepo(); // token reused
     expect(gh.tokensIssued.length).toBe(1);
     expect(await g.branchSha('main')).toMatch(/^[0-9a-f]{40}$/);

@@ -16,7 +16,10 @@ export type Hooks = {
   /** Ask Hive (you) for permission. Resolves with an option id, or null for cancelled. Errors count as cancelled. */
   permission(ask: PermissionAsk): Promise<string | null>;
 };
-type Policy = { root: string; commands: string[] };
+type Policy = { root: string; commands: string[]; readOnly: boolean };
+/** In a read-only session (planning, review), only these git subcommands run, and nothing is written. */
+const READ_ONLY_GIT = ['log', 'diff', 'show', 'status', 'grep', 'ls-files', 'blame', 'rev-parse'];
+const readOnlyGit = (args: string[]) => READ_ONLY_GIT.includes(args[0] ?? '') && !args.some((a) => /^(--output|-O|--open-files-in-pager|--ext-diff)/.test(a));
 type Term = { child: ChildProcess; out: string; truncated: boolean; limit: number; exit: Promise<{ exitCode: number | null; signal: string | null }>; done: { exitCode: number | null; signal: string | null } | null };
 
 const MAX_OUT = 256 * 1024;
@@ -85,9 +88,9 @@ export class AgentHost {
     return m ? `Sign in on this machine: ${m.name}${m.description ? ` (${m.description})` : ''}` : 'Sign in to this agent on this machine.';
   }
 
-  async newSession(root: string, commands: string[]): Promise<string> {
+  async newSession(root: string, commands: string[], readOnly = false): Promise<string> {
     const r = await this.conn.agent.request('session/new', { cwd: root, mcpServers: [] });
-    this.sessions.set(r.sessionId, { root, commands });
+    this.sessions.set(r.sessionId, { root, commands, readOnly });
     return r.sessionId;
   }
 
@@ -128,7 +131,9 @@ export class AgentHost {
         return { content };
       }))
       .onRequest('fs/write_text_file', ({ params }) => this.blocked(params.sessionId, () => {
-        mustBeInside(this.policy(params.sessionId).root, params.path, 'writing');
+        const p = this.policy(params.sessionId);
+        if (p.readOnly) throw new Blocked(`writing ${params.path} (this session is read-only)`);
+        mustBeInside(p.root, params.path, 'writing');
         mkdirSync(dirname(params.path), { recursive: true });
         writeFileSync(params.path, params.content);
         return {};
@@ -136,6 +141,7 @@ export class AgentHost {
       .onRequest('terminal/create', ({ params }) => this.blocked(params.sessionId, () => {
         const p = this.policy(params.sessionId);
         mustBeAllowed(params.command, p.commands);
+        if (p.readOnly && !(params.command === 'git' && readOnlyGit(params.args ?? []))) throw new Blocked(`running ${params.command} ${(params.args ?? []).join(' ')} (this session is read-only)`.slice(0, 200));
         const cwd = params.cwd ?? p.root;
         mustBeInside(p.root, cwd, 'running a program');
         const child = spawn(params.command, params.args ?? [], { cwd, env: cleanEnv(params.env ?? []), shell: false, windowsHide: true });

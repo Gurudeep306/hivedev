@@ -52,12 +52,12 @@ export type Considered = { label: string; ok: boolean; reason: string };
  * Free tiers never lead. Every candidate is listed with why it was or wasn't picked.
  */
 /** `allowed`: only these Keyring sources (a project's or a Work Order's list). */
-export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed?: string[]): { choice: Choice; considered: Considered[] } {
+export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed?: string[], only: { bridgeId?: string; exclude?: string[] } = {}): { choice: Choice; considered: Considered[] } {
   const { db } = hive;
   const considered: Considered[] = [];
   const entries = db.select().from(keyringEntries).where(eq(keyringEntries.userId, userId)).orderBy(asc(keyringEntries.position)).all().filter((e) => !allowed || allowed.includes(e.provider));
   const mine = db.select().from(bridges).where(and(eq(bridges.userId, userId), isNull(bridges.revokedAt))).all();
-  const online = mine.filter((b) => hive.bridges.isOnline(b.id));
+  const online = mine.filter((b) => hive.bridges.isOnline(b.id) && (!only.bridgeId || b.id === only.bridgeId));
   const outOfFuel = (entryId: string) => meters(hive, entryId).find((m) => m.pct != null && m.pct >= 100 && (!m.resetsAt || m.resetsAt > now));
 
   // 1. Subscription agents on an online Bridge
@@ -68,6 +68,7 @@ export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed
     if (!def || def.auth !== 'bridge' || !agentId) continue;
     const label = `${def.name} · ${e.label}`;
     if (!e.enabled) { considered.push({ label, ok: false, reason: 'Turned off.' }); continue; }
+    if (only.exclude?.includes(agentId)) { considered.push({ label, ok: false, reason: 'Handed off from: out of its limit for now.' }); continue; }
     const empty = outOfFuel(e.id);
     if (empty) { considered.push({ label, ok: false, reason: `${empty.label} is used up${empty.resetsAt ? ` until ${new Date(empty.resetsAt).toISOString()}` : ''}.` }); continue; }
     if (!online.length) { considered.push({ label, ok: false, reason: mine.length ? 'Your Bridge is offline.' : 'No Bridge paired.' }); continue; }

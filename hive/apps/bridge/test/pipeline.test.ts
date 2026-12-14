@@ -1,0 +1,161 @@
+// The pipeline end to end: a real Hive server, the real Bridge, the fake ACP agent and a fake GitHub
+// backed by real git repositories. No AI and no github.com.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildApp } from '../../server/src/app.js';
+import { loadConfig } from '../../server/src/config.js';
+import { examResults } from '../../server/src/db/schema.js';
+import { FakeGitHub, GH_API } from '../../server/test/fake-github.js';
+import { Link } from '../src/link.js';
+import type { Config } from '../src/config.js';
+
+const FAKE = fileURLToPath(new URL('./fake-agent.mjs', import.meta.url));
+let app: Awaited<ReturnType<typeof buildApp>>, origin: string, dir: string, clone: string, cookie = '';
+let link: Link, cfg: Config, gh: FakeGitHub, projectId: string, userId: string;
+
+const freePort = () => new Promise<number>((res) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as { port: number }).port; s.close(() => res(p)); }); });
+const until = async (fn: () => boolean | Promise<boolean>, ms = 20_000) => { const end = Date.now() + ms; while (!(await fn())) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
+async function api(method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) {
+  const r = await app.inject({ method, url, payload: body as object, headers: { 'x-hive': '1', origin, cookie } });
+  const set = r.cookies.find((c) => c.name === 'hive');
+  if (set) cookie = `hive=${set.value}`;
+  return r.json();
+}
+const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }).trim();
+
+const body = (over: Record<string, unknown> = {}) => ({
+  goal: 'Add discount codes to the cart total.', acceptance: ['discount(10, "TEN") is 9'], risks: [], master: null, workers: [],
+  budget: { maxTurns: 30, maxMinutes: 60, maxPaidInr: 0 }, allowedProviders: ['claude', 'codex'], ...over,
+});
+async function startRun(title: string, b = body()) {
+  const wo = await api('POST', '/api/work-orders', { projectId, title, body: b });
+  if (!wo.id) throw new Error(JSON.stringify(wo));
+  const v = (await api('GET', `/api/work-orders/${wo.id}`)).versions[0];
+  const s = await api('POST', `/api/work-orders/${wo.id}/sign`, { version: v.version, hash: v.hash });
+  if (!s.ok) throw new Error(JSON.stringify(s));
+  const r = await api('POST', '/api/runs', { workOrderId: wo.id });
+  if (!r.id) throw new Error(JSON.stringify(r));
+  return r.id as string;
+}
+const run = (id: string) => api('GET', `/api/runs/${id}`);
+const at = (id: string, stage: string, state?: string) => until(async () => { const r = (await run(id)).run; return r.stage === stage && (!state || r.state === state); });
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'hive-pipe-'));
+  process.env.HIVE_BRIDGE_HOME = join(dir, 'bridge-home');
+  gh = new FakeGitHub();
+  clone = join(dir, 'shop');
+  execFileSync('git', ['clone', '-q', gh.bare('acme/shop'), clone]);
+  const port = await freePort();
+  origin = `http://127.0.0.1:${port}`;
+  app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: '127.0.0.1' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase }), { fetch: gh.fetch });
+  await app.listen({ port, host: '127.0.0.1' });
+  gh.connect(app);
+  const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
+  await api('POST', '/api/setup', { setupCode, username: 'gurudeep', displayName: 'Gurudeep', password: 'correct horse battery staple' });
+  userId = (await api('GET', '/api/auth/me')).user.id;
+  await api('POST', '/api/keyring', { provider: 'claude', plan: 'Max 5x' });
+  await api('POST', '/api/keyring', { provider: 'codex', plan: 'Plus' });
+  const { code } = await api('POST', '/api/bridges/pair-code');
+  const p = (await app.inject({ method: 'POST', url: '/api/bridge/pair', payload: { code, name: 'laptop', os: 'linux', version: '0.1.0', protocol: 1 } })).json();
+  cfg = {
+    origin, bridgeId: p.bridgeId, token: p.token, serverKey: p.serverKey, name: 'laptop',
+    folders: [{ id: 'f_shop', label: 'shop', path: clone, commands: ['node', 'git'] }],
+    agents: { 'claude-acp': { cmd: process.execPath, args: [FAKE] }, 'codex-acp': { cmd: process.execPath, args: [FAKE] } }, enabled: [], consents: {},
+  };
+  link = new Link(cfg, { registryAgents: [], onStatus: () => undefined });
+  await link.start();
+  await until(() => app.hive.bridges.isOnline(cfg.bridgeId));
+  await api('POST', `/api/bridges/${cfg.bridgeId}/check`);
+  // Both agents passed the Master exam (the exam itself is tested elsewhere).
+  for (const agentId of ['claude-acp', 'codex-acp']) app.hive.db.insert(examResults).values({ userId, bridgeId: cfg.bridgeId, agentId, version: '9.9.9', score: 1, passed: true, tasks: [], at: Date.now() }).run();
+  projectId = (await api('POST', '/api/projects', { name: 'Shop', repo: 'acme/shop', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_shop' })).id;
+}, 60_000);
+
+afterAll(async () => { link?.stop(); await app?.close(); rmSync(dir, { recursive: true, force: true }); rmSync(gh.root, { recursive: true, force: true }); });
+
+describe('pipeline: plan → build → evidence → push', () => {
+  it('plans read-only, builds with commits, records evidence and decisions, pushes with a repo-limited token', async () => {
+    const id = await startRun('Discount codes');
+    await at(id, 'ci');
+    const r = await run(id);
+    expect(r.run.masterAgent).toBe('claude-acp');
+    expect(r.run.plan.map((p: { content: string }) => p.content)).toEqual(['Add discount() to src/cart.js', 'Test it']);
+    // The plan stage couldn't write.
+    const ev = (await api('GET', `/api/runs/${id}/events`)).events;
+    expect(ev.some((e: { kind: string; data: { what?: string } }) => e.kind === 'blocked' && e.data.what?.includes('read-only'))).toBe(true);
+    // Evidence: a commit with a real diff, then a push.
+    const commit = r.evidence.find((e: { kind: string }) => e.kind === 'commit').data;
+    expect(commit.files).toBe(2);
+    expect(commit.commits).toBeGreaterThanOrEqual(1);
+    const pushed = gh.sha('acme/shop', r.run.branch);
+    expect(pushed).toBe(r.run.headSha);
+    expect(git(gh.bare('acme/shop'), 'show', `${r.run.branch}:src/cart.js`)).toContain('discount');
+    expect(gh.tokensIssued.every((t) => JSON.stringify(t.repos) === '["shop"]' || JSON.stringify(t.permissions) === '{"metadata":"read"}')).toBe(true);
+    // The token never touched the clone's config.
+    expect(readFileSync(join(clone, '.git', 'config'), 'utf8')).not.toContain('ghs_');
+    // Decisions from the Master's last message.
+    const d = (await api('GET', `/api/projects/${projectId}/decisions`)).decisions;
+    expect(d[0]).toMatchObject({ number: 1, title: 'Round to paise', runId: id });
+    // Steps timeline.
+    expect(r.steps.map((s: { stage: string; status: string }) => `${s.stage}:${s.status}`).slice(0, 5)).toEqual(['plan:ok', 'build:ok', 'integrate:ok', 'evidence:ok', 'push:ok']);
+    // The user's own checkout was never touched.
+    expect(git(clone, 'status', '--porcelain')).toBe('');
+    expect(git(clone, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
+    await api('POST', `/api/runs/${id}/cancel`);
+  }, 60_000);
+
+  it('a worker that touches read-only files is sent back, then its branch is merged in', async () => {
+    const id = await startRun('Discount docs', body({ workers: [{ agentId: 'codex-acp', task: 'Document discount codes [fake:readonly]', ownership: { owns: ['docs/'], mayEdit: [], readOnly: ['src/'] } }] }));
+    await at(id, 'ci');
+    const r = await run(id);
+    const own = r.evidence.filter((e: { kind: string }) => e.kind === 'ownership').map((e: { data: unknown }) => e.data);
+    expect(own[0]).toMatchObject({ worker: 1, refused: ['src/cart.js'] });
+    expect(own.at(-1)).toMatchObject({ worker: 1, refused: [] });
+    const files = git(gh.bare('acme/shop'), 'ls-tree', '-r', '--name-only', r.run.branch);
+    expect(files).toContain('docs/discount.md');
+    expect(git(gh.bare('acme/shop'), 'show', `${r.run.branch}:src/cart.js`)).not.toContain('worker was here');
+    await api('POST', `/api/runs/${id}/cancel`);
+  }, 60_000);
+
+  it('the agent’s questions become Inbox cards; your answer goes back to the agent', async () => {
+    const id = await startRun('Discount with a question', body({ goal: 'Add discount codes to the cart total. [fake:ask]' }));
+    let card: { id: string; options: { id: string }[] } | undefined;
+    await until(async () => { card = (await api('GET', '/api/inbox')).items.find((i: { runId: string; topic: string }) => i.runId === id && i.topic === 'permission'); return !!card; });
+    expect(card!.options.map((o) => o.id)).toEqual(['yes', 'no']);
+    expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'nope' })).error).toBe('option');
+    expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'yes' })).ok).toBe(true);
+    expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'yes' })).error).toBe('answered');
+    await at(id, 'ci');
+    await api('POST', `/api/runs/${id}/cancel`);
+  }, 60_000);
+
+  it('no changes is not "done": sent back once, then the run fails with the reason', async () => {
+    const id = await startRun('Nothing to do', body({ goal: 'Add discount codes to the cart total. [fake:noop]' }));
+    await until(async () => (await run(id)).run.state === 'failed');
+    const r = await run(id);
+    expect(r.run.note).toContain('made no changes');
+    expect(r.steps.filter((s: { stage: string }) => s.stage === 'build').length).toBe(2);
+  }, 60_000);
+
+  it('only signed Work Orders run, one run at a time, from your own clone', async () => {
+    const wo = await api('POST', '/api/work-orders', { projectId, title: 'Unsigned', body: body() });
+    expect((await api('POST', '/api/runs', { workOrderId: wo.id })).error).toBe('unsigned');
+    const v = (await api('GET', `/api/work-orders/${wo.id}`)).versions[0];
+    await api('POST', `/api/work-orders/${wo.id}/sign`, { version: v.version, hash: v.hash });
+    const r1 = await api('POST', '/api/runs', { workOrderId: wo.id });
+    expect((await api('POST', '/api/runs', { workOrderId: wo.id })).error).toBe('running');
+    await api('POST', `/api/runs/${r1.id}/cancel`);
+    expect((await run(r1.id)).run.state).toBe('cancelled');
+  }, 60_000);
+
+  it('drafts a Work Order from an idea, read-only', async () => {
+    const d = await api('POST', '/api/work-orders/spec', { projectId, idea: 'let shoppers use discount codes' });
+    expect(d).toMatchObject({ title: 'Discount codes', acceptance: ['total() applies a 10% code'], by: 'claude-acp' });
+  }, 60_000);
+});

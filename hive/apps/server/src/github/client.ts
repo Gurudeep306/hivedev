@@ -68,7 +68,8 @@ export class GitHub {
     const k = `${this.installationId}:${this.repo ?? '*'}`;
     const t = m.get(k);
     if (t && t.expiresAt - Date.now() > 5 * 60_000) return t;
-    const body = this.repo ? { repositories: [this.repo.split('/')[1]] } : undefined;
+    // With no repository, the token can only list what the app may reach (metadata), nothing more.
+    const body = this.repo ? { repositories: [this.repo.split('/')[1]] } : { permissions: { metadata: 'read' } };
     const j = await this.asApp('POST', `/app/installations/${this.installationId}/access_tokens`, body);
     const fresh = { token: String(j.token), expiresAt: Date.parse(j.expires_at) || Date.now() + 3600_000 };
     m.set(k, fresh);

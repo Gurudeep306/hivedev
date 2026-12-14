@@ -8,7 +8,11 @@ import { VERSION, type Config, type Folder } from './config.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
 import { CONSENT, readClaude } from './usage.js';
 import { runExam } from './exam.js';
-import { addWorktree, isGitRepo, removeWorktree } from './worktree.js';
+import { addWorktree, commitAll, diff as gitDiff, fetchRef, isGitRepo, merge as gitMerge, ownWorktree, push as gitPush, removeWorktree, revert as gitRevert, state as gitState } from './worktree.js';
+
+/** Names and refs from the server are checked even though commands are signed. */
+const name = (x: unknown) => { const s = String(x ?? ''); if (!/^[\w.-]{1,60}$/.test(s)) throw new Error('Bad worktree name.'); return s; };
+const ref = (x: unknown) => { const s = String(x ?? ''); if (!/^[\w./-]{1,200}$/.test(s) || s.startsWith('-') || s.includes('..')) throw new Error('Bad git ref.'); return s; };
 
 type Session = { host: AgentHost; agentId: string; folder: Folder; root: string; worktree: boolean; busy: boolean };
 export type Status = { state: 'connecting' | 'online' | 'offline' | 'refused'; detail?: string; sessions: number };
@@ -136,10 +140,10 @@ export class Link {
         const launch = launchFor(this.cfg, await this.reg(), agentId);
         if (!launch) throw new Error('That agent isn’t installed on this Bridge.');
         let root = folder.path;
-        if (a.worktree && await isGitRepo(folder.path)) root = (await addWorktree(folder.path, String(a.worktree))).dir;
+        if (a.worktree && await isGitRepo(folder.path)) root = (await addWorktree(folder.path, String(a.worktree), typeof a.base === 'string' ? a.base : 'HEAD')).dir;
         const host = await AgentHost.start(launch, { event: (e) => this.event(e), permission: (ask) => this.ask(ask) }, root);
         let sessionId: string;
-        try { sessionId = await host.newSession(root, folder.commands); } catch (e) { host.close(); throw e; }
+        try { sessionId = await host.newSession(root, folder.commands, a.mode === 'read-only'); } catch (e) { host.close(); throw e; }
         this.sessions.set(sessionId, { host, agentId, folder, root, worktree: root !== folder.path, busy: false });
         this.status('online');
         return { sessionId, worktree: root !== folder.path };
@@ -185,6 +189,37 @@ export class Link {
           .finally(() => { this.examining = null; });
         return { accepted: true };
       }
+      // ── Git for runs: always inside a worktree of a shared folder's own repository ──
+      case 'worktree.add': {
+        const folder = this.folder(a.folderId);
+        if (!(await isGitRepo(folder.path))) throw new Error(`“${folder.label}” isn’t a git repository.`);
+        let base = typeof a.base === 'string' ? a.base : 'HEAD';
+        if (typeof a.remote === 'string' && typeof a.ref === 'string') base = await fetchRef(folder.path, a.remote, a.ref, typeof a.token === 'string' ? a.token : null);
+        const w = await addWorktree(folder.path, name(a.name), base);
+        return { branch: w.branch, base: (await gitState(w.dir, 'HEAD')).head };
+      }
+      case 'worktree.remove': {
+        const folder = this.folder(a.folderId);
+        const dir = await ownWorktree(folder.path, name(a.name)).catch(() => null);
+        if (dir) await removeWorktree(folder.path, dir, a.dropBranch === true);
+        return {};
+      }
+      case 'git.state': { const f = this.folder(a.folderId); return gitState(await ownWorktree(f.path, name(a.name)), ref(a.base)); }
+      case 'git.diff': { const f = this.folder(a.folderId); return gitDiff(await ownWorktree(f.path, name(a.name)), ref(a.base)); }
+      case 'git.commit': { const f = this.folder(a.folderId); return { head: await commitAll(await ownWorktree(f.path, name(a.name)), String(a.message ?? 'Hive: work in progress').slice(0, 500)) }; }
+      case 'git.merge': {
+        const f = this.folder(a.folderId);
+        const branch = String(a.branch ?? '');
+        if (!branch.startsWith('hive/')) throw new Error('Hive only merges its own hive/ branches.');
+        return gitMerge(await ownWorktree(f.path, name(a.name)), branch, String(a.message ?? `Merge ${branch}`).slice(0, 500));
+      }
+      case 'git.push': {
+        const f = this.folder(a.folderId);
+        const branch = String(a.branch ?? '');
+        if (!/^hive\/[\w.-]+$/.test(branch)) throw new Error('Hive only pushes its own hive/ branches.');
+        return { head: await gitPush(await ownWorktree(f.path, name(a.name)), String(a.remote ?? ''), branch, typeof a.token === 'string' ? a.token : null, a.force === true) };
+      }
+      case 'git.revert': { const f = this.folder(a.folderId); return { head: await gitRevert(await ownWorktree(f.path, name(a.name)), ref(a.sha)) }; }
       default: throw new Error(`This Bridge doesn’t do “${c.cmd}” yet.`);
     }
   }

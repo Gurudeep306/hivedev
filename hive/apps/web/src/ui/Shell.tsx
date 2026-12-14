@@ -33,15 +33,22 @@ export function Shell({ me }: { me: Me }) {
   const loadBridges = useCallback(() => { get<{ bridges: MiniBridge[] }>('/api/bridges').then((r) => setBridges(r.bridges), () => undefined); }, []);
   useEffect(loadBridges, [loadBridges]);
   const bridge = bridges.find((b) => b.online) ?? bridges[0];
+  const [needs, setNeeds] = useState(0);
+  const loadInbox = useCallback(() => { get<{ counts: { needsYou: number } }>('/api/inbox').then((r) => setNeeds(r.counts.needsYou), () => undefined); }, []);
+  useEffect(loadInbox, [loadInbox]);
   useEffect(() => { const on = () => setOnline(navigator.onLine); addEventListener('online', on); addEventListener('offline', on); return () => { removeEventListener('online', on); removeEventListener('offline', on); }; }, []);
   useLive(useCallback((type, p) => {
     if (type === 'bridge.online' || type === 'bridge.offline' || type === 'bridge.agents' || type === 'bridge.removed' || type === 'bridge.paired') loadBridges();
+    if (type === 'inbox.new' || type === 'inbox.answered') loadInbox();
+    if (type === 'inbox.new' && p.data.kind !== 'notify') toast({ kind: 'need', title: p.data.title, body: 'In your Inbox.' });
+    if (type === 'run.done') toast({ kind: 'done', title: `Run finished: ${p.data.title}` });
+    if (type === 'run.failed') toast({ kind: 'fail', title: `Run stopped: ${p.data.title}`, body: p.data.note });
     if (type === 'member.joined') toast({ kind: 'done', title: `${p.data.displayName} joined`, body: `as ${p.data.role}` });
     if (type === 'break-glass') { toast({ kind: 'fail', title: 'Break-glass used', body: `by ${p.data.by}. Runs are paused.` }); revalidate(); }
     if (type === 'backup.verify_failed') toast({ kind: 'fail', title: 'A backup failed its restore test', body: 'Open Control room → Backups.' });
     if (type === 'fuel.alert') toast({ kind: p.data.threshold >= 100 ? 'fail' : 'need', title: `${p.data.label} passed ${p.data.threshold}%`, body: 'See Fuel for when it resets.' });
     if (type === 'security' && p.data.kind === 'recovery_used') toast({ kind: 'need', title: 'A recovery code was used', body: 'Make new codes in Settings.' });
-  }, [toast, revalidate, loadBridges]));
+  }, [toast, revalidate, loadBridges, loadInbox]));
 
   const signOut = async () => { await post('/api/auth/logout'); disconnectLive(); nav('/sign-in'); };
   const section = loc.pathname.split('/')[1] ?? '';
@@ -59,8 +66,8 @@ export function Shell({ me }: { me: Me }) {
         <button className="search" disabled title="Search and ask arrive with runs (phase 5)"><Icon name="search" /><span>Search or ask</span><kbd>⌘K</kbd></button>
         <nav className="nav">
           {item('/', 'home', 'Home')}
-          {item('/inbox', 'inbox', 'Inbox', null, true)}
-          {item('/runs', 'runs', 'Runs', null, true)}
+          {item('/inbox', 'inbox', 'Inbox', needs > 0 ? <span className="count">{needs}</span> : null)}
+          {item('/runs', 'runs', 'Runs')}
           {item('/projects', 'folder', 'Projects')}
           <div className="nav-label">Resources</div>
           {item('/fuel', 'fuel', 'Fuel')}

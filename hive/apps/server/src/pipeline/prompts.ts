@@ -1,0 +1,101 @@
+import type { WorkOrderBody } from '../db/schema.js';
+
+// Prompts start with a [hive:stage] line: it tells the agent (and the test agent) what Hive expects in this turn.
+
+const wo = (title: string, b: WorkOrderBody, ciRequired: boolean) => [
+  `Work Order: ${title}`, '', 'Goal:', b.goal, '',
+  b.acceptance.length || ciRequired ? `Acceptance checks:\n${[...b.acceptance, ...(ciRequired ? ['CI passes'] : [])].map((x) => `- ${x}`).join('\n')}` : '',
+  b.risks.length ? `Risks to watch:\n${b.risks.map((x) => `- ${x}`).join('\n')}` : '',
+].filter(Boolean).join('\n');
+
+export const DECISIONS_HELP = [
+  'When you finish, end your reply with a DECISIONS section listing design decisions someone may want to revisit, one per line:',
+  'DECISIONS',
+  '- <short title>: <why>',
+  'Write "DECISIONS" followed by "- none" if there were none.',
+].join('\n');
+
+export function specPrompt(repo: string, idea: string) {
+  return [`[hive:spec] You are helping write a Work Order for the repository ${repo}.`, 'Read the code you need. Do not change anything.',
+    `Idea: ${idea}`, '',
+    'Reply with only a JSON object in a ```json block, with these fields:',
+    '{"title": "short title", "goal": "what should exist when done, 2-6 sentences", "acceptance": ["checkable statements"], "risks": ["what could go wrong"]}',
+  ].join('\n');
+}
+
+export function planPrompt(title: string, b: WorkOrderBody, ciRequired: boolean, workers: { n: number; agentId: string; task: string }[]) {
+  return [`[hive:plan] You are the Master for this Work Order. Read the repository; do not change files in this step.`, '', wo(title, b, ciRequired), '',
+    workers.length ? `Workers will help in parallel, each on its own branch:\n${workers.map((w) => `- Worker ${w.n} (${w.agentId}): ${w.task}`).join('\n')}\nDon't do their parts yourself.` : '',
+    'Reply with your plan as a numbered list of concrete steps.',
+  ].filter(Boolean).join('\n');
+}
+
+export function buildPrompt(title: string, b: WorkOrderBody, ciRequired: boolean, plan: string, workers: { n: number; agentId: string; task: string }[]) {
+  return [`[hive:build] Carry out the plan below. Change the code, run the project's tests, and commit your work with clear commit messages.`,
+    'Work only inside this folder. Don\'t push: Hive pushes when you are done.', '', wo(title, b, ciRequired), '', 'Your plan:', plan || '(none written)', '',
+    workers.length ? `Workers are doing these parts; leave them to them:\n${workers.map((w) => `- ${w.task}`).join('\n')}\n` : '',
+    DECISIONS_HELP,
+  ].filter(Boolean).join('\n');
+}
+
+export function workerPrompt(title: string, task: string, own: { owns: string[]; mayEdit: string[]; readOnly: string[] }) {
+  return [`[hive:worker] You are a worker on the Work Order "${title}". Do only this task: ${task}`,
+    own.owns.length ? `You own: ${own.owns.join(', ')}` : '',
+    own.mayEdit.length ? `You may also edit (Hive will mention it): ${own.mayEdit.join(', ')}` : '',
+    own.readOnly.length ? `Read-only, do not change: ${own.readOnly.join(', ')}` : '',
+    'Run the tests that cover your change and commit your work. Don\'t push.',
+  ].filter(Boolean).join('\n');
+}
+
+export function reworkPrompt(why: string) {
+  return `[hive:rework] ${why}\nFix this, run the tests again and commit.`;
+}
+
+export function ciFixPrompt(failures: string) {
+  return `[hive:fix-ci] CI failed on your pushed commit. Here is what the failing checks reported:\n\n${failures}\n\nFix the cause (don't skip, delete or weaken tests), run the tests and commit.\n\n${DECISIONS_HELP}`;
+}
+
+export function conflictPrompt(branch: string, files: string[]) {
+  return `[hive:conflict] Merging ${branch} into your branch conflicts in: ${files.join(', ')}.\nRun: git merge ${branch}\nResolve the conflicts so both changes work, run the tests, and commit the merge.`;
+}
+
+export function changesPrompt(note: string) {
+  return `[hive:changes] The reviewer asked for changes:\n\n${note}\n\nMake them, run the tests and commit.\n\n${DECISIONS_HELP}`;
+}
+
+export function reviewPrompt(title: string, b: WorkOrderBody, diff: string, truncated: boolean) {
+  return [`[hive:review] Review this change as an independent reviewer. You can read the repository; you can't change it.`, '', wo(title, b, false), '',
+    'Look for bugs, missing tests, security problems and anything that doesn\'t meet the goal. Don\'t comment on style unless it hides a bug.',
+    'Reply with only a JSON object in a ```json block:',
+    '{"summary": "two sentences", "findings": [{"severity": "high|medium|low", "file": "path", "line": 12, "message": "what and why"}]}',
+    '', `The diff${truncated ? ' (cut at 2 MB)' : ''}:`, '```diff', diff, '```',
+  ].join('\n');
+}
+
+/** Reads the DECISIONS block an agent wrote at the end of its reply. */
+export function readDecisions(text: string): { title: string; body: string }[] {
+  const i = text.lastIndexOf('DECISIONS');
+  if (i < 0) return [];
+  const out: { title: string; body: string }[] = [];
+  for (const line of text.slice(i + 9).split('\n')) {
+    const m = /^\s*[-*]\s+(.+)$/.exec(line);
+    if (!m) { if (out.length && line.trim() === '') break; continue; }
+    const t = m[1]!.trim();
+    if (/^none\.?$/i.test(t)) continue;
+    const [head, ...rest] = t.split(/:\s+/);
+    out.push({ title: head!.slice(0, 200), body: rest.join(': ').slice(0, 2000) });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+/** The first ```json block (or the whole text) as JSON, or null. */
+export function readJson<T>(text: string): T | null {
+  const m = /```json\s*([\s\S]*?)```/.exec(text);
+  const raw = (m?.[1] ?? text).trim();
+  try { return JSON.parse(raw) as T; } catch {
+    const a = raw.indexOf('{'), z = raw.lastIndexOf('}');
+    if (a >= 0 && z > a) try { return JSON.parse(raw.slice(a, z + 1)) as T; } catch { /* not json */ }
+    return null;
+  }
+}

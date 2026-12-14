@@ -24,7 +24,7 @@ export class FakeGitHub {
   installations = [{ id: 77, account: { login: 'acme' }, repos: ['acme/shop'] }];
   pulls = new Map<string, Pull[]>();
   comments: { repo: string; n: number; body: string }[] = [];
-  tokensIssued: { installation: number; repos?: string[] }[] = [];
+  tokensIssued: { installation: number; repos?: string[]; permissions?: Record<string, string> }[] = [];
   /** CI per head SHA, in push order: each push takes the next plan; the last one repeats. */
   ciPlan: Check[][] = [[{ name: 'test', conclusion: 'success' }]];
   ciBySha = new Map<string, Check[]>();
@@ -107,7 +107,7 @@ export class FakeGitHub {
       if (p === '/app/installations') { this.verifyJwt(auth); return json(this.installations.map(({ id, account }) => ({ id, account }))); }
       if ((m = p.match(/^\/app\/installations\/(\d+)\/access_tokens$/))) {
         this.verifyJwt(auth);
-        this.tokensIssued.push({ installation: Number(m[1]), repos: body.repositories });
+        this.tokensIssued.push({ installation: Number(m[1]), repos: body.repositories, permissions: body.permissions });
         return json({ token: `ghs_${m[1]}_${Math.random().toString(36).slice(2)}`, expires_at: new Date(Date.now() + 3600_000).toISOString() }, 201);
       }
       if (!auth.startsWith('token ghs_')) return json({ message: 'Bad credentials' }, 401);
