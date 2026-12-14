@@ -51,10 +51,11 @@ export type Considered = { label: string; ok: boolean; reason: string };
  *   4. otherwise wait, with the reason.
  * Free tiers never lead. Every candidate is listed with why it was or wasn't picked.
  */
-export function pickMaster(hive: Hive, userId: string, now = Date.now()): { choice: Choice; considered: Considered[] } {
+/** `allowed`: only these Keyring sources (a project's or a Work Order's list). */
+export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed?: string[]): { choice: Choice; considered: Considered[] } {
   const { db } = hive;
   const considered: Considered[] = [];
-  const entries = db.select().from(keyringEntries).where(eq(keyringEntries.userId, userId)).orderBy(asc(keyringEntries.position)).all();
+  const entries = db.select().from(keyringEntries).where(eq(keyringEntries.userId, userId)).orderBy(asc(keyringEntries.position)).all().filter((e) => !allowed || allowed.includes(e.provider));
   const mine = db.select().from(bridges).where(and(eq(bridges.userId, userId), isNull(bridges.revokedAt))).all();
   const online = mine.filter((b) => hive.bridges.isOnline(b.id));
   const outOfFuel = (entryId: string) => meters(hive, entryId).find((m) => m.pct != null && m.pct >= 100 && (!m.resetsAt || m.resetsAt > now));
