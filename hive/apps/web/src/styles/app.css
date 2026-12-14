@@ -301,6 +301,7 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 @media (max-width: 760px) {
   .deck { grid-template-columns: 1fr; }
   .deck .files { position: static; max-height: 160px; }
+  .page { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar a { display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; min-height: 48px; font-size: 11px; color: var(--text-3); text-decoration: none; position: relative; }
   .tabbar a.on { color: var(--text); }

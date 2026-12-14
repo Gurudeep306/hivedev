@@ -27,6 +27,7 @@ import { NewWorkOrder, WorkOrderList, WorkOrderPage } from './pages/WorkOrders';
 import { RunPage, Runs } from './pages/Runs';
 import { Inbox } from './pages/Inbox';
 import { ReviewDeck } from './pages/Review';
+import { Notifications } from './pages/Notifications';
 import { NewPlaybook, PlaybookPage, Playbooks } from './pages/Playbooks';
 
 const needsSetup = async () => (await get<{ needsSetup: boolean }>('/api/setup')).needsSetup;
@@ -79,6 +80,7 @@ const router = createBrowserRouter([
         { index: true, element: <Account /> },
         { path: 'keys', element: <Navigate to="/keyring" replace /> },
         { path: 'activity', element: <Activity /> },
+        { path: 'notifications', element: <Notifications /> },
       ] },
       { path: 'keyring', element: <Keyring /> },
       { path: 'keyring/openrouter', element: <OpenRouterDone /> },
@@ -116,3 +118,8 @@ createRoot(document.getElementById('root')!).render(
     <Toasts><RouterProvider router={router} /></Toasts>
   </StrictMode>,
 );
+
+// The app shell and push notifications. Only in a real build: the dev server changes files all the time.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined); });
+}

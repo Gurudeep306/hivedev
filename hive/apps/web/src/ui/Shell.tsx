@@ -104,6 +104,13 @@ export function Shell({ me }: { me: Me }) {
           <div className="right">{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />Add a passkey</NavLink>}</div>
         </header>
         <div className="scroll"><main className="page" id="main"><Outlet context={me} /></main></div>
+        <nav className="tabbar" aria-label="Quick">
+          {([['/', 'home', 'Home'], ['/inbox', 'inbox', 'Inbox'], ['/runs', 'runs', 'Runs'], ['/projects', 'folder', 'Projects']] as const).map(([to, icon, label]) => (
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)}>
+              <Icon name={icon} size={20} />{label}{to === '/inbox' && needs > 0 && <span className="badge">{needs}</span>}
+            </NavLink>
+          ))}
+        </nav>
       </div>
       <StepUpGate hasPasskey={me.passkeys > 0} hasPassword={me.hasPassword} />
     </div>

@@ -131,4 +131,4 @@ A run is a state machine kept in the database, so a restart resumes it where it 
 
 ## Not in phase 5
 
-Copilot cloud agent runs, Comb/Score, Replay/Explain, Chat, MCP extensions, Security Centre, voice (phase 7); the public repo, Docker image and full Control Room (phase 6); replacing hivedev.in (phase 9, only when you say so).
+Runs led by a paid API source or by Copilot’s cloud agent (until then a run needs an agent on your Bridge that passed the Master exam; the engine says so and pauses), Comb/Score, Replay/Explain, Chat, MCP extensions, Security Centre, voice (phase 7); the public repo, Docker image and full Control Room (phase 6); replacing hivedev.in (phase 9, only when you say so).

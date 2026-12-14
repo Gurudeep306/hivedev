@@ -101,7 +101,13 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   // The web app (built by apps/web) with SPA fallback.
   const webDir = config.webDir ?? join(process.cwd(), '../web/dist');
   if (existsSync(join(webDir, 'index.html'))) {
-    await app.register(fastifyStatic, { root: webDir, wildcard: false, maxAge: '1h' });
+    await app.register(fastifyStatic, {
+      root: webDir, wildcard: false, maxAge: '1h',
+      setHeaders: (res, path) => {
+        if (path.endsWith('sw.js') || path.endsWith('.webmanifest')) res.header('Cache-Control', 'no-cache'); // updates reach phones at once
+        else if (path.includes('/assets/')) res.header('Cache-Control', 'public, max-age=31536000, immutable'); // hashed file names
+      },
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/') || req.method !== 'GET') return reply.status(404).send({ error: 'not_found', message: 'Not found.' });
       return reply.type('text/html').header('Cache-Control', 'no-cache').sendFile('index.html');

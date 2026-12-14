@@ -14,6 +14,7 @@ export function SettingsLayout() {
       <div className="page-h"><div><h1>Settings</h1><p className="lede">Your sign-in, devices and private keyring.</p></div></div>
       <nav className="tabs" aria-label="Settings">
         <NavLink to="/settings" end>Account &amp; security</NavLink>
+        <NavLink to="/settings/notifications">Notifications</NavLink>
         <NavLink to="/settings/activity">Your activity</NavLink>
       </nav>
       <Outlet context={me} />
