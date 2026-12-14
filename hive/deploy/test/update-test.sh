@@ -14,7 +14,7 @@ mkdir -p /etc/hive /usr/local/sbin
 printf 'HIVE_DOMAIN=hive.test\nHIVE_BRANCH=live\nHIVE_REPO=/srv/hive.git\nHIVE_PORT=4100\n' > /etc/hive/hive.env
 S=/opt/src/hive/deploy/setup.sh
 pass=0; fail=0; ok() { if eval "$2"; then echo "PASS $1"; pass=$((pass+1)); else echo "FAIL $1"; fail=$((fail+1)); fi; }
-commit() { curl -fsS http://127.0.0.1:4100/api/health | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p'; }
+commit() { curl -fsS http://127.0.0.1:4100/api/health | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' | grep . || echo none; }
 
 FORCE=1 bash $S update; echo "exit $?"
 v1=$(git -C /work rev-parse HEAD)
