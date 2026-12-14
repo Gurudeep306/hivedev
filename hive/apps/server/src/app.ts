@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
+import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,10 +13,13 @@ import { EventBus } from './lib/events.js';
 import { HttpError } from './lib/errors.js';
 import { loadSession, type SessionInfo, type SessionUser } from './auth/session.js';
 import { routes } from './routes/index.js';
+import { BridgeHub } from './bridge/hub.js';
 
 export type Hive = { config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
-  unlocks: Map<string, { userId: string; key: Buffer; until: number }> };
+  unlocks: Map<string, { userId: string; key: Buffer; until: number }>;
+  /** Live Bridge connections (phase 4). */
+  bridges: BridgeHub };
 
 declare module 'fastify' {
   interface FastifyInstance { hive: Hive }
@@ -33,18 +37,20 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
     bodyLimit: 1024 * 1024,
   });
   const db = opts.db ?? openDb(join(config.dataDir, 'hive.db'));
-  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() };
+  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges'> as Hive;
+  hive.bridges = new BridgeHub(hive);
   app.decorate('hive', hive);
-  app.addHook('onClose', async () => { hive.jobs?.stop(); hive.unlocks.clear(); db.$client.close(); });
+  app.addHook('onClose', async () => { hive.jobs?.stop(); hive.bridges.close(); hive.unlocks.clear(); db.$client.close(); });
 
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+  await app.register(websocket, { options: { maxPayload: 512 * 1024 } });
 
   app.addHook('onRequest', async (req) => {
     await loadSession(req);
     // CSRF: state-changing API calls must come from our own pages. Cookies are SameSite=Strict as well.
-    // Webhooks from GitHub and Bridge pulls authenticate with signatures/tokens instead.
-    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/github/webhook') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    // Webhooks from GitHub and Bridge calls (/api/bridge/…) authenticate with signatures/tokens instead.
+    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/github/webhook') && !req.url.startsWith('/api/bridge/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       const origin = req.headers.origin;
       if (req.headers['x-hive'] !== '1' || (origin && origin !== config.origin)) throw new HttpError(403, 'csrf', 'Request blocked.');
     }

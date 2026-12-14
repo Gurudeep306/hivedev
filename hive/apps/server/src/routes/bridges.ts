@@ -1,0 +1,125 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { randomInt } from 'node:crypto';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
+import { bridgeAgents, bridgeFolders, bridges, challenges, users } from '../db/schema.js';
+import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
+import { audit } from '../lib/audit.js';
+import { badRequest, notFound, unauthorized } from '../lib/errors.js';
+import { newId, sha256, token } from '../lib/ids.js';
+import { PROTOCOL } from '../bridge/protocol.js';
+
+const CODE_MS = 10 * 60_000;
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
+const normal = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const codeId = (code: string) => `bp_${sha256(normal(code))}`;
+
+/** Bridges: pair a machine, see it, rename or remove it. Machine calls live under /api/bridge/ and use the Bridge token. */
+export async function bridgeRoutes(app: FastifyInstance) {
+  const hive = app.hive;
+  const { db, config } = hive;
+
+  const own = (req: FastifyRequest, id: string) => {
+    const u = requireUser(req);
+    const b = db.select().from(bridges).where(and(eq(bridges.id, id), eq(bridges.userId, u.id), isNull(bridges.revokedAt))).get();
+    if (!b) throw notFound();
+    return { u, b };
+  };
+  const view = (b: typeof bridges.$inferSelect) => ({
+    id: b.id, name: b.name, os: b.os, version: b.version, online: hive.bridges.isOnline(b.id), lastSeenAt: b.lastSeenAt, createdAt: b.createdAt,
+    agents: db.select().from(bridgeAgents).where(eq(bridgeAgents.bridgeId, b.id)).all().map((a) => ({ id: a.agentId, name: a.name, version: a.version, installed: a.installed, signedIn: a.signedIn, detail: a.detail, checkedAt: a.checkedAt })),
+    folders: db.select({ id: bridgeFolders.folderId, label: bridgeFolders.label }).from(bridgeFolders).where(eq(bridgeFolders.bridgeId, b.id)).all(),
+  });
+  const bearer = (req: FastifyRequest) => {
+    const h = String(req.headers.authorization ?? '');
+    const t = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    const b = t && db.select().from(bridges).where(and(eq(bridges.tokenHash, sha256(t)), isNull(bridges.revokedAt))).get();
+    if (!b) throw unauthorized('This Bridge is not paired.');
+    return b;
+  };
+
+  // ── Pairing: the browser asks for a code; the Bridge trades it for its token ──
+  app.post('/api/bridges/pair-code', async (req) => {
+    const u = requireRole(req, 'member');
+    requireStepUp(req); // a Bridge can run agents in your name
+    const raw = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+    const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+    const expiresAt = Date.now() + CODE_MS;
+    db.delete(challenges).where(and(eq(challenges.kind, 'bridge'), eq(challenges.userId, u.id))).run(); // one live code per person
+    db.insert(challenges).values({ id: codeId(code), kind: 'bridge', userId: u.id, challenge: '', expiresAt }).run();
+    audit(req, 'bridge.code', u.id);
+    return { code, expiresAt, command: `node hive-bridge.mjs pair ${config.origin} ${code}`, download: `${config.origin}/bridge/hive-bridge.mjs` };
+  });
+
+  app.post('/api/bridge/pair', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const body = z.object({ code: z.string().min(8).max(20), name: z.string().trim().min(1).max(60), os: z.string().max(40), version: z.string().max(40), protocol: z.number().int() }).parse(req.body);
+    if (body.protocol !== PROTOCOL) throw badRequest('protocol', `This Bridge speaks protocol ${body.protocol}; this Hive speaks ${PROTOCOL}. Download the Bridge again from your Hive.`);
+    const id = codeId(body.code);
+    const row = db.select().from(challenges).where(eq(challenges.id, id)).get();
+    if (row) db.delete(challenges).where(eq(challenges.id, id)).run(); // single use
+    const owner = row?.userId ? db.select({ disabled: users.disabledAt }).from(users).where(eq(users.id, row.userId)).get() : undefined;
+    if (!row || row.kind !== 'bridge' || row.expiresAt < Date.now() || !row.userId || !owner || owner.disabled) {
+      audit(req, 'bridge.pair_failed', null, {}, null);
+      throw badRequest('code', 'That code is wrong or expired. Make a new one on the Bridge page.');
+    }
+    const t = token(32), bridgeId = newId('br_');
+    db.insert(bridges).values({ id: bridgeId, userId: row.userId, name: body.name, os: body.os, version: body.version, tokenHash: sha256(t) }).run();
+    audit(req, 'bridge.paired', bridgeId, { name: body.name, os: body.os }, row.userId);
+    hive.bus.publish('bridge.paired', { bridgeId }, { userId: row.userId });
+    return { bridgeId, token: t, serverKey: hive.bridges.publicKey, hive: { name: config.name, origin: config.origin }, ws: `${config.origin.replace(/^http/, 'ws')}/api/bridge/ws` };
+  });
+
+  /** The Bridge removes itself (`hive-bridge unpair`). */
+  app.post('/api/bridge/unpair', async (req) => {
+    const b = bearer(req);
+    db.update(bridges).set({ revokedAt: Date.now() }).where(eq(bridges.id, b.id)).run();
+    hive.bridges.disconnect(b.id, 'Unpaired.');
+    audit(req, 'bridge.removed', b.id, { by: 'bridge' }, b.userId);
+    hive.bus.publish('bridge.removed', { bridgeId: b.id }, { userId: b.userId });
+    return { ok: true };
+  });
+
+  app.get('/api/bridge/ws', { websocket: true }, (socket) => hive.bridges.attach(socket));
+
+  // ── Your Bridges ──
+  app.get('/api/bridges', async (req) => {
+    const u = requireUser(req);
+    const rows = db.select().from(bridges).where(and(eq(bridges.userId, u.id), isNull(bridges.revokedAt))).orderBy(desc(bridges.createdAt)).all();
+    return { bridges: rows.map(view), serverKey: hive.bridges.publicKey, download: `${config.origin}/bridge/hive-bridge.mjs` };
+  });
+
+  app.patch('/api/bridges/:id', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { b } = own(req, id);
+    const { name } = z.object({ name: z.string().trim().min(1).max(60) }).parse(req.body);
+    db.update(bridges).set({ name }).where(eq(bridges.id, b.id)).run();
+    audit(req, 'bridge.renamed', b.id, { name });
+    return { bridge: view({ ...b, name }) };
+  });
+
+  app.delete('/api/bridges/:id', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { u, b } = own(req, id);
+    requireStepUp(req);
+    db.update(bridges).set({ revokedAt: Date.now() }).where(eq(bridges.id, b.id)).run();
+    hive.bridges.disconnect(b.id, 'Removed from Hive.');
+    audit(req, 'bridge.removed', b.id, { name: b.name });
+    hive.bus.publish('bridge.removed', { bridgeId: b.id }, { userId: u.id });
+    return { ok: true };
+  });
+
+  app.post('/api/bridges/:id/ping', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { u, b } = own(req, id);
+    const t0 = Date.now();
+    await hive.bridges.send(u.id, b.id, 'ping', {}, 10_000);
+    return { ok: true, ms: Date.now() - t0 };
+  });
+
+  /** Admins see who has a Bridge and whether it's online: names and versions only, never folders or agents' details. */
+  app.get('/api/admin/bridges', async (req) => {
+    requireRole(req, 'admin');
+    const rows = db.select({ b: bridges, owner: users.displayName }).from(bridges).innerJoin(users, eq(users.id, bridges.userId)).where(isNull(bridges.revokedAt)).all();
+    return { bridges: rows.map((r) => ({ id: r.b.id, owner: r.owner, name: r.b.name, os: r.b.os, version: r.b.version, online: hive.bridges.isOnline(r.b.id), lastSeenAt: r.b.lastSeenAt })) };
+  });
+}

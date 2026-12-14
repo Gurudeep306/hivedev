@@ -76,6 +76,7 @@ export async function controlRoutes(app: FastifyInstance) {
     requireStepUp(req);
     const r = db.delete(sessions).where(ne(sessions.userId, me.id)).run();
     lockWhere(app.hive, (userId) => userId !== me.id);
+    app.hive.bridges.disconnectOthers(me.id, 'Break-glass: the owner signed everyone out.');
     setSetting(db, 'runs.paused', true);
     audit(req, 'instance.break_glass', null, { sessionsEnded: r.changes });
     app.hive.bus.publish('break-glass', { by: me.displayName }, 'all');

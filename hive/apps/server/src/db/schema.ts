@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { blob, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const now = sql`(unixepoch('subsec') * 1000)`;
 const createdAt = () => integer('created_at').notNull().default(now);
@@ -72,7 +72,7 @@ export const invites = sqliteTable('invites', {
 /** Short-lived WebAuthn challenges, bound to a session or a pending sign-in. */
 export const challenges = sqliteTable('challenges', {
   id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock', 'bridge'] }).notNull(),
   userId: text('user_id'),
   challenge: text('challenge').notNull(),
   expiresAt: integer('expires_at').notNull(),
@@ -220,3 +220,49 @@ export const fuelAlerts = sqliteTable('fuel_alerts', {
   at: integer('at').notNull().default(now),
   readAt: integer('read_at'),
 }, (t) => [uniqueIndex('alert_once').on(t.entryId, t.meter, t.threshold, t.period), index('alert_user').on(t.userId, t.at)]);
+
+/** A person's Bridge: a machine that dials out to Hive and runs their own agents. Paths and logins stay on the machine. */
+export const bridges = sqliteTable('bridges', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  os: text('os').notNull(),
+  version: text('version').notNull(),
+  /** sha256 of the Bridge token; the token itself lives only on the machine. */
+  tokenHash: text('token_hash').notNull().unique(),
+  lastSeenAt: integer('last_seen_at'),
+  revokedAt: integer('revoked_at'),
+  createdAt: createdAt(),
+}, (t) => [index('bridge_user').on(t.userId)]);
+
+export const bridgeAgents = sqliteTable('bridge_agents', {
+  bridgeId: text('bridge_id').notNull().references(() => bridges.id, { onDelete: 'cascade' }),
+  agentId: text('agent_id').notNull(),
+  name: text('name').notNull(),
+  version: text('version'),
+  installed: integer('installed', { mode: 'boolean' }).notNull().default(false),
+  signedIn: text('signed_in', { enum: ['yes', 'no', 'unknown'] }).notNull().default('unknown'),
+  detail: text('detail'),
+  capabilities: text('capabilities', { mode: 'json' }).$type<Record<string, unknown>>(),
+  checkedAt: integer('checked_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.bridgeId, t.agentId] })]);
+
+/** Folders a Bridge allows, by id and label only. The path never leaves the machine. */
+export const bridgeFolders = sqliteTable('bridge_folders', {
+  bridgeId: text('bridge_id').notNull().references(() => bridges.id, { onDelete: 'cascade' }),
+  folderId: text('folder_id').notNull(),
+  label: text('label').notNull(),
+}, (t) => [primaryKey({ columns: [t.bridgeId, t.folderId] })]);
+
+/** Master exam results per agent version, scored by checks on the Bridge, not by a model. */
+export const examResults = sqliteTable('exam_results', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  bridgeId: text('bridge_id').references(() => bridges.id, { onDelete: 'set null' }),
+  agentId: text('agent_id').notNull(),
+  version: text('version'),
+  score: real('score').notNull(),
+  passed: integer('passed', { mode: 'boolean' }).notNull(),
+  tasks: text('tasks', { mode: 'json' }).$type<{ id: string; ok: boolean; note?: string }[]>().notNull(),
+  at: integer('at').notNull(),
+}, (t) => [index('exam_agent').on(t.userId, t.agentId)]);

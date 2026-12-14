@@ -45,6 +45,7 @@ export async function adminUserRoutes(app: FastifyInstance) {
     if (u.role === 'owner' || (u.role === 'admin' && me.role !== 'owner')) throw forbidden();
     db.update(users).set({ disabledAt: Date.now() }).where(eq(users.id, id)).run();
     revokeUserSessions(req, id);
+    app.hive.bridges.disconnectUser(id, 'This account was disabled.');
     audit(req, 'user.disabled', id);
     app.hive.bus.publish('member.disabled', { id }, 'admins');
     return { ok: true };
