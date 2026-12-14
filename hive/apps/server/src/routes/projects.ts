@@ -116,7 +116,8 @@ export async function projectRoutes(app: FastifyInstance) {
       const unknown = b.rules.allowedProviders.filter((x) => !provider(x));
       if (unknown.length) throw badRequest('providers', `Unknown sources: ${unknown.join(', ')}`);
     }
-    db.update(projects).set({ ...(b.name ? { name: b.name } : {}), ...(b.rules ? { rules: b.rules } : {}) }).where(eq(projects.id, p.id)).run();
+    const change = { ...(b.name ? { name: b.name } : {}), ...(b.rules ? { rules: b.rules } : {}) };
+    if (Object.keys(change).length) db.update(projects).set(change).where(eq(projects.id, p.id)).run();
     if (b.rules) {
       const changed = (Object.keys(b.rules) as (keyof ProjectRules)[]).filter((k) => JSON.stringify(b.rules![k]) !== JSON.stringify(p.rules[k]));
       if (changed.length) addDossier(hive, p.id, 'rules', `Rules changed: ${changed.join(', ')}${p.sealedAt ? ' (sealed project)' : ''}.`, { userId: u.id });

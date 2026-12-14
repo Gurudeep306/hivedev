@@ -165,9 +165,9 @@ export async function bridgeRoutes(app: FastifyInstance) {
 
   /** Answers an agent's question. `optionId: null` means "no": a cancel is never an approval. */
   app.post('/api/sessions/:sid/answer', async (req) => {
+    const u = requireUser(req);
     const { sid } = z.object({ sid: z.string() }).parse(req.params);
     const body = z.object({ requestId: z.string().min(1).max(200), optionId: z.string().min(1).max(200).nullable() }).parse(req.body);
-    const u = requireUser(req);
     await hive.sessions.answer(u.id, sid, body.requestId, body.optionId);
     audit(req, 'bridge.answer', sid, { answer: body.optionId ?? 'cancelled' });
     return { ok: true };

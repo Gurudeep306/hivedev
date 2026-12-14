@@ -103,6 +103,7 @@ export async function authRoutes(app: FastifyInstance) {
     const body = z.object({ displayName: DisplayName.optional(), email: Email.nullable().optional(), theme: z.enum(['dark', 'light', 'system']).optional(), username: Username.optional(),
       timeZone: z.string().max(64).refine(validZone, 'Pick a time zone from the list.').nullable().optional() }).parse(req.body);
     if (body.username && body.username !== u.username && db.select({ id: users.id }).from(users).where(eq(users.username, body.username)).get()) throw badRequest('username_taken', 'That username is taken.');
+    if (!Object.keys(body).length) return { ok: true }; // nothing to change
     db.update(users).set(body).where(eq(users.id, u.id)).run();
     audit(req, 'user.profile', u.id, { fields: Object.keys(body) });
     return { ok: true };

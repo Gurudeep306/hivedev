@@ -1,3 +1,4 @@
+import { notFound } from '../lib/errors.js';
 import type { FastifyInstance } from 'fastify';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -50,7 +51,8 @@ export async function pushRoutes(app: FastifyInstance) {
 
   app.delete('/api/push/:id', async (req) => {
     const u = requireUser(req);
-    db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.id, (req.params as { id: string }).id), eq(pushSubscriptions.userId, u.id))).run();
+    const r = db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.id, (req.params as { id: string }).id), eq(pushSubscriptions.userId, u.id))).run();
+    if (!r.changes) throw notFound();
     return { ok: true };
   });
 
