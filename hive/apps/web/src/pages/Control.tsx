@@ -12,8 +12,8 @@ export function ControlLayout() {
   const me = useOutletContext<Me>();
   return (
     <>
-      <div className="page-h"><div><h1>Control room</h1><p className="lede">Health, people, audit and backups for this Hive.</p></div></div>
-      <nav className="tabs" aria-label="Control room">
+      <div className="page-h"><div><h1>Admin panel</h1><p className="lede">Health, people, audit and backups for this Hive.</p></div></div>
+      <nav className="tabs" aria-label="Admin panel">
         <NavLink to="/control" end>Overview</NavLink>
         <NavLink to="/control/members">Members</NavLink>
         <NavLink to="/control/audit">Audit log</NavLink>

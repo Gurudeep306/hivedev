@@ -34,7 +34,7 @@ export function Projects() {
         <section className="card pad empty-ring">
           <svg viewBox="0 0 64 64" width="56" height="56" className="empty-mark" aria-hidden="true"><path d="M32 6 54 19v26L32 58 10 45V19z" /><path d="M22 30h20M22 38h12" /></svg>
           <b>No projects yet</b>
-          <p className="faint">Install the Hive GitHub App on a repository (Control room → GitHub), share its clone on your Bridge, then make a project.</p>
+          <p className="faint">Install the Hive GitHub App on a repository (Admin panel → GitHub), share its clone on your Bridge, then make a project.</p>
           {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />New project</button>}
         </section>
       ) : (
@@ -82,7 +82,7 @@ function NewProject({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     <Dialog open title="New project" onClose={onClose} footer={<button className="btn primary" disabled={!r || busy} onClick={() => void save()}>{busy && <Spinner />}Create project</button>}>
       {repos.err ? <Banner kind="warn" title="Couldn’t reach GitHub">{repos.err}</Banner>
         : !repos.data ? <HexLoad label="Asking GitHub for your repositories…" />
-        : !repos.data.connected ? <Banner kind="info" title="Connect GitHub first">An owner connects the Hive GitHub App in <Link to="/control/github">Control room → GitHub</Link>, then installs it on the repositories Hive may work on.</Banner>
+        : !repos.data.connected ? <Banner kind="info" title="Connect GitHub first">An owner connects the Hive GitHub App in <Link to="/control/github">Admin panel → GitHub</Link>, then installs it on the repositories Hive may work on.</Banner>
         : repos.data.repos.length === 0 ? <Banner kind="info" title="No repositories yet">Install the Hive GitHub App on at least one repository, then come back.</Banner>
         : (
           <div className="col gap12">

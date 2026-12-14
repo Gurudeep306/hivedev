@@ -67,7 +67,6 @@ export function Advanced() {
     ['/agents', 'agents', 'Agents & Models', 'Master exam, master order and hand-off.', true],
     ['/keyring', 'key', 'Keyring', 'Your plans and keys.', true],
     ['/fuel', 'fuel', 'Fuel', 'What you have left, and when it resets.', true],
-    ['/control', 'shield', 'Control room', 'Members, GitHub, backups, audit log.', admin],
   ];
   return (
     <section className="card pad">

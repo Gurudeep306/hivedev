@@ -132,7 +132,7 @@ export function Account() {
         <ul className="rows">
           <li><Icon name="github" /><div className="grow"><b>{gha.data?.account ? `Connected as ${gha.data.account.login}` : 'Not connected'}</b>
             <small>{gha.data?.account ? `Since ${ago(gha.data.account.connectedAt)}. Copilot’s cloud agent works as you, on your Copilot plan. The sign-in stays on this server, sealed.`
-              : gha.data && !gha.data.available ? 'An owner has to connect the GitHub App first (Control room → GitHub).'
+              : gha.data && !gha.data.available ? 'An owner has to connect the GitHub App first (Admin panel → GitHub).'
               : 'Needed for runs led by Copilot’s cloud agent: Copilot works for people, not apps. You sign in on github.com through Hive’s GitHub App.'}</small></div>
             {gha.data?.account
               ? <button className="btn quiet sm danger" disabled={busy === 'gh'} onClick={() => confirm('Disconnect your GitHub account? Copilot-led runs will wait until you connect it again.') && void run('gh', () => del('/api/github/account'), 'GitHub account disconnected')}>Disconnect</button>

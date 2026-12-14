@@ -91,7 +91,7 @@ export async function githubRoutes(app: FastifyInstance) {
   app.post('/api/github/account/connect', async (req) => {
     const u = requireUser(req);
     const r = appRecord(app.hive);
-    if (!r) throw new HttpError(409, 'no_github', 'An owner has to connect the GitHub App first (Control room → GitHub).');
+    if (!r) throw new HttpError(409, 'no_github', 'An owner has to connect the GitHub App first (Admin panel → GitHub).');
     const state = token(24);
     setSetting(db, `github.ustate.${sha256(state)}`, { userId: u.id, expiresAt: Date.now() + 10 * 60_000 });
     const q = new URLSearchParams({ client_id: r.clientId, state, redirect_uri: `${config.origin}/api/github/oauth` });

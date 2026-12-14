@@ -38,7 +38,7 @@ export class GitHub {
 
   private app() {
     const r = appRecord(this.hive);
-    if (!r) throw new HttpError(409, 'no_github', 'Connect the GitHub App first (Control room → GitHub).');
+    if (!r) throw new HttpError(409, 'no_github', 'Connect the GitHub App first (Admin panel → GitHub).');
     return { r, s: appSecrets(this.hive, r) };
   }
 

@@ -10,7 +10,7 @@ start() {
   local f; f="$(unit "$1")"; [ -f "$f" ] || { echo "Unit $1.service not found." >&2; return 5; }
   local wd exec envs=()
   wd="$(sed -n 's/^WorkingDirectory=//p' "$f" | head -1)"; exec="$(sed -n 's/^ExecStart=//p' "$f" | head -1)"
-  while IFS= read -r l; do envs+=("$l"); done < <(sed -n 's/^Environment=//p' "$f")
+  while IFS= read -r l; do envs+=("$l"); done < <(sed -n 's/^Environment=//p' "$f"; for ef in $(sed -n 's/^EnvironmentFile=//p' "$f"); do grep -v '^#' "$ef" 2>/dev/null; done)
   ( cd "${wd:-/}" || exit 1; env "${envs[@]}" bash -c "exec $exec" >>"/var/log/$1.log" 2>&1 & echo $! > "$S/$1.pid" )
   sleep 0.3
 }
@@ -24,7 +24,7 @@ case "$cmd" in
   stop) stop "$1" ;;
   restart) stop "$1"; start "$1" ;;
   reload) if [ "$1" = caddy ]; then caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; else stop "$1"; start "$1"; fi ;;
-  enable) touch "$S/$1.enabled" ;;
+  enable) if [ "$1" = --now ]; then touch "$S/$2.enabled"; else touch "$S/$1.enabled"; fi ;;
   disable) rm -f "$S/$1.enabled" ;;
   daemon-reload) ;;
   cat) [ -f "$(unit "$1")" ] && cat "$(unit "$1")" || exit 1 ;;

@@ -8,7 +8,7 @@ import { useToast } from './kit';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 
-const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Control room', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
+const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Admin panel', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -16,6 +16,7 @@ export function Shell({ me }: { me: Me }) {
   const toast = useToast();
   const { revalidate } = useRevalidator();
   const theme = useTheme();
+  const admin = me.user.role === 'owner' || me.user.role === 'admin';
   const [online, setOnline] = useState(true);
   const [menu, setMenu] = useState(false);
   const [pal, setPal] = useState(false);
@@ -51,7 +52,7 @@ export function Shell({ me }: { me: Me }) {
     if (type === 'run.failed') toast({ kind: 'fail', title: `Run stopped: ${p.data.title}`, body: p.data.note });
     if (type === 'member.joined') toast({ kind: 'done', title: `${p.data.displayName} joined`, body: `as ${p.data.role}` });
     if (type === 'break-glass') { toast({ kind: 'fail', title: 'Break-glass used', body: `by ${p.data.by}. Runs are paused.` }); revalidate(); }
-    if (type === 'backup.verify_failed') toast({ kind: 'fail', title: 'A backup failed its restore test', body: 'Open Control room → Backups.' });
+    if (type === 'backup.verify_failed') toast({ kind: 'fail', title: 'A backup failed its restore test', body: 'Open Admin panel → Backups.' });
     if (type === 'fuel.alert') toast({ kind: p.data.threshold >= 100 ? 'fail' : 'need', title: `${p.data.label} passed ${p.data.threshold}%`, body: 'See Fuel for when it resets.' });
     if (type === 'security' && p.data.kind === 'recovery_used') toast({ kind: 'need', title: 'A recovery code was used', body: 'Make new codes in Settings.' });
   }, [toast, revalidate, loadBridges, loadInbox]));
@@ -74,6 +75,7 @@ export function Shell({ me }: { me: Me }) {
           {item('/', 'home', 'Home', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
           {item('/runs', 'runs', 'Runs')}
           {item('/settings', 'gear', 'Settings')}
+          {admin && item('/control', 'shield', 'Admin panel')}
         </nav>
         <div className="side-foot">
           {bridge && (

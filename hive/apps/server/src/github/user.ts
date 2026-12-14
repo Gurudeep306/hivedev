@@ -26,7 +26,7 @@ function save(hive: Hive, userId: string, login: string, t: Tokens, connectedAt 
 /** Exchanges a code (or a refresh token) at github.com for user-to-server tokens. */
 async function exchange(hive: Hive, grant: { code: string } | { refresh_token: string }): Promise<Tokens> {
   const app = appRecord(hive);
-  if (!app) throw new HttpError(409, 'no_github', 'Connect the GitHub App first (Control room → GitHub).');
+  if (!app) throw new HttpError(409, 'no_github', 'Connect the GitHub App first (Admin panel → GitHub).');
   const res = await hive.fetch(`${hive.config.githubWeb}/login/oauth/access_token`, {
     method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'hive-server' },
     body: JSON.stringify({ client_id: app.clientId, client_secret: appSecrets(hive, app).clientSecret, ...('code' in grant ? { code: grant.code } : { grant_type: 'refresh_token', refresh_token: grant.refresh_token }) }),
