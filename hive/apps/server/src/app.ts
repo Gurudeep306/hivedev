@@ -13,7 +13,7 @@ import { HttpError } from './lib/errors.js';
 import { loadSession, type SessionInfo, type SessionUser } from './auth/session.js';
 import { routes } from './routes/index.js';
 
-export type Hive = { config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null };
+export type Hive = { config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number };
 
 declare module 'fastify' {
   interface FastifyInstance { hive: Hive }
@@ -24,14 +24,14 @@ const VERSION = (() => {
   try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string; } catch { return '0.0.0'; }
 })();
 
-export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB } = {}): Promise<FastifyInstance> {
+export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB; fetch?: typeof fetch } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger ? { level: config.production ? 'info' : 'debug', redact: ['req.headers.cookie', 'req.headers.authorization'] } : false,
     trustProxy: config.trustProxy,
     bodyLimit: 1024 * 1024,
   });
   const db = opts.db ?? openDb(join(config.dataDir, 'hive.db'));
-  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null };
+  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now() };
   app.decorate('hive', hive);
   app.addHook('onClose', async () => { hive.jobs?.stop(); db.$client.close(); });
 
@@ -41,7 +41,8 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   app.addHook('onRequest', async (req) => {
     await loadSession(req);
     // CSRF: state-changing API calls must come from our own pages. Cookies are SameSite=Strict as well.
-    if (req.url.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    // Webhooks from GitHub and Bridge pulls authenticate with signatures/tokens instead.
+    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/github/webhook') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       const origin = req.headers.origin;
       if (req.headers['x-hive'] !== '1' || (origin && origin !== config.origin)) throw new HttpError(403, 'csrf', 'Request blocked.');
     }

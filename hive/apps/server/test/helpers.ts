@@ -7,10 +7,10 @@ import { buildApp } from '../src/app.js';
 
 export const ORIGIN = 'https://hive.test';
 
-export async function makeApp(overrides: Partial<Config> = {}) {
+export async function makeApp(overrides: Partial<Config> = {}, opts: { fetch?: typeof fetch } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'hive-test-'));
   const config = loadConfig({ HIVE_ORIGIN: ORIGIN, HIVE_DATA_DIR: dir } as NodeJS.ProcessEnv, overrides);
-  const app = await buildApp(config);
+  const app = await buildApp(config, opts);
   return { app, dir, cleanup: async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 
