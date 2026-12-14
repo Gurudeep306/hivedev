@@ -1,6 +1,6 @@
 # Hive UI — premium rethink v2 (every part)
 
-Status: research and design specification only; nothing is built.
+Status: **part of the final plan** (with [FINAL-PLAN.md](FINAL-PLAN.md), whose §11 adds final fixes UF1–UF10). Nothing is built.
 Date: 14 Dec 2026.
 This file **overrides** the visual parts of `UI-SYSTEM-RESEARCH.md`, `MASTER-PLAN.md` §10 and the UI tables in `PLAN-REVIEW-2.md`. Everything here is free to build: open-licence fonts and icons, textures generated in code, sounds made in code.
 

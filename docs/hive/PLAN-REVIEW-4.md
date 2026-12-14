@@ -1,5 +1,7 @@
 # Hive plan review 5 — zero-cost audit and new errors
 
+> **History only.** The plan is now [FINAL-PLAN.md](FINAL-PLAN.md) + [UI-PREMIUM-V2.md](UI-PREMIUM-V2.md) (14 Dec 2026). Where this file disagrees, those win.
+
 Status: research only; nothing is built.
 Date: 14 Dec 2026.
 This amends `MASTER-PLAN.md` (v3). Together with `UI-PREMIUM-V2.md`, it makes the plan **v4**. Where this file disagrees with MASTER-PLAN, this file wins.

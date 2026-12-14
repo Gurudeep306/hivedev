@@ -1,6 +1,7 @@
 # Hive plan review: errors found, fixes, and new features (draft 1)
 
-> **Superseded as the plan by [MASTER-PLAN.md](MASTER-PLAN.md) (14 Dec 2026).** This file is kept as the research record; where they disagree, MASTER-PLAN wins.
+> **History only.** The plan is now [FINAL-PLAN.md](FINAL-PLAN.md) + [UI-PREMIUM-V2.md](UI-PREMIUM-V2.md) (14 Dec 2026). Where this file disagrees, those win.
+
 
 This reviews `REDESIGN-PLAN.md` and `UI-SYSTEM-RESEARCH.md`. I checked every claim and looked for contradictions, risks and missing pieces, then researched what's needed to fix them. **Research and plan only; nothing is built.**
 

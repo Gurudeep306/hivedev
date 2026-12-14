@@ -1,5 +1,7 @@
 # Hive — Master Plan v3 (open source, multi-user, every membership)
 
+> **History only.** The plan is now [FINAL-PLAN.md](FINAL-PLAN.md) + [UI-PREMIUM-V2.md](UI-PREMIUM-V2.md) (14 Dec 2026). Where this file disagrees, those win.
+
 Status: **draft for discussion. Research and planning only; nothing is built.**
 Date: 14 Dec 2026.
 This file is **the plan**. The earlier files are the research record:
