@@ -23,6 +23,8 @@ export class FakeGitHub {
   readonly webhookSecret = 'whsec-test';
   installations = [{ id: 77, account: { login: 'acme' }, repos: ['acme/shop'] }];
   pulls = new Map<string, Pull[]>();
+  /** Status https://shop.test/health answers with. */
+  health = 200;
   comments: { repo: string; n: number; body: string }[] = [];
   tokensIssued: { installation: number; repos?: string[]; permissions?: Record<string, string> }[] = [];
   /** CI per head SHA, in push order: each push takes the next plan; the last one repeats. */
@@ -95,6 +97,7 @@ export class FakeGitHub {
 
   fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
+    if (url.origin === 'https://shop.test') return new Response('', { status: this.health }); // the project's health URL
     if (url.origin !== GH_API) return new Response('not found', { status: 404 });
     const method = (init?.method ?? 'GET').toUpperCase();
     const auth = String((init?.headers as Record<string, string>)?.Authorization ?? '');

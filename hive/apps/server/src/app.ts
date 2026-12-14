@@ -19,6 +19,7 @@ import { BridgeHub } from './bridge/hub.js';
 import { Sessions } from './bridge/sessions.js';
 import { Engine, registerBuildStages } from './pipeline/engine.js';
 import { registerCheckStages } from './pipeline/stages-checks.js';
+import { registerShipStages } from './pipeline/stages-ship.js';
 
 export type Hive = { config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
@@ -50,6 +51,7 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   hive.engine = new Engine(hive);
   registerBuildStages(hive.engine);
   registerCheckStages(hive.engine);
+  registerShipStages(hive.engine);
   wireMemberships(hive);
   wireExams(hive);
   app.decorate('hive', hive);

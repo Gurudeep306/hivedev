@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { evidence, inboxItems, projectMembers, receipts, runEvents, runs, runSteps } from '../db/schema.js';
-import { requireUser } from '../auth/session.js';
+import { requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
 import { activeRuns, memberClone, worktreeOf } from '../pipeline/engine.js';
@@ -113,7 +113,11 @@ export async function runRoutes(app: FastifyInstance) {
   app.post('/api/inbox/:id/answer', async (req) => {
     const u = requireUser(req);
     const b = z.object({ optionId: z.string().max(80).nullable(), note: z.string().max(2000).optional() }).parse(req.body);
-    const it = engine.inbox.answer(u.id, (req.params as { id: string }).id, b.optionId, b.note);
+    const id = (req.params as { id: string }).id;
+    // Merging is the one answer that changes the main branch: it needs a fresh check, like signing.
+    const before = engine.inbox.get(u.id, id);
+    if (before && before.topic === 'merge' && b.optionId === 'merge') requireStepUp(req);
+    const it = engine.inbox.answer(u.id, id, b.optionId, b.note);
     audit(req, 'inbox.answered', it.id, { topic: it.topic, answer: it.answer, state: it.state });
     return { ok: true, state: it.state };
   });

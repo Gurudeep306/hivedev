@@ -43,7 +43,9 @@ async function startRun(title: string, b = body()) {
   return r.id as string;
 }
 const run = (id: string) => api('GET', `/api/runs/${id}`);
-const at = (id: string, stage: string, state?: string) => until(async () => { const r = (await run(id)).run; return r.stage === stage && (!state || r.state === state); });
+const at = (id: string, stage: string, state?: string) => until(async () => { app.hive.engine.poll(); const r = (await run(id)).run; return r.stage === stage && (!state || r.state === state); });
+const ended = (id: string) => until(async () => { app.hive.engine.poll(); return ['done', 'failed', 'cancelled'].includes((await run(id)).run.state); });
+const rules = async (patch: Record<string, unknown>) => { const p = (await api('GET', `/api/projects/${projectId}`)).project; await app.inject({ method: 'PATCH', url: `/api/projects/${projectId}`, payload: { rules: { ...p.rules, ...patch } }, headers: { 'x-hive': '1', origin, cookie } }); };
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'hive-pipe-'));
@@ -82,7 +84,7 @@ afterAll(async () => { link?.stop(); await app?.close(); rmSync(dir, { recursive
 describe('pipeline: plan → build → evidence → push', () => {
   it('plans read-only, builds with commits, records evidence and decisions, pushes with a repo-limited token', async () => {
     const id = await startRun('Discount codes');
-    await at(id, 'review');
+    await at(id, 'merge', 'paused');
     const r = await run(id);
     expect(r.run.masterAgent).toBe('claude-acp');
     expect(r.run.plan.map((p: { content: string }) => p.content)).toEqual(['Add discount() to src/cart.js', 'Test it']);
@@ -112,7 +114,7 @@ describe('pipeline: plan → build → evidence → push', () => {
 
   it('a worker that touches read-only files is sent back, then its branch is merged in', async () => {
     const id = await startRun('Discount docs', body({ workers: [{ agentId: 'codex-acp', task: 'Document discount codes [fake:readonly]', ownership: { owns: ['docs/'], mayEdit: [], readOnly: ['src/'] } }] }));
-    await at(id, 'review');
+    await at(id, 'merge', 'paused');
     const r = await run(id);
     const own = r.evidence.filter((e: { kind: string }) => e.kind === 'ownership').map((e: { data: unknown }) => e.data);
     expect(own[0]).toMatchObject({ worker: 1, refused: ['src/cart.js'] });
@@ -131,7 +133,7 @@ describe('pipeline: plan → build → evidence → push', () => {
     expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'nope' })).error).toBe('option');
     expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'yes' })).ok).toBe(true);
     expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'yes' })).error).toBe('answered');
-    await at(id, 'review');
+    await at(id, 'merge', 'paused');
     await api('POST', `/api/runs/${id}/cancel`);
   }, 60_000);
 
@@ -147,12 +149,12 @@ describe('pipeline: plan → build → evidence → push', () => {
     gh.ciPlan = [[{ name: 'test', conclusion: 'failure', title: '1 test failed', summary: 'discount.test.js: expected 9, got 9.000001', annotations: [{ path: 'src/cart.js', line: 2, message: 'Rounding error' }] }], [{ name: 'test', conclusion: 'success', title: 'Coverage: 91%' }]];
     try {
       const id = await startRun('CI loop');
-      await at(id, 'review');
+      await at(id, 'merge', 'paused');
       const r = await run(id);
       expect(r.run.ci).toMatchObject({ rounds: 1, checks: [{ name: 'test', conclusion: 'success' }] });
       const fix = (await api('GET', `/api/runs/${id}/events`)).events.find((e: { kind: string; data: { label?: string } }) => e.kind === 'turn' && e.data.label?.startsWith('Master fixes CI'));
       expect(fix).toBeTruthy();
-      expect(r.steps.map((s: { stage: string }) => s.stage)).toEqual(['plan', 'build', 'integrate', 'evidence', 'push', 'ci', 'evidence', 'push', 'ci', 'guard']);
+      expect(r.steps.map((s: { stage: string }) => s.stage)).toEqual(['plan', 'build', 'integrate', 'evidence', 'push', 'ci', 'evidence', 'push', 'ci', 'guard', 'review', 'pr', 'merge']);
       expect(r.run.guard.coverage).toBe(91);
       expect(gh.sha('acme/shop', r.run.branch)).toBe(r.run.headSha);
       await api('POST', `/api/runs/${id}/cancel`);
@@ -168,7 +170,7 @@ describe('pipeline: plan → build → evidence → push', () => {
     expect(card.kind).toBe('review');
     // Undo: the Master puts the test back, and the guard is clean on the next pass.
     await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'undo' });
-    await at(id, 'review');
+    await at(id, 'merge', 'paused');
     r = await run(id);
     expect(r.run.guard.hits).toEqual([]);
     expect(git(gh.bare('acme/shop'), 'show', `${r.run.branch}:test/discount.test.js`)).not.toContain('it.skip');
@@ -179,7 +181,7 @@ describe('pipeline: plan → build → evidence → push', () => {
     await at(id2, 'guard', 'paused');
     const c2 = (await run(id2)).inbox.find((i: { topic: string }) => i.topic === 'guard');
     await api('POST', `/api/inbox/${c2.id}/answer`, { optionId: 'approve', note: 'flaky on CI, tracked' });
-    await at(id2, 'review');
+    await at(id2, 'merge', 'paused');
     expect((await run(id2)).run.guard.approved).toBe(true);
     const dossier = (await api('GET', `/api/projects/${projectId}/dossier`)).entries;
     expect(dossier.some((d: { text: string }) => d.text.includes('approved') && d.text.includes('flaky on CI'))).toBe(true);
@@ -188,7 +190,7 @@ describe('pipeline: plan → build → evidence → push', () => {
 
   it('a secret is never pushed: the Master removes it and the branch is squashed', async () => {
     const id = await startRun('Secret', body({ goal: 'Add discount codes to the cart total. [fake:secret]' }));
-    await at(id, 'review');
+    await at(id, 'merge', 'paused');
     const r = await run(id);
     const ev = r.evidence.filter((e: { kind: string }) => e.kind === 'secrets').map((e: { data: unknown }) => e.data);
     expect(ev[0]).toMatchObject({ blocked: true, items: [{ kind: 'AWS access key', file: 'config.js' }] });
@@ -197,6 +199,87 @@ describe('pipeline: plan → build → evidence → push', () => {
     expect(pushed).not.toContain('AKIA');
     expect(pushed).toContain('discount');
     await api('POST', `/api/runs/${id}/cancel`);
+  }, 60_000);
+
+  it('another family reviews; the PR carries the evidence; you merge from the card; the deploy watch stays green', async () => {
+    await rules({ healthUrl: 'https://shop.test/health' });
+    app.hive.engine.timing.deployEveryMs = 20; app.hive.engine.timing.deployForMs = 150;
+    try {
+      const id = await startRun('Ship it');
+      await at(id, 'merge', 'paused');
+      let r = await run(id);
+      expect(r.run.masterAgent).toBe('claude-acp');
+      expect(r.run.review).toMatchObject({ reviewer: 'codex-acp', findings: [{ severity: 'low', file: 'src/cart.js' }] });
+      expect(r.run.readiness.score).toBe(100);
+      const pull = gh.pulls.get('acme/shop')!.find((p) => p.number === r.run.prNumber)!;
+      expect(pull).toMatchObject({ head: r.run.branch, base: 'main', state: 'open' });
+      expect(pull.body).toContain('### Evidence');
+      expect(pull.body).toContain('Merge-readiness:** 100/100');
+      expect(pull.body).toContain('D-');
+      const card = r.inbox.find((i: { topic: string }) => i.topic === 'merge');
+      expect(card.options.map((o: { id: string }) => o.id)).toEqual(['merge', 'changes', 'close']);
+      await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'merge' });
+      await ended(id);
+      r = await run(id);
+      expect(r.run.state).toBe('done');
+      expect(r.run.note).toContain('healthy');
+      expect(git(gh.bare('acme/shop'), 'show', 'main:src/cart.js')).toContain('discount');
+      expect(r.run.mergeSha).toBe(gh.sha('acme/shop', 'main'));
+      expect(r.receipt).toMatchObject({ result: 'Done', pr: `https://github.test/acme/shop/pull/${r.run.prNumber}` });
+      expect(r.receipt.turns).toBeGreaterThanOrEqual(3);
+      await until(() => gh.comments.some((x) => x.n === r.run.prNumber && x.body.startsWith('**Hive receipt**')));
+    } finally { await rules({ healthUrl: null }); }
+  }, 90_000);
+
+  it('a high finding goes back to the Master once; a failing health check opens a revert you can merge', async () => {
+    await rules({ healthUrl: 'https://shop.test/health' });
+    app.hive.engine.timing.deployEveryMs = 20; app.hive.engine.timing.deployForMs = 60_000;
+    try {
+      const id = await startRun('Risky', body({ goal: 'Add discount codes, carefully. [fake:high]' }));
+      await at(id, 'merge', 'paused');
+      let r = await run(id);
+      expect(r.steps.filter((s: { stage: string }) => s.stage === 'review').length).toBe(2);
+      expect(r.run.readiness.score).toBeLessThan(100);
+      expect(r.run.readiness.reasons.some((x: { text: string }) => x.text.includes('high-severity'))).toBe(true);
+      const before = gh.sha('acme/shop', 'main');
+      gh.health = 503;
+      await api('POST', `/api/inbox/${r.inbox.find((i: { topic: string }) => i.topic === 'merge').id}/answer`, { optionId: 'merge' });
+      await at(id, 'deploy', 'paused');
+      r = await run(id);
+      const rev = r.inbox.find((i: { topic: string }) => i.topic === 'deploy');
+      expect(rev.title).toContain('broke the health check');
+      await api('POST', `/api/inbox/${rev.id}/answer`, { optionId: 'revert' });
+      await ended(id);
+      r = await run(id);
+      expect(r.run.state).toBe('failed');
+      expect(r.run.note).toContain('Reverted');
+      expect(git(gh.bare('acme/shop'), 'diff', before!, 'main', '--stat')).toBe('');
+    } finally { gh.health = 200; await rules({ healthUrl: null }); }
+  }, 90_000);
+
+  it('the auto rule merges small, reviewed, green changes without asking', async () => {
+    await rules({ merge: { mode: 'auto', maxLines: 400 } });
+    try {
+      const id = await startRun('Auto merge', body({ goal: 'Add discount codes, auto. ' }));
+      await ended(id);
+      const r = await run(id);
+      expect(r.run.state).toBe('done');
+      expect(r.inbox.filter((i: { topic: string }) => i.topic === 'merge')).toEqual([]);
+      expect(r.evidence.find((e: { kind: string }) => e.kind === 'merge').data.by).toBe('the auto rule');
+    } finally { await rules({ merge: { mode: 'hold' } }); }
+  }, 90_000);
+
+  it('merging from the Inbox needs a fresh check', async () => {
+    const id = await startRun('Step-up', body({ goal: 'Add discount codes, step-up.' }));
+    await at(id, 'merge', 'paused');
+    const card = (await run(id)).inbox.find((i: { topic: string }) => i.topic === 'merge');
+    const realNow = Date.now;
+    Date.now = () => realNow() + 11 * 60_000;
+    try { expect((await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'merge' })).error).toBe('step_up_required'); }
+    finally { Date.now = realNow; }
+    await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'close' });
+    await ended(id);
+    expect((await run(id)).run.note).toContain('without merging');
   }, 60_000);
 
   it('only signed Work Orders run, one run at a time, from your own clone', async () => {
