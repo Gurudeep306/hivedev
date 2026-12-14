@@ -1,0 +1,86 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import cookie from '@fastify/cookie';
+import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ZodError } from 'zod';
+import type { Config } from './config.js';
+import { openDb, type DB } from './db/index.js';
+import { loadInstanceKey } from './lib/crypto.js';
+import { EventBus } from './lib/events.js';
+import { HttpError } from './lib/errors.js';
+import { loadSession, type SessionInfo, type SessionUser } from './auth/session.js';
+import { routes } from './routes/index.js';
+
+export type Hive = { config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null };
+
+declare module 'fastify' {
+  interface FastifyInstance { hive: Hive }
+  interface FastifyRequest { user?: SessionUser; session?: SessionInfo }
+}
+
+const VERSION = (() => {
+  try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string; } catch { return '0.0.0'; }
+})();
+
+export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB } = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: opts.logger ? { level: config.production ? 'info' : 'debug', redact: ['req.headers.cookie', 'req.headers.authorization'] } : false,
+    trustProxy: config.trustProxy,
+    bodyLimit: 1024 * 1024,
+  });
+  const db = opts.db ?? openDb(join(config.dataDir, 'hive.db'));
+  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null };
+  app.decorate('hive', hive);
+  app.addHook('onClose', async () => { hive.jobs?.stop(); db.$client.close(); });
+
+  await app.register(cookie);
+  await app.register(rateLimit, { global: false });
+
+  app.addHook('onRequest', async (req) => {
+    await loadSession(req);
+    // CSRF: state-changing API calls must come from our own pages. Cookies are SameSite=Strict as well.
+    if (req.url.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      const origin = req.headers.origin;
+      if (req.headers['x-hive'] !== '1' || (origin && origin !== config.origin)) throw new HttpError(403, 'csrf', 'Request blocked.');
+    }
+  });
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'same-origin');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+    reply.header('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+    reply.header('Content-Security-Policy', [
+      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+      "font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self' https://github.com",
+    ].join('; '));
+    if (config.secureCookies) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
+    if (err instanceof ZodError) return reply.status(400).send({ error: 'invalid', message: 'Check the highlighted fields.', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
+    const e = err as { statusCode?: number; message?: string };
+    if (e.statusCode === 429) return reply.status(429).send({ error: 'rate_limited', message: 'Too many attempts. Wait a minute and try again.' });
+    if (e.statusCode && e.statusCode < 500) return reply.status(e.statusCode).send({ error: 'bad_request', message: e.message });
+    req.log.error(err);
+    return reply.status(500).send({ error: 'server', message: 'Something went wrong on the server.' });
+  });
+
+  for (const r of routes) await app.register(r);
+
+  // The web app (built by apps/web) with SPA fallback.
+  const webDir = config.webDir ?? join(process.cwd(), '../web/dist');
+  if (existsSync(join(webDir, 'index.html'))) {
+    await app.register(fastifyStatic, { root: webDir, wildcard: false, maxAge: '1h' });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api/') || req.method !== 'GET') return reply.status(404).send({ error: 'not_found', message: 'Not found.' });
+      return reply.type('text/html').header('Cache-Control', 'no-cache').sendFile('index.html');
+    });
+  }
+  return app;
+}
