@@ -13,3 +13,12 @@ Open any page with `?screen=signin|home|fuel&theme=light|dark`.
 
 Shared parts: `shared.js` (screens and sample data), `base.css` (layout). Each direction CSS file holds only its tokens and character.
 Fonts in `fonts/` are SIL OFL; their licences sit beside them.
+
+## Round 2 (`v2/`)
+
+Round 1 was rejected (themes felt dated, logo weak). Round 2 is one modern system in dark and light:
+solid panels, crisp hairlines, Geist throughout, honey only for brand and "needs you", a honeycomb lattice as the texture.
+
+- `v2/index.html?screen=logo|signin|home|fuel&theme=dark|light`
+- `v2/stills/index.html` is the contact sheet.
+- Logo: six concepts on the logo sheet; "Cell H" (a honeycomb cell with an H cut out) is recommended.
