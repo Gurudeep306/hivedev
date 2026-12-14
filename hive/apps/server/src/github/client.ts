@@ -1,0 +1,117 @@
+import { createSign } from 'node:crypto';
+import type { Hive } from '../app.js';
+import { deriveKey, open } from '../lib/crypto.js';
+import { HttpError } from '../lib/errors.js';
+import { getSetting } from '../lib/settings.js';
+
+export type AppRecord = { id: number; slug: string; owner: string; htmlUrl: string; clientId: string; sealed: string; createdAt: number };
+export type AppSecrets = { pem: string; webhookSecret: string; clientSecret: string };
+
+export const appRecord = (hive: Hive) => getSetting<AppRecord>(hive.db, 'github.app');
+export function appSecrets(hive: Hive, r: AppRecord): AppSecrets {
+  return JSON.parse(open(deriveKey(hive.instanceKey, 'github-app'), Buffer.from(r.sealed, 'base64'), 'github-app').toString('utf8'));
+}
+
+const b64u = (x: string | Buffer) => Buffer.from(x).toString('base64url');
+
+/** The app's own identity: a JWT signed with its private key, valid 9 minutes (GitHub allows 10). */
+export function appJwt(appId: number, pem: string, now = Date.now()) {
+  const iat = Math.floor(now / 1000) - 60; // allow for clock drift
+  const head = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const body = b64u(JSON.stringify({ iat, exp: iat + 9 * 60, iss: String(appId) }));
+  const sig = createSign('RSA-SHA256').update(`${head}.${body}`).sign(pem);
+  return `${head}.${body}.${b64u(sig)}`;
+}
+
+type Tok = { token: string; expiresAt: number };
+const tokens = new WeakMap<Hive, Map<string, Tok>>();
+
+export class GitHubError extends HttpError {
+  constructor(public httpStatus: number, msg: string) { super(502, 'github', msg); }
+}
+
+/** GitHub calls for one installation, limited to one repository when `repo` is given. Tokens stay in memory. */
+export class GitHub {
+  constructor(private hive: Hive, public installationId: number, public repo?: string) {}
+
+  static connected(hive: Hive) { return !!appRecord(hive); }
+
+  private app() {
+    const r = appRecord(this.hive);
+    if (!r) throw new HttpError(409, 'no_github', 'Connect the GitHub App first (Control room → GitHub).');
+    return { r, s: appSecrets(this.hive, r) };
+  }
+
+  private async raw(method: string, path: string, auth: string, body?: unknown) {
+    const res = await this.hive.fetch(`${this.hive.config.githubApi}${path}`, {
+      method,
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'hive-server', 'X-GitHub-Api-Version': '2022-11-28', Authorization: auth, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    let json: any = null;
+    try { json = text ? JSON.parse(text) : null; } catch { /* not json */ }
+    if (!res.ok) throw new GitHubError(res.status, `GitHub said ${res.status}: ${String(json?.message ?? text).slice(0, 300)}`);
+    return json;
+  }
+
+  /** As the app itself (JWT). */
+  asApp(method: string, path: string, body?: unknown) {
+    const { r, s } = this.app();
+    return this.raw(method, path, `Bearer ${appJwt(r.id, s.pem)}`, body);
+  }
+
+  /** A 1-hour installation token, limited to this repository; reused until 5 minutes before it ends. */
+  async token(): Promise<Tok> {
+    let m = tokens.get(this.hive);
+    if (!m) { m = new Map(); tokens.set(this.hive, m); }
+    const k = `${this.installationId}:${this.repo ?? '*'}`;
+    const t = m.get(k);
+    if (t && t.expiresAt - Date.now() > 5 * 60_000) return t;
+    const body = this.repo ? { repositories: [this.repo.split('/')[1]] } : undefined;
+    const j = await this.asApp('POST', `/app/installations/${this.installationId}/access_tokens`, body);
+    const fresh = { token: String(j.token), expiresAt: Date.parse(j.expires_at) || Date.now() + 3600_000 };
+    m.set(k, fresh);
+    return fresh;
+  }
+
+  async call(method: string, path: string, body?: unknown) {
+    return this.raw(method, path, `token ${(await this.token()).token}`, body);
+  }
+
+  private r() { if (!this.repo) throw new Error('No repository'); return `/repos/${this.repo}`; }
+
+  // ── Calls the pipeline uses ──
+  listInstallations = async () => (await this.asApp('GET', '/app/installations?per_page=100')) as { id: number; account: { login: string } }[];
+  async listRepos() {
+    const j = await this.call('GET', '/installation/repositories?per_page=100');
+    return (j.repositories as any[]).map((x) => ({ fullName: String(x.full_name), defaultBranch: String(x.default_branch ?? 'main'), private: !!x.private, htmlUrl: String(x.html_url) }));
+  }
+  getRepo = () => this.call('GET', this.r());
+  branchSha = async (branch: string) => String((await this.call('GET', `${this.r()}/git/ref/heads/${encodeURIComponent(branch)}`)).object.sha);
+  createPull = (p: { title: string; head: string; base: string; body: string }) => this.call('POST', `${this.r()}/pulls`, { ...p, maintainer_can_modify: false });
+  getPull = (n: number) => this.call('GET', `${this.r()}/pulls/${n}`);
+  updatePull = (n: number, p: { body?: string; state?: 'closed' | 'open' }) => this.call('PATCH', `${this.r()}/pulls/${n}`, p);
+  merge = (n: number, sha: string, method: 'squash' | 'merge' | 'rebase', title: string) => this.call('PUT', `${this.r()}/pulls/${n}/merge`, { sha, merge_method: method, commit_title: title });
+  comment = (n: number, body: string) => this.call('POST', `${this.r()}/issues/${n}/comments`, { body });
+  async checks(sha: string) {
+    const runs = ((await this.call('GET', `${this.r()}/commits/${sha}/check-runs?per_page=100`))?.check_runs ?? []) as any[];
+    let statuses: any[] = [];
+    try { statuses = ((await this.call('GET', `${this.r()}/commits/${sha}/status`))?.statuses ?? []) as any[]; } catch { /* no statuses:read yet */ }
+    return [
+      ...runs.map((c) => ({ id: Number(c.id), name: String(c.name), kind: 'check' as const, status: c.status === 'completed' ? 'completed' as const : 'pending' as const, conclusion: (c.conclusion ?? null) as string | null, url: String(c.html_url ?? ''), title: c.output?.title ?? null, summary: c.output?.summary ?? null, text: c.output?.text ?? null, annotations: Number(c.output?.annotations_count ?? 0) })),
+      ...statuses.map((s) => ({ id: 0, name: String(s.context), kind: 'status' as const, status: s.state === 'pending' ? 'pending' as const : 'completed' as const, conclusion: s.state === 'success' ? 'success' : s.state === 'pending' ? null : 'failure', url: String(s.target_url ?? ''), title: s.description ?? null, summary: null, text: null, annotations: 0 })),
+    ];
+  }
+  async annotations(checkRunId: number) {
+    const j = (await this.call('GET', `${this.r()}/check-runs/${checkRunId}/annotations?per_page=50`)) as any[];
+    return j.map((a) => ({ path: String(a.path), line: Number(a.start_line ?? 0), level: String(a.annotation_level), message: String(a.message).slice(0, 500) }));
+  }
+  async dependencyChanges(base: string, head: string) {
+    const j = (await this.call('GET', `${this.r()}/dependency-graph/compare/${base}...${head}`)) as any[];
+    return j.map((d) => ({ change: String(d.change_type), name: String(d.name), version: String(d.version ?? ''), ecosystem: String(d.ecosystem ?? ''), manifest: String(d.manifest ?? ''), vulnerabilities: ((d.vulnerabilities ?? []) as any[]).map((v) => ({ severity: String(v.severity), id: String(v.advisory_ghsa_id ?? ''), summary: String(v.advisory_summary ?? '') })) }));
+  }
+
+  /** The git remote a Bridge pushes to. The token goes in a one-off header, never in the URL or on disk. */
+  remote() { return `${this.hive.config.gitBase}/${this.repo}.git`; }
+}

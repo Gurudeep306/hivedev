@@ -22,6 +22,7 @@ import { Fuel } from './pages/Fuel';
 import { Agents } from './pages/Agents';
 import { Bridges } from './pages/Bridges';
 import { OpenRouterDone } from './pages/OpenRouterDone';
+import { ProjectPage, Projects } from './pages/Projects';
 
 const needsSetup = async () => (await get<{ needsSetup: boolean }>('/api/setup')).needsSetup;
 
@@ -79,6 +80,8 @@ const router = createBrowserRouter([
       { path: 'fuel', element: <Fuel /> },
       { path: 'agents', element: <Agents /> },
       { path: 'bridges', element: <Bridges /> },
+      { path: 'projects', element: <Projects /> },
+      { path: 'projects/:id', element: <ProjectPage /> },
       { path: 'control', loader: adminLoader, element: <ControlLayout />, children: [
         { index: true, element: <Overview /> },
         { path: 'members', element: <Members /> },

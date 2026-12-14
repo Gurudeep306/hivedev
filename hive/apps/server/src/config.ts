@@ -17,6 +17,9 @@ const Env = z.object({
   HIVE_BRIDGE_FILE: z.string().optional(),
   HIVE_TRUST_PROXY: z.enum(['0', '1']).default('1'),
   NODE_ENV: z.string().default('development'),
+  /** GitHub's API and git hosts. Only tests and GitHub Enterprise change these. */
+  HIVE_GITHUB_API: z.string().url().default('https://api.github.com'),
+  HIVE_GITHUB_GIT: z.string().default('https://github.com'),
 });
 
 export type Config = {
@@ -34,6 +37,9 @@ export type Config = {
   /** Secure cookies need https; plain http is allowed only for localhost development. */
   secureCookies: boolean;
   production: boolean;
+  githubApi: string;
+  /** Base for git remotes: `${gitBase}/owner/repo.git`. */
+  gitBase: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
@@ -54,6 +60,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     trustProxy: e.HIVE_TRUST_PROXY === '1',
     secureCookies: origin.protocol === 'https:',
     production: e.NODE_ENV === 'production',
+    githubApi: e.HIVE_GITHUB_API.replace(/\/$/, ''),
+    gitBase: e.HIVE_GITHUB_GIT.replace(/\/$/, ''),
     ...overrides,
   };
 }

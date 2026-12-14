@@ -8,8 +8,7 @@ import { badRequest, forbidden, HttpError } from '../lib/errors.js';
 import { sha256, token } from '../lib/ids.js';
 import { deleteSetting, getSetting, setSetting } from '../lib/settings.js';
 
-type AppRecord = { id: number; slug: string; owner: string; htmlUrl: string; clientId: string; sealed: string; createdAt: number };
-type Secrets = { pem: string; webhookSecret: string; clientSecret: string };
+import { appRecord, appSecrets, type AppRecord, type AppSecrets as Secrets } from '../github/client.js';
 
 /**
  * One GitHub App per instance, created with GitHub's manifest flow: the owner clicks once,
@@ -18,8 +17,8 @@ type Secrets = { pem: string; webhookSecret: string; clientSecret: string };
 export async function githubRoutes(app: FastifyInstance) {
   const { db, config } = app.hive;
   const key = deriveKey(app.hive.instanceKey, 'github-app');
-  const record = () => getSetting<AppRecord>(db, 'github.app');
-  const secrets = (r: AppRecord): Secrets => JSON.parse(open(key, Buffer.from(r.sealed, 'base64'), 'github-app').toString('utf8'));
+  const record = () => appRecord(app.hive);
+  const secrets = (r: AppRecord): Secrets => appSecrets(app.hive, r);
 
   app.get('/api/admin/github', async (req) => {
     requireRole(req, 'admin');
@@ -43,7 +42,7 @@ export async function githubRoutes(app: FastifyInstance) {
       callback_urls: [`${config.origin}/api/github/oauth`],
       description: 'Hive: runs your AI agents against your repositories, with your review.',
       public: false,
-      default_permissions: { contents: 'write', pull_requests: 'write', issues: 'write', checks: 'read', actions: 'read', metadata: 'read' },
+      default_permissions: { contents: 'write', pull_requests: 'write', issues: 'write', checks: 'read', statuses: 'read', actions: 'read', metadata: 'read' },
       default_events: ['push', 'pull_request', 'pull_request_review', 'check_run', 'workflow_run', 'issues', 'issue_comment'],
     };
     const action = org ? `https://github.com/organizations/${org}/settings/apps/new?state=${state}` : `https://github.com/settings/apps/new?state=${state}`;
@@ -58,7 +57,7 @@ export async function githubRoutes(app: FastifyInstance) {
     const st = getSetting<{ hash: string; expiresAt: number }>(db, 'github.state');
     deleteSetting(db, 'github.state');
     if (!st || st.expiresAt < Date.now() || !safeEq(st.hash, sha256(q.state))) throw forbidden('This GitHub link expired. Start again from the Control Room.');
-    const res = await app.hive.fetch(`https://api.github.com/app-manifests/${q.code}/conversions`, { method: 'POST', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'hive-server', 'X-GitHub-Api-Version': '2022-11-28' } });
+    const res = await app.hive.fetch(`${config.githubApi}/app-manifests/${q.code}/conversions`, { method: 'POST', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'hive-server', 'X-GitHub-Api-Version': '2022-11-28' } });
     if (!res.ok) throw new HttpError(502, 'github', `GitHub refused the app creation (${res.status}).`);
     const g = await res.json() as { id: number; slug: string; owner?: { login?: string }; html_url: string; client_id: string; client_secret: string; webhook_secret: string; pem: string };
     const sealed = seal(key, Buffer.from(JSON.stringify({ pem: g.pem, webhookSecret: g.webhook_secret, clientSecret: g.client_secret } satisfies Secrets)), 'github-app').toString('base64');

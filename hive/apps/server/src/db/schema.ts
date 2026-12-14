@@ -266,3 +266,206 @@ export const examResults = sqliteTable('exam_results', {
   tasks: text('tasks', { mode: 'json' }).$type<{ id: string; ok: boolean; note?: string }[]>().notNull(),
   at: integer('at').notNull(),
 }, (t) => [index('exam_agent').on(t.userId, t.agentId)]);
+
+// ── Phase 5: pipeline ──────────────────────────────────────────────────────────
+
+export type ProjectRules = {
+  allowedProviders: string[];
+  ciRequired: boolean;
+  coverageFloor: number | null;
+  merge: { mode: 'hold' } | { mode: 'auto'; maxLines: number };
+  healthUrl: string | null;
+  maxWorkers: number;
+  mergeMethod: 'squash' | 'merge' | 'rebase';
+};
+
+/** A GitHub repository plus its rules. Each member points at their own clone through their own Bridge. */
+export const projects = sqliteTable('projects', {
+  id: text('id').primaryKey(),
+  ownerId: text('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  repo: text('repo').notNull(),
+  installationId: integer('installation_id').notNull(),
+  defaultBranch: text('default_branch').notNull(),
+  rules: text('rules', { mode: 'json' }).$type<ProjectRules>().notNull(),
+  sealedAt: integer('sealed_at'),
+  createdAt: createdAt(),
+});
+
+export const projectMembers = sqliteTable('project_members', {
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  role: text('role', { enum: ['owner', 'member', 'viewer'] }).notNull(),
+  /** This member's own clone: a folder on their own Bridge. */
+  bridgeId: text('bridge_id').references(() => bridges.id, { onDelete: 'set null' }),
+  folderId: text('folder_id'),
+  addedAt: integer('added_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.projectId, t.userId] })]);
+
+export const decisions = sqliteTable('decisions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  runId: text('run_id'),
+  vetoedBy: text('vetoed_by'),
+  vetoedAt: integer('vetoed_at'),
+  vetoReason: text('veto_reason'),
+  at: integer('at').notNull(),
+}, (t) => [uniqueIndex('decision_no').on(t.projectId, t.number)]);
+
+export const dossierEntries = sqliteTable('dossier_entries', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  text: text('text').notNull(),
+  runId: text('run_id'),
+  userId: text('user_id'),
+  at: integer('at').notNull(),
+}, (t) => [index('dossier_project').on(t.projectId, t.at)]);
+
+export type Ownership = { owns: string[]; mayEdit: string[]; readOnly: string[] };
+export type WorkOrderBody = {
+  goal: string;
+  acceptance: string[];
+  risks: string[];
+  master: { bridgeId: string; agentId: string } | null;
+  workers: { agentId: string; task: string; ownership: Ownership }[];
+  budget: { maxTurns: number; maxMinutes: number; maxPaidInr: number };
+  allowedProviders: string[];
+};
+
+export const workOrders = sqliteTable('work_orders', {
+  id: text('id').notNull(),
+  version: integer('version').notNull(),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  body: text('body', { mode: 'json' }).$type<WorkOrderBody>().notNull(),
+  hash: text('hash').notNull(),
+  createdAt: createdAt(),
+  signedBy: text('signed_by'),
+  signedAt: integer('signed_at'),
+  playbookId: text('playbook_id'),
+}, (t) => [primaryKey({ columns: [t.id, t.version] }), index('wo_project').on(t.projectId)]);
+
+export type PlaybookVar = { name: string; pattern?: string; values?: string[] };
+export type Schedule = { every: 'day' | 'weekdays' | 'week'; at: string; day?: number; tz: string };
+
+export const playbooks = sqliteTable('playbooks', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  template: text('template', { mode: 'json' }).$type<WorkOrderBody & { title: string }>().notNull(),
+  variables: text('variables', { mode: 'json' }).$type<PlaybookVar[]>().notNull(),
+  schedule: text('schedule', { mode: 'json' }).$type<Schedule | null>(),
+  scheduleVars: text('schedule_vars', { mode: 'json' }).$type<Record<string, string>>(),
+  hash: text('hash').notNull(),
+  signedAt: integer('signed_at'),
+  nextRunAt: integer('next_run_at'),
+  lastRunId: text('last_run_id'),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const RUN_STAGES = ['plan', 'build', 'integrate', 'evidence', 'push', 'ci', 'guard', 'review', 'pr', 'merge', 'deploy', 'done'] as const;
+export type RunStage = (typeof RUN_STAGES)[number];
+export type RunState = 'running' | 'waiting' | 'paused' | 'done' | 'failed' | 'cancelled';
+
+export const runs = sqliteTable('runs', {
+  id: text('id').primaryKey(),
+  workOrderId: text('work_order_id').notNull(),
+  version: integer('version').notNull(),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['work', 'revert'] }).notNull().default('work'),
+  title: text('title').notNull(),
+  stage: text('stage').$type<RunStage>().notNull(),
+  state: text('state').$type<RunState>().notNull(),
+  /** Why it waits or stopped, in plain words. */
+  note: text('note'),
+  bridgeId: text('bridge_id'),
+  folderId: text('folder_id'),
+  masterAgent: text('master_agent'),
+  branch: text('branch').notNull(),
+  baseSha: text('base_sha'),
+  headSha: text('head_sha'),
+  prNumber: integer('pr_number'),
+  mergeSha: text('merge_sha'),
+  /** Stage-specific memory (session ids, attempts, timers) so a restart resumes. */
+  memo: text('memo', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  turns: integer('turns').notNull().default(0),
+  startedAt: integer('started_at').notNull(),
+  endedAt: integer('ended_at'),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [index('run_user').on(t.userId, t.startedAt), index('run_project').on(t.projectId)]);
+
+export const runSteps = sqliteTable('run_steps', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  runId: text('run_id').notNull().references(() => runs.id, { onDelete: 'cascade' }),
+  stage: text('stage').notNull(),
+  status: text('status', { enum: ['running', 'ok', 'failed', 'waiting', 'skipped'] }).notNull(),
+  title: text('title').notNull(),
+  detail: text('detail', { mode: 'json' }).$type<Record<string, unknown>>(),
+  startedAt: integer('started_at').notNull(),
+  endedAt: integer('ended_at'),
+}, (t) => [index('step_run').on(t.runId)]);
+
+/** The live stream (agent messages, tool calls, plan). Kept 30 days; the steps keep the summary. */
+export const runEvents = sqliteTable('run_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  runId: text('run_id').notNull().references(() => runs.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  at: integer('at').notNull(),
+}, (t) => [index('event_run').on(t.runId, t.id)]);
+
+export const evidence = sqliteTable('evidence', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  runId: text('run_id').notNull().references(() => runs.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  at: integer('at').notNull(),
+}, (t) => [index('evidence_run').on(t.runId)]);
+
+export const receipts = sqliteTable('receipts', {
+  runId: text('run_id').primaryKey().references(() => runs.id, { onDelete: 'cascade' }),
+  body: text('body', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  at: integer('at').notNull(),
+});
+
+export type InboxOption = { id: string; label: string; tone?: 'primary' | 'danger' };
+export const inboxItems = sqliteTable('inbox_items', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  runId: text('run_id'),
+  projectId: text('project_id'),
+  kind: text('kind', { enum: ['notify', 'question', 'review'] }).notNull(),
+  /** What the answer goes to (permission, guard, merge, ci, offline, budget, deploy, …). */
+  topic: text('topic').notNull(),
+  title: text('title').notNull(),
+  body: text('body'),
+  options: text('options', { mode: 'json' }).$type<InboxOption[]>().notNull(),
+  ref: text('ref', { mode: 'json' }).$type<Record<string, unknown>>(),
+  state: text('state', { enum: ['open', 'answered', 'cancelled', 'read'] }).notNull(),
+  answer: text('answer'),
+  note: text('note'),
+  answeredBy: text('answered_by'),
+  answeredAt: integer('answered_at'),
+  expiresAt: integer('expires_at'),
+  at: integer('at').notNull(),
+}, (t) => [index('inbox_user').on(t.userId, t.state, t.at)]);
+
+export const pushSubscriptions = sqliteTable('push_subscriptions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  label: text('label').notNull(),
+  createdAt: createdAt(),
+  lastOkAt: integer('last_ok_at'),
+  failures: integer('failures').notNull().default(0),
+});

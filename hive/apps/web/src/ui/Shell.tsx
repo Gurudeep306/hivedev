@@ -7,7 +7,7 @@ import { useToast } from './kit';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 
-const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Control room', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges' };
+const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Control room', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -61,7 +61,7 @@ export function Shell({ me }: { me: Me }) {
           {item('/', 'home', 'Home')}
           {item('/inbox', 'inbox', 'Inbox', null, true)}
           {item('/runs', 'runs', 'Runs', null, true)}
-          {item('/projects', 'folder', 'Projects', null, true)}
+          {item('/projects', 'folder', 'Projects')}
           <div className="nav-label">Resources</div>
           {item('/fuel', 'fuel', 'Fuel')}
           {item('/agents', 'agents', 'Agents')}
