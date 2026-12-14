@@ -1,9 +1,89 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createBrowserRouter, Navigate, redirect, useLoaderData, useRouteError, type LoaderFunctionArgs } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import '@hivedev/tokens/tokens.css';
+import './styles/hive.css';
+import './styles/app.css';
+import { ApiError, get, type Me } from './api';
+import { setTheme } from './theme';
+import { Toasts } from './ui/kit';
+import { Shell } from './ui/Shell';
+import { Mark } from './ui/icons';
+import { SignIn } from './pages/SignIn';
+import { Recover } from './pages/Recover';
+import { Setup } from './pages/Setup';
+import { Invite } from './pages/Invite';
+import { Home } from './pages/Home';
+import { Account, Activity, Keyring, SettingsLayout } from './pages/Settings';
+import { Audit, Backups, ControlLayout, GitHub, Instance, Members, Overview } from './pages/Control';
 
-function App() {
-  return <main style={{ padding: 40, fontFamily: 'var(--sans)', color: 'var(--text)' }}>Hive is starting…</main>;
+const needsSetup = async () => (await get<{ needsSetup: boolean }>('/api/setup')).needsSetup;
+
+/** Signed-in area: send to setup on a fresh Hive, to sign-in when there is no session. */
+async function appLoader({ request }: LoaderFunctionArgs) {
+  if (await needsSetup()) throw redirect('/setup');
+  try {
+    const me = await get<Me>('/api/auth/me');
+    if (me.user.theme === 'dark' || me.user.theme === 'light') setTheme(me.user.theme);
+    return me;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) throw redirect(`/sign-in${new URL(request.url).pathname !== '/' ? `?next=${encodeURIComponent(new URL(request.url).pathname)}` : ''}`);
+    throw e;
+  }
+}
+const adminLoader = async () => {
+  const me = await get<Me>('/api/auth/me');
+  if (me.user.role !== 'owner' && me.user.role !== 'admin') throw redirect('/');
+  return null;
+};
+async function publicLoader() {
+  if (await needsSetup()) throw redirect('/setup');
+  const signedIn = await get('/api/auth/me').then(() => true, () => false);
+  if (signedIn) throw redirect('/');
+  return null;
+}
+const setupLoader = async () => ((await needsSetup()) ? null : redirect('/'));
+
+function AppRoot() { return <Shell me={useLoaderData() as Me} />; }
+function Failure() {
+  const e = useRouteError();
+  return (
+    <main className="center-page"><div className="form"><Mark size={40} /><h1>Something went wrong</h1>
+      <p className="sub">{e instanceof ApiError || e instanceof Error ? e.message : 'The page couldn’t load.'}</p>
+      <button className="btn primary lg" onClick={() => location.reload()}>Try again</button></div></main>
+  );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+const router = createBrowserRouter([
+  { path: '/setup', loader: setupLoader, element: <Setup />, errorElement: <Failure /> },
+  { path: '/sign-in', loader: publicLoader, element: <SignIn />, errorElement: <Failure /> },
+  { path: '/recover', loader: publicLoader, element: <Recover />, errorElement: <Failure /> },
+  { path: '/invite/:token', element: <Invite />, errorElement: <Failure /> },
+  {
+    id: 'app', path: '/', loader: appLoader, element: <AppRoot />, errorElement: <Failure />, shouldRevalidate: () => true,
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'settings', element: <SettingsLayout />, children: [
+        { index: true, element: <Account /> },
+        { path: 'keys', element: <Keyring /> },
+        { path: 'activity', element: <Activity /> },
+      ] },
+      { path: 'control', loader: adminLoader, element: <ControlLayout />, children: [
+        { index: true, element: <Overview /> },
+        { path: 'members', element: <Members /> },
+        { path: 'audit', element: <Audit /> },
+        { path: 'backups', element: <Backups /> },
+        { path: 'github', element: <GitHub /> },
+        { path: 'instance', element: <Instance /> },
+      ] },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+]);
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Toasts><RouterProvider router={router} /></Toasts>
+  </StrictMode>,
+);

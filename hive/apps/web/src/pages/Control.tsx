@@ -1,0 +1,293 @@
+import { useCallback, useState } from 'react';
+import { NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
+import { del, ensureStepUp, message, patch, post, type Me } from '../api';
+import { useLive } from '../live';
+import { Icon, St } from '../ui/icons';
+import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, useToast } from '../ui/kit';
+import { actionText, useLoad } from './Settings';
+
+const owner = (me: Me) => me.user.role === 'owner';
+
+export function ControlLayout() {
+  const me = useOutletContext<Me>();
+  return (
+    <>
+      <div className="page-h"><div><h1>Control room</h1><p className="lede">Health, people, audit and backups for this Hive.</p></div></div>
+      <nav className="tabs" aria-label="Control room">
+        <NavLink to="/control" end>Overview</NavLink>
+        <NavLink to="/control/members">Members</NavLink>
+        <NavLink to="/control/audit">Audit log</NavLink>
+        {owner(me) && <NavLink to="/control/backups">Backups</NavLink>}
+        <NavLink to="/control/github">GitHub</NavLink>
+        <NavLink to="/control/instance">Instance</NavLink>
+      </nav>
+      <Outlet context={me} />
+    </>
+  );
+}
+
+type Health = {
+  version: string; node: string; uptimeS: number;
+  cpu: { load: number; cores: number; alarm: boolean }; memory: { total: number; free: number; rss: number; used: number; alarm: boolean }; disk: { total: number; free: number; used: number; alarm: boolean };
+  db: { bytes: number; users: number; sessions: number; events: number };
+  hosting: { provider: string; endsOn: string; remindFrom: string; daysLeft: number; showReminder: boolean };
+  cost: { paidSourcesThisMonth: number; note: string };
+};
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const up = (s: number) => s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} days`;
+
+function Meter({ label, value, detail, alarm }: { label: string; value: number; detail: string; alarm: boolean }) {
+  return (
+    <div className="card pad meter-card">
+      <div className="row between"><span className="l">{label}</span>{alarm ? <span className="chip warn"><St kind="warn" />Over 70%</span> : <span className="chip ok"><St kind="done" />OK</span>}</div>
+      <div className="big num">{pct(value)}</div>
+      <div className={`meter ${alarm ? 'hot' : ''}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}><i style={{ width: pct(Math.min(1, value)) }} /></div>
+      <small className="faint">{detail}</small>
+    </div>
+  );
+}
+
+export function Overview() {
+  const { data, err } = useLoad<Health>('/api/admin/health');
+  if (err) return <Banner kind="warn" title="Couldn’t load health">{err}</Banner>;
+  if (!data) return <HexLoad label="Checking the server…" />;
+  const h = data.hosting;
+  return (
+    <div className="vstack">
+      {h.showReminder && <Banner kind="warn" title={`Free hosting ends in ${h.daysLeft} days`}>{h.provider} ends on {h.endsOn}. Plan the move before then (Instance tab has the date).</Banner>}
+      <div className="grid3">
+        <Meter label="CPU" value={data.cpu.load} detail={`${data.cpu.cores} cores · 1-min load`} alarm={data.cpu.alarm} />
+        <Meter label="Memory" value={data.memory.used} detail={`${bytes(data.memory.total - data.memory.free)} of ${bytes(data.memory.total)} · Hive ${bytes(data.memory.rss)}`} alarm={data.memory.alarm} />
+        <Meter label="Disk" value={data.disk.used} detail={`${bytes(data.disk.free)} free of ${bytes(data.disk.total)}`} alarm={data.disk.alarm} />
+      </div>
+      <div className="grid3">
+        <div className="card pad"><span className="l">Spend guard</span><div className="big num">₹{data.cost.paidSourcesThisMonth}</div><small className="faint">{data.cost.note}</small></div>
+        <div className="card pad"><span className="l">Hosting</span><div className="big num">{h.daysLeft} <small>days</small></div><small className="faint">{h.provider} · free until {h.endsOn}</small></div>
+        <div className="card pad"><span className="l">Database</span><div className="big num">{bytes(data.db.bytes)}</div><small className="faint">{data.db.users} people · {data.db.sessions} sessions · {data.db.events} events</small></div>
+      </div>
+      <p className="faint mono" style={{ fontSize: 12 }}>Hive {data.version} · Node {data.node} · up {up(data.uptimeS)}</p>
+    </div>
+  );
+}
+
+type User = { id: string; username: string; displayName: string; role: Me['user']['role']; createdAt: number; disabledAt: number | null; passkeys: number; lastSeenAt: number | null };
+type Inv = { id: string; role: string; note: string | null; createdBy: string; createdAt: number; expiresAt: number; status: string };
+export function Members() {
+  const me = useOutletContext<Me>();
+  const toast = useToast();
+  const users = useLoad<{ users: User[] }>('/api/admin/users');
+  const invs = useLoad<{ invites: Inv[] }>('/api/invites');
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ role: 'member', note: '', days: 7 });
+  const [link, setLink] = useState<string>();
+  useLive(useCallback((t) => { if (t === 'member.joined') { users.reload(); invs.reload(); } }, [users.reload, invs.reload])); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast({ kind: 'done', title: done }); users.reload(); invs.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } };
+  const roles = owner(me) ? ['admin', 'member', 'viewer'] : ['member', 'viewer'];
+
+  return (
+    <div className="vstack">
+      <section className="card">
+        <div className="sec-h pad-x"><h2>People</h2><button className="btn primary sm" onClick={() => { setLink(undefined); setF({ role: 'member', note: '', days: 7 }); setOpen(true); }}><Icon name="plus" />Invite</button></div>
+        {!users.data ? <HexLoad label="Loading people…" /> : (
+          <table className="tbl">
+            <thead><tr><th>Person</th><th>Role</th><th>Passkeys</th><th>Last active</th><th><span className="sr">Actions</span></th></tr></thead>
+            <tbody>{users.data.users.map((u) => {
+              const self = u.id === me.user.id, locked = u.role === 'owner' || self;
+              return (
+                <tr key={u.id} className={u.disabledAt ? 'off' : ''}>
+                  <td><b>{u.displayName}</b><small className="faint"> @{u.username}{self && ' · you'}</small></td>
+                  <td>{locked ? <span className="chip" style={{ textTransform: 'capitalize' }}>{u.role}</span> : (
+                    <select className="input sm" aria-label={`Role for ${u.displayName}`} value={u.role} onChange={(e) => void act(() => patch(`/api/admin/users/${u.id}`, { role: e.target.value }), 'Role changed')}>
+                      {(owner(me) ? ['admin', 'member', 'viewer'] : u.role === 'admin' ? ['admin'] : ['member', 'viewer']).map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>)}</td>
+                  <td className="num">{u.passkeys}</td>
+                  <td className="faint">{u.disabledAt ? 'Disabled' : ago(u.lastSeenAt)}</td>
+                  <td className="actions">{!locked && (u.disabledAt
+                    ? <button className="btn quiet sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/enable`), 'Enabled')}>Enable</button>
+                    : <button className="btn quiet sm danger" onClick={() => confirm(`Disable ${u.displayName}? They’re signed out everywhere.`) && void act(() => post(`/api/admin/users/${u.id}/disable`), 'Disabled')}>Disable</button>)}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        )}
+      </section>
+      <section className="card">
+        <div className="sec-h pad-x"><h2>Invites</h2></div>
+        {!invs.data ? <HexLoad label="Loading invites…" /> : invs.data.invites.length === 0 ? <p className="empty pad">No invites yet.</p> : (
+          <table className="tbl">
+            <thead><tr><th>Role</th><th>Note</th><th>By</th><th>Status</th><th><span className="sr">Actions</span></th></tr></thead>
+            <tbody>{invs.data.invites.map((i) => (
+              <tr key={i.id}><td style={{ textTransform: 'capitalize' }}>{i.role}</td><td>{i.note ?? <span className="faint">—</span>}</td><td className="faint">{i.createdBy}</td>
+                <td><span className={`chip ${i.status === 'open' ? 'ok' : ''}`}>{i.status === 'open' ? `Open · ends ${new Date(i.expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : i.status}</span></td>
+                <td className="actions">{i.status === 'open' && <button className="btn quiet sm danger" onClick={() => void act(() => del(`/api/invites/${i.id}`), 'Invite revoked')}>Revoke</button>}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+      </section>
+      <Dialog open={open} title={link ? 'Send this link' : 'Invite someone'} onClose={() => setOpen(false)}
+        footer={link ? <button className="btn primary" onClick={() => setOpen(false)}>Done</button> : <button className="btn primary" onClick={async () => { try { const r = await post<{ url: string }>('/api/invites', { role: f.role, note: f.note.trim() || undefined, days: f.days }); setLink(r.url); invs.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Create link</button>}>
+        {link ? (<><p className="faint">Anyone with this link can join once, as <b>{f.role}</b>. It works for {f.days} days. Hive doesn’t send email, so share it yourself.</p><CopyBox value={link} label="invite link" /></>) : (
+          <div className="col gap12">
+            <Field id="ir" label="Role"><select id="ir" className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{roles.map((r) => <option key={r} value={r}>{r[0]!.toUpperCase() + r.slice(1)}</option>)}</select></Field>
+            <Field id="in" label="Note (optional)" hint="Only admins see it, e.g. who it’s for."><input id="in" className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={80} /></Field>
+            <Field id="id" label="Works for"><select id="id" className="input" value={f.days} onChange={(e) => setF({ ...f, days: Number(e.target.value) })}>{[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d > 1 ? 's' : ''}</option>)}</select></Field>
+          </div>
+        )}
+      </Dialog>
+    </div>
+  );
+}
+
+type Entry = { id: number; at: number; action: string; target: string | null; ip: string | null; actor: string | null; detail: string | null };
+export function Audit() {
+  const [action, setAction] = useState('');
+  const [actor, setActor] = useState('');
+  const q = new URLSearchParams({ limit: '100', ...(action && { action }), ...(actor && { actor }) }).toString();
+  const { data, reload } = useLoad<{ entries: Entry[] }>(`/api/admin/audit?${q}`);
+  useLive(useCallback((t) => { if (t === 'audit') reload(); }, [reload]));
+  return (
+    <section className="card">
+      <div className="filters pad-x">
+        <input className="input sm" placeholder="Action starts with…" aria-label="Filter by action" value={action} onChange={(e) => setAction(e.target.value)} />
+        <input className="input sm" placeholder="Username" aria-label="Filter by person" value={actor} onChange={(e) => setActor(e.target.value)} />
+        <span className="grow" />
+        <a className="btn ghost sm" href={`/api/admin/audit?${q}&format=csv`}><Icon name="download" />Export CSV</a>
+      </div>
+      {!data ? <HexLoad label="Loading audit log…" /> : data.entries.length === 0 ? <p className="empty pad">Nothing matches.</p> : (
+        <table className="tbl">
+          <thead><tr><th>When</th><th>Who</th><th>What</th><th>Target</th><th>From</th></tr></thead>
+          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}>{ago(e.at)}</td><td>{e.actor ?? <span className="faint">system</span>}</td><td>{actionText(e.action)}</td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+type Backup = { id: string; at: number; file: string; bytes: number; sha256: string; kind: 'nightly' | 'manual'; verifiedAt: number | null };
+export function Backups() {
+  const toast = useToast();
+  const { data, reload } = useLoad<{ backups: Backup[]; pullToken: boolean }>('/api/admin/backups');
+  const [busy, setBusy] = useState<string>();
+  const [secret, setSecret] = useState<{ title: string; value: string; note: string }>();
+  useLive(useCallback((t) => { if (t.startsWith('backup.')) reload(); }, [reload]));
+  const act = async (key: string, fn: () => Promise<unknown>) => { setBusy(key); try { await fn(); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(undefined); } };
+  const last = data?.backups[0];
+  return (
+    <div className="vstack">
+      {data && (!last || Date.now() - last.at > 36 * 3600e3) && <Banner kind="warn" title="No backup in the last day">Make one now. Nightly backups run at 02:30 server time.</Banner>}
+      <section className="card">
+        <div className="sec-h pad-x"><h2>Backups</h2>
+          <button className="btn primary sm" disabled={busy === 'new'} onClick={() => void act('new', async () => { await post('/api/admin/backups'); toast({ kind: 'done', title: 'Backup made and encrypted' }); })}>{busy === 'new' ? <Spinner /> : <Icon name="plus" />}Back up now</button>
+        </div>
+        {!data ? <HexLoad label="Loading backups…" /> : data.backups.length === 0 ? <p className="empty pad">No backups yet.</p> : (
+          <table className="tbl">
+            <thead><tr><th>When</th><th>Kind</th><th>Size</th><th>Restore test</th><th><span className="sr">Actions</span></th></tr></thead>
+            <tbody>{data.backups.map((b) => (
+              <tr key={b.id}><td title={new Date(b.at).toLocaleString()}>{ago(b.at)}</td><td style={{ textTransform: 'capitalize' }}>{b.kind}</td><td className="num">{bytes(b.bytes)}</td>
+                <td>{b.verifiedAt ? <span className="chip ok"><St kind="done" />Passed {ago(b.verifiedAt)}</span> : <span className="faint">Not tested</span>}</td>
+                <td className="actions">
+                  <button className="btn quiet sm" disabled={busy === b.id} onClick={() => void act(b.id, async () => { const r = await post<{ ok: boolean; reason?: string }>(`/api/admin/backups/${b.id}/verify`); toast(r.ok ? { kind: 'done', title: 'Restore test passed' } : { kind: 'fail', title: 'Restore test failed', body: r.reason }); })}>{busy === b.id ? <Spinner /> : null}Test restore</button>
+                  <button className="btn quiet sm" onClick={() => void act('dl' + b.id, async () => { if (await ensureStepUp()) location.href = `/api/admin/backups/${b.id}/download`; })}><Icon name="download" />Download</button>
+                </td></tr>
+            ))}</tbody>
+          </table>
+        )}
+      </section>
+      <div className="grid2">
+        <section className="card pad"><h3><Icon name="key" />Recovery kit</h3><p className="faint">The instance key opens your backups. Keep it somewhere safe, away from this server. Without it, backups can’t be read.</p>
+          <button className="btn ghost sm" onClick={() => void act('kit', async () => { const r = await post<{ instanceKey: string; note: string }>('/api/admin/recovery-kit'); setSecret({ title: 'Instance key', value: r.instanceKey, note: r.note }); })}>Show instance key</button></section>
+        <section className="card pad"><h3><Icon name="download" />Pull to your computer</h3><p className="faint">{data?.pullToken ? 'A pull token exists. Making a new one stops the old one.' : 'Make a token to fetch the newest backup with curl. Your Bridge will use it from phase 4.'}</p>
+          <button className="btn ghost sm" onClick={() => void act('pull', async () => { const r = await post<{ token: string; example: string }>('/api/admin/backups/pull-token'); setSecret({ title: 'Backup pull command', value: r.example, note: 'Shown once. Run it on your computer to save the newest backup.' }); })}>{data?.pullToken ? 'Make a new token' : 'Make a pull token'}</button></section>
+      </div>
+      <Dialog open={!!secret} title={secret?.title ?? ''} onClose={() => setSecret(undefined)}>{secret && <><p className="faint">{secret.note}</p><CopyBox value={secret.value} label={secret.title} /></>}</Dialog>
+    </div>
+  );
+}
+
+type Gh = { connected: false } | { connected: true; id: number; slug: string; owner: string; htmlUrl: string; installUrl: string; createdAt: number };
+export function GitHub() {
+  const me = useOutletContext<Me>();
+  const toast = useToast();
+  const [params] = useSearchParams();
+  const { data, reload } = useLoad<Gh>('/api/admin/github');
+  const [org, setOrg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const connect = async () => {
+    setBusy(true);
+    try {
+      const r = await post<{ action: string; manifest: unknown }>('/api/admin/github/manifest', { org: org.trim() || undefined });
+      // GitHub's manifest flow needs a real form POST to github.com.
+      const form = Object.assign(document.createElement('form'), { method: 'post', action: r.action });
+      form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'manifest', value: JSON.stringify(r.manifest) }));
+      document.body.append(form); form.submit();
+    } catch (e) { toast({ kind: 'fail', title: message(e) }); setBusy(false); }
+  };
+  if (!data) return <HexLoad label="Checking GitHub…" />;
+  return (
+    <div className="vstack">
+      {params.get('connected') && data.connected && <Banner kind="info" title="GitHub App created">Now install it on the repositories Hive may work on.</Banner>}
+      <section className="card pad">
+        <div className="sec-h"><h2><Icon name="github" />GitHub App</h2>{data.connected && <span className="chip ok"><St kind="done" />Connected</span>}</div>
+        {data.connected ? (
+          <>
+            <dl className="kv"><dt>App</dt><dd><a href={data.htmlUrl} target="_blank" rel="noopener">{data.slug}</a></dd><dt>Owner</dt><dd>{data.owner}</dd><dt>Created</dt><dd>{ago(data.createdAt)}</dd></dl>
+            <div className="row gap8">
+              <a className="btn primary sm" href={data.installUrl} target="_blank" rel="noopener">Install on repositories<Icon name="arrow" /></a>
+              {owner(me) && <button className="btn quiet sm danger" onClick={async () => { if (!confirm('Disconnect the GitHub App? Hive forgets its keys.')) return; try { const r = await del<{ note?: string }>('/api/admin/github'); toast({ kind: 'done', title: 'Disconnected', body: r.note }); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Disconnect</button>}
+            </div>
+          </>
+        ) : owner(me) ? (
+          <>
+            <p className="faint">Hive creates its own private GitHub App, owned by you. Its keys are sealed on this server. Nobody else’s app is involved. Runs use it from phase 5.</p>
+            <ol className="howto"><li>Click <b>Create on GitHub</b> and confirm on github.com.</li><li>GitHub sends you back here.</li><li>Install the app on the repositories you choose.</li></ol>
+            <div className="form-row">
+              <Field id="org" label="Organization (optional)" hint="Leave empty to create it under your own account."><input id="org" className="input" value={org} onChange={(e) => setOrg(e.target.value)} placeholder="my-org" /></Field>
+              <button className="btn primary" disabled={busy} onClick={() => void connect()}>{busy ? <Spinner /> : <Icon name="github" />}Create on GitHub</button>
+            </div>
+          </>
+        ) : <p className="faint">Not connected. Ask the owner to connect GitHub.</p>}
+      </section>
+    </div>
+  );
+}
+
+type Inst = { instanceName: string; hosting: { provider: string; endsOn: string; remindFrom: string }; runsPaused: boolean };
+export function Instance() {
+  const me = useOutletContext<Me>();
+  const toast = useToast();
+  const { data, reload } = useLoad<Inst>('/api/admin/settings');
+  const [draft, setDraft] = useState<Inst>();
+  const [glass, setGlass] = useState(false);
+  const [confirmText, setConfirmText] = useState('');
+  if (!data) return <HexLoad label="Loading instance…" />;
+  const d = draft ?? data, ro = !owner(me);
+  const set = (h: Partial<Inst['hosting']>) => setDraft({ ...d, hosting: { ...d.hosting, ...h } });
+  return (
+    <div className="vstack">
+      {data.runsPaused && <Banner kind="warn" title="Runs are paused (break-glass)" action={owner(me) && <button className="btn ghost sm" onClick={async () => { await post('/api/admin/resume'); toast({ kind: 'done', title: 'Runs resumed' }); reload(); }}>Resume</button>}>Everyone else was signed out. Resume when it’s safe.</Banner>}
+      <section className="card pad">
+        <div className="sec-h"><h2>Instance</h2></div>
+        <div className="col gap12">
+          <Field id="nm" label="Name"><input id="nm" className="input" disabled={ro} value={d.instanceName} onChange={(e) => setDraft({ ...d, instanceName: e.target.value })} /></Field>
+          <div className="form-row">
+            <Field id="hp" label="Hosting provider"><input id="hp" className="input" disabled={ro} value={d.hosting.provider} onChange={(e) => set({ provider: e.target.value })} /></Field>
+            <Field id="he" label="Free until"><input id="he" type="date" className="input" disabled={ro} value={d.hosting.endsOn} onChange={(e) => set({ endsOn: e.target.value })} /></Field>
+            <Field id="hr" label="Remind me from"><input id="hr" type="date" className="input" disabled={ro} value={d.hosting.remindFrom} onChange={(e) => set({ remindFrom: e.target.value })} /></Field>
+          </div>
+          {!ro && <div><button className="btn primary sm" disabled={!draft} onClick={async () => { try { await patch('/api/admin/settings', { instanceName: d.instanceName, hosting: d.hosting }); toast({ kind: 'done', title: 'Saved' }); setDraft(undefined); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Save</button></div>}
+        </div>
+      </section>
+      {owner(me) && (
+        <section className="card pad danger-zone">
+          <h3><St kind="fail" />Break-glass</h3>
+          <p className="faint">If you think someone got in: sign out everyone except you and pause all runs. Then remove what you don’t trust and resume.</p>
+          <button className="btn danger sm" onClick={() => { setConfirmText(''); setGlass(true); }}>Use break-glass</button>
+        </section>
+      )}
+      <Dialog open={glass} title="Use break-glass?" onClose={() => setGlass(false)} footer={<button className="btn danger" disabled={confirmText !== 'BREAK GLASS'} onClick={async () => { try { const r = await post<{ sessionsEnded: number }>('/api/admin/break-glass'); toast({ kind: 'done', title: 'Break-glass done', body: `${r.sessionsEnded} sessions ended. Runs paused.` }); setGlass(false); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Sign everyone out</button>}>
+        <p>Everyone except you is signed out now, and runs pause until you resume.</p>
+        <Field id="bg" label="Type BREAK GLASS to confirm"><input id="bg" className="input mono" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" /></Field>
+      </Dialog>
+    </div>
+  );
+}

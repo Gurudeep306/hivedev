@@ -1,0 +1,77 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Icon, St } from './icons';
+
+// ── Toasts ──
+type Toast = { id: number; kind: 'done' | 'need' | 'fail' | 'live'; title: string; body?: string };
+const ToastCtx = createContext<(t: Omit<Toast, 'id'>) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+export function Toasts({ children }: { children: ReactNode }) {
+  const [list, setList] = useState<Toast[]>([]);
+  const push = useCallback((t: Omit<Toast, 'id'>) => {
+    const id = Date.now() + Math.random();
+    setList((l) => [...l.slice(-3), { ...t, id }]);
+    setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), 5000);
+  }, []);
+  return (
+    <ToastCtx.Provider value={push}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite">
+        {list.map((t) => (
+          <div key={t.id} className="toast"><St kind={t.kind} /><div><b>{t.title}</b>{t.body && <small>{t.body}</small>}</div>
+            <button className="btn quiet sm icon-only" aria-label="Dismiss" onClick={() => setList((l) => l.filter((x) => x.id !== t.id))}><Icon name="x" /></button></div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+// ── Dialog (native <dialog>: focus trap, Esc and inert background for free) ──
+export function Dialog({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
+  return (
+    <dialog ref={ref} className="dialog modal" onClose={onClose} aria-labelledby="dlg-title">
+      <div className="dlg-h"><b id="dlg-title">{title}</b><button className="btn quiet icon-only" aria-label="Close" onClick={onClose}><Icon name="x" /></button></div>
+      <div className="dlg-b">{children}</div>
+      {footer && <div className="dlg-f">{footer}</div>}
+    </dialog>
+  );
+}
+
+// ── Form bits ──
+export function Field({ label, error, hint, children, id }: { label: string; error?: string; hint?: string; id: string; children: ReactNode }) {
+  return (
+    <div className="fld">
+      <label className="l" htmlFor={id}>{label}</label>
+      {children}
+      {error ? <small className="err" id={`${id}-err`}><St kind="fail" />{error}</small> : hint ? <small className="faint">{hint}</small> : null}
+    </div>
+  );
+}
+export function Banner({ kind, title, children, action }: { kind: 'warn' | 'info'; title: string; children?: ReactNode; action?: ReactNode }) {
+  return <div className={`banner ${kind}`}>{kind === 'warn' ? <St kind="warn" /> : <Icon name="info" />}<div><b>{title}</b>{children && <p>{children}</p>}</div>{action}</div>;
+}
+export function Spinner() { return <span className="spin" aria-hidden="true" />; }
+export function HexLoad({ label }: { label: string }) {
+  return <div className="loading" role="status"><span className="hexload">{Array.from({ length: 6 }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}</span><span className="faint">{label}</span></div>;
+}
+export function CopyBox({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div className="copybox">
+      <code>{value}</code>
+      <button className="btn ghost sm" onClick={() => { void navigator.clipboard.writeText(value).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }); }} aria-label={`Copy ${label}`}>
+        <Icon name={done ? 'check' : 'copy'} />{done ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
+}
+export const ago = (ms: number | null | undefined) => {
+  if (!ms) return '—';
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+};
+export const bytes = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(1)} GB`;
