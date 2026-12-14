@@ -72,8 +72,19 @@ export function Shell({ me }: { me: Me }) {
         <div className="ws"><Mark size={22} /><div><div className="ws-name">Hive</div><div className="ws-sub">{location.host}</div></div></div>
         <button className="search" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span>Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>
         <nav className="nav">
-          {item('/', 'home', 'Home', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
+          {item('/', 'home', 'Home')}
+          {item('/inbox', 'inbox', 'Inbox', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
+          <div className="nav-label">Work</div>
           {item('/runs', 'runs', 'Runs')}
+          {item('/projects', 'folder', 'Projects')}
+          {item('/work', 'plus', 'Work Orders')}
+          {item('/playbooks', 'refresh', 'Playbooks')}
+          <div className="nav-label">Your AI</div>
+          {item('/bridges', 'plug', 'Bridge')}
+          {item('/agents', 'agents', 'Agents & Models')}
+          {item('/keyring', 'key', 'Keyring')}
+          {item('/fuel', 'fuel', 'Fuel')}
+          <div className="nav-label">{admin ? 'Account & admin' : 'Account'}</div>
           {item('/settings', 'gear', 'Settings')}
           {admin && item('/settings/admin', 'shield', 'Admin panel')}
         </nav>
@@ -102,9 +113,9 @@ export function Shell({ me }: { me: Me }) {
         </header>
         <div className="scroll"><main className="page" id="main"><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">
-          {([['/', 'home', 'Home'], ['/runs', 'runs', 'Runs'], ['/settings', 'gear', 'Settings']] as const).map(([to, icon, label]) => (
+          {([['/', 'home', 'Home'], ['/inbox', 'inbox', 'Inbox'], ['/runs', 'runs', 'Runs'], ['/projects', 'folder', 'Projects']] as const).map(([to, icon, label]) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)}>
-              <Icon name={icon} size={20} />{label}{to === '/' && needs > 0 && <span className="badge">{needs}</span>}
+              <Icon name={icon} size={20} />{label}{to === '/inbox' && needs > 0 && <span className="badge">{needs}</span>}
             </NavLink>
           ))}
         </nav>

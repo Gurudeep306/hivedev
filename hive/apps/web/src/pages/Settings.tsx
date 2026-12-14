@@ -14,7 +14,7 @@ export function SettingsLayout() {
   const adminPage = ADMIN_TABS.includes(useLocation().pathname.split('/')[2] ?? '');
   return (
     <>
-      <div className="page-h"><div><h1>{adminPage ? 'Admin panel' : 'Settings'}</h1><p className="lede">{adminPage ? 'Members, GitHub, backups, the audit log and the server, in the same place as your own settings.' : 'Your sign-in, Scout, and every other page under Advanced.'}</p></div></div>
+      <div className="page-h"><div><h1>{adminPage ? 'Admin panel' : 'Settings'}</h1><p className="lede">{adminPage ? 'Members, GitHub, backups, the audit log and the server, in the same place as your own settings.' : 'Your sign-in, Scout and notifications.'}</p></div></div>
       <nav className="tabs" aria-label="Your settings">
         <span className="tabs-label">You</span>
         <NavLink to="/settings" end>Account &amp; security</NavLink>
