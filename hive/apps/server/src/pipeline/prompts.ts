@@ -110,3 +110,19 @@ export function readJson<T>(text: string): T | null {
     return null;
   }
 }
+
+/**
+ * Scout: one message from you, read with the project's code and recent runs. The answer is one action,
+ * which Hive carries out itself (the AI never calls Hive). Only these actions exist.
+ */
+export function scoutPrompt(repo: string, message: string, ctx: { runs: { id: string; title: string; state: string; stage: string; note: string | null; when: string }[]; timeZone: string }) {
+  return [`[hive:scout] You are Scout, the assistant that runs work in Hive for the repository ${repo}. Read the code you need. Do not change anything.`, '',
+    `Message: ${message}`, '',
+    ctx.runs.length ? `Recent runs in this project (newest first):\n${ctx.runs.map((r) => `- ${r.id} · "${r.title}" · ${r.state} at ${r.stage}${r.note ? ` · ${r.note}` : ''} · ${r.when}`).join('\n')}` : 'No runs in this project yet.', '',
+    'Decide which ONE action fits the message, and reply with only a JSON object in a ```json block:',
+    '- A change to the code: {"action": "build", "title": "short title", "goal": "what should exist when done, 2-6 sentences", "acceptance": ["checkable statements"], "risks": ["what could go wrong"], "reply": "one sentence to the person"}',
+    `- The same change done again on a schedule: like "build", plus "every": "day" | "weekdays" | "week", "at": "HH:MM" (${ctx.timeZone}), and for "week" "day": 0-6 (0 is Sunday).`,
+    '- Stop a run listed above: {"action": "stop", "runId": "the id", "reply": "one sentence"}',
+    '- Anything else (a question about the code, the runs, or what you can do): {"action": "answer", "reply": "a plain answer, a few short paragraphs at most"}',
+  ].join('\n');
+}

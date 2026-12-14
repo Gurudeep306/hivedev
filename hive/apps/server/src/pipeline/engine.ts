@@ -263,7 +263,12 @@ export class Engine {
     this.update(id, { state, note, memo });
     this.event(id, r.userId, 'state', { stage: r.stage, state, note });
   }
-  event(runId: string, userId: string, kind: string, data: Record<string, unknown>) { this.turns.record({ runId, userId, bridgeId: '', folderId: '', projectId: '' }, kind, data); }
+  event(runId: string, userId: string, kind: string, data: Record<string, unknown>) {
+    this.turns.record({ runId, userId, bridgeId: '', folderId: '', projectId: '' }, kind, data);
+    for (const o of this.observers) { try { o(runId, kind, data); } catch { /* an observer never breaks a run */ } }
+  }
+  /** Told about every run event (Scout's progress lines hook in here). */
+  observers: ((runId: string, kind: string, data: Record<string, unknown>) => void)[] = [];
   evidence(c: Ctx, kind: string, data: Record<string, unknown>) {
     this.hive.db.insert(evidence).values({ runId: c.run.id, kind, data, at: Date.now() }).run();
     this.event(c.run.id, c.run.userId, 'evidence', { kind, ...data });

@@ -493,3 +493,110 @@ describe('pipeline: plan → build → evidence → push', () => {
     expect(fuel.n).toBe(1);
   }, 60_000);
 });
+
+describe('Scout: you ask, it runs the work, you merge', () => {
+  type Msg = { id: string; role: string; text: string; ref: { runId?: string; choices?: { id: string; label: string }[]; tone?: string } | null };
+  const msgs = async (): Promise<Msg[]> => (await api('GET', '/api/scout')).messages;
+  /** Sends a message and waits for Scout's own reply (not a progress step). */
+  const ask = async (text: string, extra: Record<string, string> = {}) => {
+    const n = (await msgs()).length;
+    const r = await app.inject({ method: 'POST', url: '/api/scout', payload: { text, ...extra }, headers: { 'x-hive': '1', origin, cookie } });
+    expect(r.statusCode).toBe(202);
+    let reply: Msg | undefined;
+    await until(async () => { reply = (await msgs()).slice(n).find((m) => m.role === 'scout'); return !!reply; }, 30_000);
+    return reply!;
+  };
+  const lines = async (runId: string) => (await msgs()).filter((m) => m.ref?.runId === runId).map((m) => m.text);
+
+  it('stays quiet until you turn it on, and turning it on needs a fresh check', async () => {
+    expect((await ask('add discount codes')).text).toContain('switched off');
+    const realNow = Date.now;
+    Date.now = () => realNow() + 11 * 60_000;
+    try { expect((await api('PATCH', '/api/scout/settings', { on: true })).error).toBe('step_up_required'); }
+    finally { Date.now = realNow; }
+    expect((await api('PATCH', '/api/scout/settings', { on: true })).settings).toMatchObject({ on: true, autoStart: true, maxActive: 2 });
+    // Lowering a limit is always allowed.
+    expect((await api('PATCH', '/api/scout/settings', { maxActive: 1 })).settings.maxActive).toBe(1);
+  }, 60_000);
+
+  it('answers a question by reading the code, without changing it', async () => {
+    const before = git(clone, 'status', '--porcelain');
+    const a = await ask('where is the cart total worked out?');
+    expect(a.text).toContain('src/cart.js');
+    expect(git(clone, 'status', '--porcelain')).toBe(before);
+  }, 60_000);
+
+  it('starts a run from one sentence, fixes CI on its own, and stops for you at merge', async () => {
+    // CI fails three times (the Master's own three rounds), and once more: Scout lets it keep going, once.
+    const fail = [{ name: 'test', conclusion: 'failure' as const, title: '1 test failed' }];
+    gh.ciPlan = [fail, fail, fail, fail, [{ name: 'test', conclusion: 'success' }]];
+    try {
+      const a = await ask('let shoppers use discount codes');
+      expect(a.text).toContain('I started');
+      const id = a.ref!.runId!;
+      const r0 = await run(id);
+      expect(app.hive.engine.get(id)!.memo.scout).toBe(true);
+      const wo = app.hive.db.$client.prepare('select body from work_orders where id = ?').get(r0.run.workOrderId) as { body: string };
+      expect(JSON.parse(wo.body).budget.maxPaidInr).toBe(0); // the ₹0 guard holds for Scout too
+      await at(id, 'merge', 'paused');
+      const r = await run(id);
+      expect(r.run.ci.rounds).toBe(4);
+      // The CI question was answered by Scout, not by you; the merge card is still yours.
+      const ciCard = app.hive.db.$client.prepare("select answer, note from inbox_items where run_id = ? and topic = 'ci'").get(id) as { answer: string; note: string } | undefined;
+      expect(ciCard).toEqual({ answer: 'more', note: 'Answered by Scout' });
+      expect(r.inbox.find((i: { topic: string }) => i.topic === 'merge')).toBeTruthy();
+      const said = await lines(id);
+      expect(said.some((t) => t.includes('is planning'))).toBe(true);
+      expect(said.some((t) => t.includes('Tests failed on GitHub'))).toBe(true);
+      expect(said.some((t) => t.includes('let the builder keep fixing'))).toBe(true);
+      expect(said.at(-1)).toContain('ready to merge');
+      const audit = app.hive.db.$client.prepare("select action from audit_log where action like 'scout.%'").all() as { action: string }[];
+      expect(audit.map((x) => x.action)).toEqual(expect.arrayContaining(['scout.wrote_work_order', 'scout.started_run', 'scout.answered']));
+
+      // Your limit: one run at a time, so a second request waits.
+      expect((await ask('add gift cards')).text).toContain('your limit is 1');
+      // Stop it in words.
+      expect((await ask('stop the discount run')).text).toContain('Stopping');
+      await ended(id);
+      expect((await run(id)).run.state).toBe('cancelled');
+    } finally { gh.ciPlan = [[{ name: 'test', conclusion: 'success' }]]; }
+  }, 120_000);
+
+  it('a weakened test is never Scout’s call: it comes to you', async () => {
+    const a = await ask('add discount codes to the total [fake:skip]');
+    const id = a.ref!.runId!;
+    await at(id, 'guard', 'paused');
+    const card = (await run(id)).inbox.find((i: { topic: string }) => i.topic === 'guard');
+    expect(card.answer).toBeFalsy();
+    await until(async () => (await lines(id)).some((t) => t.includes('needs you')));
+    await api('POST', `/api/runs/${id}/cancel`);
+    await ended(id);
+  }, 60_000);
+
+  it('schedules repeat work as a signed Playbook', async () => {
+    const a = await ask('tidy the code every day');
+    expect(a.text).toContain('every day at 09:00');
+    const pb = (await api('GET', `/api/playbooks?project=${projectId}`)).playbooks?.find((p: { name: string }) => p.name === 'Daily tidy');
+    expect(pb?.signedAt).toBeTruthy();
+    expect(pb?.nextRunAt).toBeGreaterThan(Date.now());
+  }, 60_000);
+
+  it('asks which project when it isn’t clear, then goes on with your choice', async () => {
+    gh.installations[0]!.repos.push('acme/blog'); gh.createRepo('acme/blog');
+    const blog = await api('POST', '/api/projects', { name: 'Blog', repo: 'acme/blog', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_shop' });
+    expect(blog.id, JSON.stringify(blog)).toBeTruthy();
+    const q = await ask('what does the code do?');
+    expect(q.text).toBe('Which project is this for?');
+    expect(q.ref!.choices!.map((c) => c.label).sort()).toEqual(['Blog', 'Shop']);
+    const a = await ask('', { replyTo: q.id, projectId });
+    expect(a.text).toContain('src/cart.js');
+    // Named in the message: no question.
+    expect((await ask('in shop, where is the total?')).text).toContain('src/cart.js');
+  }, 60_000);
+
+  it('off means off: nothing new starts', async () => {
+    await api('PATCH', '/api/scout/settings', { on: false });
+    expect((await ask('add more things')).text).toContain('switched off');
+    expect(app.hive.scout.activeRuns(userId)).toEqual([]);
+  }, 30_000);
+});

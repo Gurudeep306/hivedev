@@ -473,3 +473,16 @@ export const pushSubscriptions = sqliteTable('push_subscriptions', {
   lastOkAt: integer('last_ok_at'),
   failures: integer('failures').notNull().default(0),
 });
+
+/** Your conversation with Scout, the agent that runs the hive for you. */
+export const scoutMessages = sqliteTable('scout_messages', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  /** 'you' wrote it; 'scout' answered; 'step' is a progress line from a run Scout started. */
+  role: text('role', { enum: ['you', 'scout', 'step'] }).notNull(),
+  text: text('text').notNull(),
+  /** Links and choices: the run or project it's about, buttons to press, the request waiting on a choice. */
+  ref: text('ref', { mode: 'json' }).$type<ScoutRef>(),
+  at: integer('at').notNull(),
+}, (t) => [index('scout_user_at').on(t.userId, t.at)]);
+export type ScoutRef = { runId?: string; projectId?: string; workOrderId?: string; playbookId?: string; choices?: { id: string; label: string }[]; pending?: string; tone?: 'done' | 'need' | 'fail' | 'work' };

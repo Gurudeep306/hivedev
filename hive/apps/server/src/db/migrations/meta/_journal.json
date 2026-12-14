@@ -50,6 +50,13 @@
       "when": 1797284455137,
       "tag": "0006_passkey_rp",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797286004848,
+      "tag": "0007_scout",
+      "breakpoints": true
     }
   ]
 }

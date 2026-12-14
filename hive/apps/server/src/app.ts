@@ -21,9 +21,11 @@ import { Engine, registerBuildStages } from './pipeline/engine.js';
 import { registerCheckStages } from './pipeline/stages-checks.js';
 import { registerShipStages } from './pipeline/stages-ship.js';
 import { settlePasskeySites } from './auth/sites.js';
+import { Scout } from './scout/scout.js';
+import { wireScout } from './scout/rules.js';
 import { syncWebhook } from './github/addresses.js';
 
-export type Hive = { routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
+export type Hive = { scout: Scout; routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
   unlocks: Map<string, { userId: string; key: Buffer; until: number }>;
   /** Live Bridge connections and the agent sessions open on them. */
@@ -50,11 +52,13 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   const routeList: { method: string; url: string }[] = [];
   app.addHook('onRoute', (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD') routeList.push({ method: m, url: r.url }); });
   const db = opts.db ?? openDb(join(config.dataDir, 'hive.db'));
-  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges' | 'sessions' | 'engine'> as Hive;
+  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges' | 'sessions' | 'engine' | 'scout'> as Hive;
   hive.routes = routeList;
   hive.bridges = new BridgeHub(hive);
   hive.sessions = new Sessions(hive);
   hive.engine = new Engine(hive);
+  hive.scout = new Scout(hive);
+  wireScout(hive);
   registerBuildStages(hive.engine);
   registerCheckStages(hive.engine);
   registerShipStages(hive.engine);

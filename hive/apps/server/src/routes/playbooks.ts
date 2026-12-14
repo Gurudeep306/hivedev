@@ -20,7 +20,7 @@ const Input = z.object({
   scheduleVars: z.record(z.string(), z.string().max(300)).nullable(),
 });
 
-const pbHash = (projectId: string, x: z.infer<typeof Input>) => sha256(canonical({ projectId, ...x }));
+export const pbHash = (projectId: string, x: z.infer<typeof Input>) => sha256(canonical({ projectId, ...x }));
 
 export async function playbookRoutes(app: FastifyInstance) {
   const hive = app.hive, db = hive.db;

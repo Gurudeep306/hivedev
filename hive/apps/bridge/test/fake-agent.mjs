@@ -135,6 +135,18 @@ async function doRun(client, sid, cwd, stage, text) {
   const commit = async (msg) => { await run('git', ['add', '-A']); return run('git', ['-c', 'user.name=Fake Agent', '-c', 'user.email=fake@agent.test', 'commit', '-qm', msg]); };
   const has = (k) => text.includes(`[fake:${k}]`);
   switch (stage) {
+    case 'scout': {
+      // Scout: reads the message and picks one action, the way a real agent would answer the prompt.
+      const msg = /Message: (.*)/.exec(text)?.[1] ?? '';
+      const json = (o) => say(client, sid, '```json\n' + JSON.stringify(o) + '\n```');
+      if (/\bstop\b/i.test(msg)) {
+        const live = /- (r_\w+) · "[^"]*" · (running|waiting|paused)/.exec(text);
+        return json({ action: 'stop', runId: live?.[1] ?? 'r_nope', reply: 'Stopping it.' });
+      }
+      if (/every day/i.test(msg)) return json({ action: 'schedule', title: 'Daily tidy', goal: msg, acceptance: ['tests pass'], risks: [], every: 'day', at: '09:00', reply: 'Sure.' });
+      if (msg.trim().endsWith('?')) return json({ action: 'answer', reply: `The cart is in src/cart.js. (${(await read('src/cart.js')).length} bytes)` });
+      return json({ action: 'build', title: msg.replace(/\[fake:\w+\]/g, '').trim().slice(0, 40), goal: msg, acceptance: ['total() applies a 10% code'], risks: ['rounding'], reply: 'On it.' });
+    }
     case 'spec':
       return say(client, sid, '```json\n{"title": "Discount codes", "goal": "Shoppers can enter a discount code; total() applies it.", "acceptance": ["total() applies a 10% code"], "risks": ["rounding"]}\n```');
     case 'ask': {
