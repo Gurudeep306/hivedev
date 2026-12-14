@@ -2,6 +2,8 @@
 
 Status: **research and plan only.** Nothing is built. This is the companion to `REDESIGN-PLAN.md` and covers every part of the interface: one theme system for the whole site, every component, every state.
 
+> **Corrections:** `PLAN-REVIEW.md` lists errors found in this draft and their fixes (hosting region, security model, colour roles, shortcuts, voice key, accessibility). Where they differ, the review wins.
+
 ---
 
 ## 0. How this was researched

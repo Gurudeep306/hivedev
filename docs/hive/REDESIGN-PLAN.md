@@ -2,6 +2,8 @@
 
 Status: **plan only.** Nothing is being built. We improve this together, then build in phases.
 
+> **Corrections:** `PLAN-REVIEW.md` lists errors found in this draft and their fixes (hosting region, security model, colour roles, shortcuts, voice key, accessibility). Where they differ, the review wins.
+
 ---
 
 ## 0. What I researched
