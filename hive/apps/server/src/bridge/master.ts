@@ -5,7 +5,7 @@ import { getSetting } from '../lib/settings.js';
 import { provider } from '../providers/catalog.js';
 import { meters } from '../providers/fuel.js';
 import { apiNotAllowed } from '../pipeline/api-agent.js';
-import { apiAgent, COPILOT_CLOUD } from '../pipeline/names.js';
+import { agentLabel, apiAgent, COPILOT_CLOUD } from '../pipeline/names.js';
 import { githubAccount } from '../github/user.js';
 import { AGENT_FOR } from './membership.js';
 import type { ExamReport } from './protocol.js';
@@ -82,7 +82,7 @@ export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed
       const ex = latestExam(hive, userId, agentId, a.version);
       if (!ex) { why = `Hasn’t taken the Master exam${a.version ? ` for version ${a.version}` : ''}.`; continue; }
       if (!ex.passed) { why = `Didn’t pass the Master exam (${Math.round(ex.score * 100)}%).`; continue; }
-      ranked.push({ c: { kind: 'bridge', bridgeId: b.id, bridgeName: b.name, agentId, agentName: a.name, version: a.version, entryId: e.id, why: `${def.name} on ${b.name}: passed the Master exam with ${Math.round(ex.score * 100)}%.` }, score: ex.score, pos: e.position });
+      ranked.push({ c: { kind: 'bridge', bridgeId: b.id, bridgeName: b.name, agentId, agentName: agentLabel(agentId, a.name), version: a.version, entryId: e.id, why: `${def.name} on ${b.name}: passed the Master exam with ${Math.round(ex.score * 100)}%.` }, score: ex.score, pos: e.position });
       why = null;
       break;
     }

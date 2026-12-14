@@ -101,6 +101,7 @@ export function ReviewDeck() {
           <p className="faint" style={{ margin: 0, fontSize: 12.5 }}><Link to={`/runs/${id}`}>← Run</Link>{r.prNumber != null && <> · pull request #{r.prNumber}</>}</p>
           <h1>Review: {r.title}</h1>
           <p className="lede">{files.length} file{files.length === 1 ? '' : 's'} changed by {r.masterName ?? r.masterAgent ?? 'the Master'}{r.review?.reviewerName ? `, reviewed by ${r.review.reviewerName}` : ''}. <span className="faint">j / k to move between files.</span></p>
+          {diff.data?.source === 'github' && <p className="faint" style={{ marginTop: 0 }}>Read from the pull request on GitHub: your Bridge is away.</p>}
         </div>
         {r.readiness && <div style={{ textAlign: 'right' }}><div className="score">{r.readiness.score}<span className="faint" style={{ fontSize: 16 }}>/100</span></div><small className="faint">merge-readiness</small></div>}
       </div>

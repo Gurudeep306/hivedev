@@ -67,5 +67,16 @@ These runs don't need your laptop.
   - search and ask.
 - Then the full browser check again, plus the new flows.
 
+## As built (differences from this plan)
+- **G6 starts Copilot by assigning an issue, not through the agent tasks API.** The tasks API (`POST /agents/repos/{owner}/{repo}/tasks`) works only on Copilot Business/Enterprise. Assigning an issue to `copilot-swe-agent[bot]` works on every Copilot plan. Both need a user-to-server token, which is why there's a "GitHub account" connect.
+  - Sources: docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/use-cloud-agent-via-the-api; docs.github.com/en/rest/agent-tasks/agent-tasks; github.blog/changelog/2025-12-03-assign-issues-to-copilot-using-the-api.
+- **Copilot's pull request** is the one whose author is Copilot and whose body links the issue. It's taken as ready once the head is new, has been quiet for 3 minutes, and the title has no "[WIP]" (timeout 90 minutes).
+- **API agents** use Bridge commands `wt.list`, `wt.read`, `wt.write` and `wt.run`. These enforce the same worktree and command rules as ACP agents.
+- **New setting `HIVE_GITHUB_WEB`** (default `https://github.com`): where the OAuth endpoints live. Tests point it at the fake GitHub.
+- **Results:**
+  - server 104/104;
+  - Bridge 43/43, including the API-led, API-reviewer and Copilot-led pipelines;
+  - browser check 30/30 on desktop and phone, no console errors.
+
 ## Not changed
 Free tiers still never lead. Nothing paid runs until the owner turns the ₹0 guard off. hivedev.in stays as it is.

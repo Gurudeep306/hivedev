@@ -13,6 +13,9 @@ export const apiEntryOf = (agentId: string | null | undefined) => (agentId?.star
 /** Names for the agents Hive knows, for when a Bridge doesn't report one. */
 const KNOWN: Record<string, string> = { 'claude-acp': 'Claude Code', 'codex-acp': 'Codex', 'github-copilot-cli': 'Copilot CLI', 'antigravity-acp': 'Antigravity', cursor: 'Cursor' };
 
+/** An agent's own name, or Hive's name for it when the Bridge only reported its ID. */
+export const agentLabel = (agentId: string, reported?: string | null) => (reported && reported !== agentId ? reported : KNOWN[agentId] ?? agentId);
+
 /** A person-readable name for whoever does the work: "Claude Code on MacBook Pro", "Kimi · work (kimi-k2)", "Copilot cloud agent". */
 export function agentName(hive: Hive, agentId: string | null | undefined, bridgeId?: string | null): string | null {
   if (!agentId) return null;
@@ -25,6 +28,6 @@ export function agentName(hive: Hive, agentId: string | null | undefined, bridge
   }
   const a = bridgeId ? hive.db.select().from(bridgeAgents).where(and(eq(bridgeAgents.bridgeId, bridgeId), eq(bridgeAgents.agentId, agentId))).get() : undefined;
   const b = bridgeId ? hive.db.select({ name: bridges.name }).from(bridges).where(eq(bridges.id, bridgeId)).get() : undefined;
-  const n = a?.name && a.name !== agentId ? a.name : KNOWN[agentId] ?? agentId;
+  const n = agentLabel(agentId, a?.name);
   return `${n}${b ? ` on ${b.name}` : ''}`;
 }

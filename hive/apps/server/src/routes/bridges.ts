@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { agentLabel } from '../pipeline/names.js';
 import { createHash, randomInt } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,7 +39,7 @@ export async function bridgeRoutes(app: FastifyInstance) {
   };
   const view = (b: typeof bridges.$inferSelect) => ({
     id: b.id, name: b.name, os: b.os, version: b.version, online: hive.bridges.isOnline(b.id), lastSeenAt: b.lastSeenAt, createdAt: b.createdAt,
-    agents: db.select().from(bridgeAgents).where(eq(bridgeAgents.bridgeId, b.id)).all().map((a) => ({ id: a.agentId, name: a.name, version: a.version, installed: a.installed, signedIn: a.signedIn, detail: a.detail, checkedAt: a.checkedAt })),
+    agents: db.select().from(bridgeAgents).where(eq(bridgeAgents.bridgeId, b.id)).all().map((a) => ({ id: a.agentId, name: agentLabel(a.agentId, a.name), version: a.version, installed: a.installed, signedIn: a.signedIn, detail: a.detail, checkedAt: a.checkedAt })),
     folders: db.select({ id: bridgeFolders.folderId, label: bridgeFolders.label }).from(bridgeFolders).where(eq(bridgeFolders.bridgeId, b.id)).all(),
   });
   const bearer = (req: FastifyRequest) => {

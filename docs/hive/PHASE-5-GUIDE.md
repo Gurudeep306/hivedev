@@ -34,6 +34,22 @@ curl -fsSL https://raw.githubusercontent.com/Gurudeep306/hivedev/claude/youthful
 - **Playbooks**: Work Orders you run again and again, with `{{values}}`. Sign once; each run's values must pass the Playbook's rules. Run on demand or on a schedule (daily, weekdays, weekly, in your time zone).
 - **Phone**: install Hive (Share → Add to Home Screen on iPhone; Install app on Android). Settings → Notifications → turn on, set quiet hours. Questions, reviews and finished runs reach your phone.
 
-## Not yet (phase 7)
+## Gaps closed
 
-Runs led by a paid API source or Copilot's cloud agent. Until then a run needs an agent on your Bridge that passed the Master exam; the run says so and pauses.
+- **Friendly names.** Runs, the Review Deck and the Bridge card say "Claude Code", "Codex", "OpenRouter · Kimi (model)" or "Copilot cloud agent" instead of internal IDs.
+- **Review Deck without your laptop.** When your Bridge is away, the diff is read from the pull request on GitHub, and the Deck says so.
+- **Search or ask (Ctrl/⌘K, or the search button on a phone).** Finds projects, Work Orders, runs, decisions, dossier notes, playbooks and Inbox items. "Ask about <project>" puts a read-only question to the Master.
+- **API sources can review and lead.** Keyring → a source → pick its **model** (or "Not for runs"). If no Bridge agent of another family is free, an API source you allowed reviews the diff. A Work Order can name an API source as Master. It works in your worktree through your Bridge, with the folder's rules: no writes outside the worktree and only the allowed commands. Every call checks the ₹0 guard, the source's caps and the run's paid budget. Free tiers never lead.
+- **Copilot-led runs.** Settings → **GitHub account → Connect** (once). A Work Order can pick "Copilot cloud agent (on GitHub)". Hive opens an issue as you and assigns it to Copilot. Then it waits for Copilot's pull request to settle and runs CI → checks → review → merge → deploy watch as usual. Fixes go back as `@copilot` comments. These runs don't need your laptop. Reverts use your Bridge if it's online, otherwise GitHub's "revert pull request".
+
+### Before you try the new parts on new.hivedev.in
+1. Re-run the installer (above).
+2. **GitHub account connect** needs Hive's GitHub App to allow user authorization:
+   - Callback URL: `https://new.hivedev.in/api/github/oauth` (an app created from the manifest already has it).
+   - GitHub → Settings → Developer settings → your Hive app: check **"Request user authorization (OAuth) during installation"** is allowed, and leave **"Expire user authorization tokens"** on.
+3. **Copilot** must be on your GitHub plan, with the cloud agent enabled for the test repository.
+4. An **API source** needs its model set before it can review or lead. It stays blocked while the ₹0 guard is on, unless it is a membership or costs nothing.
+
+### Honest limits
+- Hive can't see when Copilot is "done". It treats the pull request as ready when the title has no "[WIP]" and the head hasn't moved for 3 minutes. It gives up after 90 minutes and asks you.
+- Paid API cost is what the provider reports per call; where a provider reports nothing, the receipt marks it "~".

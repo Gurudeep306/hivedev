@@ -40,7 +40,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
         setProjectId((cur) => (here && r.projects.some((p) => p.id === here) ? here : cur && r.projects.some((p) => p.id === cur) ? cur : r.projects.find((p) => p.myFolder)?.id ?? r.projects[0]?.id ?? ''));
       }, () => setProjects([]));
     }
-    if (!open && d.open) d.close();
+    if (!open) { if (d.open) d.close(); setQ(''); setHits([]); setSel(0); setAsk(undefined); }
   }, [open, loc.pathname]);
 
   useEffect(() => {
