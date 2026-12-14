@@ -27,6 +27,7 @@ import { NewWorkOrder, WorkOrderList, WorkOrderPage } from './pages/WorkOrders';
 import { RunPage, Runs } from './pages/Runs';
 import { Inbox } from './pages/Inbox';
 import { ReviewDeck } from './pages/Review';
+import { NewPlaybook, PlaybookPage, Playbooks } from './pages/Playbooks';
 
 const needsSetup = async () => (await get<{ needsSetup: boolean }>('/api/setup')).needsSetup;
 
@@ -93,6 +94,9 @@ const router = createBrowserRouter([
       { path: 'runs/:id', element: <RunPage /> },
       { path: 'inbox', element: <Inbox /> },
       { path: 'review/:id', element: <ReviewDeck /> },
+      { path: 'playbooks', element: <Playbooks /> },
+      { path: 'playbooks/new', element: <NewPlaybook /> },
+      { path: 'playbooks/:id', element: <PlaybookPage /> },
       { path: 'control', loader: adminLoader, element: <ControlLayout />, children: [
         { index: true, element: <Overview /> },
         { path: 'members', element: <Members /> },

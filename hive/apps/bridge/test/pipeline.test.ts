@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { buildApp } from '../../server/src/app.js';
 import { loadConfig } from '../../server/src/config.js';
 import { examResults } from '../../server/src/db/schema.js';
+import { schedulePlaybooks } from '../../server/src/pipeline/playbooks.js';
 import { FakeGitHub, GH_API } from '../../server/test/fake-github.js';
 import { Link } from '../src/link.js';
 import type { Config } from '../src/config.js';
@@ -289,6 +290,37 @@ describe('pipeline: plan → build → evidence → push', () => {
     await ended(id);
     expect((await run(id)).run.note).toContain('without merging');
   }, 60_000);
+
+  it('Playbooks: signed once, run with checked values, and on their schedule', async () => {
+    const tpl = { title: 'Discount {{code}}', ...body({ goal: 'Add the discount code {{code}} to the cart total.' }) };
+    const pb = await api('POST', '/api/playbooks', { projectId, name: 'Discounts', template: tpl, variables: [{ name: 'code', pattern: '[A-Z]{3,10}' }], schedule: { every: 'day', at: '09:00', tz: 'Asia/Kolkata' }, scheduleVars: { code: 'DAILY' } });
+    expect(pb.id).toBeTruthy();
+    expect((await api('POST', `/api/playbooks/${pb.id}/run`, { values: { code: 'TEN' } })).error).toBe('unsigned');
+    let got = (await api('GET', `/api/playbooks/${pb.id}`)).playbook;
+    expect(got.uses).toEqual(['code']);
+    const signed = await api('POST', `/api/playbooks/${pb.id}/sign`, { hash: got.hash });
+    expect(signed.nextRunAt).toBeGreaterThan(Date.now());
+    expect((await api('POST', `/api/playbooks/${pb.id}/run`, { values: { code: 'ten; rm -rf /' } })).message).toContain("doesn't match");
+    const now = await api('POST', `/api/playbooks/${pb.id}/run`, { values: { code: 'TEN' } });
+    await at(now.runId, 'merge', 'paused');
+    const wo = (await api('GET', `/api/work-orders/${now.workOrderId}`)).versions[0];
+    expect(wo).toMatchObject({ title: 'Discount TEN', playbookId: pb.id });
+    expect(wo.signedAt).toBeTruthy();
+    expect(wo.body.goal).toBe('Add the discount code TEN to the cart total.');
+    await api('POST', `/api/runs/${now.runId}/cancel`);
+    // Its time comes: the scheduler starts a run with the schedule's values, and sets the next time.
+    schedulePlaybooks(app.hive, signed.nextRunAt + 1000);
+    got = (await api('GET', `/api/playbooks/${pb.id}`)).playbook;
+    expect(got.lastRunId).not.toBe(now.runId);
+    expect(got.nextRunAt - signed.nextRunAt).toBe(24 * 3600_000);
+    expect((await run(got.lastRunId)).run.title).toBe('Discount DAILY');
+    await api('POST', `/api/runs/${got.lastRunId}/cancel`);
+    // Changing it takes the signature away.
+    await api('PUT', `/api/playbooks/${pb.id}`, { name: 'Discounts', template: { ...tpl, risks: ['rounding'] }, variables: [{ name: 'code', pattern: '[A-Z]{3,10}' }], schedule: null, scheduleVars: null });
+    got = (await api('GET', `/api/playbooks/${pb.id}`)).playbook;
+    expect(got.signedAt).toBeNull();
+    expect(got.nextRunAt).toBeNull();
+  }, 90_000);
 
   it('only signed Work Orders run, one run at a time, from your own clone', async () => {
     const wo = await api('POST', '/api/work-orders', { projectId, title: 'Unsigned', body: body() });

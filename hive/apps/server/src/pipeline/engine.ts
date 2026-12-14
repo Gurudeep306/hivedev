@@ -209,6 +209,7 @@ export class Engine {
   poll() {
     const now = Date.now();
     this.inbox.expire(now);
+    for (const t of this.tickers) { try { t(now); } catch { /* one tick's problem never stops the others */ } }
     for (const r of this.hive.db.select().from(runs).where(eq(runs.state, 'waiting')).all()) {
       if (typeof r.memo.pollAt === "number" && r.memo.pollAt <= now && !r.memo.offline) { this.setState(r.id, 'running', null); this.kick(r.id); }
     }
@@ -233,6 +234,8 @@ export class Engine {
     for (const f of fin) { try { f({ ...r, state, note }); } catch { /* a receipt problem never blocks the run's end */ } }
     if (state !== 'done') addDossier(this.hive, r.projectId, `run.${state}`, `Run "${r.title}" ${state}: ${note}`, { runId: r.id });
   }
+  /** Called on every poll (Playbook schedules hook in here). */
+  tickers: ((now: number) => void)[] = [];
   /** Called when a run ends (receipts hook in here). */
   finishers: ((r: Run) => void)[] = [];
 

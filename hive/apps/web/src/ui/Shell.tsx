@@ -69,6 +69,7 @@ export function Shell({ me }: { me: Me }) {
           {item('/inbox', 'inbox', 'Inbox', needs > 0 ? <span className="count">{needs}</span> : null)}
           {item('/runs', 'runs', 'Runs')}
           {item('/projects', 'folder', 'Projects')}
+          {item('/playbooks', 'refresh', 'Playbooks')}
           <div className="nav-label">Resources</div>
           {item('/fuel', 'fuel', 'Fuel')}
           {item('/agents', 'agents', 'Agents')}
