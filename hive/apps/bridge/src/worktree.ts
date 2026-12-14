@@ -76,9 +76,11 @@ export async function state(dir: string, base: string) {
   return { head, base: baseSha, mergeBase, files: [...files.values()], dirty, commits };
 }
 
-export async function diff(dir: string, base: string) {
+export async function diff(dir: string, base: string, history = false) {
   const mergeBase = (await tryGit(dir, ['merge-base', base, 'HEAD'])) || base;
-  const out = await git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-renames', '-U3', mergeBase, 'HEAD'], { maxBuffer: 64 * 1024 * 1024 });
+  // history: every commit's own patch, so a secret added and later removed still shows.
+  const args = history ? ['log', '-p', '--no-color', '--no-ext-diff', '--no-renames', '--format=commit %H', `${mergeBase}..HEAD`] : ['diff', '--no-color', '--no-ext-diff', '--no-renames', '-U3', mergeBase, 'HEAD'];
+  const out = await git(dir, args, { maxBuffer: 64 * 1024 * 1024 });
   return out.length > MAX_DIFF ? { diff: out.slice(0, MAX_DIFF), truncated: true } : { diff: out, truncated: false };
 }
 
@@ -118,6 +120,14 @@ export async function fetchRef(dir: string, remote: string, ref: string, token: 
   const header = token ? `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}` : undefined;
   await git(dir, ['fetch', '--quiet', remote, ref], { header });
   return (await git(dir, ['rev-parse', 'FETCH_HEAD'])).trim();
+}
+
+/** Folds the branch into one commit on top of the merge base (used when an earlier commit held a secret). */
+export async function squash(dir: string, base: string, message: string) {
+  const mergeBase = (await tryGit(dir, ['merge-base', base, 'HEAD'])) || base;
+  await git(dir, ['reset', '--soft', mergeBase]);
+  await git(dir, [...(await identity(dir)), 'commit', '-q', '--no-verify', '-m', message]);
+  return (await git(dir, ['rev-parse', 'HEAD'])).trim();
 }
 
 export async function revert(dir: string, sha: string) {

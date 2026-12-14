@@ -8,7 +8,7 @@ import { VERSION, type Config, type Folder } from './config.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
 import { CONSENT, readClaude } from './usage.js';
 import { runExam } from './exam.js';
-import { addWorktree, commitAll, diff as gitDiff, fetchRef, isGitRepo, merge as gitMerge, ownWorktree, push as gitPush, removeWorktree, revert as gitRevert, state as gitState } from './worktree.js';
+import { addWorktree, commitAll, diff as gitDiff, fetchRef, isGitRepo, merge as gitMerge, ownWorktree, push as gitPush, removeWorktree, revert as gitRevert, squash as gitSquash, state as gitState } from './worktree.js';
 
 /** Names and refs from the server are checked even though commands are signed. */
 const name = (x: unknown) => { const s = String(x ?? ''); if (!/^[\w.-]{1,60}$/.test(s)) throw new Error('Bad worktree name.'); return s; };
@@ -205,7 +205,8 @@ export class Link {
         return {};
       }
       case 'git.state': { const f = this.folder(a.folderId); return gitState(await ownWorktree(f.path, name(a.name)), ref(a.base)); }
-      case 'git.diff': { const f = this.folder(a.folderId); return gitDiff(await ownWorktree(f.path, name(a.name)), ref(a.base)); }
+      case 'git.diff': { const f = this.folder(a.folderId); return gitDiff(await ownWorktree(f.path, name(a.name)), ref(a.base), a.history === true); }
+      case 'git.squash': { const f = this.folder(a.folderId); return { head: await gitSquash(await ownWorktree(f.path, name(a.name)), ref(a.base), String(a.message ?? 'Hive: squashed').slice(0, 2000)) }; }
       case 'git.commit': { const f = this.folder(a.folderId); return { head: await commitAll(await ownWorktree(f.path, name(a.name)), String(a.message ?? 'Hive: work in progress').slice(0, 500)) }; }
       case 'git.merge': {
         const f = this.folder(a.folderId);

@@ -9,6 +9,7 @@ import { Inbox, type Item } from './inbox.js';
 import { TurnError, Turns, type TurnCtx, type TurnResult } from './turns.js';
 import * as P from './prompts.js';
 import { checkOwnership } from './ownership.js';
+import { secretGate } from './stages-checks.js';
 
 export type Run = typeof runs.$inferSelect;
 export type Project = typeof projects.$inferSelect;
@@ -44,6 +45,8 @@ export class Engine {
   private timer: NodeJS.Timeout | null = null;
   private offlineTimers = new Map<string, NodeJS.Timeout>();
   private stopped = false;
+  /** How often to look again (tests shorten these). */
+  timing = { tickMs: 15_000, ciPollMs: 30_000, ciGraceMs: 10 * 60_000, deployEveryMs: 30_000, deployForMs: 10 * 60_000 };
 
   constructor(readonly hive: Hive) {
     this.inbox = new Inbox(hive);
@@ -72,7 +75,7 @@ export class Engine {
   start() {
     // Resume what was running when the server stopped.
     for (const r of this.hive.db.select().from(runs).where(eq(runs.state, 'running')).all()) this.kick(r.id);
-    this.timer = setInterval(() => this.poll(), 15_000);
+    this.timer = setInterval(() => this.poll(), this.timing.tickMs);
     this.timer.unref();
   }
   stop() { this.stopped = true; if (this.timer) clearInterval(this.timer); for (const t of this.offlineTimers.values()) clearTimeout(t); this.turns.shutdown(); }
@@ -208,6 +211,15 @@ export class Engine {
     this.inbox.expire(now);
     for (const r of this.hive.db.select().from(runs).where(eq(runs.state, 'waiting')).all()) {
       if (typeof r.memo.pollAt === "number" && r.memo.pollAt <= now && !r.memo.offline) { this.setState(r.id, 'running', null); this.kick(r.id); }
+    }
+  }
+
+  /** A GitHub webhook said checks changed for a commit: look at runs waiting on it now rather than at the next poll. */
+  nudge(repo: string, sha: string) {
+    for (const r of this.hive.db.select().from(runs).where(and(eq(runs.state, 'waiting'), eq(runs.headSha, sha))).all()) {
+      const p = this.hive.db.select().from(projects).where(eq(projects.id, r.projectId)).get();
+      if (p?.repo.toLowerCase() !== repo.toLowerCase() || r.memo.offline || !['ci', 'pr', 'merge'].includes(r.stage)) continue;
+      this.setState(r.id, 'running', null); this.kick(r.id);
     }
   }
 
@@ -403,7 +415,7 @@ async function evidenceStage(e: Engine, c: Ctx): Promise<Outcome> {
   e.update(c.run.id, { headSha: s.head });
   // Decisions the Master wrote at the end of its last turn.
   if (!c.memo.decisionsSaved) {
-    const list = P.readDecisions([c.memo.masterText ?? '', c.memo.lastFixText ?? ''].join('\n'));
+    const list = P.readDecisions(c.memo.lastFixText ?? c.memo.masterText ?? ''); // the newest turn's DECISIONS block only
     for (const d of list) {
       const last = e.hive.db.select({ n: decisions.number }).from(decisions).where(eq(decisions.projectId, c.project.id)).orderBy(desc(decisions.number)).get()?.n ?? 0;
       e.hive.db.insert(decisions).values({ projectId: c.project.id, number: last + 1, title: d.title, body: d.body, runId: c.run.id, at: Date.now() }).run();
@@ -416,6 +428,8 @@ async function evidenceStage(e: Engine, c: Ctx): Promise<Outcome> {
 
 /** Pushes the run's branch with a short-lived token limited to this repository. */
 async function push(e: Engine, c: Ctx): Promise<Outcome> {
+  const blocked = await secretGate(e, c);
+  if (blocked) return blocked;
   const tok = (await c.gh.token()).token;
   const head = (await e.bridge<{ head: string }>(c, 'git.push', { name: worktreeOf(c.run.id), remote: c.gh.remote(), branch: c.run.branch, token: tok }, 300_000)).head;
   e.memo(c, { pushed: (c.memo.pushed ?? 0) + 1, ciSince: Date.now() });

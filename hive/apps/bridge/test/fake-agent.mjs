@@ -164,7 +164,9 @@ async function doRun(client, sid, cwd, stage, text) {
       const m = /git checkout (\S+) -- /.exec(text);
       const files = /read-only files: (.+?)\. Put/.exec(text)?.[1].split(', ') ?? [];
       if (m) for (const f of files) await run('git', ['checkout', m[1], '--', f.trim()]);
-      await commit('Put read-only files back');
+      if (text.includes('looks like a secret')) await run('git', ['rm', '-q', 'config.js']);
+      if (text.includes('make tests weaker')) await write('test/discount.test.js', (await read('test/discount.test.js')).replace('it.skip(', 'it('));
+      await commit('Rework');
       return say(client, sid, 'Reverted.');
     }
     case 'fix-ci':

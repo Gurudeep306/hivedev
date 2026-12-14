@@ -43,7 +43,7 @@ export async function githubRoutes(app: FastifyInstance) {
       description: 'Hive: runs your AI agents against your repositories, with your review.',
       public: false,
       default_permissions: { contents: 'write', pull_requests: 'write', issues: 'write', checks: 'read', statuses: 'read', actions: 'read', metadata: 'read' },
-      default_events: ['push', 'pull_request', 'pull_request_review', 'check_run', 'workflow_run', 'issues', 'issue_comment'],
+      default_events: ['push', 'pull_request', 'pull_request_review', 'check_run', 'check_suite', 'status', 'workflow_run', 'issues', 'issue_comment'],
     };
     const action = org ? `https://github.com/organizations/${org}/settings/apps/new?state=${state}` : `https://github.com/settings/apps/new?state=${state}`;
     audit(req, 'github.manifest_started', org ?? null);
@@ -86,7 +86,9 @@ export async function githubRoutes(app: FastifyInstance) {
       const mac = 'sha256=' + createHmac('sha256', secrets(r).webhookSecret).update(req.body as Buffer).digest('hex');
       if (!safeEq(sig, mac)) throw forbidden('Bad signature.');
       const event = String(req.headers['x-github-event'] ?? 'unknown');
-      const payload = JSON.parse((req.body as Buffer).toString('utf8')) as { action?: string; repository?: { full_name?: string } };
+      const payload = JSON.parse((req.body as Buffer).toString('utf8')) as { action?: string; repository?: { full_name?: string }; sha?: string; check_run?: { head_sha?: string }; check_suite?: { head_sha?: string }; workflow_run?: { head_sha?: string }; pull_request?: { head?: { sha?: string } } };
+      const sha = payload.check_run?.head_sha ?? payload.check_suite?.head_sha ?? payload.workflow_run?.head_sha ?? payload.sha ?? payload.pull_request?.head?.sha;
+      if (sha && payload.repository?.full_name) app.hive.engine.nudge(payload.repository.full_name, sha);
       app.hive.bus.publish(`github.${event}`, { action: payload.action, repo: payload.repository?.full_name, delivery: req.headers['x-github-delivery'] }, 'admins');
       return { ok: true };
     });

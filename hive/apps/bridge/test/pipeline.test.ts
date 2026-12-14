@@ -82,7 +82,7 @@ afterAll(async () => { link?.stop(); await app?.close(); rmSync(dir, { recursive
 describe('pipeline: plan → build → evidence → push', () => {
   it('plans read-only, builds with commits, records evidence and decisions, pushes with a repo-limited token', async () => {
     const id = await startRun('Discount codes');
-    await at(id, 'ci');
+    await at(id, 'review');
     const r = await run(id);
     expect(r.run.masterAgent).toBe('claude-acp');
     expect(r.run.plan.map((p: { content: string }) => p.content)).toEqual(['Add discount() to src/cart.js', 'Test it']);
@@ -112,7 +112,7 @@ describe('pipeline: plan → build → evidence → push', () => {
 
   it('a worker that touches read-only files is sent back, then its branch is merged in', async () => {
     const id = await startRun('Discount docs', body({ workers: [{ agentId: 'codex-acp', task: 'Document discount codes [fake:readonly]', ownership: { owns: ['docs/'], mayEdit: [], readOnly: ['src/'] } }] }));
-    await at(id, 'ci');
+    await at(id, 'review');
     const r = await run(id);
     const own = r.evidence.filter((e: { kind: string }) => e.kind === 'ownership').map((e: { data: unknown }) => e.data);
     expect(own[0]).toMatchObject({ worker: 1, refused: ['src/cart.js'] });
@@ -131,7 +131,7 @@ describe('pipeline: plan → build → evidence → push', () => {
     expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'nope' })).error).toBe('option');
     expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'yes' })).ok).toBe(true);
     expect((await api('POST', `/api/inbox/${card!.id}/answer`, { optionId: 'yes' })).error).toBe('answered');
-    await at(id, 'ci');
+    await at(id, 'review');
     await api('POST', `/api/runs/${id}/cancel`);
   }, 60_000);
 
@@ -141,6 +141,62 @@ describe('pipeline: plan → build → evidence → push', () => {
     const r = await run(id);
     expect(r.run.note).toContain('made no changes');
     expect(r.steps.filter((s: { stage: string }) => s.stage === 'build').length).toBe(2);
+  }, 60_000);
+
+  it('CI failures go back to the Master with the annotations, then CI passes', async () => {
+    gh.ciPlan = [[{ name: 'test', conclusion: 'failure', title: '1 test failed', summary: 'discount.test.js: expected 9, got 9.000001', annotations: [{ path: 'src/cart.js', line: 2, message: 'Rounding error' }] }], [{ name: 'test', conclusion: 'success', title: 'Coverage: 91%' }]];
+    try {
+      const id = await startRun('CI loop');
+      await at(id, 'review');
+      const r = await run(id);
+      expect(r.run.ci).toMatchObject({ rounds: 1, checks: [{ name: 'test', conclusion: 'success' }] });
+      const fix = (await api('GET', `/api/runs/${id}/events`)).events.find((e: { kind: string; data: { label?: string } }) => e.kind === 'turn' && e.data.label?.startsWith('Master fixes CI'));
+      expect(fix).toBeTruthy();
+      expect(r.steps.map((s: { stage: string }) => s.stage)).toEqual(['plan', 'build', 'integrate', 'evidence', 'push', 'ci', 'evidence', 'push', 'ci', 'guard']);
+      expect(r.run.guard.coverage).toBe(91);
+      expect(gh.sha('acme/shop', r.run.branch)).toBe(r.run.headSha);
+      await api('POST', `/api/runs/${id}/cancel`);
+    } finally { gh.ciPlan = [[{ name: 'test', conclusion: 'success' }]]; }
+  }, 60_000);
+
+  it('the test guard stops a skipped test until you decide', async () => {
+    const id = await startRun('Skip guard', body({ goal: 'Add discount codes to the cart total. [fake:skip]' }));
+    await at(id, 'guard', 'paused');
+    let r = await run(id);
+    expect(r.run.guard.hits).toEqual([{ kind: 'skip', file: 'test/discount.test.js', detail: '1 skip or focus marker added' }]);
+    const card = r.inbox.find((i: { topic: string }) => i.topic === 'guard');
+    expect(card.kind).toBe('review');
+    // Undo: the Master puts the test back, and the guard is clean on the next pass.
+    await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'undo' });
+    await at(id, 'review');
+    r = await run(id);
+    expect(r.run.guard.hits).toEqual([]);
+    expect(git(gh.bare('acme/shop'), 'show', `${r.run.branch}:test/discount.test.js`)).not.toContain('it.skip');
+    await api('POST', `/api/runs/${id}/cancel`);
+
+    // Approve: the run goes on, and the dossier says who allowed it.
+    const id2 = await startRun('Skip guard approve', body({ goal: 'Add discount codes, keep it short. [fake:skip]' }));
+    await at(id2, 'guard', 'paused');
+    const c2 = (await run(id2)).inbox.find((i: { topic: string }) => i.topic === 'guard');
+    await api('POST', `/api/inbox/${c2.id}/answer`, { optionId: 'approve', note: 'flaky on CI, tracked' });
+    await at(id2, 'review');
+    expect((await run(id2)).run.guard.approved).toBe(true);
+    const dossier = (await api('GET', `/api/projects/${projectId}/dossier`)).entries;
+    expect(dossier.some((d: { text: string }) => d.text.includes('approved') && d.text.includes('flaky on CI'))).toBe(true);
+    await api('POST', `/api/runs/${id2}/cancel`);
+  }, 90_000);
+
+  it('a secret is never pushed: the Master removes it and the branch is squashed', async () => {
+    const id = await startRun('Secret', body({ goal: 'Add discount codes to the cart total. [fake:secret]' }));
+    await at(id, 'review');
+    const r = await run(id);
+    const ev = r.evidence.filter((e: { kind: string }) => e.kind === 'secrets').map((e: { data: unknown }) => e.data);
+    expect(ev[0]).toMatchObject({ blocked: true, items: [{ kind: 'AWS access key', file: 'config.js' }] });
+    expect(ev.at(-1)).toMatchObject({ squashed: true });
+    const pushed = git(gh.bare('acme/shop'), 'log', '-p', `main..${r.run.branch}`);
+    expect(pushed).not.toContain('AKIA');
+    expect(pushed).toContain('discount');
+    await api('POST', `/api/runs/${id}/cancel`);
   }, 60_000);
 
   it('only signed Work Orders run, one run at a time, from your own clone', async () => {
