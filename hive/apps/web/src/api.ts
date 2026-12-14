@@ -25,7 +25,7 @@ export const post = <T = any>(u: string, b: unknown = {}) => api<T>('POST', u, b
 export const patch = <T = any>(u: string, b: unknown = {}) => api<T>('PATCH', u, b);
 export const del = <T = any>(u: string) => api<T>('DELETE', u);
 
-export type Me = { user: { id: string; username: string; displayName: string; role: 'owner' | 'admin' | 'member' | 'viewer'; theme: string; email: string | null }; passkeys: number; hasPassword: boolean; recoveryCodesLeft: number; stepUpUntil: number | null };
+export type Me = { user: { id: string; username: string; displayName: string; role: 'owner' | 'admin' | 'member' | 'viewer'; theme: string; email: string | null; timeZone: string | null }; passkeys: number; hasPassword: boolean; recoveryCodesLeft: number; stepUpUntil: number | null };
 export const fieldError = (e: unknown, field: string) => e instanceof ApiError ? e.issues?.find((i) => i.path === field)?.message : undefined;
 export const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 

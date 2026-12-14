@@ -26,11 +26,11 @@ export function Toasts({ children }: { children: ReactNode }) {
 }
 
 // ── Dialog (native <dialog>: focus trap, Esc and inert background for free) ──
-export function Dialog({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Dialog({ open, title, onClose, children, footer, wide }: { open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
   return (
-    <dialog ref={ref} className="dialog modal" onClose={onClose} aria-labelledby="dlg-title">
+    <dialog ref={ref} className={`dialog modal${wide ? ' wide' : ''}`} onClose={onClose} aria-labelledby="dlg-title">
       <div className="dlg-h"><b id="dlg-title">{title}</b><button className="btn quiet icon-only" aria-label="Close" onClick={onClose}><Icon name="x" /></button></div>
       <div className="dlg-b">{children}</div>
       {footer && <div className="dlg-f">{footer}</div>}
@@ -75,3 +75,11 @@ export const ago = (ms: number | null | undefined) => {
   return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 };
 export const bytes = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(1)} GB`;
+
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="ctl switch-ctl" disabled={disabled} onClick={() => onChange(!on)}>
+      <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />{label}
+    </button>
+  );
+}

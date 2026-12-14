@@ -19,6 +19,7 @@ export function ControlLayout() {
         <NavLink to="/control/audit">Audit log</NavLink>
         {owner(me) && <NavLink to="/control/backups">Backups</NavLink>}
         <NavLink to="/control/github">GitHub</NavLink>
+        <NavLink to="/control/terms">Terms cards</NavLink>
         <NavLink to="/control/instance">Instance</NavLink>
       </nav>
       <Outlet context={me} />
@@ -31,7 +32,7 @@ type Health = {
   cpu: { load: number; cores: number; alarm: boolean }; memory: { total: number; free: number; rss: number; used: number; alarm: boolean }; disk: { total: number; free: number; used: number; alarm: boolean };
   db: { bytes: number; users: number; sessions: number; events: number };
   hosting: { provider: string; endsOn: string; remindFrom: string; daysLeft: number; showReminder: boolean };
-  cost: { paidSourcesThisMonth: number; note: string };
+  cost: { allowPaid: boolean; paidSourcesOn: number; spentMonthUsd: number; spentMonthInr: number; fx: number; note: string };
 };
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const up = (s: number) => s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} days`;
@@ -61,7 +62,7 @@ export function Overview() {
         <Meter label="Disk" value={data.disk.used} detail={`${bytes(data.disk.free)} free of ${bytes(data.disk.total)}`} alarm={data.disk.alarm} />
       </div>
       <div className="grid3">
-        <div className="card pad"><span className="l">Spend guard</span><div className="big num">₹{data.cost.paidSourcesThisMonth}</div><small className="faint">{data.cost.note}</small></div>
+        <div className="card pad"><div className="row between"><span className="l">₹0 guard</span>{data.cost.allowPaid ? <span className="chip warn"><St kind="warn" />Paid allowed</span> : <span className="chip ok"><St kind="done" />On</span>}</div><div className="big num">₹{data.cost.spentMonthInr.toLocaleString('en-IN')}</div><small className="faint">{data.cost.note} This month: ${data.cost.spentMonthUsd.toFixed(2)}.</small></div>
         <div className="card pad"><span className="l">Hosting</span><div className="big num">{h.daysLeft} <small>days</small></div><small className="faint">{h.provider} · free until {h.endsOn}</small></div>
         <div className="card pad"><span className="l">Database</span><div className="big num">{bytes(data.db.bytes)}</div><small className="faint">{data.db.users} people · {data.db.sessions} sessions · {data.db.events} events</small></div>
       </div>
@@ -251,7 +252,7 @@ export function GitHub() {
   );
 }
 
-type Inst = { instanceName: string; hosting: { provider: string; endsOn: string; remindFrom: string }; runsPaused: boolean };
+type Inst = { instanceName: string; hosting: { provider: string; endsOn: string; remindFrom: string }; runsPaused: boolean; allowPaid: boolean; fxUsdInr: number };
 export function Instance() {
   const me = useOutletContext<Me>();
   const toast = useToast();
@@ -274,9 +275,11 @@ export function Instance() {
             <Field id="he" label="Free until"><input id="he" type="date" className="input" disabled={ro} value={d.hosting.endsOn} onChange={(e) => set({ endsOn: e.target.value })} /></Field>
             <Field id="hr" label="Remind me from"><input id="hr" type="date" className="input" disabled={ro} value={d.hosting.remindFrom} onChange={(e) => set({ remindFrom: e.target.value })} /></Field>
           </div>
-          {!ro && <div><button className="btn primary sm" disabled={!draft} onClick={async () => { try { await patch('/api/admin/settings', { instanceName: d.instanceName, hosting: d.hosting }); toast({ kind: 'done', title: 'Saved' }); setDraft(undefined); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Save</button></div>}
+          <Field id="fx" label="₹ per US$ (approximate)" hint="Used to show costs in rupees, always marked ~."><input id="fx" className="input" inputMode="decimal" disabled={ro} value={d.fxUsdInr} onChange={(e) => setDraft({ ...d, fxUsdInr: Number(e.target.value.replace(/[^\d.]/g, '')) || d.fxUsdInr })} style={{ maxWidth: 160 }} /></Field>
+          {!ro && <div><button className="btn primary sm" disabled={!draft} onClick={async () => { try { await patch('/api/admin/settings', { instanceName: d.instanceName, hosting: d.hosting, fxUsdInr: d.fxUsdInr }); toast({ kind: 'done', title: 'Saved' }); setDraft(undefined); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Save</button></div>}
         </div>
       </section>
+      <Guard />
       {owner(me) && (
         <section className="card pad danger-zone">
           <h3><St kind="fail" />Break-glass</h3>
@@ -288,6 +291,60 @@ export function Instance() {
         <p>Everyone except you is signed out now, and runs pause until you resume.</p>
         <Field id="bg" label="Type BREAK GLASS to confirm"><input id="bg" className="input mono" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" /></Field>
       </Dialog>
+    </div>
+  );
+}
+
+type GuardData = { allowPaid: boolean; fx: number; spentMonthUsd: number; sources: { id: string; who: string; name: string; label: string; enabled: boolean; monthlyCapUsd: number | null; spentMonthUsd: number }[] };
+function Guard() {
+  const me = useOutletContext<Me>();
+  const toast = useToast();
+  const { data, reload } = useLoad<GuardData>('/api/admin/guard');
+  const [ask, setAsk] = useState(false);
+  if (!data) return <HexLoad label="Loading the ₹0 guard…" />;
+  const flip = async (allowPaid: boolean) => {
+    try { await patch('/api/admin/settings', { allowPaid }); toast({ kind: 'done', title: allowPaid ? 'Paid sources allowed' : '₹0 guard is on' }); setAsk(false); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); }
+  };
+  return (
+    <section className="card pad">
+      <div className="sec-h"><h2>₹0 guard</h2>{data.allowPaid ? <span className="chip warn"><St kind="warn" />Paid sources allowed</span> : <span className="chip ok"><St kind="done" />On</span>}</div>
+      <p className="faint">Nothing in Hive costs money unless it’s turned on here, and then only per source, with a monthly cap set by its owner. Subscriptions and free models are never affected.</p>
+      {owner(me) && (data.allowPaid
+        ? <button className="btn ghost sm" onClick={() => void flip(false)}>Turn the guard back on</button>
+        : <button className="btn ghost sm" onClick={() => setAsk(true)}>Allow paid sources…</button>)}
+      {data.sources.length > 0 && (
+        <table className="tbl" style={{ marginTop: 16 }}>
+          <thead><tr><th>Person</th><th>Source</th><th>State</th><th className="r">Spent / cap this month</th></tr></thead>
+          <tbody>{data.sources.map((s) => <tr key={s.id}><td>{s.who}</td><td>{s.name} · {s.label}</td><td>{s.enabled ? 'On' : <span className="faint">Off</span>}</td><td className="r mono">${s.spentMonthUsd.toFixed(2)} / {s.monthlyCapUsd ? `$${s.monthlyCapUsd}` : 'no cap'}</td></tr>)}</tbody>
+        </table>
+      )}
+      <Dialog open={ask} title="Allow paid sources?" onClose={() => setAsk(false)} footer={<button className="btn primary" onClick={() => void flip(true)}>Allow, with caps</button>}>
+        <p>People on this Hive will be able to turn on paid APIs and OpenRouter paid models. Each needs its own monthly cap and a passkey check, and you’ll see them listed here.</p>
+        <Banner kind="warn" title="This can add cost">Requests to paid sources are charged by the provider, up to each cap.</Banner>
+      </Dialog>
+    </section>
+  );
+}
+
+type Card = { id: string; name: string; mono: string; terms: { status: string; checkedOn: string | null; stale: boolean; summary: string; sources: { label: string; url: string }[] } | null };
+export function Terms() {
+  const { data } = useLoad<{ providers: Card[] }>('/api/catalog');
+  if (!data) return <HexLoad label="Loading terms cards…" />;
+  const due = data.providers.filter((p) => p.terms?.stale).length;
+  return (
+    <div className="vstack">
+      <Banner kind="info" title={`${data.providers.length} terms cards · ${due} need checking`}>Cards live in the repository (hive/terms). Anyone can correct one by pull request; a card older than 90 days, or never checked, shows “re-check”.</Banner>
+      <section className="card">
+        <table className="tbl">
+          <thead><tr><th>Source</th><th>Status</th><th>Checked</th><th>Summary</th></tr></thead>
+          <tbody>{data.providers.map((p) => (
+            <tr key={p.id}><td><div className="row gap8 center-y"><span className="logo-tile sm">{p.mono}</span><b>{p.name}</b></div></td>
+              <td><span className={`chip ${p.terms?.status === 'ok' ? 'ok' : 'warn'}`}>{p.terms?.status ?? 'none'}</span></td>
+              <td className="faint" style={{ whiteSpace: 'nowrap' }}>{p.terms?.checkedOn ?? 'Never'}{p.terms?.stale ? ' · re-check' : ''}</td>
+              <td className="terms-sum">{p.terms?.summary}</td></tr>
+          ))}</tbody>
+        </table>
+      </section>
     </div>
   );
 }

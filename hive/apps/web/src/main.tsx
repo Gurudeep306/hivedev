@@ -15,8 +15,11 @@ import { Recover } from './pages/Recover';
 import { Setup } from './pages/Setup';
 import { Invite } from './pages/Invite';
 import { Home } from './pages/Home';
-import { Account, Activity, Keyring, SettingsLayout } from './pages/Settings';
-import { Audit, Backups, ControlLayout, GitHub, Instance, Members, Overview } from './pages/Control';
+import { Account, Activity, SettingsLayout } from './pages/Settings';
+import { Audit, Backups, ControlLayout, GitHub, Instance, Members, Overview, Terms } from './pages/Control';
+import { Keyring } from './pages/Keyring';
+import { Fuel } from './pages/Fuel';
+import { OpenRouterDone } from './pages/OpenRouterDone';
 
 const needsSetup = async () => (await get<{ needsSetup: boolean }>('/api/setup')).needsSetup;
 
@@ -66,9 +69,12 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: 'settings', element: <SettingsLayout />, children: [
         { index: true, element: <Account /> },
-        { path: 'keys', element: <Keyring /> },
+        { path: 'keys', element: <Navigate to="/keyring" replace /> },
         { path: 'activity', element: <Activity /> },
       ] },
+      { path: 'keyring', element: <Keyring /> },
+      { path: 'keyring/openrouter', element: <OpenRouterDone /> },
+      { path: 'fuel', element: <Fuel /> },
       { path: 'control', loader: adminLoader, element: <ControlLayout />, children: [
         { index: true, element: <Overview /> },
         { path: 'members', element: <Members /> },
@@ -76,6 +82,7 @@ const router = createBrowserRouter([
         { path: 'backups', element: <Backups /> },
         { path: 'github', element: <GitHub /> },
         { path: 'instance', element: <Instance /> },
+        { path: 'terms', element: <Terms /> },
       ] },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

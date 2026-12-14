@@ -14,7 +14,6 @@ export function SettingsLayout() {
       <div className="page-h"><div><h1>Settings</h1><p className="lede">Your sign-in, devices and private keyring.</p></div></div>
       <nav className="tabs" aria-label="Settings">
         <NavLink to="/settings" end>Account &amp; security</NavLink>
-        <NavLink to="/settings/keys">Keyring</NavLink>
         <NavLink to="/settings/activity">Your activity</NavLink>
       </nav>
       <Outlet context={me} />
@@ -30,6 +29,8 @@ function useLoad<T>(url: string) {
   return { data, err, reload };
 }
 export { useLoad };
+
+const ZONES = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['UTC']; } })();
 
 type Passkey = { id: string; name: string; createdAt: number; lastUsedAt: number | null; backedUp: boolean; deviceType: string };
 type Sess = { id: string; current: boolean; createdAt: number; lastSeenAt: number; method: string; userAgent: string | null; ip: string | null };
@@ -70,6 +71,14 @@ export function Account() {
           <Field id="dn" label="Display name"><input id="dn" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field id="un" label="Username"><input id="un" className="input" value={me.user.username} disabled /></Field>
           <button className="btn ghost" disabled={name.trim() === me.user.displayName || !name.trim() || busy === 'name'} onClick={() => void run('name', () => patch('/api/me', { displayName: name.trim() }), 'Name saved')}>Save</button>
+        </div>
+        <div className="form-row" style={{ marginTop: 16 }}>
+          <Field id="tz" label="Time zone" hint="Resets and schedules are shown in this zone.">
+            <select id="tz" className="input" value={me.user.timeZone ?? ''} onChange={(e) => void run('tz', () => patch('/api/me', { timeZone: e.target.value || null }), 'Time zone saved')}>
+              <option value="">Use this browser’s ({Intl.DateTimeFormat().resolvedOptions().timeZone})</option>
+              {ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
+            </select>
+          </Field>
         </div>
         <div className="row gap12" style={{ marginTop: 16 }}>
           <span className="l">Theme</span>
@@ -137,50 +146,6 @@ export function Account() {
         footer={<button className="btn primary" disabled={pw.length < 12 || busy === 'pw'} onClick={async () => { if (await run('pw', () => post('/api/auth/password', { password: pw }), 'Password saved')) setPwOpen(false); }}>Save</button>}>
         <Field id="npw" label="New password" hint="At least 12 characters. Other devices stay signed in."><input id="npw" className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus /></Field>
       </Dialog>
-    </div>
-  );
-}
-
-type Item = { id: string; name: string; kind: 'api-key' | 'token' | 'note'; hint: string | null; createdAt: number; updatedAt: number };
-export function Keyring() {
-  const me = useOutletContext<Me>();
-  const toast = useToast();
-  const { data, reload } = useLoad<{ items: Item[] }>('/api/vault');
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: '', kind: 'api-key' as Item['kind'], secret: '' });
-  const [shown, setShown] = useState<{ name: string; secret: string }>();
-  const [busy, setBusy] = useState(false);
-  const canAdd = me.user.role !== 'viewer';
-
-  return (
-    <div className="vstack">
-      <Banner kind="info" title="Only you can open these">Each secret is sealed with your own key. Admins and the server operator see names, never values. Showing one again asks for your passkey.</Banner>
-      <section className="card pad">
-        <div className="sec-h"><h2>Keyring</h2>{canAdd && <button className="btn primary sm" onClick={() => { setF({ name: '', kind: 'api-key', secret: '' }); setOpen(true); }}><Icon name="plus" />Add a key</button>}</div>
-        {!data ? <HexLoad label="Loading keyring…" /> : data.items.length === 0 ? <p className="empty">Nothing here yet. Agents will use keys from your keyring when runs arrive.</p> : (
-          <ul className="rows">
-            {data.items.map((i) => (
-              <li key={i.id}>
-                <Icon name="key" />
-                <div className="grow"><b>{i.name}</b><small>{i.kind}{i.hint ? ` · ${i.hint}` : ''} · updated {ago(i.updatedAt)}</small></div>
-                <button className="btn quiet sm" onClick={async () => { try { const r = await post<{ secret: string }>(`/api/vault/${i.id}/reveal`); setShown({ name: i.name, secret: r.secret }); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Show</button>
-                <button className="btn quiet sm danger" onClick={async () => { if (!confirm(`Delete “${i.name}”? This can’t be undone.`)) return; await del(`/api/vault/${i.id}`); toast({ kind: 'done', title: 'Key deleted' }); reload(); }}>Delete</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <Dialog open={open} title="Add a key" onClose={() => setOpen(false)} footer={<button className="btn primary" disabled={busy || !f.name.trim() || !f.secret} onClick={async () => {
-        setBusy(true);
-        try { await post('/api/vault', f); toast({ kind: 'done', title: 'Key sealed and saved' }); setOpen(false); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(false); }
-      }}>{busy && <Spinner />}Save</button>}>
-        <div className="col gap12">
-          <Field id="kn" label="Name"><input id="kn" className="input" placeholder="OpenAI API key" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
-          <Field id="kk" label="Type"><select id="kk" className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Item['kind'] })}><option value="api-key">API key</option><option value="token">Token</option><option value="note">Secure note</option></select></Field>
-          <Field id="ks" label="Secret" hint="Sealed before it’s stored. You’ll see only the last 4 characters."><textarea id="ks" className="input mono" rows={3} value={f.secret} onChange={(e) => setF({ ...f, secret: e.target.value })} autoComplete="off" spellCheck={false} /></Field>
-        </div>
-      </Dialog>
-      <Dialog open={!!shown} title={shown?.name ?? ''} onClose={() => setShown(undefined)}>{shown && <CopyBox value={shown.secret} label={shown.name} />}</Dialog>
     </div>
   );
 }

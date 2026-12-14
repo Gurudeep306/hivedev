@@ -1,0 +1,364 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useOutletContext } from 'react-router';
+import { del, get, message, patch, post, api, type Me } from '../api';
+import { COST_LABEL, TRAINING_LABEL, usd } from '../fmt';
+import { Icon, St } from '../ui/icons';
+import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
+import { useLoad } from './Settings';
+
+export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
+export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; freeTier: boolean; costsMoney: boolean; terms: Terms | null };
+export type Entry = {
+  id: string; provider: string; name: string; mono: string; group: string; cost: string; training: string; auth: string; label: string; plan: string | null; hint: string | null;
+  position: number; enabled: boolean; monthlyCapUsd: number | null; dailyRequestCap: number | null; allowPaidModels: boolean;
+  status: 'ok' | 'failing' | 'unknown' | 'waiting'; statusDetail: string | null; checkedAt: number | null; expiresAt: number | null; terms: string | null;
+};
+const GROUPS: [string, string, string][] = [
+  ['membership', 'Memberships', 'Plans you already pay for. Your login stays on your machine; the Bridge connects them in phase 4.'],
+  ['openrouter', 'OpenRouter', 'Many models, one account. Free models cost nothing.'],
+  ['free', 'Free tiers', 'Best effort. May use prompts for training, so private projects skip them.'],
+  ['coding-plan', 'Coding plans', 'Subscription plans with an API key. Check each plan’s tool rules.'],
+  ['paid', 'Paid APIs', 'Cost money per request. They start turned off.'],
+  ['custom', 'Other', 'Any OpenAI-compatible server.'],
+];
+const STATUS: Record<Entry['status'], { st: 'done' | 'fail' | 'warn' | 'need'; text: string }> = {
+  ok: { st: 'done', text: 'Working' }, failing: { st: 'fail', text: 'Failing' }, unknown: { st: 'warn', text: 'Not checked' }, waiting: { st: 'need', text: 'Waiting for Bridge' },
+};
+
+export function TermsNote({ p }: { p: Provider }) {
+  const t = p.terms;
+  return (
+    <div className={`terms ${t?.status ?? 'caution'}`}>
+      <div className="row between"><b><Icon name="info" />Terms card</b>
+        <span className="faint">{t?.checkedOn ? `Checked ${new Date(t.checkedOn).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Not checked yet'}{t?.stale && t.checkedOn ? ' · re-check due' : ''}</span></div>
+      <p>{t?.summary ?? 'No terms card yet.'}</p>
+      {t?.privacy && <p><b>Privacy:</b> {t.privacy}</p>}
+      {!!t?.sources.length && <p className="links">{t.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">{s.label}</a>)}</p>}
+    </div>
+  );
+}
+
+export function Keyring() {
+  const me = useOutletContext<Me>();
+  const toast = useToast();
+  const cat = useLoad<{ providers: Provider[]; paidAllowed: boolean }>('/api/catalog');
+  const kr = useLoad<{ entries: Entry[] }>('/api/keyring');
+  const [adding, setAdding] = useState(false);
+  const [edit, setEdit] = useState<Entry>();
+  const [tryOn, setTryOn] = useState<Entry>();
+  const [replace, setReplace] = useState<Entry>();
+  const [busy, setBusy] = useState<string>();
+  const canAdd = me.user.role !== 'viewer';
+  const entries = kr.data?.entries ?? [];
+  const pmap = useMemo(() => new Map((cat.data?.providers ?? []).map((p) => [p.id, p])), [cat.data]);
+
+  const act = async (key: string, fn: () => Promise<unknown>, done?: string) => {
+    setBusy(key);
+    try { await fn(); if (done) toast({ kind: 'done', title: done }); kr.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(undefined); }
+  };
+  const move = (i: number, d: -1 | 1) => {
+    const ids = entries.map((e) => e.id); const j = i + d;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    void act('order', () => post('/api/keyring/order', { ids }));
+  };
+
+  return (
+    <>
+      <div className="page-h">
+        <div><h1>Keyring</h1><p className="lede">Your memberships and keys. Runs use them top to bottom, skipping any that are off, failing or over a cap.</p></div>
+        {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />Add source</button>}
+      </div>
+      <div className="vstack">
+        {cat.data && !cat.data.paidAllowed && entries.some((e) => e.cost === 'pay-per-use') && <Banner kind="info" title="₹0 guard is on">Paid sources stay off until the owner allows them in the Control Room.</Banner>}
+        {!kr.data ? <HexLoad label="Loading your keyring…" /> : entries.length === 0 ? (
+          <section className="card pad empty-ring">
+            <svg viewBox="0 0 64 64" width="56" height="56" className="empty-mark" aria-hidden="true"><circle cx="20" cy="20" r="12" /><path d="M29 29l22 22M44 44l5-5M39 39l5-5" /></svg>
+            <b>Nothing on your keyring yet</b>
+            <p className="faint">Start with a membership you already pay for, or connect OpenRouter to use free models today.</p>
+            {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />Add source</button>}
+          </section>
+        ) : (
+          <ol className="ring" aria-label="Sources in routing order">
+            {entries.map((e, i) => {
+              const s = STATUS[e.status];
+              return (
+                <li key={e.id} className={`ktag${e.enabled ? '' : ' off'}`}>
+                  <span className="hole" aria-hidden="true" />
+                  <span className="logo-tile">{e.mono}</span>
+                  <div className="grow">
+                    <div className="row gap8 center-y wrap"><b>{e.name}</b><span className="faint">· {e.label}</span>{!e.enabled && <span className="chip">Off</span>}</div>
+                    <small className="faint">
+                      <span className="state"><St kind={s.st} />{e.status === 'ok' ? s.text : e.statusDetail ?? s.text}</span>
+                      {e.hint && <> · <span className="mono">{e.hint}</span></>}
+                      {e.dailyRequestCap != null && <> · {e.dailyRequestCap}/day cap</>}
+                      {e.monthlyCapUsd != null && <> · {usd(e.monthlyCapUsd)}/month cap</>}
+                      {e.expiresAt && <> · expires {new Date(e.expiresAt).toLocaleDateString()}</>}
+                    </small>
+                    <div className="labels">
+                      <span className={`tag cost-${e.cost}`}>{COST_LABEL[e.cost] ?? e.cost}</span>
+                      <span className="tag">{TRAINING_LABEL[e.training] ?? e.training}</span>
+                      {e.provider === 'openrouter' && <span className="tag">{e.allowPaidModels ? 'Paid models allowed' : 'Free models only'}</span>}
+                      {e.terms && e.terms !== 'ok' && <span className="tag warn">Terms: {e.terms}</span>}
+                    </div>
+                  </div>
+                  <div className="ktag-actions">
+                    <button className="btn quiet sm icon-only" aria-label={`Move ${e.name} up`} disabled={i === 0 || !!busy} onClick={() => move(i, -1)}><Icon name="up" /></button>
+                    <button className="btn quiet sm icon-only" aria-label={`Move ${e.name} down`} disabled={i === entries.length - 1 || !!busy} onClick={() => move(i, 1)}><Icon name="down" /></button>
+                    {e.auth !== 'bridge' && <button className="btn ghost sm" onClick={() => setTryOn(e)}>Try</button>}
+                    {e.auth !== 'bridge' && <button className="btn quiet sm" disabled={busy === e.id} onClick={() => void act(e.id, () => post(`/api/keyring/${e.id}/check`), 'Checked')}>{busy === e.id ? <Spinner /> : null}Check</button>}
+                    <button className="btn quiet sm" onClick={() => setEdit(e)}>Settings</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <Secrets />
+      </div>
+      {adding && cat.data && <AddSource providers={cat.data.providers} paidAllowed={cat.data.paidAllowed} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); kr.reload(); }} />}
+      {edit && <EntrySettings e={edit} p={pmap.get(edit.provider)} paidAllowed={!!cat.data?.paidAllowed} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); kr.reload(); }} onReplace={() => { setReplace(edit); setEdit(undefined); }} />}
+      {tryOn && <TryPrompt e={tryOn} onClose={() => { setTryOn(undefined); kr.reload(); }} />}
+      {replace && <ReplaceKey e={replace} onClose={() => setReplace(undefined)} onDone={() => { setReplace(undefined); kr.reload(); }} />}
+    </>
+  );
+}
+
+function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Provider[]; paidAllowed: boolean; onClose: () => void; onAdded: () => void }) {
+  const toast = useToast();
+  const [p, setP] = useState<Provider>();
+  const [f, setF] = useState({ label: '', secret: '', plan: '', baseUrl: '', dailyRequestCap: '' });
+  const [or, setOr] = useState({ limitUsd: '', expiration: '90-days', paste: false });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+
+  const save = async () => {
+    if (!p) return;
+    setBusy(true); setErr(undefined);
+    try {
+      await post('/api/keyring', {
+        provider: p.id, label: f.label.trim() || undefined, plan: f.plan.trim() || undefined, secret: f.secret.trim() || undefined,
+        baseUrl: f.baseUrl.trim() || undefined, dailyRequestCap: f.dailyRequestCap ? Number(f.dailyRequestCap) : undefined,
+      });
+      toast({ kind: 'done', title: `${p.name} added`, body: p.costsMoney ? 'It starts turned off (₹0 guard).' : undefined });
+      onAdded();
+    } catch (e) { setErr(message(e)); } finally { setBusy(false); }
+  };
+  const connect = async () => {
+    setBusy(true); setErr(undefined);
+    try {
+      const r = await post<{ url: string }>('/api/keyring/openrouter/start', { label: f.label.trim() || 'Main', limitUsd: or.limitUsd ? Number(or.limitUsd) : undefined, expiration: or.expiration });
+      location.href = r.url;
+    } catch (e) { setErr(message(e)); setBusy(false); }
+  };
+
+  const footer = p && (
+    <>
+      <button className="btn quiet" onClick={() => { setP(undefined); setErr(undefined); }}>Back</button>
+      {p.auth === 'oauth' && !or.paste
+        ? <button className="btn primary" disabled={busy || p.terms?.status === 'blocked'} onClick={() => void connect()}>{busy && <Spinner />}Connect with OpenRouter<Icon name="arrow" /></button>
+        : <button className="btn primary" disabled={busy || (p.auth !== 'bridge' && !f.secret.trim()) || p.terms?.status === 'blocked'} onClick={() => void save()}>{busy && <Spinner />}{p.auth === 'bridge' ? 'Add membership' : 'Check and add'}</button>}
+    </>
+  );
+  return (
+    <Dialog open title={p ? `Add ${p.name}` : 'Add a source'} onClose={onClose} footer={footer} wide>
+      {!p ? (
+        <div className="catalog">
+          {GROUPS.map(([g, title, hint]) => {
+            const list = providers.filter((x) => x.group === g);
+            if (!list.length) return null;
+            return (
+              <section key={g}>
+                <div className="cat-h"><b>{title}</b><small className="faint">{hint}</small></div>
+                <div className="cat-grid">
+                  {list.map((x) => (
+                    <button key={x.id} className="cat-item" onClick={() => setP(x)} disabled={x.terms?.status === 'blocked'}>
+                      <span className="logo-tile">{x.mono}</span>
+                      <span className="grow"><b>{x.name}</b><small>{COST_LABEL[x.cost]}{x.terms?.status === 'caution' ? ' · check terms' : ''}</small></span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="col gap12">
+          {p.note && <p className="faint" style={{ margin: 0 }}>{p.note}</p>}
+          {p.costsMoney && <Banner kind="warn" title="This source costs money per request">It’s added turned off. {paidAllowed ? 'Turn it on with a monthly cap in its settings.' : 'The owner must allow paid sources first (Control Room → Instance).'}</Banner>}
+          {p.auth === 'bridge' ? (
+            <Field id="pl" label="Plan" hint="For your own reference, e.g. Max 5x. No login is asked for or stored."><input id="pl" className="input" value={f.plan} onChange={set('plan')} autoFocus maxLength={60} /></Field>
+          ) : (
+            <>
+              <Field id="lb" label="Label" hint="To tell keys apart, e.g. Personal."><input id="lb" className="input" value={f.label} onChange={set('label')} placeholder="Main" maxLength={60} autoFocus /></Field>
+              {p.auth === 'oauth' && !or.paste ? (
+                <>
+                  <div className="form-row">
+                    <Field id="cap" label="Key credit cap (US$, optional)" hint="Prefilled on OpenRouter; you confirm it there."><input id="cap" className="input" inputMode="decimal" value={or.limitUsd} onChange={(e) => setOr({ ...or, limitUsd: e.target.value.replace(/[^\d.]/g, '') })} placeholder="No cap" /></Field>
+                    <Field id="exp" label="Key expires"><select id="exp" className="input" value={or.expiration} onChange={(e) => setOr({ ...or, expiration: e.target.value })}>{['7-days', '30-days', '90-days', '180-days', '1-year', 'never'].map((x) => <option key={x} value={x}>{x.replace('-', ' ')}</option>)}</select></Field>
+                  </div>
+                  <p className="faint" style={{ margin: 0, fontSize: 12.5 }}>You’ll sign in on OpenRouter and approve a new key for Hive. Paid models stay off until you allow them. <button className="linkish" onClick={() => setOr({ ...or, paste: true })}>Paste an existing key instead</button></p>
+                </>
+              ) : (
+                <>
+                  {p.id === 'custom' && <Field id="bu" label="Base URL" hint="The part before /chat/completions, https only."><input id="bu" className="input mono" value={f.baseUrl} onChange={set('baseUrl')} placeholder="https://example.com/v1" /></Field>}
+                  <Field id="sk" label="API key" hint={p.keyUrl ? undefined : 'Checked with the provider before it’s saved, then sealed with your own key.'}>
+                    <input id="sk" className="input mono" type="password" autoComplete="off" spellCheck={false} value={f.secret} onChange={set('secret')} />
+                  </Field>
+                  {p.keyUrl && <small className="faint">Get one at <a className="ul" href={p.keyUrl} target="_blank" rel="noopener noreferrer">{new URL(p.keyUrl).host}</a>. Checked before it’s saved, then sealed with your own key.</small>}
+                  {p.fuel === 'count' && <Field id="dc" label="Daily request limit (optional)" hint="This provider has no usage API, so Hive counts requests and stops at this number."><input id="dc" className="input" inputMode="numeric" value={f.dailyRequestCap} onChange={(e) => setF({ ...f, dailyRequestCap: e.target.value.replace(/\D/g, '') })} placeholder="No limit" /></Field>}
+                  {p.auth === 'oauth' && <button className="linkish" onClick={() => setOr({ ...or, paste: false })}>Connect with OpenRouter instead</button>}
+                </>
+              )}
+            </>
+          )}
+          <div className="labels"><span className="tag">{COST_LABEL[p.cost]}</span><span className="tag">{TRAINING_LABEL[p.training]}</span>{p.freeTier && <span className="tag">Skipped for private projects</span>}</div>
+          <TermsNote p={p} />
+          {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function EntrySettings({ e, p, paidAllowed, onClose, onSaved, onReplace }: { e: Entry; p?: Provider; paidAllowed: boolean; onClose: () => void; onSaved: () => void; onReplace: () => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ label: e.label, plan: e.plan ?? '', enabled: e.enabled, daily: e.dailyRequestCap?.toString() ?? '', cap: e.monthlyCapUsd?.toString() ?? '', paid: e.allowPaidModels });
+  const [busy, setBusy] = useState(false);
+  const mayCost = e.cost === 'pay-per-use' || e.provider === 'openrouter';
+  const save = async () => {
+    setBusy(true);
+    try {
+      await patch(`/api/keyring/${e.id}`, {
+        label: f.label.trim() || e.label, ...(e.auth === 'bridge' ? { plan: f.plan.trim() || null } : {}), enabled: f.enabled,
+        dailyRequestCap: f.daily ? Number(f.daily) : null, monthlyCapUsd: f.cap ? Number(f.cap) : null, ...(e.provider === 'openrouter' ? { allowPaidModels: f.paid } : {}),
+      });
+      toast({ kind: 'done', title: 'Saved' }); onSaved();
+    } catch (err) { toast({ kind: 'fail', title: message(err) }); } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    if (!confirm(`Remove ${e.name} · ${e.label}? Its key is deleted from Hive.`)) return;
+    try { const r = await del<{ note?: string }>(`/api/keyring/${e.id}`); toast({ kind: 'done', title: 'Removed', body: r.note }); onSaved(); } catch (err) { toast({ kind: 'fail', title: message(err) }); }
+  };
+  const turningOnCost = mayCost && ((f.enabled && !e.enabled && e.cost === 'pay-per-use') || (f.paid && !e.allowPaidModels) || (!!f.cap && Number(f.cap) > (e.monthlyCapUsd ?? 0)));
+  return (
+    <Dialog open title={`${e.name} · ${e.label}`} onClose={onClose} wide
+      footer={<><button className="btn quiet danger" onClick={() => void remove()}>Remove</button><span className="grow" />{e.auth !== 'bridge' && <button className="btn ghost" onClick={onReplace}>Replace key</button>}<button className="btn primary" disabled={busy} onClick={() => void save()}>{busy && <Spinner />}Save</button></>}>
+      <div className="col gap12">
+        <Field id="el" label="Label"><input id="el" className="input" value={f.label} onChange={(x) => setF({ ...f, label: x.target.value })} maxLength={60} /></Field>
+        {e.auth === 'bridge' && <Field id="ep" label="Plan"><input id="ep" className="input" value={f.plan} onChange={(x) => setF({ ...f, plan: x.target.value })} maxLength={60} /></Field>}
+        <Switch on={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label="Use this source" />
+        {e.auth !== 'bridge' && <Field id="ed" label="Daily request limit" hint="Hive stops at this many requests per UTC day."><input id="ed" className="input" inputMode="numeric" value={f.daily} onChange={(x) => setF({ ...f, daily: x.target.value.replace(/\D/g, '') })} placeholder="No limit" /></Field>}
+        {mayCost && (
+          <>
+            {e.provider === 'openrouter' && <Switch on={f.paid} onChange={(v) => setF({ ...f, paid: v })} label="Allow paid models (uses your OpenRouter credits)" disabled={!paidAllowed && !e.allowPaidModels} />}
+            <Field id="ec" label="Monthly cap (US$)" hint="Hive stops paid requests from this source at this amount each UTC month."><input id="ec" className="input" inputMode="decimal" value={f.cap} onChange={(x) => setF({ ...f, cap: x.target.value.replace(/[^\d.]/g, '') })} placeholder="No paid use" /></Field>
+            {!paidAllowed && <Banner kind="info" title="₹0 guard is on">The owner hasn’t allowed paid sources on this Hive.</Banner>}
+            {turningOnCost && paidAllowed && <Banner kind="warn" title="This can cost money">Requests may be charged up to your monthly cap. You’ll confirm with your passkey.</Banner>}
+          </>
+        )}
+        {e.checkedAt && <small className="faint">Last checked {ago(e.checkedAt)}{e.statusDetail ? ` · ${e.statusDetail}` : ''}</small>}
+        {p && <TermsNote p={p} />}
+      </div>
+    </Dialog>
+  );
+}
+
+type Model = { id: string; free: boolean };
+function TryPrompt({ e, onClose }: { e: Entry; onClose: () => void }) {
+  const [models, setModels] = useState<Model[]>();
+  const [loadErr, setLoadErr] = useState<string>();
+  const [model, setModel] = useState('');
+  const [prompt, setPrompt] = useState('Reply with one short sentence: are you working?');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ text: string; model: string; tokensIn: number; tokensOut: number; costUsd: number | null; latencyMs: number }>();
+  const [err, setErr] = useState<string>();
+  useEffect(() => {
+    get<{ models: Model[] }>(`/api/keyring/${e.id}/models`).then((r) => {
+      const list = e.provider === 'openrouter' ? [...r.models].sort((a, b) => Number(b.free) - Number(a.free) || a.id.localeCompare(b.id)) : r.models;
+      setModels(list);
+      setModel(e.provider === 'openrouter' ? (list.find((m) => m.id === 'openrouter/free') ?? list[0])?.id ?? '' : list[0]?.id ?? '');
+    }, (x) => setLoadErr(message(x)));
+  }, [e.id, e.provider]);
+  const run = async () => {
+    setBusy(true); setErr(undefined); setRes(undefined);
+    try { setRes(await post(`/api/keyring/${e.id}/try`, { model, prompt })); } catch (x) { setErr(message(x)); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open title={`Try ${e.name}`} onClose={onClose} wide footer={<button className="btn primary" disabled={busy || !model || !prompt.trim()} onClick={() => void run()}>{busy && <Spinner />}Send</button>}>
+      <div className="col gap12">
+        {loadErr ? <Banner kind="warn" title="Couldn’t list models">{loadErr}</Banner> : !models ? <HexLoad label="Loading models…" /> : (
+          <Field id="tm" label="Model">
+            <select id="tm" className="input" value={model} onChange={(x) => setModel(x.target.value)}>
+              {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}</option>)}
+            </select>
+          </Field>
+        )}
+        <Field id="tp" label="Prompt" hint="Recorded in your ledger like any request."><textarea id="tp" className="input" rows={3} value={prompt} onChange={(x) => setPrompt(x.target.value)} maxLength={2000} /></Field>
+        {err && <Banner kind="warn" title="Not sent">{err}</Banner>}
+        {res && (
+          <div className="answer">
+            <p>{res.text || <span className="faint">(empty reply)</span>}</p>
+            <small className="faint mono">{res.model} · {res.tokensIn}→{res.tokensOut} tokens · {res.costUsd != null ? usd(res.costUsd) : 'cost not reported'} · {(res.latencyMs / 1000).toFixed(1)} s</small>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function ReplaceKey({ e, onClose, onDone }: { e: Entry; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open title={`Replace key · ${e.name}`} onClose={onClose} footer={<button className="btn primary" disabled={busy || secret.trim().length < 8} onClick={async () => {
+      setBusy(true);
+      try { await api('PUT', `/api/keyring/${e.id}/secret`, { secret: secret.trim() }); toast({ kind: 'done', title: 'Key replaced' }); onDone(); } catch (x) { toast({ kind: 'fail', title: message(x) }); } finally { setBusy(false); }
+    }}>{busy && <Spinner />}Check and replace</button>}>
+      <Field id="rk" label="New key" hint="Checked first. The old key is deleted from Hive; revoke it at the provider too."><input id="rk" className="input mono" type="password" autoComplete="off" value={secret} onChange={(x) => setSecret(x.target.value)} autoFocus /></Field>
+    </Dialog>
+  );
+}
+
+// ── Other secrets: tokens and notes that aren't model sources ──
+type Item = { id: string; name: string; kind: 'api-key' | 'token' | 'note'; hint: string | null; updatedAt: number; keyringEntryId: string | null };
+function Secrets() {
+  const me = useOutletContext<Me>();
+  const toast = useToast();
+  const { data, reload } = useLoad<{ items: Item[] }>('/api/vault');
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: '', kind: 'token' as Item['kind'], secret: '' });
+  const [shown, setShown] = useState<{ name: string; secret: string }>();
+  const [busy, setBusy] = useState(false);
+  const items = data?.items.filter((i) => !i.keyringEntryId) ?? [];
+  return (
+    <section className="card pad">
+      <div className="sec-h"><h2>Other secrets</h2>{me.user.role !== 'viewer' && <button className="btn ghost sm" onClick={() => { setF({ name: '', kind: 'token', secret: '' }); setOpen(true); }}><Icon name="plus" />Add</button>}</div>
+      <p className="faint" style={{ fontSize: 12.5 }}>Tokens and notes that aren’t AI sources. Sealed with your own key; showing one asks for your passkey.</p>
+      {!data ? <HexLoad label="Loading…" /> : items.length === 0 ? <p className="empty">None.</p> : (
+        <ul className="rows">
+          {items.map((i) => (
+            <li key={i.id}>
+              <Icon name="lock" />
+              <div className="grow"><b>{i.name}</b><small>{i.kind}{i.hint ? ` · ${i.hint}` : ''} · updated {ago(i.updatedAt)}</small></div>
+              <button className="btn quiet sm" onClick={async () => { try { const r = await post<{ secret: string }>(`/api/vault/${i.id}/reveal`); setShown({ name: i.name, secret: r.secret }); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Show</button>
+              <button className="btn quiet sm danger" onClick={async () => { if (!confirm(`Delete “${i.name}”?`)) return; try { await del(`/api/vault/${i.id}`); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Delete</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Dialog open={open} title="Add a secret" onClose={() => setOpen(false)} footer={<button className="btn primary" disabled={busy || !f.name.trim() || !f.secret} onClick={async () => {
+        setBusy(true);
+        try { await post('/api/vault', f); toast({ kind: 'done', title: 'Sealed and saved' }); setOpen(false); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(false); }
+      }}>{busy && <Spinner />}Save</button>}>
+        <div className="col gap12">
+          <Field id="sn" label="Name"><input id="sn" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus /></Field>
+          <Field id="sk2" label="Type"><select id="sk2" className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Item['kind'] })}><option value="token">Token</option><option value="api-key">API key</option><option value="note">Secure note</option></select></Field>
+          <Field id="ss" label="Secret"><textarea id="ss" className="input mono" rows={3} value={f.secret} onChange={(e) => setF({ ...f, secret: e.target.value })} autoComplete="off" spellCheck={false} /></Field>
+        </div>
+      </Dialog>
+      <Dialog open={!!shown} title={shown?.name ?? ''} onClose={() => setShown(undefined)}>{shown && <CopyBox value={shown.secret} label={shown.name} />}</Dialog>
+    </section>
+  );
+}

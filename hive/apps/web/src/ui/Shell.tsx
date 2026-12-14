@@ -7,7 +7,7 @@ import { useToast } from './kit';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 
-const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Control room' };
+const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Control room', keyring: 'Keyring', fuel: 'Fuel' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -33,6 +33,7 @@ export function Shell({ me }: { me: Me }) {
     if (type === 'member.joined') toast({ kind: 'done', title: `${p.data.displayName} joined`, body: `as ${p.data.role}` });
     if (type === 'break-glass') { toast({ kind: 'fail', title: 'Break-glass used', body: `by ${p.data.by}. Runs are paused.` }); revalidate(); }
     if (type === 'backup.verify_failed') toast({ kind: 'fail', title: 'A backup failed its restore test', body: 'Open Control room → Backups.' });
+    if (type === 'fuel.alert') toast({ kind: p.data.threshold >= 100 ? 'fail' : 'need', title: `${p.data.label} passed ${p.data.threshold}%`, body: 'See Fuel for when it resets.' });
     if (type === 'security' && p.data.kind === 'recovery_used') toast({ kind: 'need', title: 'A recovery code was used', body: 'Make new codes in Settings.' });
   }, [toast, revalidate]));
 
@@ -56,9 +57,9 @@ export function Shell({ me }: { me: Me }) {
           {item('/runs', 'runs', 'Runs', null, true)}
           {item('/projects', 'folder', 'Projects', null, true)}
           <div className="nav-label">Resources</div>
-          {item('/fuel', 'fuel', 'Fuel', null, true)}
+          {item('/fuel', 'fuel', 'Fuel')}
           {item('/agents', 'agents', 'Agents', null, true)}
-          {item('/settings/keys', 'key', 'Keyring')}
+          {item('/keyring', 'key', 'Keyring')}
           {item('/bridges', 'plug', 'Bridges', null, true)}
           <div className="nav-label">{admin ? 'Admin' : 'You'}</div>
           {admin && item('/control', 'shield', 'Control room')}

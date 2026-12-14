@@ -13,7 +13,7 @@ export function Home() {
     { done: me.recoveryCodesLeft >= 5, title: 'Keep recovery codes', body: `${me.recoveryCodesLeft} of 10 left. Make new ones if you used some.`, to: '/settings', cta: 'Open settings', show: true },
     { done: false, title: 'Connect GitHub', body: 'Create Hive’s own GitHub App in two clicks. Runs use it from phase 5.', to: '/control/github', cta: 'Connect', show: me.user.role === 'owner' },
     { done: false, title: 'Invite your team', body: 'Send a link. They pick their own passkey.', to: '/control/members', cta: 'Invite', show: admin },
-    { done: false, title: 'Add a key to your keyring', body: 'API keys are sealed with your own key. Only you can open them.', to: '/settings/keys', cta: 'Open keyring', show: me.user.role !== 'viewer' },
+    { done: false, title: 'Add your memberships and keys', body: 'Connect OpenRouter for free models today; add the plans you pay for.', to: '/keyring', cta: 'Open keyring', show: me.user.role !== 'viewer' },
   ];
   const list = steps.filter((s) => s.show);
   const left = list.filter((s) => !s.done).length;
@@ -38,10 +38,10 @@ export function Home() {
       <div className="grid3">
         {[
           ['runs', 'Runs', 'Plan → work → review → merge, with every AI you pay for.', 'Phase 5'],
-          ['fuel', 'Fuel', 'See plan limits and what’s left, before you start.', 'Phase 3'],
+          ['fuel', 'Fuel', 'See plan limits and what’s left, before you start.', 'Open Fuel'],
           ['plug', 'Bridges', 'Your laptop runs the subscription CLIs. Hive orchestrates.', 'Phase 4'],
         ].map(([icon, t, b, when]) => (
-          <div key={t} className="card pad soon-card"><Icon name={icon!} size={20} /><b>{t}</b><p className="faint">{b}</p><span className="chip">{when}</span></div>
+          <div key={t} className="card pad soon-card"><Icon name={icon!} size={20} /><b>{t}</b><p className="faint">{b}</p>{when === 'Open Fuel' ? <Link className="btn ghost sm" to="/fuel" style={{ justifySelf: 'start', marginTop: 4 }}>Open Fuel<Icon name="arrow" /></Link> : <span className="chip">{when}</span>}</div>
         ))}
       </div>
     </>
