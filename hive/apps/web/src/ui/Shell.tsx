@@ -17,6 +17,15 @@ export function Shell({ me }: { me: Me }) {
   const theme = useTheme();
   const admin = me.user.role === 'owner' || me.user.role === 'admin';
   const [online, setOnline] = useState(true);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => setMenu(false), [loc.pathname]);
+  useEffect(() => {
+    if (!menu) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    addEventListener('keydown', esc);
+    document.querySelector<HTMLElement>('#side a, #side button')?.focus();
+    return () => removeEventListener('keydown', esc);
+  }, [menu]);
 
   useEffect(() => { connectLive(); return () => disconnectLive(); }, []);
   useEffect(() => { const on = () => setOnline(navigator.onLine); addEventListener('online', on); addEventListener('offline', on); return () => { removeEventListener('online', on); removeEventListener('offline', on); }; }, []);
@@ -37,7 +46,8 @@ export function Shell({ me }: { me: Me }) {
 
   return (
     <div className="app">
-      <aside className="side" aria-label="Main">
+      <aside id="side" className={`side${menu ? ' open' : ''}`} aria-label="Main">
+        <button className="btn quiet icon-only side-close" aria-label="Close menu" onClick={() => setMenu(false)}><Icon name="x" /></button>
         <div className="ws"><Mark size={22} /><div><div className="ws-name">Hive</div><div className="ws-sub">{location.host}</div></div></div>
         <button className="search" disabled title="Search and ask arrive with runs (phase 5)"><Icon name="search" /><span>Search or ask</span><kbd>⌘K</kbd></button>
         <nav className="nav">
@@ -65,8 +75,10 @@ export function Shell({ me }: { me: Me }) {
           </div>
         </div>
       </aside>
+      {menu && <div className="scrim" onClick={() => setMenu(false)} aria-hidden="true" />}
       <div className="panel">
         <header className="bar">
+          <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
           <div className="crumbs">{location.host}<span>/</span><b>{TITLES[section] ?? section}</b></div>
           <div className="right">{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />Add a passkey</NavLink>}</div>
         </header>
