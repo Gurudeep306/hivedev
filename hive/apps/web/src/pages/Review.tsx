@@ -105,7 +105,7 @@ export function ReviewDeck() {
         {r.readiness && <div style={{ textAlign: 'right' }}><div className="score">{r.readiness.score}<span className="faint" style={{ fontSize: 16 }}>/100</span></div><small className="faint">merge-readiness</small></div>}
       </div>
 
-      <div className="grid2" style={{ gridTemplateColumns: 'minmax(0, 1fr) 320px', alignItems: 'start' }}>
+      <div className="review-grid">
         <div className="deck">
           <nav className="files card pad" aria-label="Files">
             {diff.err && <p className="faint">{diff.err}</p>}
