@@ -329,3 +329,18 @@ dialog.palette[open] { display: flex; }
 .err-text { color: var(--red, var(--copper)); margin: 0; }
 .pal-btn { display: none; }
 @media (max-width: 900px) { .pal-btn { display: inline-grid; } dialog.palette { margin-top: 8px; } .pal-foot .faint:last-child { display: none; } }
+
+/* Scout on Home */
+.scout .sec-h h2 svg { color: var(--honey, currentColor); }
+.scout-off { display: flex; align-items: center; gap: 16px; justify-content: space-between; flex-wrap: wrap; color: var(--text-2); }
+.scout-log { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; padding: 4px 2px 8px; margin-bottom: 12px; }
+.scout-msg { max-width: 85%; }
+.scout-msg p { margin: 0; white-space: pre-wrap; line-height: 20px; }
+.scout-msg.you { align-self: flex-end; background: var(--sunken); padding: 8px 12px; border-radius: 14px 14px 4px 14px; }
+.scout-msg.scout { align-self: flex-start; background: var(--panel); box-shadow: 0 0 0 1px var(--line); padding: 8px 12px; border-radius: 14px 14px 14px 4px; }
+.scout-msg.step { align-self: flex-start; display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12.5px; padding: 0 4px; }
+.scout-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.scout-ask { display: flex; gap: 8px; align-items: flex-end; }
+.scout-ask textarea { flex: 1; min-height: 44px; font-family: var(--sans); }
+.scout-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+@media (max-width: 640px) { .scout-msg { max-width: 100%; } .scout-ask { flex-direction: column; align-items: stretch; } }

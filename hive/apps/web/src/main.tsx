@@ -16,6 +16,7 @@ import { Setup } from './pages/Setup';
 import { Invite } from './pages/Invite';
 import { Home } from './pages/Home';
 import { Account, Activity, SettingsLayout } from './pages/Settings';
+import { Advanced, ScoutSettings } from './pages/ScoutSettings';
 import { Audit, Backups, ControlLayout, GitHub, Instance, Members, Overview, Terms } from './pages/Control';
 import { Keyring } from './pages/Keyring';
 import { Fuel } from './pages/Fuel';
@@ -81,6 +82,8 @@ const router = createBrowserRouter([
         { path: 'keys', element: <Navigate to="/keyring" replace /> },
         { path: 'activity', element: <Activity /> },
         { path: 'notifications', element: <Notifications /> },
+        { path: 'scout', element: <ScoutSettings /> },
+        { path: 'advanced', element: <Advanced /> },
       ] },
       { path: 'keyring', element: <Keyring /> },
       { path: 'keyring/openrouter', element: <OpenRouterDone /> },

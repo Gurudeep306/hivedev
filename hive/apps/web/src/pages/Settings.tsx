@@ -11,11 +11,13 @@ export function SettingsLayout() {
   const me = useOutletContext<Me>();
   return (
     <>
-      <div className="page-h"><div><h1>Settings</h1><p className="lede">Your sign-in, devices and private keyring.</p></div></div>
+      <div className="page-h"><div><h1>Settings</h1><p className="lede">Your sign-in, Scout, and every other page under Advanced.</p></div></div>
       <nav className="tabs" aria-label="Settings">
         <NavLink to="/settings" end>Account &amp; security</NavLink>
+        <NavLink to="/settings/scout">Scout</NavLink>
         <NavLink to="/settings/notifications">Notifications</NavLink>
         <NavLink to="/settings/activity">Your activity</NavLink>
+        <NavLink to="/settings/advanced">Advanced</NavLink>
       </nav>
       <Outlet context={me} />
     </>

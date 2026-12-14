@@ -4,6 +4,7 @@ import type { Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, HexLoad } from '../ui/kit';
+import { ScoutBox } from '../ui/Scout';
 import { InboxCard, type InboxItem } from './Inbox';
 import { STAGES, STATE_TEXT, stateSt } from './Runs';
 import { useLoad } from './Settings';
@@ -40,10 +41,11 @@ export function Home() {
     <>
       <div className="page-h">
         <div><h1>{greet}, {me.user.displayName.split(' ')[0]}</h1><p className="lede">{lede}</p></div>
-        {me.user.role !== 'viewer' && <Link className="btn primary" to="/work/new"><Icon name="plus" />New Work Order</Link>}
+        {me.user.role !== 'viewer' && <Link className="btn quiet" to="/work/new"><Icon name="plus" />Write a Work Order yourself</Link>}
       </div>
       {!data ? <HexLoad label="Reading the morning edition…" /> : (
         <div className="vstack">
+          <ScoutBox canAsk={me.user.role !== 'viewer'} />
           {data.needs.length > 0 && (
             <section className="card pad" aria-label="Needs you">
               <div className="sec-h"><h2>Needs you</h2><Link className="faint" to="/inbox">Inbox{data.notes ? ` · ${data.notes} note${data.notes === 1 ? '' : 's'}` : ''} →</Link></div>
@@ -52,7 +54,7 @@ export function Home() {
           )}
           {data.live.length > 0 && (
             <section className="card pad" aria-label="Running">
-              <div className="sec-h"><h2>Running</h2><Link className="faint" to="/runs">All runs →</Link></div>
+              <div className="sec-h"><h2>Running now</h2><Link className="faint" to="/runs">All runs →</Link></div>
               <ul className="checklist">{data.live.map((r) => (
                 <li key={r.id}><span className="tick"><St kind={stateSt(r.state)} /></span>
                   <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small>{pname(r.projectId)} · {STAGES.find(([k]) => k === r.stage)?.[1]} · {STATE_TEXT[r.state]}{r.note ? ` — ${r.note}` : ''}</small></div>
