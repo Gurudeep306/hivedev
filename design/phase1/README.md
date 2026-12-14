@@ -22,3 +22,9 @@ solid panels, crisp hairlines, Geist throughout, honey only for brand and "needs
 - `v2/index.html?screen=logo|signin|home|fuel&theme=dark|light`
 - `v2/stills/index.html` is the contact sheet.
 - Logo: six concepts on the logo sheet; "Cell H" (a honeycomb cell with an H cut out) is recommended.
+
+## Design system page (`v2/index.html?screen=design`)
+
+Logo chosen: Cell H. The page documents brand, colour, background layers, type, space and depth,
+status shapes, buttons, inputs, navigation, data display, feedback, Hive signatures, motion and icons,
+with a live Dark/Light switch. Background: one warm light source, a fading honeycomb lattice and fine grain under solid panels.
