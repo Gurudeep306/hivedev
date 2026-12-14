@@ -5,5 +5,10 @@ import { authRoutes } from './auth.js';
 import { passkeyRoutes } from './passkeys.js';
 import { inviteRoutes } from './invites.js';
 import { adminUserRoutes } from './admin-users.js';
+import { vaultRoutes } from './vault.js';
+import { auditRoutes } from './audit.js';
+import { streamRoutes } from './stream.js';
 
-export const routes: Array<(app: FastifyInstance) => Promise<void>> = [healthRoutes, setupRoutes, authRoutes, passkeyRoutes, inviteRoutes, adminUserRoutes];
+export const routes: Array<(app: FastifyInstance) => Promise<void>> = [
+  healthRoutes, setupRoutes, authRoutes, passkeyRoutes, inviteRoutes, adminUserRoutes, vaultRoutes, auditRoutes, streamRoutes,
+];

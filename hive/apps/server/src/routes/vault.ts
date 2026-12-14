@@ -1,0 +1,72 @@
+import type { FastifyInstance } from 'fastify';
+import { and, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { vaultItems } from '../db/schema.js';
+import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
+import { audit } from '../lib/audit.js';
+import { notFound } from '../lib/errors.js';
+import { newId } from '../lib/ids.js';
+import { openFor, sealFor } from '../lib/vault.js';
+
+const Kind = z.enum(['api-key', 'token', 'note']);
+const hintOf = (s: string) => (s.length >= 12 ? `…${s.slice(-4)}` : null);
+
+/** Your own secrets. Every query is scoped to the signed-in user; there is no admin route to anyone else's. */
+export async function vaultRoutes(app: FastifyInstance) {
+  const { db } = app.hive;
+  const own = (userId: string, id: string) => {
+    const row = db.select().from(vaultItems).where(and(eq(vaultItems.id, id), eq(vaultItems.userId, userId))).get();
+    if (!row) throw notFound();
+    return row;
+  };
+
+  app.get('/api/vault', async (req) => {
+    const u = requireUser(req);
+    const rows = db.select({ id: vaultItems.id, name: vaultItems.name, kind: vaultItems.kind, hint: vaultItems.hint, createdAt: vaultItems.createdAt, updatedAt: vaultItems.updatedAt })
+      .from(vaultItems).where(eq(vaultItems.userId, u.id)).orderBy(desc(vaultItems.updatedAt)).all();
+    return { items: rows };
+  });
+
+  app.post('/api/vault', async (req) => {
+    const u = requireRole(req, 'member');
+    const body = z.object({ name: z.string().trim().min(1).max(80), kind: Kind.default('api-key'), secret: z.string().min(1).max(20_000) }).parse(req.body);
+    const id = newId('v_'), now = Date.now();
+    db.insert(vaultItems).values({ id, userId: u.id, name: body.name, kind: body.kind, hint: hintOf(body.secret), sealed: sealFor(app.hive, u.id, id, body.secret), updatedAt: now }).run();
+    audit(req, 'vault.added', id, { name: body.name, kind: body.kind });
+    return { id };
+  });
+
+  app.patch('/api/vault/:id', async (req) => {
+    const u = requireRole(req, 'member');
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const body = z.object({ name: z.string().trim().min(1).max(80).optional(), secret: z.string().min(1).max(20_000).optional() }).parse(req.body);
+    own(u.id, id);
+    if (body.secret) requireStepUp(req);
+    db.update(vaultItems).set({
+      ...(body.name ? { name: body.name } : {}),
+      ...(body.secret ? { sealed: sealFor(app.hive, u.id, id, body.secret), hint: hintOf(body.secret) } : {}),
+      updatedAt: Date.now(),
+    }).where(and(eq(vaultItems.id, id), eq(vaultItems.userId, u.id))).run();
+    audit(req, body.secret ? 'vault.replaced' : 'vault.renamed', id);
+    return { ok: true };
+  });
+
+  /** Showing a secret again needs a fresh passkey check. */
+  app.post('/api/vault/:id/reveal', async (req) => {
+    const u = requireUser(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const row = own(u.id, id);
+    requireStepUp(req);
+    audit(req, 'vault.revealed', id, { name: row.name });
+    return { secret: openFor(app.hive, u.id, id, row.sealed) };
+  });
+
+  app.delete('/api/vault/:id', async (req) => {
+    const u = requireUser(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const row = own(u.id, id);
+    db.delete(vaultItems).where(and(eq(vaultItems.id, id), eq(vaultItems.userId, u.id))).run();
+    audit(req, 'vault.removed', id, { name: row.name });
+    return { ok: true };
+  });
+}
