@@ -1,5 +1,7 @@
 # Hive redesign: review round 4 — subscriptions, multiple accounts, spending limits
 
+> **Superseded as the plan by [MASTER-PLAN.md](MASTER-PLAN.md) (14 Dec 2026).** This file is kept as the research record; where they disagree, MASTER-PLAN wins.
+
 Status: research only. Nothing here has been built.
 Read with: `REDESIGN-PLAN.md`, `UI-SYSTEM-RESEARCH.md`, `PLAN-REVIEW.md`, `PLAN-REVIEW-2.md`.
 Checked on 14 Dec 2026. Items marked **(verify)** come from weaker sources and need checking before they are built.

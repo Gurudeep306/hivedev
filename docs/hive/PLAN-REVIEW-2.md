@@ -1,5 +1,7 @@
 # Hive redesign: review round 3
 
+> **Superseded as the plan by [MASTER-PLAN.md](MASTER-PLAN.md) (14 Dec 2026).** This file is kept as the research record; where they disagree, MASTER-PLAN wins.
+
 Status: research only. Nothing in this file has been built.
 Read with: `REDESIGN-PLAN.md`, `UI-SYSTEM-RESEARCH.md`, `PLAN-REVIEW.md`.
 This round has three parts: new errors in the plan (Part E), new advanced features (Part F), and a per-UI-part spec (Part U). Part Q lists the new questions for you.
