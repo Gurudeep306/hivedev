@@ -218,6 +218,14 @@ describe('pipeline: plan → build → evidence → push', () => {
       expect(pull.body).toContain('D-');
       const card = r.inbox.find((i: { topic: string }) => i.topic === 'merge');
       expect(card.options.map((o: { id: string }) => o.id)).toEqual(['merge', 'changes', 'close']);
+      // The Review Deck's diff, from the Bridge, and Home's morning edition.
+      const diff = await api('GET', `/api/runs/${id}/diff`);
+      expect(diff.source).toBe('bridge');
+      expect(diff.files.map((f: { path: string }) => f.path).sort()).toEqual(['src/cart.js', 'test/discount.test.js']);
+      expect(diff.files.find((f: { path: string }) => f.path === 'test/discount.test.js')).toMatchObject({ status: 'added', added: 4, removed: 0 });
+      const home = await api('GET', '/api/home');
+      expect(home.needs.some((i: { id: string }) => i.id === card.id)).toBe(true);
+      expect(home.live.some((x: { id: string }) => x.id === id)).toBe(true);
       await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'merge' });
       await ended(id);
       r = await run(id);

@@ -1,49 +1,95 @@
+import { useCallback } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import type { Me } from '../api';
+import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
+import { ago, HexLoad } from '../ui/kit';
+import { InboxCard, type InboxItem } from './Inbox';
+import { STAGES, STATE_TEXT, stateSt } from './Runs';
+import { useLoad } from './Settings';
 
-/** Phase 2 home: what's ready, and what to do next. Runs, fuel and inbox arrive in later phases. */
+type R = { id: string; title: string; projectId: string; stage: string; state: string; note: string | null; prNumber: number | null; startedAt: number; endedAt: number | null; turns: number };
+type HomeData = { needs: InboxItem[]; notes: number; live: R[]; ended: R[]; decisions: { projectId: string; number: number; title: string; runId: string | null; at: number }[]; projects: { id: string; name: string }[] };
+
+/** Home: the morning edition. What needs you first, then what's running, then what happened since yesterday. */
 export function Home() {
   const me = useOutletContext<Me>();
+  const { data, reload } = useLoad<HomeData>('/api/home');
+  useLive(useCallback((t) => { if (t.startsWith('inbox.') || (t.startsWith('run.') && t !== 'run.event')) reload(); }, [reload]));
   const admin = me.user.role === 'owner' || me.user.role === 'admin';
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const steps: { done: boolean; title: string; body: string; to: string; cta: string; show: boolean }[] = [
     { done: me.passkeys > 0, title: 'Add a passkey', body: 'Sign in with your fingerprint or face. Nothing to leak.', to: '/settings', cta: 'Add passkey', show: true },
     { done: me.recoveryCodesLeft >= 5, title: 'Keep recovery codes', body: `${me.recoveryCodesLeft} of 10 left. Make new ones if you used some.`, to: '/settings', cta: 'Open settings', show: true },
-    { done: false, title: 'Connect GitHub', body: 'Create Hive’s own GitHub App in two clicks. Runs use it from phase 5.', to: '/control/github', cta: 'Connect', show: me.user.role === 'owner' },
+    { done: false, title: 'Connect GitHub', body: 'Create Hive’s own GitHub App in two clicks, then install it on a repository.', to: '/control/github', cta: 'Connect', show: me.user.role === 'owner' },
+    { done: false, title: 'Pair your laptop', body: 'The Bridge runs the agents you pay for on your own machine.', to: '/bridges', cta: 'Open Bridges', show: me.user.role !== 'viewer' },
+    { done: (data?.projects.length ?? 0) > 0, title: 'Add a project', body: 'Pick a repository and your clone of it.', to: '/projects', cta: 'Add project', show: me.user.role !== 'viewer' },
     { done: false, title: 'Invite your team', body: 'Send a link. They pick their own passkey.', to: '/control/members', cta: 'Invite', show: admin },
-    { done: false, title: 'Add your memberships and keys', body: 'Connect OpenRouter for free models today; add the plans you pay for.', to: '/keyring', cta: 'Open keyring', show: me.user.role !== 'viewer' },
   ];
-  const list = steps.filter((s) => s.show);
-  const left = list.filter((s) => !s.done).length;
+  const ready = steps.filter((s) => s.show && !s.done);
+  const pname = (id: string) => data?.projects.find((p) => p.id === id)?.name ?? '';
+  const merged = data?.ended.filter((r) => r.state === 'done') ?? [];
+  const lede = !data ? '' : [
+    data.needs.length ? `${data.needs.length} thing${data.needs.length === 1 ? '' : 's'} need${data.needs.length === 1 ? 's' : ''} you` : 'Nothing needs you',
+    data.live.length ? `${data.live.length} run${data.live.length === 1 ? '' : 's'} going` : '',
+    merged.length ? `${merged.length} finished since yesterday` : '',
+  ].filter(Boolean).join(' · ') + '.';
 
   return (
     <>
       <div className="page-h">
-        <div><h1>{greet}, {me.user.displayName.split(' ')[0]}</h1><p className="lede">Your Hive is set up. Runs, fuel and agents arrive in the next phases.</p></div>
+        <div><h1>{greet}, {me.user.displayName.split(' ')[0]}</h1><p className="lede">{lede}</p></div>
+        {me.user.role !== 'viewer' && <Link className="btn primary" to="/work/new"><Icon name="plus" />New Work Order</Link>}
       </div>
-      <section className="card pad">
-        <div className="sec-h"><h2>Get ready</h2><span className="faint">{left ? `${left} left` : 'All done'}</span></div>
-        <ul className="checklist">
-          {list.map((s) => (
-            <li key={s.title} className={s.done ? 'done' : ''}>
-              <span className="tick">{s.done ? <Icon name="check" /> : <St kind="need" />}</span>
-              <div><b>{s.title}</b><small>{s.body}</small></div>
-              {!s.done && <Link className="btn ghost sm" to={s.to}>{s.cta}<Icon name="arrow" /></Link>}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <div className="grid3">
-        {[
-          ['runs', 'Runs', 'Plan → work → review → merge, with every AI you pay for.', 'Phase 5'],
-          ['fuel', 'Fuel', 'See plan limits and what’s left, before you start.', 'Open Fuel'],
-          ['plug', 'Bridges', 'Your laptop runs the subscription CLIs. Hive orchestrates.', 'Phase 4'],
-        ].map(([icon, t, b, when]) => (
-          <div key={t} className="card pad soon-card"><Icon name={icon!} size={20} /><b>{t}</b><p className="faint">{b}</p>{when === 'Open Fuel' ? <Link className="btn ghost sm" to="/fuel" style={{ justifySelf: 'start', marginTop: 4 }}>Open Fuel<Icon name="arrow" /></Link> : <span className="chip">{when}</span>}</div>
-        ))}
-      </div>
+      {!data ? <HexLoad label="Reading the morning edition…" /> : (
+        <div className="vstack">
+          {data.needs.length > 0 && (
+            <section className="card pad" aria-label="Needs you">
+              <div className="sec-h"><h2>Needs you</h2><Link className="faint" to="/inbox">Inbox{data.notes ? ` · ${data.notes} note${data.notes === 1 ? '' : 's'}` : ''} →</Link></div>
+              <div className="vstack" style={{ gap: 8 }}>{data.needs.map((it) => <InboxCard key={it.id} item={it} onDone={reload} />)}</div>
+            </section>
+          )}
+          {data.live.length > 0 && (
+            <section className="card pad" aria-label="Running">
+              <div className="sec-h"><h2>Running</h2><Link className="faint" to="/runs">All runs →</Link></div>
+              <ul className="checklist">{data.live.map((r) => (
+                <li key={r.id}><span className="tick"><St kind={stateSt(r.state)} /></span>
+                  <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small>{pname(r.projectId)} · {STAGES.find(([k]) => k === r.stage)?.[1]} · {STATE_TEXT[r.state]}{r.note ? ` — ${r.note}` : ''}</small></div>
+                  {r.stage === 'merge' && r.prNumber != null && <Link className="btn ghost sm" to={`/review/${r.id}`}>Review<Icon name="arrow" /></Link>}
+                </li>))}
+              </ul>
+            </section>
+          )}
+          <section className="card pad" aria-label="Since yesterday">
+            <div className="sec-h"><h2>Since yesterday</h2></div>
+            {data.ended.length === 0 && data.decisions.length === 0 ? <p className="faint" style={{ margin: 0 }}>Quiet. No runs ended in the last 24 hours.</p> : (
+              <ul className="checklist">
+                {data.ended.map((r) => (
+                  <li key={r.id}><span className="tick"><St kind={stateSt(r.state)} /></span>
+                    <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small>{pname(r.projectId)} · {STATE_TEXT[r.state]} {ago(r.endedAt)}{r.note ? ` — ${r.note}` : ''}</small></div></li>
+                ))}
+                {data.decisions.map((d) => (
+                  <li key={`${d.projectId}-${d.number}`}><span className="tick"><Icon name="info" /></span>
+                    <div><b>D-{d.number} {d.title}</b><small>Decision in {pname(d.projectId)} · {ago(d.at)}</small></div>
+                    <Link className="btn quiet sm" to={`/projects/${d.projectId}?tab=decisions`}>Open</Link></li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {ready.length > 0 && (
+            <section className="card pad">
+              <div className="sec-h"><h2>Get ready</h2><span className="faint">{ready.length} left</span></div>
+              <ul className="checklist">
+                {ready.map((s) => (
+                  <li key={s.title}><span className="tick"><St kind="need" /></span><div><b>{s.title}</b><small>{s.body}</small></div>
+                    <Link className="btn ghost sm" to={s.to}>{s.cta}<Icon name="arrow" /></Link></li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
     </>
   );
 }

@@ -94,6 +94,7 @@ export class GitHub {
   getPull = (n: number) => this.call('GET', `${this.r()}/pulls/${n}`);
   updatePull = (n: number, p: { body?: string; state?: 'closed' | 'open' }) => this.call('PATCH', `${this.r()}/pulls/${n}`, p);
   merge = (n: number, sha: string, method: 'squash' | 'merge' | 'rebase', title: string) => this.call('PUT', `${this.r()}/pulls/${n}/merge`, { sha, merge_method: method, commit_title: title });
+  pullFiles = async (n: number) => ((await this.call('GET', `${this.r()}/pulls/${n}/files?per_page=100`)) as any[]).map((f) => ({ path: String(f.filename), status: String(f.status), added: Number(f.additions ?? 0), removed: Number(f.deletions ?? 0), patch: typeof f.patch === 'string' ? f.patch : null }));
   comment = (n: number, body: string) => this.call('POST', `${this.r()}/issues/${n}/comments`, { body });
   async checks(sha: string) {
     const runs = ((await this.call('GET', `${this.r()}/commits/${sha}/check-runs?per_page=100`))?.check_runs ?? []) as any[];

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { evidence, inboxItems, projectMembers, receipts, runEvents, runs, runSteps } from '../db/schema.js';
+import { decisions, evidence, inboxItems, projectMembers, projects, receipts, runEvents, runs, runSteps } from '../db/schema.js';
 import { requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
@@ -62,6 +62,37 @@ export async function runRoutes(app: FastifyInstance) {
       receipt: db.select().from(receipts).where(eq(receipts.runId, r.id)).get()?.body ?? null,
       inbox: r.userId === u.id ? db.select().from(inboxItems).where(and(eq(inboxItems.runId, r.id), eq(inboxItems.state, 'open'))).orderBy(desc(inboxItems.at)).all() : [],
     };
+  });
+
+  /** The Review Deck's diff: from the run's worktree on its Bridge, or from the pull request when the Bridge is away. */
+  app.get('/api/runs/:id/diff', async (req) => {
+    const u = requireUser(req);
+    const r = runFor(u.id, (req.params as { id: string }).id);
+    const c = engine.context(r);
+    if (!c || !r.memo.base) throw new HttpError(409, 'no_diff', 'This run has no changes yet.');
+    try {
+      const d = await engine.bridge<{ diff: string; truncated: boolean }>(c, 'git.diff', { name: worktreeOf(r.id), base: r.memo.base });
+      return { source: 'bridge', truncated: d.truncated, files: splitDiff(d.diff) };
+    } catch (e) {
+      if (!r.prNumber) throw new HttpError(409, 'offline', `Couldn’t read the change: ${(e as Error).message}`);
+      const files = await c.gh.pullFiles(r.prNumber);
+      return { source: 'github', truncated: files.length >= 100, files: files.map((f) => ({ path: f.path, status: f.status, added: f.added, removed: f.removed, patch: f.patch ?? '' })) };
+    }
+  });
+
+  /** Home's morning edition: what needs you, what's running, and what finished since yesterday. */
+  app.get('/api/home', async (req) => {
+    const u = requireUser(req);
+    const since = Date.now() - 24 * 3600_000;
+    const mine = db.select({ id: projectMembers.projectId }).from(projectMembers).where(eq(projectMembers.userId, u.id)).all().map((x) => x.id);
+    const cols = { id: runs.id, title: runs.title, projectId: runs.projectId, stage: runs.stage, state: runs.state, note: runs.note, prNumber: runs.prNumber, startedAt: runs.startedAt, endedAt: runs.endedAt, turns: runs.turns };
+    const live = mine.length ? db.select(cols).from(runs).where(and(inArray(runs.projectId, mine), inArray(runs.state, ['running', 'waiting', 'paused']))).orderBy(desc(runs.startedAt)).limit(20).all() : [];
+    const ended = mine.length ? db.select(cols).from(runs).where(and(inArray(runs.projectId, mine), gt(runs.endedAt, since))).orderBy(desc(runs.endedAt)).limit(20).all() : [];
+    const needs = db.select().from(inboxItems).where(and(eq(inboxItems.userId, u.id), eq(inboxItems.state, 'open'), inArray(inboxItems.kind, ['question', 'review']))).orderBy(desc(inboxItems.at)).limit(5).all();
+    const notes = db.select({ id: inboxItems.id }).from(inboxItems).where(and(eq(inboxItems.userId, u.id), eq(inboxItems.state, 'open'), eq(inboxItems.kind, 'notify'))).all().length;
+    const decs = mine.length ? db.select().from(decisions).where(and(inArray(decisions.projectId, mine), gt(decisions.at, since))).orderBy(desc(decisions.at)).limit(10).all() : [];
+    const projs = mine.length ? db.select({ id: projects.id, name: projects.name }).from(projects).where(inArray(projects.id, mine)).all() : [];
+    return { needs, notes, live, ended, decisions: decs, projects: projs };
   });
 
   app.get('/api/runs/:id/events', async (req) => {
@@ -146,4 +177,26 @@ export async function runRoutes(app: FastifyInstance) {
       return { title: String(j.title ?? b.idea).slice(0, 120), goal: String(j.goal).slice(0, 8000), acceptance: strs(j.acceptance), risks: strs(j.risks), by: choice.agentId };
     } finally { engine.turns.close(sid); }
   });
+}
+
+/** Splits a unified diff into one patch per file. */
+export function splitDiff(diff: string) {
+  const out: { path: string; status: string; added: number; removed: number; patch: string }[] = [];
+  let cur: (typeof out)[number] | null = null;
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('diff --git ')) {
+      cur = { path: / b\/(.+)$/.exec(line)?.[1] ?? '', status: 'modified', added: 0, removed: 0, patch: '' };
+      out.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    if (line.startsWith('new file mode')) cur.status = 'added';
+    else if (line.startsWith('deleted file mode')) cur.status = 'removed';
+    else if (line.startsWith('@@') || cur.patch) {
+      if (line.startsWith('+') && !line.startsWith('+++')) cur.added++;
+      else if (line.startsWith('-') && !line.startsWith('---')) cur.removed++;
+      cur.patch += `${line}\n`;
+    }
+  }
+  return out;
 }
