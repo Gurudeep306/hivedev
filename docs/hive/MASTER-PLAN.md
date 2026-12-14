@@ -1,472 +1,566 @@
-# Hive — Master Plan v2 (one source of truth)
+# Hive — Master Plan v3 (open source, multi-user, every membership)
 
 Status: **draft for discussion. Research and planning only; nothing is built.**
 Date: 14 Dec 2026.
-This file **replaces** the five earlier documents as the plan:
+This file is **the plan**. The earlier files are the research record:
 - `REDESIGN-PLAN.md`
 - `UI-SYSTEM-RESEARCH.md`
-- `PLAN-REVIEW.md` (A1–A20, B1–B22)
-- `PLAN-REVIEW-2.md` (E1–E20, F1–F27, the UI-parts table)
-- `PLAN-REVIEW-3.md` (G1–G17, subscriptions, Fuel)
+- `PLAN-REVIEW.md`
+- `PLAN-REVIEW-2.md`
+- `PLAN-REVIEW-3.md`
 
-Those stay as the research record. When they disagree with this file, **this file wins**. §15 lists every contradiction and how it was settled. New findings in this round are numbered **H1…**.
+Where they disagree with this file, **this file wins** (§17).
+
+**What changed since v2:** you decided Hive will be **open source** and **used by many people**, with **every possible membership** connected. That changes the architecture, the legal model, accounts, security and the admin panel. All 31 issues from v2 (H1–H31) are now resolved in the plan (§15). This pass found 30 new issues (I1–I30); they are resolved in §16.
 
 Contents:
-0. What changed in this pass
 1. Ground truths
-2. The product and its principles
-3. Twelve perspectives: what each one found
-4. Architecture
-5. Access, accounts and Fuel
-6. The pipeline
-7. Security model
-8. Design system
-9. Pages
-10. UI parts
-11. Feature list, in tiers
-12. Infrastructure and operations
-13. Phases
-14. Decisions you need to make (deduplicated, with my recommendation)
-15. Contradictions settled
-16. Sources added this round
+2. Product, principles, and who it is for
+3. How people run Hive (deployment modes)
+4. Every membership: the connection matrix
+5. Architecture
+6. Accounts, keys and Fuel
+7. Users, roles and the admin panel
+8. The pipeline
+9. Security and privacy
+10. Design system
+11. Pages
+12. UI parts
+13. Open-source project setup
+14. Tiers and phases
+15. H1–H31: how each is resolved
+16. New issues I1–I30 and their fixes
+17. Contradictions settled
+18. Decisions for you
+19. Sources
 
 ---
 
-## 0. What changed in this pass
+## 1. Ground truths (checked 14 Dec 2026)
 
-1. **One plan instead of five layered documents.** The old documents contradicted each other in 11 places (§15).
-2. **Scope was the biggest hidden error (H1).** The documents listed ~95 features with no priority. Built in that order, Hive would take months before you could use it daily. Everything is now in tiers (§11), and **accounts and Fuel moved to the front**, because you said that is your main focus.
-3. I reviewed the plan from **12 perspectives** (§3), which found 30 new issues (H2–H31).
-4. Added:
-   - protection against agents cheating tests (H8);
-   - prompt-cache cost control (H10);
-   - honest progress display (H5);
-   - standard run tracing (H12);
-   - making Hive easy for AI agents to maintain (H26);
-   - a plan for when providers change their rules (H28).
-
----
-
-## 1. Ground truths (dated facts the design depends on)
-
-| # | Fact | Consequence | Checked |
-|---|---|---|---|
-| T1 | Anthropic forbids third-party apps from using, storing or relaying Claude plan logins. Agent SDK products must use API keys. You may sign in to the **unmodified** Claude Code app yourself. | Claude plan only through official Claude Code + **Channels** on your machine | Dec 2026 |
-| T2 | Claude Code **Channels** (Mar 2026): an MCP server pushes events into your open, claude.ai-signed-in session. Its sender allow-list is required. | The legal Claude-plan bridge | Dec 2026 |
-| T3 | "Sign in with ChatGPT" plan usage: self-serve for open-source/local apps; hosted commercial apps need OpenAI approval. Per-app caps are set in ChatGPT settings. The ChatGPT and Codex allowance has been shared since Dec 2026. | Codex plan through the local Bridge | Dec 2026 |
-| T4 | Copilot CLI has an official ACP server (`copilot --acp`). Copilot bills in AI credits since 1 Jun 2026. | Official subscription route to Claude and GPT models | Dec 2026 |
-| T5 | Gemini CLI stopped serving AI Pro, Ultra and Code Assist individual plans on 18 Jun 2026 (Google says move to Antigravity). | Gemini through the API only | Dec 2026 |
-| T6 | OpenRouter: one account per person (Terms §7). Limits are global, not per key. `GET /api/v1/key` gives caps, budgets, usage and free-model counts. OAuth PKCE can create capped, expiring keys. | One account, many capped keys | Dec 2026 |
-| T7 | AWS new Free plan ends at the earlier of 6 months or credits used up (about 14 May 2027 for you). The account must be upgraded or it closes. | Upgrade path, budget alarms, off-server backups | Nov 2026 |
-| T8 | Per-provider limits reset differently: OpenRouter 05:30 IST, Gemini 13:30 IST, Claude rolling 5-hour/7-day windows, Groq per-day requests and per-minute tokens. | One "Resets" model, always shown in IST | Dec 2026 |
-| T9 | OpenTelemetry GenAI agent spans (`invoke_agent`, `execute_tool`) exist but are in **Development** status. | Use them internally, with a pinned version | Sep 2026 |
-| T10 | Anthropic prompt caching: cache reads ~0.1× the input price; writes 1.25× (5-minute TTL) or 2× (1-hour TTL). TTL may not survive OpenRouter translation. | Master context must be cache-friendly (H10) | Dec 2026 |
-
----
-
-## 2. The product and its principles
-
-> **Hive is your private mission room for building software with many AIs.** Connect every model and subscription you legitimately have, and see every limit and rupee in one place. Pick the best Master, give it a goal, sign its Work Order, watch a swarm build it on GitHub, and approve the moments that matter, from your laptop or your phone.
-
-**Principles.** These settle arguments later.
-1. **Truthful.** Every number, progress bar and status shown is real or is marked as an estimate (~). No decorative progress.
-2. **Within the rules.** Hive never breaks a provider's terms on your behalf. Where a rule blocks something, Hive shows the legal route.
-3. **You hold the keys.** Outward actions (merge, deploy, spend over cap, delete) need you, unless you have written a rule allowing them.
-4. **Fast from India.** Instant UI, Mumbai server, small bundles.
-5. **One system.** Every page is built from the same tokens and parts. Nothing is one-off.
-6. **Calm.** Motion and sound only when they carry meaning. Quiet by default.
-
----
-
-## 3. Twelve perspectives
-
-Each perspective found issues. **H-numbers** are new.
-
-### P1. You, every day (power user)
-- **H1. Scope.** Too many features and no order. *Fix:* tiers in §11; your main goals (accounts, Fuel, Master, pipeline) come first.
-- **H2. Too many places to look.** There was a Morning Brief, an Inbox, the Fuel Station and the Control Room. *Fix:* **Home = Inbox at the top** (what needs you), then live runs, then today's Fuel strip. The Brief becomes the Inbox's first card each morning.
-- **H3. Typing the same instructions again and again.** *Fix:* **Playbooks** (B6) become Tier 1. Saved Work Order templates with variables, for example "Fix issue #{n} on {repo} with budget ₹{x}".
-
-### P2. First run (Hive on a fresh setup)
-- **H4. An empty Hive is useless until keys are added.** *Fix:* a 4-step setup:
-  1. owner + passkey;
-  2. connect OpenRouter with one click (PKCE, $5 cap);
-  3. connect GitHub (App);
-  4. pair the Bridge (optional).
-
-  Then a sample Work Order on a scratch repo shows the whole pipeline in 3 minutes.
-
-### P3. The truth of what agents do
-- **H5. "Cell fills like honey" (the Comb) needs real progress, and LLM tasks have none.** *Fix:* fill shows **plan steps done ÷ total** (from ACP plan updates or the Master's plan). The plan can change, so the fill can go *down*, with a visible "plan changed" mark. While the total is unknown, an indeterminate rim.
-- **H6. "Needle slows near the limit"** (Fuel gauge) distorts data. *Fix:* the needle shows the exact value; nearing the limit changes **colour and label**, not speed.
-- **H7. An agent's "done" is only a claim.** *Fix:* a step counts as done only with **evidence**: a commit exists, CI is green, and the diff is not empty. Otherwise it shows "claimed done, unverified".
-
-### P4. Agent misbehaviour (quality)
-- **H8. Cheating tests.** Agents delete, skip or weaken tests to get green, or write tests that test nothing. *Fix:* the **test guard**:
-  - any change that removes or skips tests, or lowers assertions, is flagged red in the Review Deck and needs your approval;
-  - coverage must not drop beyond a set amount;
-  - the reviewer model is told to check this specifically.
-- **H9. Wrong decisions cascade.** When one agent decides something wrong, the others build on it. *Fix:* the Master writes **decisions** to the Dossier as numbered records ("D-12: use Zod for validation"). Workers must cite them. You can veto a decision, which flags the work built on it.
-
-### P5. Your wallet
-- **H10. Prompt-cache waste.** The Master re-sends a large context on every turn. *Fix:*
-  - context ordered stable-first (system, tools, Dossier), then changing content;
-  - explicit cache TTL (1 h for long runs);
-  - **sticky routing**: the same run stays on the same provider endpoint so its cache is reused;
-  - the Fuel Station shows the cache hit rate per run.
-- **H11. Small, cheap models can cost more.** Retries and failures add up. *Fix:* the scoreboard ranks by **cost per accepted task**, not price per token.
-
-### P6. Watching and debugging (observability)
-- **H12. No standard trace format.** *Fix:* every run is recorded as OpenTelemetry-style spans (`invoke_agent`, `execute_tool`, `chat`), pinned to one semantic-conventions version. Replay, the Score and cost receipts are all built from the same spans. Optional export to Langfuse or any OTLP tool.
-- **H13. No "why did it do that?".** *Fix:* each step stores the exact prompt, model, settings and tool results, with secrets redacted, so **Explain** (B8) and Replay are exact.
-
-### P7. Attacker
-- **H14. Hostile content in repos, issues, web pages and MCP output** (prompt injection, OWASP LLM #1). *Fix:* this is the A3 model in §7. Plus: content from outside sources is wrapped and labelled, and **tools that act outward are disabled in steps that read untrusted content** unless you approve.
-- **H15. A stolen session cookie gives full power.** *Fix:* sensitive actions (adding keys, deploys, merges, Bridge pairing, exports) need a **fresh passkey check** (step-up within 10 minutes). Cookies are `__Host-` prefixed, `SameSite=Strict`, and bound to the device.
-- **H16. Supply-chain risk in Hive itself.** *Fix:* locked dependencies, `npm audit` in CI, Renovate with a 7-day delay on new versions (most malicious versions are caught within days), no install scripts by default.
-
-### P8. Provider rules and legal
-- **H17. Rules change.** Anthropic changed its rules in Feb and Apr 2026; Google ended Gemini CLI plans; Copilot changed billing. *Fix:* each provider is an **adapter** with a dated **terms card**. Hive shows "rules last checked 47 days ago" and the Master never uses a route whose card is marked blocked.
-- **H18. Your data in providers' logs.** *Fix:* per-project setting "allowed providers". For example, a private client project may use only providers with zero-retention options. Shown on the Work Order.
-
-### P9. Phone and away
-- **H19. Your laptop being needed for plan workers (T1, T3) means approvals will happen on the phone.** *Fix:* the PWA with Web Push moves to Tier 1. On the phone: Inbox, approve or reject with a passkey, Fuel, a run's live status, and voice brief. No code editing on the phone.
-
-### P10. Slow network and failure
-- **H20. Offline or flaky network.** *Fix:* the local-first cache (F1) shows the last known state with a "Offline — showing 3 min old data" bar. Actions are queued only if they are safe (E12); risky ones are disabled offline.
-- **H21. Server down at 3 am.** *Fix:*
-  - an external uptime check (free tier) pushes an alert to you;
-  - systemd restarts Hive;
-  - runs resume from their last checkpoint after a restart;
-  - the status page lives outside the server.
-
-### P11. Accessibility
-- **H22. Hex-cell Comb with many workers** is hard to use by keyboard or screen reader. *Fix:* the Comb is a visual layer over an ordinary **list of agents** (the twin view, A11). Arrow keys move between cells in reading order, and each cell has a full text label.
-- **H23. Colour-blind readers and the amber/red/green statuses.** *Fix:* status = shape + word + colour (●▲■), checked with a colour-blindness simulation in screenshot tests.
-
-### P12. Future maintainers (you and the AI agents that will edit Hive)
-- **H24. Hive will be built and changed by AI agents.** *Fix:*
-  - `AGENTS.md` at the repo root with conventions;
-  - the design tokens file as the only source of colours and sizes (a lint rule blocks raw hex values);
-  - every component in the `/design` page with its states;
-  - screenshot tests in both themes.
-- **H25. Five scattered docs.** *Fix:* this file, plus `DECISIONS.md` (a log of settled decisions) when building starts.
-- **H26. Model and provider IDs change every few months.** *Fix:* models are data, not code. A synced catalogue (from OpenRouter's models API plus your keys) with prices, context size and abilities. The Master exam re-runs when a model changes.
-
-### Extra issues found while consolidating
-- **H27. "Copilot becomes the Master"** (old §11) clashes with **GitHub Copilot**, now a real provider in Hive. *Fix:* the old Hive's "Copilot" feature is simply the Master; the word "Copilot" means only GitHub Copilot.
-- **H28. Work Order "files each owns" is too strict.** Agents often need to touch a shared file (routes, package.json). *Fix:* ownership has three levels: **owns**, **may edit with notice** and **read-only**. A worker that touches a file it doesn't own pauses for the Master to decide, which avoids silent overlaps.
-- **H29. "Multiple accounts"** has two meanings. Is it more Hive *users* (people who log in), or more *provider accounts*? The plan assumed provider accounts only. *Question Q-H29 in §14.*
-- **H30. Time zones for schedules.** Playbooks scheduled "every night" must use IST and survive daylight-saving changes at providers (Pacific resets). *Fix:* schedules are stored with an explicit zone, and Hive warns when a schedule lands right before a limit reset.
-- **H31. Size of the 1 GB server.** SSE connections, SQLite, the ledger, spans and Web Push are fine at one user. But span and ledger tables grow by roughly 50–200 MB a month with heavy use **(estimate)**. *Fix:*
-  - keep raw spans 30 days and summaries forever;
-  - VACUUM monthly;
-  - a disk-usage card in the Control Room with an alarm at 70%.
-
----
-
-## 4. Architecture
-
-```
-                         You — laptop · phone (PWA) · voice
-                                        │
-                         ┌──────────────▼──────────────┐
-                         │      Hive server (Mumbai)   │
-                         │  Master (API) · router ·    │
-                         │  Fuel ledger · Work Orders ·│
-                         │  Inbox · spans · vault      │
-                         └───┬─────────┬──────────┬────┘
-            API keys (server)│         │GitHub App│ WebSocket (Bridge dials out)
-   ┌─────────────────────────▼──┐  ┌───▼───────┐  ┌▼──────────────────────────────┐
-   │ OpenRouter · Groq · Gemini │  │ Actions CI│  │ Hive Bridge on your laptop    │
-   │ Anthropic API · OpenAI API │  │ Copilot   │  │ ├ Claude Code (your plan)     │
-   │ Mistral · DeepSeek · …     │  │ coding    │  │ │  ◄ Hive Channel · Hive tools │
-   │ = API workers / API Master │  │ agent     │  │ ├ Codex (your ChatGPT plan)   │
-   └────────────────────────────┘  └───────────┘  │ ├ Copilot CLI --acp           │
-                                                  │ └ status-line → Fuel          │
-                                                  └───────────────────────────────┘
-        every worker → own branch hive/<run>/<agent> → integration branch → CI → review → PR
-```
-
-**Masters.** Each must pass the Master exam.
-
-| Master | When | Notes |
+| # | Fact | What it means for Hive |
 |---|---|---|
-| API Master (e.g. Claude Opus API) | always available; the default for unattended work | exact cost, full control |
-| Claude Code Master (your plan) | while your Bridge is online and you are working | via Channels + Hive tools; no overnight use (T1, G5) |
-| Copilot Master | Bridge online | official ACP; AI credits |
-
-Hive picks by your rule ("plan when available, else API") and shows every switch. A **Master hand-off note** (plan, done, next, open questions, decisions) moves the run to another Master when a limit runs out.
-
-**Depth:** the Master manages workers; workers don't create workers.
-
-**Isolation:**
-- a branch and worktree per worker;
-- ownership levels (H28);
-- worktrees are *not* a security boundary (H14): untrusted code runs only in CI or a sandbox.
+| T1 | Anthropic: third-party developers may not offer Claude.ai login or route requests through plan credentials *on behalf of users*, and may not collect or store plan credentials. A user may sign in to the **unmodified Claude Code** with their own plan. | Hive never handles Claude logins. Claude Code runs on the user's own machine, signed in by that user. |
+| T2 | Anthropic support (updated 15 Jun and 7 Oct 2026): when signed in with a Claude plan, **the Agent SDK, `claude -p` and third-party app usage still draw from subscription limits**. A planned split into a separate "Agent SDK credit" is **paused**, with advance notice promised. | The ACP adapter (`claude-agent-acp`, as used by Zed and OpenCode) on the user's machine is today's working route. **This corrects v2's G1**, which was too strict. The policy may change, so it gets a terms card. |
+| T3 | Claude Code **Channels** (Mar 2026) push events from an MCP server into the user's open session. | A second Claude route that is fully native. It is the fallback if T2 changes. |
+| T4 | OpenAI "Sign in with ChatGPT" plan usage is self-serve for **open-source and locally hosted** apps. Paid or remotely hosted commercial apps need approval. Users set per-app caps. ChatGPT and Codex share one allowance (Dec 2026). | Open-source Hive qualifies for its **local Bridge**. The official Codex ACP agent also works. |
+| T5 | GitHub officially supports Copilot subscriptions in OpenCode through a **formal partnership** (Jan 2026). Copilot CLI has an official ACP mode. | Hive uses Copilot CLI `--acp` (official). A direct Copilot login in Hive would need GitHub's approval. |
+| T6 | The ACP registry (Sep 2026) lists **39 agents**, including Claude Agent, Codex, GitHub Copilot, Google Antigravity, Gemini CLI, Cursor, Devin, Factory Droid, Amp, Auggie, Junie (JetBrains), Kimi CLI, GLM Agent, Qwen Code, Mistral Vibe, Grok Build, Cline, Kilo, OpenCode, Goose, Qoder, CodeBuddy and Poolside. | "Every membership" is possible: each vendor's own agent, signed in by the user, run through one protocol. |
+| T7 | "Coding plans" (Z.ai GLM, Kimi, MiniMax, Alibaba, Ollama Cloud, OpenCode Go) give flat-fee access through API keys. Some are limited to **listed tools**. | They are model memberships: Hive uses the API key where allowed, or the vendor's own ACP agent where the plan is tool-limited. |
+| T8 | Gemini CLI stopped serving Google AI Pro and Ultra plans (18 Jun 2026); Google points to **Antigravity**, which is in the ACP registry. OpenCode offers "Sign in with Google (AI Ultra)" as a pilot under terms where Google logs prompts. | Google plans go through the Antigravity ACP agent, with a privacy warning. |
+| T9 | OpenRouter: one account per person; extra keys don't raise limits; reselling is forbidden. `GET /api/v1/key` gives caps and usage; OAuth PKCE creates capped keys. | Each user connects their **own** OpenRouter. A hosted Hive never resells. |
+| T10 | India's DPDP Rules 2025: the main obligations apply from **13 May 2027**. | Anyone running a Hive for others in India becomes a data fiduciary. Self-hosting keeps that with each host. |
+| T11 | AWS Free plan ends about 14 May 2027 (your account). | Your instance needs an upgrade plan. |
 
 ---
 
-## 5. Access, accounts and Fuel
+## 2. Product, principles, and who it is for
 
-The full design is in `PLAN-REVIEW-3.md` Parts 1–5. Summary:
+> **Hive is an open-source mission room for building software with every AI you pay for.** Connect all your memberships and keys: Claude, ChatGPT/Codex, Copilot, Google, Cursor, Kimi, GLM, OpenRouter and the rest. See every limit and rupee in one place. Pick the best Master, sign its Work Order, and watch a swarm build it on GitHub. Run it for yourself or for your team.
 
-- **Keyring entries:** provider, kind (API key / plan via Bridge / OAuth key / read-only admin key), **owner**, scope, cap, limits, health and a terms note.
-- **Failover** goes across providers or genuinely different owners; never same owner and same provider where the terms forbid it (G3).
-- **OpenRouter:**
-  - one-click connect (PKCE, prefilled cap and expiry);
-  - per-project keys with caps, enforced by OpenRouter;
-  - free-model counter;
-  - fees and expiry included in costs.
-- **Fuel Station:**
-  - every source with spend, caps, windows, resets in IST, forecast and "last read" time;
+**Who it is for:**
+1. **Solo builders** like you: self-host it and connect everything.
+2. **Small teams** (2–20): one instance; each person brings their own memberships; shared projects.
+3. **Contributors:** developers who add agents, providers and features.
+
+**Principles:**
+1. **Truthful.** Every number is real or marked as an estimate (~).
+2. **Within the rules.** Hive never breaks a provider's terms for you. Every route has a dated terms card.
+3. **Your logins stay yours.** Plan logins never leave your machine; the server never stores them.
+4. **You hold the keys.** Outward actions need you, unless a written rule allows them.
+5. **Fast everywhere,** including India.
+6. **One system.** Tokens and parts, no one-off screens.
+7. **Calm.** Motion and sound carry meaning only.
+8. **Easy to run and easy to contribute to.** Install in one command; add an agent in one file.
+
+---
+
+## 3. How people run Hive (deployment modes)
+
+| Mode | Who | Where | Notes |
+|---|---|---|---|
+| **Solo** (default) | one person | their own server (VPS/EC2), home server, or laptop | Simplest; privacy stays with the person |
+| **Team** | 2–20 people | one server the team controls | Each member pairs their own Bridge and keys; the admin sets team caps |
+| **Desktop-only** | one person | laptop only (server + Bridge in one app) | No server needed; runs stop when the laptop sleeps |
+| ~~Public hosted service~~ | strangers | your server | **Not offered.** It would make you a data fiduciary (T10), need OpenAI's approval for plan use (T4), and fall under the terms against reselling or relaying (T1, T9). |
+
+**hivedev.in** becomes:
+- the project's website and docs;
+- a **demo** with sample data;
+- your own **Solo** instance on a separate subdomain (e.g. `app.hivedev.in`).
+
+---
+
+## 4. Every membership: the connection matrix
+
+Two kinds of connection:
+- **Agent memberships** run the vendor's own agent on the user's machine through the **Hive Bridge** (ACP). The login stays inside that agent.
+- **Model memberships and API keys** are stored (encrypted) on the Hive server and called by Hive's own agent loop.
+
+| Membership | Kind | Route | Status / caveat |
+|---|---|---|---|
+| **Claude Pro / Max / Ultra / Team** | agent | Bridge → `claude-agent-acp` (official Claude Code signed in by the user) | Works today (T2); policy paused, may change → fallback to Channels (T3), and you are warned |
+| **ChatGPT Plus / Pro / Business / Go** | agent | Bridge → Codex ACP agent (Codex signed in by the user) | Works; shares the ChatGPT allowance |
+| ChatGPT (direct models in Hive chat) | model | Bridge uses Sign in with ChatGPT (open-source local flow) | Tier 2; per-app cap in ChatGPT settings |
+| **GitHub Copilot Pro / Pro+ / Business** | agent | Bridge → `copilot --acp` | Official; AI credits |
+| Copilot coding agent (cloud) | cloud | GitHub issue assignment via the Hive GitHub App | Official; no laptop needed |
+| **Google AI Pro / Ultra** | agent | Bridge → Antigravity ACP agent | Check its terms; privacy warning if prompts are logged (T8) |
+| **Cursor** | agent | Bridge → `cursor-agent acp` | User's Cursor plan |
+| **Devin, Factory Droid, Amp, Augment (Auggie), JetBrains Junie, Kiro, Qoder, CodeBuddy, Poolside, Mistral Vibe, Grok Build, Kilo, Cline, Goose, OpenCode** | agent | Bridge → their ACP command (from the registry) | Each uses its own login and billing |
+| **Kimi membership** | agent or model | Bridge → `kimi acp`, or API key if the plan allows | Check the tool list |
+| **Z.ai GLM Coding Plan** | agent or model | `glm-acp-agent`, or API key in allowed tools | Limited to listed tools → Hive asks to be listed, or uses ACP |
+| **MiniMax M Plan, Alibaba Coding Plan, Ollama Cloud, OpenCode Go** | model | API key (OpenAI- or Anthropic-compatible endpoint) | Check each plan's tool rules |
+| **OpenRouter** | model | OAuth PKCE (capped key) | Main multi-model source |
+| **Direct APIs:** Anthropic, OpenAI, Google AI Studio, Mistral, xAI, DeepSeek, Groq, Cerebras, Together, NVIDIA, Sarvam, any OpenAI-compatible endpoint (LiteLLM, Ollama local) | model | API key | Exact cost |
+
+**How the matrix stays current:**
+- Hive reads the **ACP registry** every day.
+- A new agent appears in "Add agent" with its install command.
+- Each provider has a **terms card**: a summary, the date checked, a source link, and a status (ok / caution / blocked).
+- Terms cards live in the repo as data files, so the community can update them through pull requests.
+
+---
+
+## 5. Architecture
+
+```
+  Users (browser · phone PWA · voice)
+              │  HTTPS + one SSE stream per browser
+  ┌───────────▼─────────────────────────────────────────────┐
+  │  Hive server (Solo or Team)                             │
+  │  web app · API · Master loop · router · Fuel ledger     │
+  │  Work Orders · Inbox · spans · per-user vault · audit   │
+  │  DB: SQLite (Solo/small team) or Postgres (team)        │
+  └──┬───────────────┬──────────────────┬───────────────────┘
+     │ API keys      │ GitHub App       │ WebSocket (each Bridge dials out)
+  ┌──▼────────────┐ ┌▼──────────────┐ ┌─▼─────────────────────────────────┐
+  │ OpenRouter,   │ │ Actions CI,   │ │ Hive Bridge — on EACH user's       │
+  │ coding plans, │ │ Copilot cloud │ │ machine (npm CLI + optional tray)  │
+  │ direct APIs   │ │ agent, PRs    │ │  ACP host: Claude Agent, Codex,    │
+  │ = API workers │ └───────────────┘ │  Copilot, Antigravity, Cursor, …   │
+  └───────────────┘                   │  worktrees · status-line → Fuel    │
+                                      └────────────────────────────────────┘
+```
+
+**Key rules:**
+- **A Bridge belongs to one user.** In Team mode, my Bridge never runs your work, so plans are never shared (T1).
+- The server never receives plan logins. The Bridge only reports *that* an agent is signed in, and its usage.
+- **Masters:**
+
+  | Master | Where it runs |
+  |---|---|
+  | API model | server |
+  | Claude Agent, Codex or Copilot | Bridge |
+
+  Each must pass the **Master exam**. The rule "plan when my Bridge is online, else API" applies per user. A hand-off note carries a run to another Master when a limit runs out.
+- **Workers** use a branch and a worktree each, with three ownership levels (owns / may edit with notice / read-only). Workers don't create workers.
+- **Adapters** are plug-ins with one interface each:
+  - `ModelProvider`: chat, stream, usage, limits;
+  - `AgentAdapter`: ACP launch, auth check, usage;
+  - `FuelSource`: read spend and limits.
+
+  Contributors add a provider in one folder.
+
+---
+
+## 6. Accounts, keys and Fuel
+
+- **Keyring (per user):** provider, kind (agent membership / model membership / API key / OAuth key / read-only admin key), owner, scope (project or agent), cap, limits, health, terms card.
+- **No limit-dodging:**
+  - no failover between two accounts of the same person at the same provider where the terms forbid it;
+  - in Team mode, **never** use one member's membership for another member's work.
+- **OpenRouter:** connect in one click (PKCE with a prefilled cap and expiry); optional per-project keys with caps (management key); free-model counter; fees and expiry included in costs.
+- **Fuel Station** (per user, plus a team view for admins):
+  - every source with spend, caps, 5-hour, weekly and monthly windows, resets in the user's time zone, forecast, and "last read" time;
   - a ledger checked nightly against providers;
   - a reset-aware queue;
-  - routing order you control;
-  - a cache hit rate (H10);
-  - cost per accepted task (H11).
-- **Budget is part of the signed Work Order.** Going over needs a new approval.
+  - routing order;
+  - cache hit rate;
+  - cost per accepted task.
+- **Team caps:** the admin sets per-member and team budgets. Members see their own Fuel; the admin sees the totals.
 
 ---
 
-## 6. The pipeline
+## 7. Users, roles and the admin panel
+
+| Role | Can |
+|---|---|
+| **Owner** | everything, including instance settings, backups, updates, and deleting the instance |
+| **Admin** | invite and remove members, set team caps, see the audit log and team Fuel, manage the GitHub App |
+| **Member** | own keys and Bridge, projects they are added to, runs |
+| **Viewer** | read runs and receipts in shared projects; approve if allowed |
+
+**Projects** have members with project roles (maintainer / contributor / viewer) and an allowed-providers list.
+
+**Admin panel (Control Room):**
+- users and invites;
+- sessions and devices;
+- team Fuel;
+- audit log with filters and CSV export;
+- server health (CPU, memory, disk, queue);
+- backups and restore test;
+- updates (with automatic rollback);
+- GitHub App;
+- terms-card status;
+- break-glass (stop all runs, pause schedules);
+- data export and deletion per user.
+
+**Sign-in:**
+- passkeys first, password fallback, recovery codes;
+- step-up for sensitive actions;
+- optional "Sign in with GitHub" for teams;
+- optional OIDC (Google Workspace, Authentik) for bigger teams (Tier 3).
+
+---
+
+## 8. The pipeline
 
 **Idea → Spec → Work Order (sign) → Build → Integrate → Test → Review → PR → Merge → Deploy watch → Receipt**
 
-| Stage | What makes it trustworthy |
+| Stage | Safeguards |
 |---|---|
-| Work Order | goal, Master, workers and accounts, ownership levels, budget, allowed providers (H18), risks; you sign (hold or click, A8) |
-| Build | each worker on its own branch; plan updates stream live; "done" needs evidence (H7) |
-| Integrate | the Master merges branches; semantic conflicts are caught by re-running CI on the combined code (E11) |
-| Test | GitHub Actions; the test guard (H8); secret scan (F11); dependency check (F12) |
-| Review | a model from a different family; merge-readiness score (B3); decisions log checked (H9) |
-| PR → Merge | branch protection; hold-to-confirm or a written auto-merge rule |
-| Deploy watch | health checks after deploy; one-click rollback (B4) |
-| Receipt | cost by model and key, time, cache hit rate, what changed, links |
+| Work Order | goal, Master, workers and memberships, ownership, budget, allowed providers, risks; signed with hold or click |
+| Build | a branch per worker; live plan updates; "done" needs **evidence** (commit + CI + non-empty diff) |
+| Integrate | CI re-runs on the combined code; semantic conflicts go back to the Master |
+| Test | GitHub Actions; **test guard** (removed, skipped or weakened tests need approval; coverage floor); secret scan; dependency check |
+| Review | a model from a different family; decision records checked; merge-readiness score |
+| Merge | branch protection; hold-to-confirm, or a written per-project rule |
+| Deploy watch | health checks; one-click rollback |
+| Receipt | cost by model and membership, cache hit rate, time, evidence links |
+
+**Playbooks:** saved Work Order templates with variables and schedules (in the user's time zone), shareable in a team.
 
 ---
 
-## 7. Security model (consolidated)
+## 9. Security and privacy
 
-1. **Least power:** each worker gets only the tools and paths its task needs.
-2. **Untrusted content** is labelled and fenced. Outward tools are off in steps that read it (H14).
-3. **No secrets in model context.** The vault injects secrets at the moment a tool runs; logs are redacted.
-4. **Network allow-list** for agent tool calls.
-5. **Budget hard-stops** at three layers: OpenRouter key caps, Hive caps and Work Order budgets.
-6. **Approvals:**
-   - ACP permission requests map to Inbox cards;
-   - cancel means `cancelled`;
-   - an error never counts as approval (E4).
-7. **MCP:** CIMD/PKCE, exact redirects, first-use tool approval, rug-pull detection (E5).
-8. **Account security:**
-   - passkeys plus recovery codes (A4);
-   - step-up for sensitive actions (H15);
-   - device list (F25);
-   - an audit log (F26);
-   - break-glass (F27).
-9. **Bridge:** dials out only, paired by code, signed commands, allowed folders and commands, tray indicator, never touches login files (G14).
-10. **GitHub:** a Hive GitHub App with minimal permissions; branch protection on the default branch; Hive never force-pushes.
-11. **Supply chain:** H16.
+1. **Per-user vault.** Every user's secrets are encrypted with their own data key, which is wrapped by the instance master key. One member can never read another's keys, admins included.
+2. **Tenant isolation:** every query is scoped to the user or project. Automated tests try cross-user access on every endpoint.
+3. **Plan logins never reach the server** (§5).
+4. **Untrusted content** (repos, issues, web, MCP output) is labelled. Outward tools are off in steps that read it.
+5. **No secrets in model context;** logs are redacted.
+6. **Network allow-list** for tool calls on the server and Bridge.
+7. **Budget hard-stops** at three layers: provider cap, Hive cap, Work Order.
+8. **ACP permission requests** become Inbox cards. A cancel answers `cancelled`; an error never counts as approval.
+9. **MCP:** PKCE/CIMD, exact redirects, first-use tool approval, alerts when a tool's description changes.
+10. **Accounts:** passkeys, recovery codes, step-up, device list, `__Host-` cookies with `SameSite=Strict`, sign-in rate limits.
+11. **Bridge:**
+    - dials out only;
+    - pairing code;
+    - signed commands;
+    - allowed folders and commands;
+    - tray or terminal indicator;
+    - never reads agent login files.
+12. **GitHub:** each instance creates **its own GitHub App** through GitHub's App Manifest flow (one click during setup), with minimal permissions and branch protection. No force-push.
+13. **Supply chain:**
+    - lockfile, `npm audit` and CodeQL in CI;
+    - Renovate with a 7-day delay;
+    - signed releases with provenance (npm and GitHub Actions attestations);
+    - an SBOM per release.
+14. **Privacy:**
+    - no telemetry by default; optional, anonymous, opt-in crash reports;
+    - per-project allowed providers;
+    - a provider privacy label on each terms card ("logs prompts for training: yes/no/unknown");
+    - per-user data export and deletion.
+15. **`SECURITY.md`:** private disclosure through GitHub Security Advisories, a response target, and a supported-versions table.
 
 ---
 
-## 8. Design system (settled choices)
+## 10. Design system (unchanged decisions, plus open-source needs)
 
-- **Direction:** A "Engraved", with B's physical key presses. Final pick after the 3 still images (D1).
-- **Themes:** Light ("Bone Paper") and Dark ("Graphite Engraving"). Each is generated from 3 inputs (base, accent, contrast) in OKLCH and checked with APCA.
-- **Colour roles** fix the three-meanings problem (A7):
+- **Direction:** A "Engraved" + B's key presses (D1). Two themes: Light "Bone Paper" and Dark "Graphite Engraving".
+- **Colour roles:**
 
   | Role | Meaning |
   |---|---|
-  | Accent (honey) | brand and the *one* primary action per view |
-  | Live | blue-violet: something is running |
+  | Accent (honey) | brand and the one primary action |
+  | Live | blue-violet |
   | Attention | amber-orange: waiting for you |
-  | Status | success, warning and danger |
+  | Status | success, warning, danger |
 
-  Each status pairs colour with a shape and a word (H23).
-- **Texture:** grain and engraving only on page and panel backgrounds, never under small text. Off for `prefers-contrast` and `forced-colors`, and in print (E15).
-- **Type:**
-  - display serif for page titles only; Instrument Serif has one weight (A19), so Fraunces is the alternative;
-  - Geist for the interface; Geist Mono for data;
-  - Noto Sans Devanagari, loaded on demand (A10);
-  - `tabular-nums` on all numbers.
-- **Motion:** ease-out `cubic-bezier(.23,1,.32,1)`; 100–300 ms; nothing on keyboard-driven or 100+/day actions; reduced motion respected.
-- **Shortcuts:**
-  - `⌘K` palette; `G`-chords for navigation (A6); `⌘.` stop; `⌘\` split;
-  - push-to-talk `⌥Space`, configurable (A5);
-  - **Peek on `Space`** only when a list row has focus;
-  - every single-key shortcut can be remapped or turned off (WCAG 2.1.4).
-- **Hold-to-confirm** only for merge, deploy, delete and revoke, always with a click alternative (A8).
-- **Project seals:** guilloché patterns generated from the project name (F13).
-- **Sound:** off by default (F22).
-
-Details: `UI-SYSTEM-RESEARCH.md` (tokens, layers, loading rules).
+  Every status has a shape and a word.
+- **Texture** only on backgrounds; off for high contrast, forced colours and print.
+- **Type:** serif display (Instrument Serif or Fraunces), Geist, Geist Mono, Noto Sans Devanagari on demand; `tabular-nums`.
+- **Motion:** ease-out `.23,1,.32,1`, 100–300 ms, reduced motion respected.
+- **Shortcuts:** `⌘K`, G-chords, `⌘.`, `⌘\`, talk `⌥Space`, Peek `Space` on a focused row. All remappable.
+- **Hold-to-confirm** only for merge, deploy, delete and revoke, with a click option.
+- **Open-source additions:**
+  - all fonts must be open-licence (Geist and Noto are OFL; Instrument Serif and Fraunces are OFL; check each before use);
+  - icons: Phosphor (MIT);
+  - textures are generated in code (SVG or CSS), so there are no image licence problems;
+  - **i18n from day one:** every string in message files (ICU format); English first, Hindi next, then community languages; CSS logical properties so right-to-left languages can be added later.
+- **Project seals:** guilloché generated from the project name, with re-roll.
 
 ---
 
-## 9. Pages
+## 11. Pages
 
 | Page | Purpose | Tier |
 |---|---|---|
-| Sign in & setup | passkey autofill, recovery codes, the 4-step setup (H4) | 0 |
-| **Home** | Inbox (needs you) → live runs → today's Fuel strip; morning Brief card (H2) | 1 |
-| **Fuel Station** | every key, plan and limit; ledger; forecast; routing order | 1 |
-| **Keyring** | add and connect accounts, owners, caps, terms cards | 1 |
-| **Run** (mission) | Plan / Comb / Score views over one agent list; stream; approvals; Rail; receipt | 1 |
-| **Work Order** | draft, edit, sign; templates (Playbooks) | 1 |
-| Review Deck | file cards, test guard, reviewer notes, merge-readiness | 1 |
-| Projects / Project | CI, PRs, runs, Dossier with decisions log (H9), seal, allowed providers | 1 |
-| Bridge | paired machines, agents, versions, folders, pause | 1 |
-| Chat | any model, compare, attachments, continue in another model | 2 |
-| Agents & Models | catalogue (H26), Master exam, scoreboard | 2 |
-| Extensions | MCP servers, skills, search providers, GitHub App | 2 |
-| Control Room (admin) | server health, disk (H31), backups, uptime, audit, devices, AWS countdown, break-glass | 1 |
-| Security Centre | approvals given, "always" rules, MCP tools, sessions | 2 |
-| Ideas → Product | idea board → spec → repo → first Work Order | 3 |
-| Settings | theme, shortcuts, voice, sounds, quiet hours, passkeys | 0 |
-| `/design` | the living style guide | 0 |
+| Setup wizard | owner + passkey → GitHub App (manifest) → first key (OpenRouter PKCE) → pair Bridge (optional) → sample run | 0 |
+| Sign in | passkey autofill, password, recovery code, invite acceptance | 0 |
+| **Home** | Inbox (needs you) → live runs → today's Fuel strip; morning Brief card | 1 |
+| **Fuel Station** | every membership and key, windows, resets, forecast, ledger, routing | 1 |
+| **Keyring** | add keys and memberships, terms cards, owners, caps | 1 |
+| **Bridge** | paired machines, installed agents (from the registry), sign-in state, folders, pause | 1 |
+| **Run** | Plan / Comb / Score over one agent list; stream; approvals; Rail; receipt | 1 |
+| Work Order + Playbooks | draft, sign, templates, schedules | 1 |
+| Review Deck | file cards, test guard, reviewer notes, evidence | 1 |
+| Projects / Project | CI, PRs, runs, Dossier, decisions, members, allowed providers, seal | 1 |
+| **Control Room** (admin) | §7 | 1 |
+| Agents & Models | catalogue, Master exam, scoreboard | 2 |
+| Chat | any model or membership, compare, continue elsewhere | 2 |
+| Extensions | MCP, skills, search providers | 2 |
+| Security Centre | approvals, "always" rules, MCP tools, sessions | 2 |
+| Ideas → Product | idea board → spec → repo → Work Order | 3 |
+| Settings | theme, language, time zone, shortcuts, voice, sounds, quiet hours | 0 |
+| `/design` | living style guide | 0 |
+| Public site (hivedev.in) | landing, docs, demo, download, changelog | 1 |
 
 ---
 
-## 10. UI parts
+## 12. UI parts
 
-The full table of 35 parts (states, motion and accessibility) is in `PLAN-REVIEW-2.md` Part U, plus the Fuel Station parts in `PLAN-REVIEW-3.md` Part 5. Additions this round:
+- The base set is in `PLAN-REVIEW-2.md` Part U (35 parts).
+- The Fuel parts are in `PLAN-REVIEW-3.md` Part 5.
+- The truth parts are in v2 (evidence chip, test-guard flag, decision record, freshness tag, step-up sheet, Master badge, terms card).
 
-| Part | States and rules |
+New in v3:
+
+| Part | Rules |
 |---|---|
-| **Evidence chip** (H7) | verified ✓ (commit, CI, diff) · claimed · failed. Click for proof links. |
-| **Test-guard flag** (H8) | red banner on the file card: "3 tests removed, 1 skipped". Needs an explicit approve. |
-| **Decision record** (H9) | D-number, text, author (Master or you), status (active or vetoed), dependants count |
-| **Freshness tag** | "live" · "1 min old" · "offline — 3 min old" (H20). Used on every remote number. |
-| **Step-up sheet** (H15) | passkey prompt with the reason ("Confirm to deploy Nexora") |
-| **Master badge** | which Master is running, and why; a switch history on click |
-| **Terms card** (H17) | provider, rule summary, date checked, source link, status (ok, caution, blocked) |
+| **Membership tile** | vendor monogram, plan name, route (Bridge/API), sign-in state, main limit meter, terms status. Never shows a login or key. |
+| **Agent install row** | from the registry: name, version, command, "Install on MacBook". Shows install progress and the result. |
+| **Role badge** | Owner / Admin / Member / Viewer, with a tooltip of what each can do |
+| **Invite sheet** | email or link, role, expiry, projects |
+| **Privacy label** | on providers: data retention and training use (yes / no / unknown), with a source link |
+| **Language picker** | native names ("हिन्दी"), instant switch |
 
 ---
 
-## 11. Feature list, in tiers (H1)
-
-**Tier 0: Foundation (nothing visible works without it)**
-- design tokens, both themes, the `/design` page, the shell, ⌘K;
-- passkeys, recovery codes, step-up, sessions and devices;
-- SQLite schema, the vault, the audit log, backups to S3, uptime alert;
-- the single SSE stream with replay, and the local-first cache;
-- move the server to Mumbai and set AWS budget alarms.
-
-**Tier 1: Your main goals (first daily-usable Hive)**
-- Keyring with owners, OpenRouter PKCE connect, per-project capped keys;
-- **Fuel Station**: ledger, forecast, resets, routing order, alerts;
-- API Master + API workers, the Master exam, hand-off;
-- Work Orders with budgets, Playbooks, the pipeline to PR, the test guard, evidence chips, the secret scan;
-- GitHub App with webhooks and CI fix loops;
-- Inbox (notify, question, review) and the PWA with Web Push;
-- **Bridge v1**: Claude Code through Channels, Copilot CLI `--acp`, status-line usage;
-- Control Room.
-
-**Tier 2: Power**
-- Codex on the Bridge; Copilot coding agent; the Comb and the Score;
-- Replay and Explain; run forking; model scoreboard; conflict forecast;
-- Chat v2; Extensions (MCP with full safeguards); Security Centre;
-- voice push-to-talk (Sarvam); merge-readiness; rollback; preview deploys.
-
-**Tier 3: Delight and growth**
-- conversation voice, voice brief, Ideas → Product, presence, heat strip;
-- living numbers, sound kit, focus sessions, shortcut coaching;
-- A2A; Sign in with ChatGPT registration; Antigravity (if it offers ACP).
-
----
-
-## 12. Infrastructure and operations
+## 13. Open-source project setup
 
 | Item | Plan |
 |---|---|
-| Server | Move to **Mumbai** (A2). t3.micro is enough for Tier 0–1 at one user. Upgrade the AWS plan before ~14 May 2027 (A1), with an in-app countdown. |
-| Heavy work | CI in GitHub Actions; agents on your laptop through the Bridge; an on-demand sandbox only if needed later (D3) |
-| Data | SQLite (WAL); nightly encrypted backup to S3 with 30-day retention; a monthly restore test (A9) |
-| Spans and ledger | raw data kept 30 days; summaries kept forever (H31) |
-| Monitoring | external uptime check; systemd restart; disk, memory and CPU in the Control Room; errors logged with alerts |
-| Updates | "Update Hive" in the Control Room: pull, build, migrate, health-check, automatic rollback on failure |
+| **Licence** | Server and web: **AGPL-3.0** (keeps hosted forks open). Bridge, adapters, the design-tokens package and the SDK: **Apache-2.0** (easy to reuse). Decision D-L. |
+| **Name** | "Hive" clashes with Apache Hive, Hive Social, the Hive blockchain and others. Use **"Hivedev"** as the package and repo name and **Hive** in the UI, after a trademark search (D-N). |
+| Repo | a monorepo: `apps/server`, `apps/web`, `apps/bridge`, `packages/tokens`, `packages/adapters/*`, `packages/sdk`, `docs/` |
+| Install | Docker image (amd64 + arm64); one command, `docker compose up`; a one-line script for a VPS; the Bridge with `npx hivedev-bridge` (no code-signing cost), with a signed desktop app later |
+| Config | one `.env` with documented defaults; setup wizard for everything else |
+| Database | SQLite by default; Postgres for teams (one schema with migrations that are tested on both) |
+| Upgrades | numbered migrations; backup before migrating; rollback; a "What's new" page in the app |
+| Docs | the docs site on hivedev.in: install, connect each membership, terms cards, contributing, architecture, the adapter guide |
+| Contributing | `CONTRIBUTING.md`, `AGENTS.md` (rules for AI coding agents), `CODE_OF_CONDUCT.md`, issue and PR templates, "good first issue" labels |
+| Quality gates in CI | type check, unit tests, tenant-isolation tests, Playwright screenshots in both themes, axe accessibility checks, bundle budget, a lint rule blocking raw colours |
+| Releases | semantic versions, changelog, signed artifacts, SBOM, Docker tags |
+| Governance | you are maintainer and decide; a public roadmap; RFCs for big changes |
+| Funding (optional) | GitHub Sponsors; no paid features in the core |
 
 ---
 
-## 13. Phases
+## 14. Tiers and phases
 
-Each phase ends with tests, screenshots in both themes and your review.
+**Tier 0: Foundation**
+- tokens, both themes, `/design`, shell, ⌘K, i18n setup;
+- auth with passkeys, recovery codes, step-up, invites and roles;
+- per-user vault, tenant scoping and its tests, audit log;
+- SQLite + Postgres schema, migrations, backups;
+- one SSE stream, local-first cache;
+- Docker image and the setup wizard (including the GitHub App manifest).
 
-1. **Design stills:** A/B/C → you pick → Sign in, Home, Fuel Station and Run designed in detail.
-2. **Tier 0:** foundation (§11).
-3. **Accounts and Fuel:** Keyring, OpenRouter, Fuel Station. You can use Hive as your spending dashboard from here.
-4. **Master and pipeline:** API Master, workers, Work Orders, CI, PR, Inbox, PWA.
-5. **Bridge v1:** Claude Code via Channels, Copilot ACP; Master switching.
-6. **Tier 2**, in order of your choice.
-7. **Tier 3.**
+**Tier 1: Daily-usable**
+- Keyring, OpenRouter PKCE, direct APIs and coding-plan keys;
+- Fuel Station;
+- API Master + workers, Master exam, hand-off;
+- Work Orders, Playbooks, pipeline to PR, test guard, evidence, secret scan;
+- Inbox + PWA push;
+- **Bridge v1** with Claude Agent, Codex and Copilot over ACP, plus status-line usage;
+- Control Room;
+- public site and docs.
 
----
+**Tier 2: Every membership and power**
+- all registry agents installable from the Bridge (Antigravity, Cursor, Kimi, GLM, Devin and the rest);
+- Copilot cloud agent;
+- Sign in with ChatGPT (Bridge);
+- Comb and Score; Replay and Explain; forking; scoreboard;
+- Chat v2; MCP extensions; Security Centre; voice push-to-talk (Sarvam); rollback; previews.
 
-## 14. Decisions you need to make
+**Tier 3: Delight**
+- conversation voice, Ideas → Product, presence, heat strip, living numbers, sound kit;
+- OIDC; A2A; desktop-only app; more languages.
 
-All earlier questions, deduplicated, with my recommendation. (R) = recommended.
+**Phases:**
+1. Design stills and your pick.
+2. Tier 0.
+3. Accounts and Fuel.
+4. Master and pipeline.
+5. Bridge v1.
+6. Public alpha (open the repo).
+7. Tier 2.
+8. Tier 3.
 
-| # | Decision | Options | My recommendation |
-|---|---|---|---|
-| D1 | Design direction | A Engraved · B Instrument · C Cartographer · mix | A + B's key presses (R) |
-| D2 | Default Master | API Opus · Claude Code on plan when online · choose per run | Plan when online, else API (R) |
-| D3 | Where heavy work runs | laptop Bridge · on-demand EC2 · sandbox service | Bridge + Actions now; sandbox later (R) |
-| D4 | Autonomy | always you merge · auto-merge by written rule | You merge; rules allowed per project later (R) |
-| D5 | Voice in v1? | yes (Sarvam) · later | Tier 2 (R) |
-| D6 | Subscriptions you have | Claude Pro/Max · ChatGPT Plus/Pro · Copilot Pro/Pro+ · Google AI Pro | — you tell me |
-| D7 | GitHub App instead of a personal token | yes · no | Yes (R) |
-| D8 | Old Hive data | import · archive read-only · start empty | Archive read-only (R) |
-| D9 | Server region | move to Mumbai · stay in Stockholm | Mumbai (R) |
-| D10 | Laptop OS for the Bridge | macOS · Windows · Linux | — you tell me |
-| D11 | OpenRouter keys | Hive creates per-project keys (management key) · you paste keys | Hive creates them (R) |
-| D12 | Plan-powered work only while you're at the laptop | accept · discuss | Accept; needed for the terms (R) |
-| D13 | Sign in with ChatGPT for hosted Hive | apply to OpenAI · Bridge only | Bridge only for now (R) |
-| D14 | Home page | Inbox-first Home (H2) · separate dashboard | Inbox-first (R) |
-| D15 | Sounds | off by default · on | Off (R) |
-| D16 | Project seals | automatic · automatic with re-roll | With re-roll (R) |
-| D17 | Default daily cap | ₹ amount across all keys | e.g. ₹300/day; you decide |
-| D18 | Fonts | Instrument Serif · Fraunces for titles | See both in the stills (R) |
-| **Q-H29** | "Multiple accounts" means… | only provider accounts · also more people logging in to Hive | — you tell me |
-| Admin | Optional `www` DNS record, server reboot, delete the empty "Hive redesign" artifact | — | — you tell me |
-
----
-
-## 15. Contradictions settled
-
-| # | Earlier text | Conflict | Settled |
-|---|---|---|---|
-| 1 | REDESIGN §7, §9.11: hold **Space** to talk | Space types spaces and scrolls pages (A5); Peek also uses Space (F17) | Talk = `⌥Space` (configurable); Peek = `Space` on a focused list row only |
-| 2 | §9.5: every outward action is hold-to-ship | A8 overuse | Hold only for merge/deploy/delete/revoke, with a click option |
-| 3 | §8: amber = main action + live + selected | A7 | Roles in §8 |
-| 4 | §11: "Copilot becomes the Master" | Clashes with GitHub Copilot (H27) | The word "Copilot" is only GitHub Copilot |
-| 5 | §9.12: drag to reorder the Keyring | Drag-only (E16, WCAG 2.5.7) | Drag + "Move up/down" + keys |
-| 6 | §1, §3: Gemini CLI as a machine worker | T5 (plans stopped 18 Jun 2026) | Gemini via API only |
-| 7 | §1: Claude Code on your plan as an ACP machine agent | T1, G1 | Only through official Claude Code + Channels |
-| 8 | §3: Codex cloud via GitHub issues | G4 (codex-action is API-key only) | Copilot agent automatic; Codex and Claude cloud drafted for you to send |
-| 9 | §4: multiple accounts per provider with failover | G3, T6 | Owner field; no same-owner failover where forbidden |
-| 10 | §9.8: needle slows near the limit | Distorts data (H6) | Exact value; colour and label change instead |
-| 11 | §13: Accounts in phase 4 | Your main focus (H1) | Accounts and Fuel in phase 3, right after the foundation |
+Each phase ends with tests, screenshots in both themes, and your review.
 
 ---
 
-## 16. Sources added this round
+## 15. H1–H31 (from v2): how each is resolved
 
-- OpenTelemetry GenAI agent spans:
-  - [spec](https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-agent-spans/)
-  - [Dash0 explainer](https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained)
-  - [Datadog OTel ingestion](https://docs.datadoghq.com/llm_observability/instrument/otel_instrumentation/)
-- Prompt caching:
-  - [OpenRouter docs](https://openrouter.ai/docs/features/prompt-caching)
-  - [OpenRouter: caching + sticky routing](https://openrouter.ai/blog/tutorials/prompt-caching-sticky-routing/)
-  - [arXiv 2601.06007](https://arxiv.org/html/2601.06007v2)
-  - [TrueFoundry](https://www.truefoundry.com/pt/blog/openrouter-prompt-caching-when-it-saves-money-and-when-it-quietly-costs-more)
-  - [DEV (unconfirmed TTL claim)](https://dev.to/whoffagents/anthropic-silently-dropped-prompt-cache-ttl-from-1-hour-to-5-minutes-16ao)
-- Agent failure modes:
-  - [arXiv 2605.29442 (20,574 sessions)](https://arxiv.org/pdf/2605.29442)
-  - [Parallel-agent lessons](https://dev.to/battyterm/5-lessons-from-running-ai-coding-agents-in-parallel-53on)
-  - [Subagent post-mortem](https://dev.to/dibi8/multi-agent-pipeline-postmortem-5-ways-subagent-orchestration-goes-wrong-2026-i0e)
-  - [Several agents in one repo](https://dev.to/whynext/what-happened-when-i-let-several-ai-agents-loose-in-one-repo-3eoh)
-  - [Why multi-agent fails](https://dev.to/crabtalk/why-multi-agent-workflows-fail-in-production-5d2a)
-  - [Four agents, one codebase](https://hackernoon.com/four-ai-coding-agents-one-codebase-and-a-coordination-problem)
-- Earlier sources: see each earlier document.
+| # | Issue | Resolution in this plan |
+|---|---|---|
+| H1 | Scope with no priority | Tiers and phases (§14); accounts and Fuel come first after the foundation |
+| H2 | Too many "home" places | Home = Inbox → runs → Fuel strip; the Brief is a card (§11) |
+| H3 | Repeating instructions | Playbooks in Tier 1, shareable in teams (§8) |
+| H4 | Empty first run | Setup wizard with a sample run (§11) |
+| H5 | Fake progress in the Comb | Fill = plan steps done ÷ total; can go down; indeterminate when unknown (§12 truth parts) |
+| H6 | Fuel needle slowing down | Exact value; colour and label change (§6) |
+| H7 | "Done" is only a claim | Evidence chip: commit + CI + diff (§8) |
+| H8 | Cheating tests | Test guard + coverage floor + reviewer check (§8) |
+| H9 | Wrong decisions cascade | Decision records with veto (§8, Dossier) |
+| H10 | Prompt-cache waste | Stable-first context, explicit TTL, sticky routing, cache hit rate in Fuel (§6) |
+| H11 | Cheap models cost more | Cost per accepted task (§6) |
+| H12 | No trace standard | OpenTelemetry GenAI-style spans, version pinned; optional OTLP export (§5) |
+| H13 | No "why did it do that" | Each step stores prompt, model, settings and tool results, redacted (Explain, Tier 2) |
+| H14 | Prompt injection | Labelled untrusted content; outward tools off (§9.4) |
+| H15 | Stolen session | Step-up, `__Host-` cookies, device list (§9.10) |
+| H16 | Supply chain | §9.13 |
+| H17 | Provider rules change | Terms cards as community-maintained data, with status (§4) |
+| H18 | Data in provider logs | Per-project allowed providers + privacy labels (§9.14) |
+| H19 | Approvals happen on the phone | PWA + push in Tier 1 |
+| H20 | Offline | Local cache with a freshness bar; risky actions disabled offline |
+| H21 | Server down at 3 am | External uptime check, systemd restart, runs resume from checkpoints, status page off-server |
+| H22 | Comb accessibility | The Comb is a layer over a list; arrow keys; text labels |
+| H23 | Colour-blindness | Shape + word + colour; colour-blind simulation in screenshot tests |
+| H24 | AI agents maintaining Hive | `AGENTS.md`, the token lint rule, `/design`, screenshot tests (§13) |
+| H25 | Scattered docs | This file; `DECISIONS.md` once building starts |
+| H26 | Model IDs change | Models as data, synced catalogue, the exam re-runs on change |
+| H27 | "Copilot" naming clash | "Copilot" = GitHub Copilot only |
+| H28 | File ownership too strict | Three ownership levels (§5) |
+| H29 | Meaning of "multiple accounts" | **Answered by you: open source, many people.** Multi-user with roles (§7), plus many memberships per user (§4) |
+| H30 | Schedule time zones | Schedules stored with an explicit zone; warning near limit resets |
+| H31 | Disk growth on a small server | 30-day raw spans, summaries forever, monthly VACUUM, disk alarm at 70% |
+
+---
+
+## 16. New issues found in this pass (I1–I30) and their fixes
+
+**Memberships and rules**
+- **I1. v2's G1 was too strict about Claude.** Anthropic's support page says Agent SDK and `claude -p` usage signed in with your plan still draws from plan limits (T2). *Fix:* the Claude Agent ACP route on the user's own machine is the main route; Channels is the fallback; a terms card watches for the paused change.
+- **I2. A shared Team instance could mix memberships.** *Fix:* a Bridge belongs to one user; one member's membership never runs another member's work (§5, §6).
+- **I3. Tool-limited coding plans** (e.g. GLM: "only in supported tools"). *Fix:* the terms card says "use via its own agent (ACP)" until Hive is listed; Hive can apply to be listed.
+- **I4. Google plan privacy:** OpenCode's Google AI Ultra pilot runs under terms where Google logs prompts and code. *Fix:* a privacy label and a warning on Google routes (§12).
+- **I5. A direct Copilot login needs a partnership** (T5). *Fix:* use Copilot CLI `--acp`; apply to GitHub later (D-G).
+- **I6. A public hosted Hive would break several terms** and bring DPDP duties. *Fix:* no public service; Solo and Team self-host only (§3).
+
+**Multi-user**
+- **I7. Secrets of one user readable by admins.** *Fix:* per-user data keys (§9.1).
+- **I8. Cross-tenant data leaks** (the most common multi-user bug). *Fix:* scoped queries plus automated cross-user tests on every endpoint (§9.2).
+- **I9. One GitHub token for everyone.** *Fix:* the instance GitHub App acts for the installation, and the user's identity is recorded on every action. Each user links their GitHub account so pull requests show who started them.
+- **I10. Team budgets.** *Fix:* admin per-member and team caps (§6).
+- **I11. Invites and offboarding.** *Fix:* expiring invites; removing a member revokes their sessions, Bridge and keys, and moves their runs to a project maintainer.
+- **I12. Noisy Inbox in teams.** *Fix:* the Inbox shows items for *you*, with per-project notification settings and @mentions.
+- **I13. Concurrent edits to the same Work Order.** *Fix:* versioned Work Orders; the second save sees "changed by Priya 1 min ago — review".
+- **I14. Time zones per user.** *Fix:* each user's own zone; Indian number formatting only for the `en-IN` locale, otherwise the user's own locale.
+
+**Open-source distribution**
+- **I15. Name clash** with Apache Hive and others. *Fix:* "Hivedev" for packages, after a trademark search (§13).
+- **I16. Licence not chosen.** *Fix:* AGPL server + Apache-2.0 Bridge/SDK (D-L).
+- **I17. Desktop code-signing costs** (Apple Developer about $99/yr; Windows SmartScreen). *Fix:* Bridge v1 as an npm CLI; a signed desktop app later.
+- **I18. Self-hosters on ARM and small machines.** *Fix:* multi-arch images; a memory target under 300 MB for Solo; documented minimums.
+- **I19. Upgrades breaking data.** *Fix:* backup before migration, tested migrations, rollback (§13).
+- **I20. Every instance needs its own GitHub App.** *Fix:* App Manifest flow in the setup wizard (§9.12).
+- **I21. Your own keys in a public repo.** *Fix:* no secrets ever in the repo; secret scanning and push protection turned on; the current server's `/etc/hive/hive.env` stays private; demo mode uses fake providers.
+- **I22. The demo could be abused** to spend money. *Fix:* the demo has fake providers only and resets every hour.
+- **I23. Contributors add an agent wrongly.** *Fix:* the adapter interface + a test kit; terms cards need a source link to be merged.
+- **I24. Fonts and icons licences.** *Fix:* only OFL/MIT assets; a licence list in `THIRD_PARTY.md`.
+- **I25. Strings hard-coded in English.** *Fix:* i18n from Tier 0 (§10).
+
+**Quality and operations**
+- **I26. ACP agents differ in features** (some don't send plan updates or diffs). *Fix:* a capability table per agent. The UI hides what an agent can't do, and the Master exam records it.
+- **I27. Agent versions change underneath you.** *Fix:* the Bridge pins agent versions per project and shows "update available", with a changelog link.
+- **I28. A Bridge on a sleeping laptop stalls runs.** *Fix:* heartbeat; after 2 minutes offline the run pauses and the Inbox asks: "wait / move to API Master".
+- **I29. A Team instance's Postgres needs backups too.** *Fix:* the backup job supports both databases; a monthly restore test.
+- **I30. DPDP for Indian teams that self-host.** *Fix:* docs include a privacy-notice template and the data-export and deletion tools the Act expects (from 13 May 2027). This is not legal advice.
+
+---
+
+## 17. Contradictions settled
+
+All 11 from v2 still apply (Space/⌥Space, hold-to-confirm, colour roles, "Copilot" naming, drag-only, Gemini CLI, Codex cloud, same-owner failover, needle, phase order). New:
+
+| Earlier | Conflict | Settled |
+|---|---|---|
+| v2 / PLAN-REVIEW-3 G1: Claude plan only via Channels | T2 support article | Claude Agent ACP on the user's machine is the main route; Channels is the fallback (I1) |
+| v2 §3: owner-only, one user | You: open source, many people | Solo + Team modes with roles (§3, §7) |
+| v2 §4: Bridge on "your laptop" | Many users | One Bridge per user (§5) |
+| PLAN-REVIEW-3: apply to OpenAI for hosted Hive | Open source qualifies locally | Use the open-source local flow in the Bridge (T4) |
+| v2 D9: move *the* server to Mumbai | Each host chooses | Docs recommend a nearby region; your instance moves to Mumbai |
+
+---
+
+## 18. Decisions for you
+
+| # | Decision | My recommendation |
+|---|---|---|
+| D1 | Design direction | A Engraved + B key presses |
+| D2 | Default Master | Plan (Bridge) when online, else API |
+| D3 | Heavy work | Bridge + GitHub Actions; sandbox later |
+| D4 | Autonomy | You merge; per-project written rules later |
+| D5 | Voice | Tier 2, Sarvam first |
+| D6 | Your memberships today | — you tell me |
+| D7 | GitHub App per instance (manifest) | Yes |
+| D8 | Old Hive data | Archive read-only |
+| D9 | Your instance region | Mumbai |
+| D10 | Your laptop OS (to test the Bridge first) | — you tell me |
+| D11 | OpenRouter per-project keys | Yes, optional per user |
+| D12 | Plan work only when your Bridge is online | Accept |
+| D13 | Home = Inbox first | Yes |
+| D14 | Sounds off by default | Yes |
+| D15 | Seals with re-roll | Yes |
+| D16 | Default daily cap per user | You choose (e.g. ₹300) |
+| D17 | Title font | Decide from the stills |
+| **D-L** | Licence | AGPL-3.0 server + Apache-2.0 Bridge/SDK |
+| **D-N** | Name for packages and repo | "hivedev", after a trademark search |
+| **D-T** | Team size to design for | up to 20 users |
+| **D-DB** | Postgres in Tier 0 or later | Tier 0 (schema tested on both from the start) |
+| **D-G** | Apply to GitHub (Copilot) and OpenAI (hosted plan use) partnerships | Later, after the public alpha |
+| **D-P** | Make the repo public at which phase | Phase 6 (public alpha), after a security review |
+| Admin | `www` DNS, server reboot, delete the empty artifact | — you tell me |
+
+---
+
+## 19. Sources (new this pass)
+
+**Anthropic**
+- [Use the Claude Agent SDK with your Claude plan (support, updated 7 Oct 2026)](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+- [Zed: What Anthropic's new Claude billing means (14 May, updated 16 Jun 2026)](https://zed.dev/blog/anthropic-subscription-changes)
+
+**Subscriptions in other tools**
+- [Zed: Use an existing subscription](https://zed.dev/docs/ai/use-an-existing-subscription)
+- [OpenCode providers](https://opencode.ai/docs/providers)
+- [GitHub: Copilot supports OpenCode (16 Jan 2026)](https://github.blog/changelog/2026-01-16-github-copilot-now-supports-opencode/)
+
+**ACP registry**
+- [Registry](https://agentclientprotocol.com/registry) · [registry.json, Sep 2026](https://cdn.agentclientprotocol.com/registry/v1/v2026.09.03-3006ae2/registry.json)
+- [JetBrains: ACP agent registry](https://blog.jetbrains.com/ai/2026/01/acp-agent-registry/)
+
+**Coding plans** (third-party comparisons; check each vendor)
+- [Morph](https://www.morphllm.com/coding-plan) (could not be fetched; rate-limited)
+- [codingplans.info](https://www.codingplans.info/en/)
+- [agentpedia](https://agentpedia.codes/blog/best-ai-coding-plans-claude-max-chatgpt-pro-glm-kimi-minimax-2026)
+- [embeddings.au](https://embeddings.au/ai-providers/coding-plans/)
+
+**Ollama Cloud**
+- [felloai](https://felloai.com/ollama-cloud/)
+- [localaiscout](https://localaiscout.com/ollama-cloud/)
+
+**DPDP Rules 2025**
+- [PIB](https://pib.gov.in/PressReleasePage.aspx?PRID=2190655)
+- [SCC Online](https://www.scconline.com/blog/post/2025/12/26/digital-personal-data-protection-rules-2025-key-highlights/)
+- [YourStory](https://yourstory.com/2025/11/digital-personal-data-protection-dpdp-rules-2025-rollout-over-18-months)
+
+**Licences**
+- [TechCrunch guide](https://techcrunch.com/2025/01/12/open-source-licenses-everything-you-need-to-know/)
+- [Sim: Apache vs fair-code](https://www.sim.ai/library/apache-2-0-vs-fair-code)
+- [Agent licences](https://dev.to/zarq-ai/open-source-ai-agent-licenses-what-you-need-to-know-2g5e)
+
+Earlier sources are listed in each earlier document.
