@@ -2,9 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import { loadavg, cpus, totalmem, freemem } from 'node:os';
 import { statfs, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { sql, ne } from 'drizzle-orm';
+import { sql, ne, gte } from 'drizzle-orm';
 import { z } from 'zod';
-import { sessions, users, events } from '../db/schema.js';
+import { sessions, users, events, keyringEntries, ledger } from '../db/schema.js';
+import { costsMoney, provider } from '../providers/catalog.js';
+import { fxRate, monthStartUtc, paidAllowed } from '../providers/guard.js';
 import { requireRole, requireStepUp } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { getSetting, setSetting } from '../lib/settings.js';
@@ -14,6 +16,14 @@ const DEFAULT_HOSTING = { provider: 'AWS EC2 (Stockholm)', endsOn: '2027-05-14',
 
 export async function controlRoutes(app: FastifyInstance) {
   const { db, config } = app.hive;
+
+  const guardSummary = () => {
+    const spentUsd = db.select({ s: sql<number>`coalesce(sum(${ledger.costUsd}), 0)` }).from(ledger).where(gte(ledger.at, monthStartUtc())).get()!.s;
+    const paidOn = db.select().from(keyringEntries).all().filter((e) => { const d = provider(e.provider); return e.enabled && d && (costsMoney(d) || (d.id === 'openrouter' && e.allowPaidModels)); }).length;
+    const allow = paidAllowed(app.hive), fx = fxRate(app.hive);
+    return { allowPaid: allow, paidSourcesOn: paidOn, spentMonthUsd: spentUsd, spentMonthInr: Math.round(spentUsd * fx), fx,
+      note: !allow ? '₹0 guard is on: paid sources can’t run.' : paidOn ? `${paidOn} paid source${paidOn > 1 ? 's' : ''} on, each with a monthly cap.` : 'Paid sources are allowed, but none is turned on.' };
+  };
 
   app.get('/api/admin/health', async (req) => {
     requireRole(req, 'admin');
@@ -30,20 +40,29 @@ export async function controlRoutes(app: FastifyInstance) {
       cpu: { load, cores: cpus().length, alarm: load > ALARM }, memory: { ...mem, used: memUsed, alarm: memUsed > ALARM }, disk: { ...disk, used: diskUsed, alarm: diskUsed > ALARM },
       db: { bytes: dbBytes, users: db.select({ n: sql<number>`count(*)` }).from(users).get()!.n, sessions: db.select({ n: sql<number>`count(*)` }).from(sessions).get()!.n, events: db.select({ n: sql<number>`count(*)` }).from(events).get()!.n },
       hosting: { ...hosting, daysLeft, showReminder: Date.now() >= Date.parse(hosting.remindFrom) },
-      cost: { paidSourcesThisMonth: 0, note: '₹0 guard: no paid sources are connected.' },
+      cost: guardSummary(),
     };
   });
 
   app.get('/api/admin/settings', async (req) => {
     requireRole(req, 'admin');
-    return { instanceName: getSetting<string>(db, 'instance.name') ?? config.name, hosting: getSetting(db, 'hosting') ?? DEFAULT_HOSTING, runsPaused: getSetting<boolean>(db, 'runs.paused') ?? false };
+    return { instanceName: getSetting<string>(db, 'instance.name') ?? config.name, hosting: getSetting(db, 'hosting') ?? DEFAULT_HOSTING, runsPaused: getSetting<boolean>(db, 'runs.paused') ?? false, allowPaid: paidAllowed(app.hive), fxUsdInr: fxRate(app.hive) };
   });
   app.patch('/api/admin/settings', async (req) => {
     requireRole(req, 'owner');
     const body = z.object({
       instanceName: z.string().trim().min(1).max(40).optional(),
       hosting: z.object({ provider: z.string().max(60), endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), remindFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).optional(),
+      allowPaid: z.boolean().optional(), fxUsdInr: z.number().min(1).max(1000).optional(),
     }).parse(req.body);
+    // Turning on paid sources is a cost decision: fresh passkey check, and it's audited.
+    if (body.allowPaid === true && !paidAllowed(app.hive)) requireStepUp(req);
+    if (body.allowPaid !== undefined) {
+      setSetting(db, 'guard.allowPaid', body.allowPaid);
+      if (!body.allowPaid) db.update(keyringEntries).set({ allowPaidModels: false }).run(); // switching off also stops OpenRouter paid models
+      app.hive.bus.publish('guard.changed', { allowPaid: body.allowPaid }, 'all');
+    }
+    if (body.fxUsdInr) setSetting(db, 'fx.usdInr', body.fxUsdInr);
     if (body.instanceName) setSetting(db, 'instance.name', body.instanceName);
     if (body.hosting) setSetting(db, 'hosting', body.hosting);
     audit(req, 'instance.settings', null, { fields: Object.keys(body) });

@@ -83,7 +83,7 @@ describe('Control Room', () => {
     const h = (await c.get('/api/admin/health')).json;
     expect(h.hosting).toMatchObject({ endsOn: '2027-05-14' });
     expect(typeof h.memory.used).toBe('number');
-    expect(h.cost.paidSourcesThisMonth).toBe(0);
+    expect(h.cost).toMatchObject({ allowPaid: false, paidSourcesOn: 0, spentMonthUsd: 0 });
     const m = await invite(c, 'member', 'mia');
     expect((await m.c.get('/api/admin/health')).status).toBe(403);
   });

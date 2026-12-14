@@ -12,6 +12,8 @@ import { sha256 } from '../lib/ids.js';
 const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
 const failed = () => unauthorized('That username and password don’t match.');
 
+const validZone = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+
 export async function authRoutes(app: FastifyInstance) {
   const { db } = app.hive;
 
@@ -93,7 +95,8 @@ export async function authRoutes(app: FastifyInstance) {
   // Profile
   app.patch('/api/me', async (req) => {
     const u = requireUser(req);
-    const body = z.object({ displayName: DisplayName.optional(), email: Email.nullable().optional(), theme: z.enum(['dark', 'light', 'system']).optional(), username: Username.optional() }).parse(req.body);
+    const body = z.object({ displayName: DisplayName.optional(), email: Email.nullable().optional(), theme: z.enum(['dark', 'light', 'system']).optional(), username: Username.optional(),
+      timeZone: z.string().max(64).refine(validZone, 'Pick a time zone from the list.').nullable().optional() }).parse(req.body);
     if (body.username && body.username !== u.username && db.select({ id: users.id }).from(users).where(eq(users.username, body.username)).get()) throw badRequest('username_taken', 'That username is taken.');
     db.update(users).set(body).where(eq(users.id, u.id)).run();
     audit(req, 'user.profile', u.id, { fields: Object.keys(body) });

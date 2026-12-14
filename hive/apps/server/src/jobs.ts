@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { desc, eq, lt } from 'drizzle-orm';
 import { pruneSessions } from './auth/session.js';
-import { backups, challenges } from './db/schema.js';
+import { backups, challenges, keyringEntries } from './db/schema.js';
+import { provider } from './providers/catalog.js';
+import { pruneReadings } from './providers/fuel.js';
+import { refreshEntry } from './providers/target.js';
 import { runBackup, verifyBackup } from './lib/backup.js';
 
 const NIGHTLY_HOUR = 2.5; // 02:30 server time
@@ -16,6 +19,16 @@ export function startJobs(app: FastifyInstance) {
     bus.prune();
     pruneSessions({ server: app });
     db.delete(challenges).where(lt(challenges.expiresAt, Date.now())).run();
+    pruneReadings(app.hive);
+  });
+
+  /** Fuel: read every source that has a free usage API (OpenRouter) and refresh Hive's own counts. */
+  const fuelJob = safe('fuel', async () => {
+    for (const e of db.select().from(keyringEntries).all()) {
+      const d = provider(e.provider);
+      if (!d || d.auth === 'bridge' || !e.enabled) continue;
+      await refreshEntry(app.hive, e);
+    }
   });
 
   const backupsJob = safe('backup', async () => {
@@ -35,7 +48,7 @@ export function startJobs(app: FastifyInstance) {
     }
   });
 
-  const timers = [setInterval(hourly, 3600_000), setInterval(backupsJob, 10 * 60_000)];
+  const timers = [setInterval(hourly, 3600_000), setInterval(backupsJob, 10 * 60_000), setInterval(fuelJob, 15 * 60_000)];
   for (const t of timers) t.unref();
   return { stop: () => timers.forEach(clearInterval) };
 }

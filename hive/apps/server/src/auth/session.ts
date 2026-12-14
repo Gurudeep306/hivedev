@@ -9,7 +9,7 @@ export const IDLE_DAYS = 14;
 export const STEP_UP_MS = 10 * 60_000;
 const RANK: Record<Role, number> = { viewer: 0, member: 1, admin: 2, owner: 3 };
 
-export type SessionUser = { id: string; username: string; displayName: string; role: Role; theme: string; email: string | null };
+export type SessionUser = { id: string; username: string; displayName: string; role: Role; theme: string; email: string | null; timeZone: string | null };
 export type SessionInfo = { id: string; stepUpAt: number | null; method: string; createdAt: number };
 
 export const cookieName = (secure: boolean) => (secure ? '__Host-hive' : 'hive');
@@ -41,7 +41,7 @@ export async function loadSession(req: FastifyRequest) {
   const row = db.select({ s: sessions, u: users }).from(sessions).innerJoin(users, eq(users.id, sessions.userId)).where(eq(sessions.id, id)).get();
   if (!row || row.s.expiresAt < now || row.s.lastSeenAt < now - IDLE_DAYS * 864e5 || row.u.disabledAt) return;
   if (now - row.s.lastSeenAt > 60_000) db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, id)).run();
-  req.user = { id: row.u.id, username: row.u.username, displayName: row.u.displayName, role: row.u.role, theme: row.u.theme, email: row.u.email };
+  req.user = { id: row.u.id, username: row.u.username, displayName: row.u.displayName, role: row.u.role, theme: row.u.theme, email: row.u.email, timeZone: row.u.timeZone };
   req.session = { id, stepUpAt: row.s.stepUpAt, method: row.s.method, createdAt: row.s.createdAt };
 }
 

@@ -2,32 +2,21 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHash } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { Hive } from '../app.js';
 import { challenges, keyringEntries, vaultItems } from '../db/schema.js';
 import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
 import { newId, token } from '../lib/ids.js';
-import { openFor, sealFor } from '../lib/vault.js';
+import { sealFor } from '../lib/vault.js';
 import { CATALOG, costsMoney, isFreeTier, provider, type ProviderDef } from '../providers/catalog.js';
 import { baseOf, checkKey, listModels, openRouterExchange, type Model, type Target } from '../providers/client.js';
 import { couldCost, paidAllowed } from '../providers/guard.js';
 import { loadTerms } from '../providers/terms.js';
+import { refreshEntry, targetFor, type Entry } from '../providers/target.js';
 
-export type Entry = typeof keyringEntries.$inferSelect;
 const hintOf = (s: string) => (s.length >= 12 ? `…${s.slice(-4)}` : null);
 const SecretStr = z.string().trim().min(8, 'That looks too short for a key.').max(4000);
 const Cap = z.number().positive().max(100_000).nullable();
-
-/** The secret behind an entry, opened with the owner's own key. Only ever used server-side for a request. */
-export function targetFor(hive: Hive, entry: Entry): Target {
-  const def = provider(entry.provider);
-  if (!def) throw notFound('This source is no longer in the catalog.');
-  if (!entry.vaultItemId) throw badRequest('no_key', 'This source has no key.');
-  const item = hive.db.select().from(vaultItems).where(and(eq(vaultItems.id, entry.vaultItemId), eq(vaultItems.userId, entry.userId))).get();
-  if (!item) throw badRequest('no_key', 'The key for this source was removed. Add it again.');
-  return { def, secret: openFor(hive, entry.userId, item.id, item.sealed), baseUrl: baseOf(def, entry.baseUrl) };
-}
 
 export async function keyringRoutes(app: FastifyInstance) {
   const hive = app.hive;
@@ -159,7 +148,7 @@ export async function keyringRoutes(app: FastifyInstance) {
     const { e } = own(req, id);
     if (provider(e.provider)?.auth === 'bridge') return { entry: view(e) };
     setStatus(id, await checkKey(hive, targetFor(hive, e)));
-    await app.fuelRefresh?.(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!);
+    await refreshEntry(hive, db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!);
     return { entry: view(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!) };
   });
 
@@ -215,13 +204,9 @@ export async function keyringRoutes(app: FastifyInstance) {
     const def = provider('openrouter')!, id = newId('k_');
     db.insert(keyringEntries).values({ id, userId: u.id, provider: def.id, label, vaultItemId: storeSecret(u.id, def, label, key), position: nextPosition(u.id), updatedAt: Date.now() }).run();
     setStatus(id, await checkKey(hive, { def, secret: key, baseUrl: def.baseUrl! }));
-    await app.fuelRefresh?.(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!);
+    await refreshEntry(hive, db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!);
     audit(req, 'keyring.added', id, { provider: 'openrouter', via: 'oauth' });
     return { entry: view(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!) };
   });
 
-}
-
-declare module 'fastify' {
-  interface FastifyInstance { fuelRefresh?: (e: Entry) => Promise<void> }
 }
