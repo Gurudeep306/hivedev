@@ -1,0 +1,13 @@
+{
+  "id": "minimax",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Not checked yet. Read the provider’s terms and plan rules before relying on this source.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "MiniMax",
+      "url": "https://www.minimax.io"
+    }
+  ]
+}

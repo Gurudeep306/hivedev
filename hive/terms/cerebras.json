@@ -1,0 +1,13 @@
+{
+  "id": "cerebras",
+  "status": "caution",
+  "checkedOn": "2026-12-14",
+  "summary": "Not a lasting free tier: new accounts get free trial credits with hourly and daily token caps, then pay as you go. Hive treats it as a trial.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Rate limits",
+      "url": "https://inference-docs.cerebras.ai/support/rate-limits"
+    }
+  ]
+}

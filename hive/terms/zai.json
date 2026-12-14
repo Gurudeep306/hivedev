@@ -1,0 +1,13 @@
+{
+  "id": "zai",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Not checked yet. Read the provider’s terms and plan rules before relying on this source. Some coding plans only allow listed coding tools.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Z.ai",
+      "url": "https://z.ai"
+    }
+  ]
+}

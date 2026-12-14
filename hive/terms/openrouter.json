@@ -1,0 +1,21 @@
+{
+  "id": "openrouter",
+  "status": "ok",
+  "checkedOn": "2026-12-14",
+  "summary": "One account per person; limits are global, so more keys don’t add capacity. Keys can carry a credit cap, a reset period and an expiry. GET /api/v1/key reports usage and the free-model daily request count. Free (:free) models cost nothing but have a daily request cap that is higher once you have bought credits.",
+  "privacy": "Depends on the model’s provider. Free models may log or train on prompts; check the model page and your OpenRouter privacy settings.",
+  "sources": [
+    {
+      "label": "OAuth PKCE",
+      "url": "https://openrouter.ai/docs/guides/overview/auth/oauth"
+    },
+    {
+      "label": "Limits",
+      "url": "https://openrouter.ai/docs/api-reference/limits"
+    },
+    {
+      "label": "Terms",
+      "url": "https://openrouter.ai/terms"
+    }
+  ]
+}

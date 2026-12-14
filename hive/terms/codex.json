@@ -1,0 +1,17 @@
+{
+  "id": "codex",
+  "status": "ok",
+  "checkedOn": "2026-12-14",
+  "summary": "Sign in with ChatGPT is self-serve for open-source and local apps. ChatGPT and Codex share one allowance. Hive uses Codex on your own machine through the Bridge.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Sign in with ChatGPT",
+      "url": "https://developers.openai.com/siwc/quickstart"
+    },
+    {
+      "label": "Codex auth",
+      "url": "https://learn.chatgpt.com/docs/auth"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { blob, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const now = sql`(unixepoch('subsec') * 1000)`;
 const createdAt = () => integer('created_at').notNull().default(now);
@@ -17,6 +17,8 @@ export const users = sqliteTable('users', {
   /** Passkey user handle (random, not the user id). */
   webauthnId: text('webauthn_id').notNull(),
   theme: text('theme', { enum: ['dark', 'light', 'system'] }).notNull().default('system'),
+  /** IANA zone for resets and schedules; null means "use the browser's". */
+  timeZone: text('time_zone'),
   createdAt: createdAt(),
   disabledAt: integer('disabled_at'),
 }, (t) => [uniqueIndex('users_username').on(t.username), uniqueIndex('users_webauthn').on(t.webauthnId)]);
@@ -70,7 +72,7 @@ export const invites = sqliteTable('invites', {
 /** Short-lived WebAuthn challenges, bound to a session or a pending sign-in. */
 export const challenges = sqliteTable('challenges', {
   id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['register', 'login', 'stepup'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter'] }).notNull(),
   userId: text('user_id'),
   challenge: text('challenge').notNull(),
   expiresAt: integer('expires_at').notNull(),
@@ -129,3 +131,81 @@ export const backups = sqliteTable('backups', {
   kind: text('kind', { enum: ['nightly', 'manual'] }).notNull(),
   verifiedAt: integer('verified_at'),
 });
+
+// ── Phase 3: accounts and Fuel ──
+
+/** A source of AI work a person owns: a key, an OpenRouter connection, or a membership used through their Bridge. */
+export const keyringEntries = sqliteTable('keyring_entries', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(), // catalog id
+  label: text('label').notNull(),
+  /** The secret lives in the owner's vault; null for memberships (logins stay on the Bridge). */
+  vaultItemId: text('vault_item_id').references(() => vaultItems.id, { onDelete: 'set null' }),
+  baseUrl: text('base_url'), // only for "custom OpenAI-compatible"
+  plan: text('plan'), // membership plan name, e.g. "Max 5x"
+  position: integer('position').notNull().default(0),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  /** Hive's own caps, on top of the provider's. */
+  monthlyCapUsd: real('monthly_cap_usd'),
+  dailyRequestCap: integer('daily_request_cap'),
+  /** OpenRouter: paid models allowed (spends credits). Off by default: free models only. */
+  allowPaidModels: integer('allow_paid_models', { mode: 'boolean' }).notNull().default(false),
+  status: text('status', { enum: ['ok', 'failing', 'unknown', 'waiting'] }).notNull().default('unknown'),
+  statusDetail: text('status_detail'),
+  checkedAt: integer('checked_at'),
+  expiresAt: integer('expires_at'),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at').notNull().default(now),
+}, (t) => [index('keyring_user').on(t.userId, t.position)]);
+
+/** One reading of one meter (e.g. "credits this month", "free requests today"). Latest per meter is what Fuel shows. */
+export const fuelReadings = sqliteTable('fuel_readings', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  entryId: text('entry_id').notNull().references(() => keyringEntries.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull(),
+  at: integer('at').notNull().default(now),
+  meter: text('meter').notNull(),
+  label: text('label').notNull(),
+  used: real('used').notNull(),
+  limit: real('limit'),
+  unit: text('unit', { enum: ['usd', 'requests', 'tokens', 'percent'] }).notNull(),
+  resetsAt: integer('resets_at'),
+  /** exact = the provider reported it; otherwise Hive counted it ("~"). */
+  exact: integer('exact', { mode: 'boolean' }).notNull(),
+  source: text('source', { enum: ['api', 'headers', 'count', 'bridge'] }).notNull(),
+}, (t) => [index('fuel_entry_meter').on(t.entryId, t.meter, t.at), index('fuel_user').on(t.userId, t.at)]);
+
+/** Every model request, forever (§14). Costs in USD as the provider reports them; null when unknown. */
+export const ledger = sqliteTable('ledger', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  at: integer('at').notNull().default(now),
+  userId: text('user_id').notNull(),
+  entryId: text('entry_id'),
+  provider: text('provider').notNull(),
+  model: text('model').notNull(),
+  purpose: text('purpose').notNull(), // try | run | summary | check
+  projectId: text('project_id'),
+  runId: text('run_id'),
+  tokensIn: integer('tokens_in').notNull().default(0),
+  tokensOut: integer('tokens_out').notNull().default(0),
+  tokensCached: integer('tokens_cached').notNull().default(0),
+  costUsd: real('cost_usd'),
+  costEstimated: integer('cost_estimated', { mode: 'boolean' }).notNull().default(false),
+  status: text('status', { enum: ['ok', 'error', 'rate_limited', 'blocked'] }).notNull(),
+  httpStatus: integer('http_status'),
+  latencyMs: integer('latency_ms'),
+  note: text('note'),
+}, (t) => [index('ledger_user_at').on(t.userId, t.at), index('ledger_entry_at').on(t.entryId, t.at)]);
+
+/** A meter crossing 50/80/100%, once per reset period. */
+export const fuelAlerts = sqliteTable('fuel_alerts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull(),
+  entryId: text('entry_id').notNull().references(() => keyringEntries.id, { onDelete: 'cascade' }),
+  meter: text('meter').notNull(),
+  threshold: integer('threshold').notNull(),
+  period: text('period').notNull(),
+  at: integer('at').notNull().default(now),
+  readAt: integer('read_at'),
+}, (t) => [uniqueIndex('alert_once').on(t.entryId, t.meter, t.threshold, t.period), index('alert_user').on(t.userId, t.at)]);

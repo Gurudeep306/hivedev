@@ -1,0 +1,13 @@
+{
+  "id": "anthropic",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Pay per request, separate from any Claude plan. Not checked yet. Read the provider’s terms and plan rules before relying on this source.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Anthropic API",
+      "url": "https://docs.anthropic.com"
+    }
+  ]
+}
