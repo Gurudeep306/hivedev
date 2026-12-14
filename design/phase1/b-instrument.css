@@ -1,0 +1,79 @@
+/* Direction B — "Instrument": anodised / powder-coat panels, machined keys, LCD + dot-matrix readouts. */
+:root {
+  --sans: Geist, ui-sans-serif, system-ui, sans-serif; --mono: 'Geist Mono', ui-monospace, monospace; --display: Geist, ui-sans-serif, sans-serif; --dot: Doto, 'Geist Mono', monospace;
+  --r-ctl: 6px; --r-card: 10px; --ease: cubic-bezier(.23,1,.32,1);
+}
+[data-theme='light'] {
+  --page: oklch(0.925 0.006 95); --rail: oklch(0.905 0.006 95); --card: oklch(0.955 0.005 95); --sunken: oklch(0.885 0.007 95); --sunken-2: oklch(0.83 0.007 95);
+  --hover: oklch(0.935 0.006 95);
+  --ink: oklch(0.2 0.006 250); --ink-2: oklch(0.46 0.008 250); --hairline: oklch(0.82 0.006 95); --hairline-strong: oklch(0.72 0.008 95);
+  --honey: oklch(0.74 0.16 70); --honey-ink: oklch(0.45 0.12 60); --honey-line: oklch(0.78 0.1 70); --on-honey: oklch(0.2 0.04 60);
+  --teal: oklch(0.58 0.1 200); --teal-ink: oklch(0.45 0.09 200); --sage: oklch(0.56 0.11 150); --sage-ink: oklch(0.42 0.09 150);
+  --copper: oklch(0.62 0.14 50); --vermilion: oklch(0.57 0.2 30); --vermilion-ink: oklch(0.5 0.18 30);
+  --selection: oklch(0.74 0.16 70 / .3);
+  --btn-ink: oklch(0.24 0.006 250); --btn-ink-text: oklch(0.96 0.004 95);
+  --btn-ink-shadow: inset 0 1px 0 oklch(1 0 0 / .18), inset 0 -2px 0 oklch(0 0 0 / .35), 0 1px 1px oklch(0 0 0 / .3), 0 3px 6px -2px oklch(0 0 0 / .35);
+  --raise-1: inset 0 1px 0 oklch(1 0 0 / .9), inset 0 -1px 0 oklch(0 0 0 / .06), 0 1px 2px oklch(0 0 0 / .12), 0 6px 14px -8px oklch(0 0 0 / .25);
+  --inset: inset 0 1.5px 2px oklch(0 0 0 / .16), inset 0 -1px 0 oklch(1 0 0 / .6); --press: inset 0 2px 3px oklch(0 0 0 / .35);
+  --lcd-bg: oklch(0.83 0.03 120); --lcd-ink: oklch(0.25 0.03 130); --led-off: oklch(0.82 0.006 95); --led-on: oklch(0.3 0.01 250);
+}
+[data-theme='dark'] {
+  --page: oklch(0.2 0.006 250); --rail: oklch(0.185 0.006 250); --card: oklch(0.235 0.007 250); --sunken: oklch(0.16 0.006 250); --sunken-2: oklch(0.3 0.007 250);
+  --hover: oklch(0.25 0.007 250);
+  --ink: oklch(0.93 0.004 95); --ink-2: oklch(0.7 0.006 250); --hairline: oklch(0.31 0.007 250); --hairline-strong: oklch(0.4 0.008 250);
+  --honey: oklch(0.8 0.16 72); --honey-ink: oklch(0.84 0.14 75); --honey-line: oklch(0.52 0.1 72); --on-honey: oklch(0.2 0.04 60);
+  --teal: oklch(0.77 0.11 200); --teal-ink: oklch(0.8 0.09 200); --sage: oklch(0.75 0.11 150); --sage-ink: oklch(0.78 0.09 150);
+  --copper: oklch(0.74 0.13 52); --vermilion: oklch(0.69 0.18 30); --vermilion-ink: oklch(0.75 0.15 30);
+  --selection: oklch(0.8 0.16 72 / .3);
+  --btn-ink: oklch(0.9 0.004 95); --btn-ink-text: oklch(0.18 0.006 250);
+  --btn-ink-shadow: inset 0 1px 0 oklch(1 0 0 / .9), inset 0 -2px 0 oklch(0 0 0 / .25), 0 1px 1px oklch(0 0 0 / .6), 0 3px 8px -2px oklch(0 0 0 / .7);
+  --raise-1: inset 0 1px 0 oklch(1 0 0 / .06), inset 0 -1px 0 oklch(0 0 0 / .35), 0 1px 2px oklch(0 0 0 / .5), 0 8px 18px -10px oklch(0 0 0 / .8);
+  --inset: inset 0 2px 3px oklch(0 0 0 / .55), inset 0 -1px 0 oklch(1 0 0 / .04); --press: inset 0 2px 3px oklch(0 0 0 / .7);
+  --lcd-bg: oklch(0.15 0.02 70); --lcd-ink: oklch(0.82 0.15 75); --led-off: oklch(0.28 0.007 250); --led-on: oklch(0.86 0.13 78);
+}
+/* brushed metal */
+body { background-image: var(--grain), repeating-linear-gradient(0deg, oklch(1 0 0 / .025) 0 1px, transparent 1px 3px); }
+[data-theme='light'] body { background-image: var(--grain), repeating-linear-gradient(0deg, oklch(0 0 0 / .018) 0 1px, transparent 1px 3px); }
+.card { background-image: linear-gradient(oklch(1 0 0 / .03), transparent 40%); }
+.title, .display { font-family: var(--sans); }
+.display { font: 600 34px/40px var(--sans); letter-spacing: -0.025em; }
+.display-xl { font: 650 72px/72px var(--sans); letter-spacing: -0.045em; }
+.brand-name { font: 650 20px/1 var(--sans); letter-spacing: -0.03em; }
+.avatar { font: 600 12px/1 var(--sans); border-radius: 8px; }
+.lede-text { font: 450 16px/25px var(--sans); }
+.ledger .total, .masthead .display { font-family: var(--sans); }
+.ledger .total { font: 600 18px/1 var(--sans); }
+kbd { border-bottom-width: 3px; box-shadow: 0 1px 0 var(--hairline-strong); }
+/* rail as a machined side panel */
+.rail { box-shadow: inset -1px 0 0 oklch(1 0 0 / .05); }
+.rail a.active { background: var(--card); box-shadow: var(--raise-1); }
+.rail a.active::before { background: var(--honey); left: 4px; top: 13px; bottom: 13px; width: 4px; height: 10px; border-radius: 2px; box-shadow: 0 0 8px var(--honey); }
+.rail a.active { padding-left: 18px; }
+/* LCD */
+.lcd { display: inline-flex; align-items: baseline; gap: 4px; padding: 6px 12px 4px; border-radius: 6px; background: var(--lcd-bg); color: var(--lcd-ink); box-shadow: var(--inset); }
+.lcd-num { font: 700 34px/1 var(--dot); letter-spacing: .02em; white-space: pre; }
+.lcd-unit { font: 600 11px/1 var(--mono); opacity: .8; }
+.lcd.clock .lcd-num { font-size: 40px; }
+.masthead.console { display: flex; justify-content: space-between; align-items: end; padding: 18px 22px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--hairline); box-shadow: var(--raise-1); }
+.masthead.console .display { margin-top: 4px; }
+/* instrument readout */
+.instr { display: grid; gap: 10px; width: 100%; justify-items: center; }
+.ledbar { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; width: 100%; padding: 6px; border-radius: 6px; background: var(--sunken); box-shadow: var(--inset); }
+.ledbar i { height: 14px; border-radius: 1.5px; background: var(--led-off); }
+.ledbar i.on { background: var(--led-on); box-shadow: 0 0 6px -1px var(--led-on); }
+.ledbar i.on.hot { background: var(--copper); }
+.scale { display: flex; justify-content: space-between; width: 100%; font: 500 10px/1 var(--mono); color: var(--ink-2); padding: 0 6px; }
+.mini-dial { grid-template-columns: 1fr; row-gap: 4px; }
+.mini-dial > :first-child { grid-row: auto; }
+.mini-dial .instr { grid-template-columns: auto 1fr; justify-items: stretch; align-items: center; }
+.mini-dial .instr .scale { display: none; }
+.mini-dial .lcd-num { font-size: 22px; }
+/* screws on sign-in plate */
+.signin { padding: 46px 42px 34px; width: 440px; background: var(--card); border: 1px solid var(--hairline); border-radius: 14px; box-shadow: var(--raise-1), 0 30px 60px -30px oklch(0 0 0 / .5); }
+.plate { position: absolute; inset: 0; pointer-events: none; }
+.screw { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--card), var(--sunken-2)); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.screw::after { content: ''; position: absolute; left: 2px; right: 2px; top: 4.5px; height: 1px; background: var(--ink-2); transform: rotate(35deg); }
+.screw:nth-child(1) { left: 12px; top: 12px; } .screw:nth-child(2) { right: 12px; top: 12px; } .screw:nth-child(3) { left: 12px; bottom: 12px; } .screw:nth-child(4) { right: 12px; bottom: 12px; }
+.signin-mark { color: var(--honey); filter: drop-shadow(0 0 10px color-mix(in oklch, var(--honey) 40%, transparent)); }
+.brand-mark { color: var(--honey); }
+.btn.lg { height: 48px; }

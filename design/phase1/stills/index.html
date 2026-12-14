@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Hive · Phase 1 contact sheet</title>
+<style>body{margin:0;padding:28px;background:#1b1a18;color:#eee;font:13px/1.4 system-ui}h1{font:500 20px system-ui;margin:0 0 4px}p{margin:0 0 18px;color:#aaa}
+.g{display:grid;grid-template-columns:110px repeat(6,1fr);gap:10px;align-items:center}.g b{font-weight:600}.g span{color:#aaa;text-align:center}img{width:100%;display:block;border-radius:4px;border:1px solid #333}</style></head><body>
+<h1>Hive · Phase 1 · three directions</h1><p>Sign in · Home · Fuel Station, light and dark. Sample data.</p><div class="g" id="g"></div>
+<script>const g=document.getElementById('g');g.innerHTML='<i></i>'+['Sign in · light','Sign in · dark','Home · light','Home · dark','Fuel · light','Fuel · dark'].map(t=>`<span>${t}</span>`).join('');
+for(const [k,n] of [['a','A · Engraved'],['b','B · Instrument'],['c','C · Cartographer']]){g.innerHTML+=`<b>${n}</b>`;for(const s of ['signin','home','fuel'])for(const t of ['light','dark'])g.innerHTML+=`<img src="${k}-${s}-${t}.jpg" alt="${n} ${s} ${t}">`}</script></body></html>
