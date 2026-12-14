@@ -15,6 +15,12 @@ export const DECISIONS_HELP = [
   'Write "DECISIONS" followed by "- none" if there were none.',
 ].join('\n');
 
+/** The issue Hive opens for Copilot's cloud agent: the signed Work Order, nothing more. */
+export function copilotIssue(title: string, b: WorkOrderBody, ciRequired: boolean, woRef: string) {
+  return [wo(title, b, ciRequired), '', 'Open a pull request with the change, with tests. Keep the change focused on this goal.', '',
+    `<sub>Opened by Hive for ${woRef}. Hive checks CI, the test guard and a review before anything merges, and a person signs off.</sub>`].join('\n');
+}
+
 export function specPrompt(repo: string, idea: string) {
   return [`[hive:spec] You are helping write a Work Order for the repository ${repo}.`, 'Read the code you need. Do not change anything.',
     `Idea: ${idea}`, '',

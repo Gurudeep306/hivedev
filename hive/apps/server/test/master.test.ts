@@ -88,7 +88,7 @@ describe('master order', () => {
   });
 
   it('Bridge offline: Copilot’s cloud agent if you have it and the GitHub App, else wait', async () => {
-    const { c, b, exam, pick } = await setup([agent('github-copilot-cli', '1.0.125')]);
+    const { c, b, exam, pick, userId } = await setup([agent('github-copilot-cli', '1.0.125')]);
     await c.post('/api/keyring', { provider: 'copilot' });
     await exam('github-copilot-cli', '1.0.125', 10);
     expect(pick().choice.kind).toBe('bridge');
@@ -96,7 +96,10 @@ describe('master order', () => {
     await until(() => !t.app.hive.bridges.isOnline(b.p.bridgeId));
     expect(pick().choice).toMatchObject({ kind: 'wait', reason: expect.stringContaining('Your Bridge is offline') });
     setSetting(t.app.hive.db, 'github.app', { id: 1 });
-    expect(pick().choice.kind).toBe('copilot-cloud');
+    // Copilot works for people, so it also needs your own GitHub account connected.
+    expect(pick().considered).toEqual(expect.arrayContaining([{ label: 'Copilot cloud agent', ok: false, reason: expect.stringContaining('Connect your GitHub account') }]));
+    setSetting(t.app.hive.db, `github.user.${userId}`, { login: 'gurudeep', sealed: '', connectedAt: 1 });
+    expect(pick().choice).toMatchObject({ kind: 'copilot-cloud', why: expect.stringContaining('as gurudeep') });
   });
 
   it('free tiers never lead; a paid source leads only when allowed, capped and budgeted; coding plans lead first', async () => {

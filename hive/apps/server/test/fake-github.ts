@@ -2,7 +2,7 @@
 // Nothing here talks to github.com.
 import { createVerify, generateKeyPairSync, createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -13,7 +13,7 @@ export const GH_API = 'https://api.github.test';
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim();
 
 type Check = { name: string; conclusion: 'success' | 'failure' | null; title?: string; summary?: string; annotations?: { path: string; line: number; message: string }[] };
-type Pull = { number: number; title: string; head: string; base: string; body: string; state: 'open' | 'closed'; merged: boolean; mergeSha: string | null };
+type Pull = { number: number; title: string; head: string; base: string; body: string; state: 'open' | 'closed'; merged: boolean; mergeSha: string | null; user?: string; createdAt?: number };
 
 export class FakeGitHub {
   readonly root = mkdtempSync(join(tmpdir(), 'hive-gh-'));
@@ -34,6 +34,15 @@ export class FakeGitHub {
   /** Make a merge fail like branch protection does. */
   protectMerge: string | null = null;
   calls: string[] = [];
+  /** People signed in to the app (user-to-server tokens), and what they asked of Copilot. */
+  userTokens = new Map<string, string>();
+  userTokenTtl = 8 * 3600;
+  refreshes = 0;
+  issues: { repo: string; number: number; title: string; body: string; assignees: string[]; by: string; agentAssignment?: Record<string, unknown> }[] = [];
+  /** A fake Copilot cloud agent: opens a pull request for issues assigned to it, and answers @copilot comments with commits. */
+  copilot = { enabled: true, secret: false, answered: 0 };
+  private nextIssue = 100;
+  private nextPull(list: Pull[]) { return list.length + 1; }
 
   constructor() {
     mkdirSync(this.gitBase, { recursive: true });
@@ -85,8 +94,9 @@ export class FakeGitHub {
   }
 
   /** A PR's files the way GitHub lists them: status, line counts and the patch without the diff header. */
-  pullFiles(repo: string, p: Pull) {
-    const bare = this.bare(repo), range = `${p.base}...${p.head}`;
+  pullFiles(repo: string, p: Pull) { return this.filesBetween(repo, `${p.base}...${p.head}`); }
+  filesBetween(repo: string, range: string) {
+    const bare = this.bare(repo);
     const status: Record<string, string> = { A: 'added', M: 'modified', D: 'removed', R: 'renamed' };
     const names = git(bare, 'diff', '--name-status', range).split('\n').filter(Boolean).map((l) => l.split('\t'));
     const counts = new Map(git(bare, 'diff', '--numstat', range).split('\n').filter(Boolean).map((l) => { const [a, d, f] = l.split('\t'); return [f!, { a: Number(a), d: Number(d) }]; }));
@@ -95,6 +105,42 @@ export class FakeGitHub {
       const at = patch.findIndex((l) => l.startsWith('@@'));
       return { filename: file, status: status[st![0]!] ?? 'modified', additions: counts.get(file!)?.a ?? 0, deletions: counts.get(file!)?.d ?? 0, patch: at >= 0 ? patch.slice(at).join('\n') : undefined };
     });
+  }
+
+  /** Commits to a branch of the bare repo (made from `from` if new), as Copilot would push. */
+  commitTo(repo: string, branch: string, from: string, change: (work: string) => void, msg: string, author = 'Copilot') {
+    const work = mkdtempSync(join(this.root, 'cp-'));
+    git(work, 'clone', '-q', this.bare(repo), '.');
+    if (this.sha(repo, branch)) git(work, 'checkout', '-q', branch); else git(work, 'checkout', '-q', '-b', branch, `origin/${from}`);
+    change(work);
+    git(work, 'add', '-A');
+    git(work, '-c', `user.name=${author}`, '-c', 'user.email=copilot@github.test', 'commit', '-q', '--allow-empty', '-m', msg);
+    git(this.bare(repo), 'fetch', '-q', work, `+${branch}:${branch}`);
+    return git(work, 'rev-parse', 'HEAD');
+  }
+
+  private copilotStarts(repo: string, issue: { number: number; title: string }) {
+    const branch = `copilot/fix-${issue.number}`;
+    this.commitTo(repo, branch, 'main', () => undefined, 'Initial plan');
+    const list = this.pulls.get(repo) ?? []; this.pulls.set(repo, list);
+    const pr: Pull = { number: this.nextIssue++, title: `[WIP] ${issue.title}`, head: branch, base: 'main', body: `Fixes #${issue.number}.\n\nWorking on it.`, state: 'open', merged: false, mergeSha: null, user: 'Copilot', createdAt: Date.now() };
+    list.push(pr);
+    setTimeout(() => {
+      this.commitTo(repo, branch, 'main', (w) => {
+        writeFileSync(join(w, 'src', 'cart.js'), `${readFileSync(join(w, 'src', 'cart.js'), 'utf8')}export const discount = (t, code) => code === 'TEN' ? Math.round(t * 90) / 100 : t;\n`);
+        writeFileSync(join(w, 'test', 'discount.test.js'), "import { discount } from '../src/cart.js';\nit('applies TEN', () => {\n  expect(discount(10, 'TEN')).toBe(9);\n});\n");
+        if (this.copilot.secret) writeFileSync(join(w, 'config.js'), "export const key = 'AKIAIOSFODNN7EXAMPLQ';\n");
+      }, 'Add discount codes');
+      pr.title = issue.title; pr.body = `Fixes #${issue.number}.\n\nAdds discount() and a test.`;
+    }, 30);
+  }
+
+  private copilotAnswers(repo: string, pr: Pull, text: string) {
+    this.copilot.answered++;
+    setTimeout(() => this.commitTo(repo, pr.head, pr.base, (w) => {
+      if (/secret/i.test(text)) { try { rmSync(join(w, 'config.js')); } catch { /* already gone */ } }
+      else writeFileSync(join(w, `fix-${this.copilot.answered}.txt`), 'fixed\n');
+    }, /secret/i.test(text) ? 'Remove the secret' : 'Address feedback'), 30);
   }
 
   /** Squash or merge a PR inside the bare repo, the way GitHub would. */
@@ -126,18 +172,63 @@ export class FakeGitHub {
         this.tokensIssued.push({ installation: Number(m[1]), repos: body.repositories, permissions: body.permissions });
         return json({ token: `ghs_${m[1]}_${Math.random().toString(36).slice(2)}`, expires_at: new Date(Date.now() + 3600_000).toISOString() }, 201);
       }
+      if (p === '/login/oauth/access_token' && method === 'POST') {
+        if (body.client_id !== 'Iv1' || body.client_secret !== 'x') return json({ error: 'incorrect_client_credentials' });
+        const ok = body.code === 'good-code' || (body.grant_type === 'refresh_token' && [...this.userTokens.values()].includes(body.refresh_token));
+        if (!ok) return json({ error: 'bad_verification_code', error_description: 'The code passed is incorrect or expired.' });
+        if (body.grant_type === 'refresh_token') this.refreshes++;
+        const n = Math.random().toString(36).slice(2);
+        this.userTokens.set(`ghu_${n}`, `ghr_${n}`);
+        return json({ access_token: `ghu_${n}`, expires_in: this.userTokenTtl, refresh_token: `ghr_${n}`, refresh_token_expires_in: 15_897_600, token_type: 'bearer' });
+      }
+      if (auth.startsWith('token ghu_')) {
+        if (!this.userTokens.has(auth.slice(6))) return json({ message: 'Bad credentials' }, 401);
+        if (p === '/user') return json({ login: 'gurudeep', id: 1 });
+        const um = p.match(/^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)\/comments)?$/);
+        if (!um || method !== 'POST' || !this.installations.some((i) => i.repos.includes(um[1]!))) return json({ message: 'Resource not accessible by integration' }, 403);
+        const repo = um[1]!;
+        if (um[2]) {
+          const n = Number(um[2]);
+          this.comments.push({ repo, n, body: body.body });
+          const pr = (this.pulls.get(repo) ?? []).find((x) => x.number === n);
+          if (pr?.user === 'Copilot' && this.copilot.enabled && /@copilot\b/.test(body.body)) this.copilotAnswers(repo, pr, body.body);
+          return json({ id: this.comments.length }, 201);
+        }
+        const issue = { repo, number: this.nextIssue++, title: body.title, body: body.body, assignees: body.assignees ?? [], by: 'gurudeep', agentAssignment: body.agent_assignment };
+        this.issues.push(issue);
+        if (issue.assignees.includes('copilot-swe-agent[bot]') && this.copilot.enabled) setTimeout(() => this.copilotStarts(repo, issue), 10);
+        return json({ number: issue.number, html_url: `https://github.test/${repo}/issues/${issue.number}` }, 201);
+      }
       if (!auth.startsWith('token ghs_')) return json({ message: 'Bad credentials' }, 401);
       const inst = this.installations.find((i) => auth.startsWith(`token ghs_${i.id}_`))!;
+      if (p === '/graphql' && method === 'POST' && String(body.query).includes('revertPullRequest')) {
+        for (const [repo, list] of this.pulls) {
+          const pr = list.find((x) => `PR_${repo}_${x.number}` === body.variables?.id);
+          if (!pr?.mergeSha) continue;
+          const branch = `revert-${pr.number}-${Math.random().toString(36).slice(2, 6)}`;
+          const sha = this.commitTo(repo, branch, pr.base, (w) => git(w, 'revert', '--no-commit', pr.mergeSha!), `Revert "${pr.title}"`, 'GitHub');
+          const rv: Pull = { number: this.nextIssue++, title: body.variables.title ?? `Revert "${pr.title}"`, head: branch, base: pr.base, body: body.variables.body ?? '', state: 'open', merged: false, mergeSha: null, user: 'hive-test[bot]', createdAt: Date.now() };
+          list.push(rv);
+          return json({ data: { revertPullRequest: { revertPullRequest: { number: rv.number, url: `https://github.test/${repo}/pull/${rv.number}`, headRefOid: sha } } } });
+        }
+        return json({ errors: [{ message: 'Could not resolve to a merged PullRequest.' }] });
+      }
       if (p === '/installation/repositories') return json({ repositories: inst.repos.map((r) => ({ full_name: r, default_branch: 'main', private: true, html_url: `https://github.test/${r}` })) });
       if (!(m = p.match(/^\/repos\/([^/]+\/[^/]+)(\/.*)?$/))) return json({ message: 'Not Found' }, 404);
       const repo = m[1]!, rest = m[2] ?? '';
       if (!inst.repos.includes(repo)) return json({ message: 'Not Found' }, 404);
       if (rest === '') return json({ full_name: repo, default_branch: 'main' });
       if ((m = rest.match(/^\/git\/ref\/heads\/(.+)$/))) { const s = this.sha(repo, decodeURIComponent(m[1]!)); return s ? json({ object: { sha: s } }) : json({ message: 'Not Found' }, 404); }
+      const view = (pr: Pull) => ({ number: pr.number, title: pr.title, body: pr.body, state: pr.state, merged: pr.merged, merge_commit_sha: pr.mergeSha, node_id: `PR_${repo}_${pr.number}`, user: { login: pr.user ?? 'hive-test[bot]' }, created_at: new Date(pr.createdAt ?? 0).toISOString(), head: { sha: this.sha(repo, pr.head), ref: pr.head }, base: { sha: this.sha(repo, pr.base), ref: pr.base }, html_url: `https://github.test/${repo}/pull/${pr.number}` });
+      if (rest === '/pulls' && method === 'GET') return json([...(this.pulls.get(repo) ?? [])].reverse().filter((x) => url.searchParams.get('state') === 'all' || x.state === 'open').map(view));
+      if ((m = rest.match(/^\/compare\/([^.]+)\.\.\.(.+)$/))) {
+        const [b, h] = [decodeURIComponent(m[1]!), decodeURIComponent(m[2]!)];
+        return json({ merge_base_commit: { sha: git(this.bare(repo), 'merge-base', b, h) }, files: this.filesBetween(repo, `${b}...${h}`) });
+      }
       if (rest === '/pulls' && method === 'POST') {
         if (!this.sha(repo, body.head)) return json({ message: 'Validation Failed: head not found' }, 422);
         const list = this.pulls.get(repo) ?? []; this.pulls.set(repo, list);
-        const pr: Pull = { number: list.length + 1, title: body.title, head: body.head, base: body.base, body: body.body, state: 'open', merged: false, mergeSha: null };
+        const pr: Pull = { number: this.nextPull(list), title: body.title, head: body.head, base: body.base, body: body.body, state: 'open', merged: false, mergeSha: null };
         list.push(pr);
         return json({ number: pr.number, html_url: `https://github.test/${repo}/pull/${pr.number}`, head: { sha: this.sha(repo, body.head) } }, 201);
       }
@@ -156,7 +247,7 @@ export class FakeGitHub {
           return json({ merged: true, sha: pr.mergeSha });
         }
         if (method === 'PATCH') { Object.assign(pr, body); return json({ number: pr.number, state: pr.state }); }
-        return json({ number: pr.number, state: pr.state, merged: pr.merged, merge_commit_sha: pr.mergeSha, head: { sha: this.sha(repo, pr.head), ref: pr.head }, html_url: `https://github.test/${repo}/pull/${pr.number}` });
+        return json(view(pr));
       }
       if ((m = rest.match(/^\/issues\/(\d+)\/comments$/))) { this.comments.push({ repo, n: Number(m[1]), body: body.body }); return json({ id: this.comments.length }, 201); }
       if ((m = rest.match(/^\/commits\/([0-9a-f]{40})\/check-runs$/))) {

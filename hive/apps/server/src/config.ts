@@ -19,6 +19,7 @@ const Env = z.object({
   NODE_ENV: z.string().default('development'),
   /** GitHub's API and git hosts. Only tests and GitHub Enterprise change these. */
   HIVE_GITHUB_API: z.string().url().default('https://api.github.com'),
+  HIVE_GITHUB_WEB: z.string().url().default('https://github.com'),
   HIVE_GITHUB_GIT: z.string().default('https://github.com'),
 });
 
@@ -40,6 +41,8 @@ export type Config = {
   githubApi: string;
   /** Base for git remotes: `${gitBase}/owner/repo.git`. */
   gitBase: string;
+  /** github.com itself, for signing a person in to the GitHub App (user-to-server tokens). */
+  githubWeb: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
@@ -62,6 +65,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     production: e.NODE_ENV === 'production',
     githubApi: e.HIVE_GITHUB_API.replace(/\/$/, ''),
     gitBase: e.HIVE_GITHUB_GIT.replace(/\/$/, ''),
+    githubWeb: e.HIVE_GITHUB_WEB.replace(/\/$/, ''),
     ...overrides,
   };
 }

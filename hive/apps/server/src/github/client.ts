@@ -55,6 +55,9 @@ export class GitHub {
     return json;
   }
 
+  /** As a person, with their own user-to-server token (Copilot only works for people, not apps). */
+  asUser(token: string, method: string, path: string, body?: unknown) { return this.raw(method, path, `token ${token}`, body); }
+
   /** As the app itself (JWT). */
   asApp(method: string, path: string, body?: unknown) {
     const { r, s } = this.app();
@@ -96,6 +99,27 @@ export class GitHub {
   merge = (n: number, sha: string, method: 'squash' | 'merge' | 'rebase', title: string) => this.call('PUT', `${this.r()}/pulls/${n}/merge`, { sha, merge_method: method, commit_title: title });
   pullFiles = async (n: number) => ((await this.call('GET', `${this.r()}/pulls/${n}/files?per_page=100`)) as any[]).map((f) => ({ path: String(f.filename), status: String(f.status), added: Number(f.additions ?? 0), removed: Number(f.deletions ?? 0), patch: typeof f.patch === 'string' ? f.patch : null }));
   comment = (n: number, body: string) => this.call('POST', `${this.r()}/issues/${n}/comments`, { body });
+  /** Recent pull requests, newest first. */
+  listPulls = async (state: 'open' | 'all' = 'all') => (await this.call('GET', `${this.r()}/pulls?state=${state}&sort=created&direction=desc&per_page=30`)) as any[];
+  /** base...head as a unified diff, built from GitHub's compare (for runs whose code never touched your laptop). */
+  async compareDiff(base: string, head: string) {
+    const j = await this.call('GET', `${this.r()}/compare/${base}...${head}?per_page=300`);
+    const files = (j?.files ?? []) as any[];
+    const diff = files.map((f) => {
+      const p = String(f.filename);
+      const st = String(f.status);
+      return [`diff --git a/${p} b/${p}`, st === 'added' ? 'new file mode 100644' : st === 'removed' ? 'deleted file mode 100644' : '', `--- ${st === 'added' ? '/dev/null' : `a/${p}`}`, `+++ ${st === 'removed' ? '/dev/null' : `b/${p}`}`, typeof f.patch === 'string' ? f.patch : '']
+        .filter((x) => x !== '').join('\n');
+    }).join('\n');
+    return { diff: `${diff}\n`, truncated: files.length >= 300, mergeBase: String(j?.merge_base_commit?.sha ?? base) };
+  }
+  /** GitHub's own "Revert" button, for when your Bridge isn't there to do it. */
+  async revertPull(nodeId: string, title: string, body: string) {
+    const j = await this.call('POST', '/graphql', { query: 'mutation($id: ID!, $title: String, $body: String) { revertPullRequest(input: { pullRequestId: $id, title: $title, body: $body }) { revertPullRequest { number url headRefOid } } }', variables: { id: nodeId, title, body } });
+    const p = j?.data?.revertPullRequest?.revertPullRequest;
+    if (!p) throw new GitHubError(422, `GitHub didn't open the revert: ${String(j?.errors?.[0]?.message ?? 'no reason given').slice(0, 200)}`);
+    return { number: Number(p.number), url: String(p.url ?? ''), sha: String(p.headRefOid ?? '') };
+  }
   async checks(sha: string) {
     const runs = ((await this.call('GET', `${this.r()}/commits/${sha}/check-runs?per_page=100`))?.check_runs ?? []) as any[];
     let statuses: any[] = [];

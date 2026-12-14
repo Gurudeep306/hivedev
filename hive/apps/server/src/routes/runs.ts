@@ -10,7 +10,7 @@ import { latestVersion } from './work-orders.js';
 import { projectFor } from './projects.js';
 import { pickMaster } from '../bridge/master.js';
 import { specPrompt, readJson } from '../pipeline/prompts.js';
-import { agentName } from '../pipeline/names.js';
+import { agentName, COPILOT_CLOUD } from '../pipeline/names.js';
 
 export async function runRoutes(app: FastifyInstance) {
   const hive = app.hive, db = hive.db, engine = hive.engine;
@@ -33,9 +33,11 @@ export async function runRoutes(app: FastifyInstance) {
     projectFor(hive, u.id, wo.projectId, 'member');
     if (!wo.signedAt) throw badRequest('unsigned', `Version ${wo.version} isn’t signed. Sign it first.`);
     const m = memberClone(hive, u.id, wo.projectId);
-    if (!m?.bridgeId || !m.folderId) throw badRequest('no_clone', 'Set your clone of this project first (Project → Overview).');
+    // Copilot's cloud agent works on GitHub, so its runs don't need your clone.
+    const cloud = wo.body.master?.agentId === COPILOT_CLOUD;
+    if (!cloud && (!m?.bridgeId || !m.folderId)) throw badRequest('no_clone', 'Set your clone of this project first (Project → Overview).');
     if (activeRuns(hive, wo.id).length) throw new HttpError(409, 'running', 'This Work Order already has a run going.');
-    const id = engine.create(u.id, wo, { bridgeId: m.bridgeId, folderId: m.folderId });
+    const id = engine.create(u.id, wo, { bridgeId: m?.bridgeId ?? null, folderId: m?.folderId ?? null });
     audit(req, 'run.started', id, { workOrder: wo.id, version: wo.version });
     return { id };
   });

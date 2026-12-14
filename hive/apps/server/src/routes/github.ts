@@ -9,6 +9,8 @@ import { sha256, token } from '../lib/ids.js';
 import { deleteSetting, getSetting, setSetting } from '../lib/settings.js';
 
 import { appRecord, appSecrets, type AppRecord, type AppSecrets as Secrets } from '../github/client.js';
+import { connectGithub, forgetGithub, githubAccount } from '../github/user.js';
+import { requireUser } from '../auth/session.js';
 
 /**
  * One GitHub App per instance, created with GitHub's manifest flow: the owner clicks once,
@@ -65,6 +67,42 @@ export async function githubRoutes(app: FastifyInstance) {
     audit(req, 'github.connected', g.slug, { id: g.id }, null);
     app.hive.bus.publish('github.connected', { slug: g.slug }, 'admins');
     return reply.redirect('/control/github?connected=1');
+  });
+
+  // ── Your own GitHub account, for Copilot-led runs ──
+  app.get('/api/github/account', async (req) => {
+    const u = requireUser(req);
+    return { account: githubAccount(app.hive, u.id), available: !!appRecord(app.hive) };
+  });
+
+  /** Starts sign-in on github.com through Hive's GitHub App. The state is single-use and ties the answer to you. */
+  app.post('/api/github/account/connect', async (req) => {
+    const u = requireUser(req);
+    const r = appRecord(app.hive);
+    if (!r) throw new HttpError(409, 'no_github', 'An owner has to connect the GitHub App first (Control room → GitHub).');
+    const state = token(24);
+    setSetting(db, `github.ustate.${sha256(state)}`, { userId: u.id, expiresAt: Date.now() + 10 * 60_000 });
+    const q = new URLSearchParams({ client_id: r.clientId, state, redirect_uri: `${config.origin}/api/github/oauth` });
+    return { url: `${config.githubWeb}/login/oauth/authorize?${q}` };
+  });
+
+  /** github.com sends you back here. The session cookie isn't sent on this cross-site redirect; the state says who you are. */
+  app.get('/api/github/oauth', async (req, reply) => {
+    const q = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{4,100}$/), state: z.string().max(100) }).parse(req.query);
+    const k = `github.ustate.${sha256(q.state)}`;
+    const st = getSetting<{ userId: string; expiresAt: number }>(db, k);
+    deleteSetting(db, k);
+    if (!st || st.expiresAt < Date.now()) throw forbidden('This GitHub link expired. Start again from Settings → GitHub account.');
+    const login = await connectGithub(app.hive, st.userId, q.code);
+    audit(req, 'github.account_connected', login, {}, st.userId);
+    return reply.redirect('/settings?github=connected');
+  });
+
+  app.delete('/api/github/account', async (req) => {
+    const u = requireUser(req);
+    forgetGithub(app.hive, u.id);
+    audit(req, 'github.account_disconnected', u.id, {});
+    return { ok: true, note: 'Hive forgot your GitHub sign-in. To revoke it on GitHub too: Settings → Applications → Authorized GitHub Apps.' };
   });
 
   app.delete('/api/admin/github', async (req) => {

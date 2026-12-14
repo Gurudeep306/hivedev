@@ -8,6 +8,9 @@ import { useLoad } from './Settings';
 import type { Project } from './Projects';
 import { InboxCard, type InboxItem } from './Inbox';
 
+/** Copilot-led runs spend their first stage (and every fix) waiting for Copilot on GitHub. */
+const stageLabel = (r: { stage: string; masterAgent: string | null }) => r.masterAgent === 'copilot-cloud' && r.stage === 'plan' ? 'Copilot works on GitHub' : STAGES.find(([k]) => k === r.stage)?.[1] ?? r.stage;
+
 export type RunRow = { id: string; title: string; projectId: string; kind: string; stage: string; state: string; note: string | null; masterAgent: string | null; masterName?: string | null; prNumber: number | null; startedAt: number; endedAt: number | null; turns: number };
 export const STAGES: [string, string][] = [['plan', 'Plan'], ['build', 'Build'], ['integrate', 'Integrate'], ['evidence', 'Evidence'], ['push', 'Push'], ['ci', 'CI'], ['guard', 'Checks'], ['review', 'Review'], ['pr', 'PR'], ['merge', 'Merge'], ['deploy', 'Deploy'], ['done', 'Done']];
 export const stateSt = (s: string): 'live' | 'need' | 'done' | 'warn' | 'fail' => s === 'running' ? 'live' : s === 'waiting' ? 'need' : s === 'paused' ? 'warn' : s === 'done' ? 'done' : 'fail';
@@ -31,7 +34,7 @@ export function Runs() {
         <tr key={r.id}>
           <td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link>{r.kind === 'revert' && <span className="chip warn">revert</span>}</td>
           <td>{pname(r.projectId)}</td>
-          <td>{STAGES.find(([k]) => k === r.stage)?.[1] ?? r.stage}</td>
+          <td>{stageLabel(r)}</td>
           <td><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state] ?? r.state}{r.note && <div className="faint" style={{ fontSize: 12, maxWidth: 360 }}>{r.note}</div>}</td>
           <td className="faint">{r.masterName ?? r.masterAgent ?? '—'}</td>
           <td className="faint">{ago(r.startedAt)}</td>
@@ -98,7 +101,7 @@ export function RunPage() {
   return (
     <>
       <div className="page-h">
-        <div><h1>{r.title}</h1><p className="lede"><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state]} · {STAGES.find(([k]) => k === r.stage)?.[1]} · started {ago(r.startedAt)} · {r.turns} agent turn{r.turns === 1 ? '' : 's'}{r.masterAgent ? <> · Master {r.masterName ?? r.masterAgent}</> : null}</p></div>
+        <div><h1>{r.title}</h1><p className="lede"><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state]} · {stageLabel(r)} · started {ago(r.startedAt)} · {r.turns} agent turn{r.turns === 1 ? '' : 's'}{r.masterAgent ? <> · Master {r.masterName ?? r.masterAgent}</> : null}</p></div>
         {data.mine && <div className="row gap6 wrap">
           {(r.state === 'paused' || r.state === 'waiting') && <button className="btn ghost" disabled={!!busy} onClick={() => void act('resume', () => post(`/api/runs/${r.id}/resume`), 'Resumed')}>{busy === 'resume' ? <Spinner /> : <Icon name="play" />}Resume</button>}
           {live && <button className="btn quiet danger" disabled={!!busy} onClick={() => confirm('Cancel this run? Agents stop; their work stays on your Bridge.') && void act('cancel', () => post(`/api/runs/${r.id}/cancel`), 'Cancelled')}>Cancel run</button>}

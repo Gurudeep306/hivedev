@@ -51,12 +51,13 @@ export function Account() {
   const [params] = useSearchParams();
   const pk = useLoad<{ passkeys: Passkey[] }>('/api/passkeys');
   const ss = useLoad<{ sessions: Sess[] }>('/api/sessions');
+  const gha = useLoad<{ account: { login: string; connectedAt: number } | null; available: boolean }>('/api/github/account');
   const [busy, setBusy] = useState<string>();
   const [codes, setCodes] = useState<string[]>();
   const [name, setName] = useState(me.user.displayName);
   const [pwOpen, setPwOpen] = useState(false);
   const [pw, setPw] = useState('');
-  const refresh = () => { pk.reload(); ss.reload(); revalidate(); };
+  const refresh = () => { pk.reload(); ss.reload(); gha.reload(); revalidate(); };
   const run = async (key: string, fn: () => Promise<unknown>, done?: string) => {
     setBusy(key);
     try { await fn(); if (done) toast({ kind: 'done', title: done }); refresh(); return true; } catch (e) { toast({ kind: 'fail', title: message(e) }); return false; } finally { setBusy(undefined); }
@@ -64,6 +65,7 @@ export function Account() {
 
   return (
     <div className="vstack">
+      {params.get('github') === 'connected' && <Banner kind="info" title="GitHub account connected">Copilot’s cloud agent can now work for you on runs you allow it to lead.</Banner>}
       {params.get('recovered') && <Banner kind="warn" title="You signed in with a recovery code">Add a new passkey now and remove any you lost. {me.recoveryCodesLeft} codes left.</Banner>}
 
       <section className="card pad">
@@ -118,6 +120,20 @@ export function Account() {
           </li>
           <li><Icon name="key" /><div className="grow"><b>Recovery codes</b><small>{me.recoveryCodesLeft} of 10 left</small></div>
             <button className="btn ghost sm" disabled={busy === 'codes'} onClick={() => void run('codes', async () => { const r = await post<{ recoveryCodes: string[] }>('/api/auth/recovery-codes'); setCodes(r.recoveryCodes); })}>Make new codes</button>
+          </li>
+        </ul>
+      </section>
+
+      <section className="card pad" aria-label="GitHub account">
+        <div className="sec-h"><h2>GitHub account</h2></div>
+        <ul className="rows">
+          <li><Icon name="github" /><div className="grow"><b>{gha.data?.account ? `Connected as ${gha.data.account.login}` : 'Not connected'}</b>
+            <small>{gha.data?.account ? `Since ${ago(gha.data.account.connectedAt)}. Copilot’s cloud agent works as you, on your Copilot plan. The sign-in stays on this server, sealed.`
+              : gha.data && !gha.data.available ? 'An owner has to connect the GitHub App first (Control room → GitHub).'
+              : 'Needed for runs led by Copilot’s cloud agent: Copilot works for people, not apps. You sign in on github.com through Hive’s GitHub App.'}</small></div>
+            {gha.data?.account
+              ? <button className="btn quiet sm danger" disabled={busy === 'gh'} onClick={() => confirm('Disconnect your GitHub account? Copilot-led runs will wait until you connect it again.') && void run('gh', () => del('/api/github/account'), 'GitHub account disconnected')}>Disconnect</button>
+              : <button className="btn ghost sm" disabled={!gha.data?.available || busy === 'gh'} onClick={() => void run('gh', async () => { const r = await post<{ url: string }>('/api/github/account/connect'); location.href = r.url; })}>{busy === 'gh' && <Spinner />}Connect</button>}
           </li>
         </ul>
       </section>

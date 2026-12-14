@@ -5,7 +5,8 @@ import { getSetting } from '../lib/settings.js';
 import { provider } from '../providers/catalog.js';
 import { meters } from '../providers/fuel.js';
 import { apiNotAllowed } from '../pipeline/api-agent.js';
-import { apiAgent } from '../pipeline/names.js';
+import { apiAgent, COPILOT_CLOUD } from '../pipeline/names.js';
+import { githubAccount } from '../github/user.js';
 import { AGENT_FOR } from './membership.js';
 import type { ExamReport } from './protocol.js';
 
@@ -93,8 +94,9 @@ export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed
   // 2. Copilot cloud agent
   const copilot = entries.find((e) => e.provider === 'copilot' && e.enabled);
   const app = getSetting(db, 'github.app');
-  if (copilot && app) return { choice: { kind: 'copilot-cloud', entryId: copilot.id, why: 'No agent on an online Bridge can lead; Copilot’s cloud agent works through your GitHub App.' }, considered };
-  considered.push({ label: 'Copilot cloud agent', ok: false, reason: !copilot ? 'No Copilot membership in your Keyring.' : 'The GitHub App isn’t connected.' });
+  const account = githubAccount(hive, userId);
+  if (copilot && app && account && !only.exclude?.includes(COPILOT_CLOUD)) return { choice: { kind: 'copilot-cloud', entryId: copilot.id, why: `No agent on an online Bridge can lead; Copilot’s cloud agent works on GitHub as ${account.login}.` }, considered };
+  considered.push({ label: 'Copilot cloud agent', ok: false, reason: !copilot ? 'No Copilot membership in your Keyring.' : !app ? 'The GitHub App isn’t connected.' : !account ? 'Connect your GitHub account (Settings → GitHub account).' : 'Handed off from.' });
 
   // 3. An API source with a model for runs: coding plans first (already paid for), then paid sources you allowed. Free tiers never lead.
   const apis = entries.filter((e) => { const d = provider(e.provider); return d && d.auth !== 'bridge'; })

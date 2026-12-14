@@ -11,6 +11,7 @@ import * as P from './prompts.js';
 import { checkOwnership } from './ownership.js';
 import { agentName, apiAgent, apiEntryOf, COPILOT_CLOUD } from './names.js';
 import { apiTurn } from './api-agent.js';
+import { copilotWork } from './copilot.js';
 import { secretGate } from './stages-checks.js';
 
 export type Run = typeof runs.$inferSelect;
@@ -48,7 +49,7 @@ export class Engine {
   private offlineTimers = new Map<string, NodeJS.Timeout>();
   private stopped = false;
   /** How often to look again (tests shorten these). */
-  timing = { tickMs: 15_000, ciPollMs: 30_000, ciGraceMs: 10 * 60_000, deployEveryMs: 30_000, deployForMs: 10 * 60_000 };
+  timing = { tickMs: 15_000, ciPollMs: 30_000, ciGraceMs: 10 * 60_000, deployEveryMs: 30_000, deployForMs: 10 * 60_000, copilotPollMs: 30_000, copilotQuietMs: 3 * 60_000, copilotTimeoutMs: 90 * 60_000 };
 
   constructor(readonly hive: Hive) {
     this.inbox = new Inbox(hive);
@@ -83,7 +84,7 @@ export class Engine {
   stop() { this.stopped = true; if (this.timer) clearInterval(this.timer); for (const t of this.offlineTimers.values()) clearTimeout(t); this.turns.shutdown(); }
 
   /** Creates a run from the latest signed version of a Work Order. */
-  create(userId: string, wo: WO, member: { bridgeId: string; folderId: string }, kind: Run['kind'] = 'work', memo: Record<string, unknown> = {}) {
+  create(userId: string, wo: WO, member: { bridgeId: string | null; folderId: string | null }, kind: Run['kind'] = 'work', memo: Record<string, unknown> = {}) {
     const id = newId('r_');
     const now = Date.now();
     this.hive.db.insert(runs).values({
@@ -157,11 +158,12 @@ export class Engine {
     if (this.hive.bridges.isOnline(bridgeId)) return;
     for (const r of this.hive.db.select().from(runs).where(and(eq(runs.bridgeId, bridgeId), inArray(runs.state, ['running', 'waiting']))).all()) {
       if (r.stage === 'ci' || r.stage === 'merge' || r.stage === 'deploy' || r.stage === 'pr') continue; // those don't need the Bridge
+      if (r.masterAgent === COPILOT_CLOUD) continue; // Copilot works on GitHub, not on your laptop
       this.turns.closeRun(r.id);
       this.update(r.id, { memo: { ...r.memo, offline: r.memo.offline ?? Date.now() } });
       this.setState(r.id, 'paused', 'Your Bridge has been offline for 2 minutes. The run is paused at its last checkpoint.');
       this.inbox.ask({ userId: r.userId, runId: r.id, projectId: r.projectId, kind: 'question', topic: 'offline', title: `“${r.title}” is paused: your Bridge is offline`,
-        body: 'It continues by itself when your Bridge comes back. Moving the run to Copilot’s cloud agent arrives in phase 7.',
+        body: 'It continues by itself when your Bridge comes back. Runs that don’t need your laptop: Work Orders led by Copilot’s cloud agent.',
         options: [{ id: 'wait', label: 'Wait for my Bridge', tone: 'primary' }, { id: 'cancel', label: 'Cancel the run', tone: 'danger' }] });
     }
   }
@@ -343,7 +345,8 @@ async function plan(e: Engine, c: Ctx): Promise<Outcome> {
     c.run.masterAgent = agent;
     e.event(c.run.id, c.run.userId, 'master', { agentId: agent, agentName: agentName(e.hive, agent, c.run.bridgeId) });
   }
-  if (c.run.masterAgent === COPILOT_CLOUD) return { pause: 'Copilot’s cloud agent was picked to lead. Connect your GitHub account in Settings first.' };
+  // Copilot's cloud agent works on GitHub: this stage waits for it, then CI takes over.
+  if (c.run.masterAgent === COPILOT_CLOUD) return copilotWork(e, c);
   const over = e.overBudget(c); if (over) return over;
   if (!c.memo.base) {
     const tok = (await c.gh.token()).token;

@@ -11,6 +11,8 @@ import { TurnError } from './turns.js';
 import { agentName, apiAgent, apiEntryOf, familyOf } from './names.js';
 import { apiNotAllowed, entryById } from './api-agent.js';
 import * as P from './prompts.js';
+import { copilotFix, isCloud } from './copilot.js';
+import { runDiff } from './stages-checks.js';
 
 type Finding = { severity: 'high' | 'medium' | 'low'; file: string; line: number; message: string };
 const SEV = new Set(['high', 'medium', 'low']);
@@ -53,8 +55,10 @@ function findingsOf(x: unknown): Finding[] {
 
 /** Independent review, then merge-readiness from facts. High findings go back to the Master once. */
 async function review(e: Engine, c: Ctx): Promise<Outcome> {
-  const wt = worktreeOf(c.run.id);
-  const d = await e.bridge<{ diff: string; truncated: boolean }>(c, 'git.diff', { name: wt, base: c.memo.base });
+  const cloud = isCloud(c);
+  // Copilot's code isn't on your laptop: a Bridge reviewer reads the diff in a read-only session on your clone.
+  const wt = cloud ? '' : worktreeOf(c.run.id);
+  const d = await runDiff(e, c);
   let rv: { reviewer: string | null; reviewerName: string | null; summary: string; findings: Finding[]; sha: string | null } = {
     reviewer: null, reviewerName: null, findings: [], sha: c.run.headSha,
     summary: 'No agent or API source from another family that you allowed could review this, so nobody reviewed it independently. A person has to review it before it merges.',
@@ -62,7 +66,7 @@ async function review(e: Engine, c: Ctx): Promise<Outcome> {
   for (let who = pickReviewer(e, c); who; who = pickReviewer(e, c)) {
     const over = e.overBudget(c); if (over) return over;
     try {
-      const r = await e.turn(c, { agentId: who.agentId, worktree: wt, readOnly: true, label: `${who.name} reviews`, text: P.reviewPrompt(c.wo.title, c.body, d.diff, d.truncated, !who.api), tools: !who.api, role: 'review' });
+      const r = await e.turn(c, { agentId: who.agentId, worktree: wt, readOnly: true, label: `${who.name} reviews`, text: P.reviewPrompt(c.wo.title, c.body, d.diff, d.truncated, !who.api && !cloud), tools: !who.api, role: 'review' });
       const j = P.readJson<{ summary?: string; findings?: unknown }>(r.text);
       rv = { reviewer: who.agentId, reviewerName: agentName(e.hive, who.agentId, c.run.bridgeId) ?? who.name, sha: c.run.headSha, summary: j?.summary ? String(j.summary).slice(0, 2000) : `The reviewer's reply wasn't in the expected form: ${r.text.slice(0, 600)}`, findings: findingsOf(j?.findings) };
       break;
@@ -80,6 +84,8 @@ async function review(e: Engine, c: Ctx): Promise<Outcome> {
   if (high.length && (c.memo.reviewRounds ?? 0) < 1) {
     const over = e.overBudget(c); if (over) return over;
     e.memo(c, { reviewRounds: (c.memo.reviewRounds ?? 0) + 1 });
+    const note = high.map((f) => `- ${f.file}${f.line ? `:${f.line}` : ''}: ${f.message}`).join('\n');
+    if (cloud) return copilotFix(e, c, P.changesPrompt(note), 'Copilot addresses the review');
     const r = await e.turn(c, { agentId: c.run.masterAgent!, worktree: wt, label: 'Master addresses the review',
       text: P.changesPrompt(high.map((f) => `- ${f.file}${f.line ? `:${f.line}` : ''}: ${f.message}`).join('\n')) });
     e.memo(c, { lastFixText: r.text.slice(-20_000), decisionsSaved: false });
@@ -123,6 +129,9 @@ async function pr(e: Engine, c: Ctx): Promise<Outcome> {
     c.run.prNumber = Number(p.number);
     e.memo(c, { prUrl: String(p.html_url ?? '') });
     addDossier(e.hive, c.project.id, 'pr', `Run "${c.run.title}" opened pull request #${p.number}.`, { runId: c.run.id });
+  } else if (isCloud(c)) {
+    // Copilot's own description stays; Hive adds its evidence as a comment, once per head.
+    if (c.memo.evidenceCommentFor !== c.run.headSha) { await c.gh.comment(c.run.prNumber, body); e.memo(c, { evidenceCommentFor: c.run.headSha }); }
   } else await c.gh.updatePull(c.run.prNumber, { body });
   e.evidence(c, 'pr', { number: c.run.prNumber, url: c.memo.prUrl, sha: c.run.headSha });
   return { next: 'merge' };
@@ -142,6 +151,7 @@ async function merge(e: Engine, c: Ctx): Promise<Outcome> {
     if (a.answer === 'merge') go = true;
     else if (a.answer === 'changes') {
       const over = e.overBudget(c); if (over) return over;
+      if (isCloud(c)) { e.memo(c, { review: null, readiness: null, reviewRounds: 0 }); return copilotFix(e, c, P.changesPrompt(a.note || 'Please improve this change.'), 'Copilot makes the requested changes'); }
       const r = await e.turn(c, { agentId: c.run.masterAgent!, worktree: worktreeOf(c.run.id), label: 'Master makes the requested changes', text: P.changesPrompt(a.note || 'Please improve this change.') });
       e.memo(c, { lastFixText: r.text.slice(-20_000), decisionsSaved: false, review: null, readiness: null, reviewRounds: 0 });
       return { next: 'evidence', note: 'You asked for changes' };
@@ -207,12 +217,22 @@ async function deploy(e: Engine, c: Ctx): Promise<Outcome> {
   e.memo(c, { health: h });
   if (h.streak >= 3) {
     e.evidence(c, 'health', { url, ...h, healthy: false });
-    const tok = (await c.gh.token()).token;
-    const name = `revert-${c.run.id.slice(-8)}`;
-    const w = await e.bridge<{ branch: string }>(c, 'worktree.add', { name, remote: c.gh.remote(), ref: c.project.defaultBranch, token: tok }, 300_000);
-    await e.bridge(c, 'git.revert', { name, sha: c.run.mergeSha });
-    const sha = (await e.bridge<{ head: string }>(c, 'git.push', { name, remote: c.gh.remote(), branch: w.branch, token: tok }, 300_000)).head;
-    const p = await c.gh.createPull({ title: `Revert “${c.run.title}”`, head: w.branch, base: c.project.defaultBranch, body: `${url} failed 3 checks in a row after #${c.run.prNumber} merged. This reverts ${c.run.mergeSha}.\n\n<sub>Opened by Hive's deploy watch.</sub>` });
+    const why = `${url} failed 3 checks in a row after #${c.run.prNumber} merged. This reverts ${c.run.mergeSha}.\n\n<sub>Opened by Hive's deploy watch.</sub>`;
+    let p: { number: number; html_url?: string }, sha: string;
+    if (c.run.bridgeId && e.hive.bridges.isOnline(c.run.bridgeId)) {
+      const tok = (await c.gh.token()).token;
+      const name = `revert-${c.run.id.slice(-8)}`;
+      const w = await e.bridge<{ branch: string }>(c, 'worktree.add', { name, remote: c.gh.remote(), ref: c.project.defaultBranch, token: tok }, 300_000);
+      await e.bridge(c, 'git.revert', { name, sha: c.run.mergeSha });
+      sha = (await e.bridge<{ head: string }>(c, 'git.push', { name, remote: c.gh.remote(), branch: w.branch, token: tok }, 300_000)).head;
+      p = await c.gh.createPull({ title: `Revert “${c.run.title}”`, head: w.branch, base: c.project.defaultBranch, body: why });
+    } else {
+      // Your Bridge isn't there: GitHub's own revert.
+      const pull = await c.gh.getPull(c.run.prNumber!);
+      const r = await c.gh.revertPull(String(pull.node_id), `Revert “${c.run.title}”`, why);
+      p = { number: r.number, html_url: r.url };
+      sha = r.sha || String((await c.gh.getPull(r.number)).head?.sha ?? '');
+    }
     e.memo(c, { revertPr: { number: Number(p.number), url: String(p.html_url ?? ''), sha } });
     e.evidence(c, 'revert', { number: Number(p.number), sha });
     return e.ask(c, 'deploy', { title: `“${c.run.title}” broke the health check`, body: `${url} failed 3 checks in a row after the merge. Hive opened revert #${p.number}.`,

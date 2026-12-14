@@ -1,4 +1,5 @@
 import { addDossier } from '../routes/projects.js';
+import { copilotFix, isCloud } from './copilot.js';
 import { coverageFrom, MANIFEST, parseDiff, secretScan, testGuard, type SecretHit } from './checks.js';
 import { worktreeOf, type Ctx, type Engine, type Outcome } from './engine.js';
 import * as P from './prompts.js';
@@ -93,6 +94,7 @@ async function ci(e: Engine, c: Ctx): Promise<Outcome> {
     parts.push([`## ${f.name} (${f.conclusion})`, f.title ?? '', (f.summary ?? '').slice(0, 4000), (f.text ?? '').slice(0, 4000), notes, f.url ? `Log: ${f.url}` : ''].filter(Boolean).join('\n'));
   }
   e.memo(c, { ciRounds: rounds + 1 });
+  if (isCloud(c)) return copilotFix(e, c, P.ciFixPrompt(parts.join('\n\n')), `Copilot fixes CI (round ${rounds + 1})`);
   const r = await e.turn(c, { agentId: c.run.masterAgent!, worktree: worktreeOf(c.run.id), label: `Master fixes CI (round ${rounds + 1})`, text: P.ciFixPrompt(parts.join('\n\n')) });
   e.memo(c, { lastFixText: r.text.slice(-20_000), decisionsSaved: false });
   return { next: 'evidence', note: `CI failed: ${failed.map((x) => x.name).join(', ')}. Sent to the Master.` };
@@ -101,8 +103,10 @@ async function ci(e: Engine, c: Ctx): Promise<Outcome> {
 /** Test guard and dependency check, on the final diff after CI. Tests may never quietly get weaker. */
 async function guard(e: Engine, c: Ctx): Promise<Outcome> {
   const wt = worktreeOf(c.run.id);
-  const d = await e.bridge<{ diff: string; truncated: boolean }>(c, 'git.diff', { name: wt, base: c.memo.base });
+  const d = await runDiff(e, c);
   const files = parseDiff(d.diff);
+  // Copilot's code is already on GitHub: a possible secret there blocks the merge, and must be rotated.
+  if (isCloud(c)) { const s = await cloudSecrets(e, c, files); if (s) return s; }
   const coverage = coverageFrom((c.memo.ci?.checks ?? []).flatMap((x: { title?: string; summary?: string }) => [x.title, x.summary]));
   const hits = testGuard(files, { floor: c.project.rules.coverageFloor, found: coverage });
 
@@ -137,10 +141,34 @@ async function guard(e: Engine, c: Ctx): Promise<Outcome> {
   }
   if (a.answer !== 'undo') return { fail: 'Stopped at the test guard, as you chose.' };
   const over = e.overBudget(c); if (over) return over;
+  const undo = `Hive's test guard found changes that make tests weaker:\n${hits.map((h) => `- ${h.detail}${h.file ? ` (${h.file})` : ''}`).join('\n')}${vulnHigh.length ? `\nAnd vulnerable dependencies: ${vulnHigh.map((v) => v.id).join(', ')}` : ''}\nUndo these: keep every test running and every assertion, and fix the code instead.${a.note ? `\nYour reviewer adds: ${a.note}` : ''}`;
+  if (isCloud(c)) return copilotFix(e, c, undo, 'Copilot undoes weakened tests');
   const r = await e.turn(c, { agentId: c.run.masterAgent!, worktree: wt, label: 'Master undoes weakened tests',
     text: P.reworkPrompt(`Hive's test guard found changes that make tests weaker:\n${hits.map((h) => `- ${h.detail}${h.file ? ` (${h.file})` : ''}`).join('\n')}${vulnHigh.length ? `\nAnd vulnerable dependencies: ${vulnHigh.map((v) => v.id).join(', ')}` : ''}\nUndo these: keep every test running and every assertion, and fix the code instead.${a.note ? `\nYour reviewer adds: ${a.note}` : ''}`) });
   e.memo(c, { lastFixText: r.text.slice(-20_000), decisionsSaved: false });
   return { next: 'evidence', note: 'Test guard: sent back to the Master' };
+}
+
+/** The change's diff: from the run's worktree on your Bridge, or from GitHub for runs Copilot did there. */
+export async function runDiff(e: Engine, c: Ctx): Promise<{ diff: string; truncated: boolean }> {
+  if (isCloud(c)) return c.gh.compareDiff(c.memo.base, c.run.headSha!);
+  return e.bridge<{ diff: string; truncated: boolean }>(c, 'git.diff', { name: worktreeOf(c.run.id), base: c.memo.base });
+}
+
+/** Secrets in a pull request that is already on GitHub: Copilot removes them, and you rotate them. Never merged while there. */
+async function cloudSecrets(e: Engine, c: Ctx, files: ReturnType<typeof parseDiff>): Promise<Outcome | null> {
+  const a = e.answer(c, 'secret');
+  if (a) { e.clearAsked(c, 'secret'); if (a.answer === 'cancel') return { fail: 'Stopped: a possible secret was in Copilot’s pull request. Rotate it.' }; }
+  const found = secretScan(files);
+  if (!found.length) { e.memo(c, { secrets: [] }); return null; }
+  e.memo(c, { secrets: found, rotate: [...new Set([...(c.memo.rotate ?? []), ...found.map((f) => `${f.file}:${f.line}`)])] });
+  e.evidence(c, 'secrets', { found: found.length, items: found, blocked: true, onGitHub: true });
+  if (a?.answer === 'fix' || (!a && (c.memo.secretFixes ?? 0) < 1)) {
+    e.memo(c, { secretFixes: (c.memo.secretFixes ?? 0) + 1 });
+    return copilotFix(e, c, `Hive found what looks like a secret in this pull request:\n${list(found)}\nRemove it. Read the value from configuration or an environment variable instead, and never commit the real value.`, 'Copilot removes a possible secret');
+  }
+  return e.ask(c, 'secret', { title: `“${c.run.title}”: a possible secret is in Copilot’s pull request`, body: `It's already on GitHub, so rotate it now, even after it's removed:\n${list(found)}\n\nHive won't merge while it's there.`,
+    options: [{ id: 'fix', label: 'Ask Copilot to remove it again', tone: 'primary' }, { id: 'cancel', label: 'Stop the run', tone: 'danger' }] });
 }
 
 export function registerCheckStages(e: Engine) {

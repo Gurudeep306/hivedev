@@ -59,7 +59,7 @@ beforeAll(async () => {
   execFileSync('git', ['clone', '-q', gh.bare('acme/shop'), clone]);
   const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
-  app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: '127.0.0.1' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase }), { fetch: (async (u: RequestInfo | URL, i?: RequestInit) => (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
+  app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: '127.0.0.1' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase, githubWeb: GH_API }), { fetch: (async (u: RequestInfo | URL, i?: RequestInit) => (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
   await app.listen({ port, host: '127.0.0.1' });
   gh.connect(app);
   const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
@@ -390,6 +390,74 @@ describe('pipeline: plan → build → evidence → push', () => {
     expect(r.run.readiness.score).toBeGreaterThanOrEqual(80);
     await api('POST', `/api/runs/${id}/cancel`);
   }, 90_000);
+
+  it('Copilot’s cloud agent leads: started as you, fixed by @copilot comments, checked and reviewed like any run, reverted by GitHub when the laptop is away', async () => {
+    const t = app.hive.engine.timing;
+    Object.assign(t, { copilotPollMs: 20, copilotQuietMs: 120, deployEveryMs: 20, deployForMs: 60_000 });
+    gh.ciPlan = [[{ name: 'test', conclusion: 'failure', title: '1 test failed', summary: 'discount.test.js: expected 9', annotations: [{ path: 'src/cart.js', line: 2, message: 'Rounding error' }] }], [{ name: 'test', conclusion: 'success' }]];
+    gh.copilot.secret = true;
+    try {
+      // Connect your own GitHub account through Hive's GitHub App.
+      expect((await api('GET', '/api/github/account')).account).toBeNull();
+      const { url } = await api('POST', '/api/github/account/connect');
+      expect(url).toMatch(new RegExp(`^${GH_API}/login/oauth/authorize\\?`));
+      const state = new URL(url).searchParams.get('state')!;
+      const cb = await app.inject({ method: 'GET', url: `/api/github/oauth?code=good-code&state=${state}` });
+      expect(cb.statusCode).toBe(302);
+      expect(cb.headers.location).toBe('/settings?github=connected');
+      expect((await app.inject({ method: 'GET', url: `/api/github/oauth?code=good-code&state=${state}` })).statusCode).toBe(403); // single use
+      expect((await api('GET', '/api/github/account')).account).toMatchObject({ login: 'gurudeep' });
+      await api('POST', '/api/keyring', { provider: 'copilot', plan: 'Pro' });
+      await rules({ allowedProviders: ['claude', 'codex', 'kimi', 'copilot'], healthUrl: 'https://shop.test/health' });
+
+      const id = await startRun('Copilot leads', body({ allowedProviders: ['copilot', 'codex'], master: { bridgeId: '', agentId: 'copilot-cloud' } }));
+      await at(id, 'merge', 'paused');
+      let r = await run(id);
+      expect(r.run.masterName).toBe('Copilot cloud agent');
+      const issue = gh.issues.at(-1)!;
+      expect(issue).toMatchObject({ repo: 'acme/shop', assignees: ['copilot-swe-agent[bot]'], by: 'gurudeep', agentAssignment: { target_repo: 'acme/shop', base_branch: 'main' } });
+      expect(issue.body).toContain('Add discount codes');
+      const pull = gh.pulls.get('acme/shop')!.find((p) => p.number === r.run.prNumber)!;
+      expect(pull).toMatchObject({ user: 'Copilot', head: r.run.branch });
+      expect(r.run.branch).toBe(`copilot/fix-${issue.number}`);
+      // CI failed once and the secret was found: both went back to Copilot as your @copilot comments.
+      const asks = gh.comments.filter((x) => x.n === r.run.prNumber && x.body.startsWith('@copilot'));
+      expect(asks.map((x) => x.body)).toEqual([expect.stringContaining('Rounding error'), expect.stringContaining('looks like a secret')]);
+      expect(r.run.ci).toMatchObject({ rounds: 1, checks: [{ conclusion: 'success' }] });
+      expect(r.run.guard.secrets).toEqual([]);
+      expect(git(gh.bare('acme/shop'), 'ls-tree', '-r', '--name-only', r.run.branch)).not.toContain('config.js');
+      expect(r.evidence.some((e: { kind: string; data: { onGitHub?: boolean } }) => e.kind === 'secrets' && e.data.onGitHub)).toBe(true);
+      // Reviewed by another family on your Bridge, from the diff alone. Copilot's description stays; Hive's evidence is a comment.
+      expect(r.run.review).toMatchObject({ reviewer: 'codex-acp', reviewerName: 'Codex on laptop' });
+      expect(pull.body).toContain(`Fixes #${issue.number}`);
+      expect(gh.comments.some((x) => x.n === r.run.prNumber && x.body.includes('### Evidence'))).toBe(true);
+      // The laptop goes away; the merge and the revert don't need it.
+      link.stop();
+      await until(() => !app.hive.bridges.isOnline(cfg.bridgeId));
+      gh.health = 503;
+      const mainBefore = gh.sha('acme/shop', 'main')!;
+      const card = r.inbox.find((i: { topic: string }) => i.topic === 'merge');
+      await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'merge' });
+      await at(id, 'deploy', 'paused');
+      r = await run(id);
+      expect(git(gh.bare('acme/shop'), 'diff', '--stat', mainBefore, 'main')).toContain('src/cart.js');
+      const rv = r.evidence.find((e: { kind: string }) => e.kind === 'revert').data;
+      const revert = gh.pulls.get('acme/shop')!.find((p) => p.number === rv.number)!;
+      expect(revert.title).toBe('Revert “Copilot leads”');
+      await api('POST', `/api/inbox/${r.inbox.find((i: { topic: string }) => i.topic === 'deploy').id}/answer`, { optionId: 'revert' });
+      await ended(id);
+      r = await run(id);
+      expect(r.run.note).toContain('Reverted');
+      expect(git(gh.bare('acme/shop'), 'diff', mainBefore, 'main', '--', 'src/cart.js', 'test/discount.test.js')).toBe('');
+      // Disconnecting forgets the token.
+      await app.inject({ method: 'DELETE', url: '/api/github/account', headers: { 'x-hive': '1', origin, cookie } });
+      expect((await api('GET', '/api/github/account')).account).toBeNull();
+    } finally {
+      gh.ciPlan = [[{ name: 'test', conclusion: 'success' }]]; gh.copilot.secret = false; gh.health = 200;
+      await rules({ healthUrl: null });
+      if (!app.hive.bridges.isOnline(cfg.bridgeId)) { link = new Link(cfg, { registryAgents: [], onStatus: () => undefined }); await link.start(); await until(() => app.hive.bridges.isOnline(cfg.bridgeId)); }
+    }
+  }, 120_000);
 
   it('only signed Work Orders run, one run at a time, from your own clone', async () => {
     const wo = await api('POST', '/api/work-orders', { projectId, title: 'Unsigned', body: body() });
