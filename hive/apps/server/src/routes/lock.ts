@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { generateAuthenticationOptions, type AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { lockKeys, passkeys, vaultItems } from '../db/schema.js';
+import { otherSite } from '../auth/sites.js';
 import { requireStepUp, requireUser } from '../auth/session.js';
 import { saveChallenge, takeChallenge, verifyAssertion } from '../auth/webauthn.js';
 import { audit } from '../lib/audit.js';
@@ -54,7 +55,7 @@ export async function lockRoutes(app: FastifyInstance) {
     const e = enrolled(u.id);
     if (e.length && !unlockedKey(hive, sid(req), u.id)) throw badRequest('unlock_first', 'Unlock your keys first, then add another passkey.');
     const done = new Set(e.map((r) => r.l.passkeyId));
-    const mine = db.select().from(passkeys).where(eq(passkeys.userId, u.id)).all().filter((p) => !done.has(p.id));
+    const mine = db.select().from(passkeys).where(eq(passkeys.userId, u.id)).all().filter((p) => !done.has(p.id) && !otherSite(p.rpId, hive));
     if (!mine.length) throw badRequest('no_passkey', e.length ? 'All your passkeys can already open your locked keys.' : 'Add a passkey first (Settings → Security).');
     const salts = Object.fromEntries(mine.map((p) => [p.id, randomBytes(32).toString('base64url')]));
     const options = await prfOptions(salts, new Map(mine.map((p) => [p.id, p.transports])));

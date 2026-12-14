@@ -108,7 +108,7 @@ export function Shell({ me }: { me: Me }) {
         <header className="bar">
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
           <div className="crumbs">{location.host}<span>/</span><b>{TITLES[section] ?? section}</b></div>
-          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />Add a passkey</NavLink>}</div>
+          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</NavLink>}</div>
         </header>
         <div className="scroll"><main className="page" id="main"><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">

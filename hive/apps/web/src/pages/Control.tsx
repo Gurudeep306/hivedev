@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
 import { del, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
@@ -205,7 +205,9 @@ export function Backups() {
   );
 }
 
-type Gh = { connected: false } | { connected: true; id: number; slug: string; owner: string; htmlUrl: string; installUrl: string; createdAt: number };
+type AddrCheck = { origin: string; checkedAt: number; webhook: 'ok' | 'fixed' | 'error'; was?: string; error?: string };
+type Gh = { connected: false } | { connected: true; id: number; slug: string; owner: string; htmlUrl: string; installUrl: string; createdAt: number;
+  settingsUrl: string; orgSettingsUrl: string | null; addresses: { webhook: string; setupUrl: string; callbackUrl: string }; check: AddrCheck | null };
 export function GitHub() {
   const me = useOutletContext<Me>();
   const toast = useToast();
@@ -248,7 +250,35 @@ export function GitHub() {
           </>
         ) : <p className="faint">Not connected. Ask the owner to connect GitHub.</p>}
       </section>
+      {data.connected && <GhAddresses g={data} onCheck={reload} />}
     </div>
+  );
+}
+
+/** The addresses GitHub must have for this Hive. Hive fixes the webhook itself; the two callbacks are changed on github.com. */
+function GhAddresses({ g, onCheck }: { g: Extract<Gh, { connected: true }>; onCheck: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const c = g.check;
+  const copy = (t: string) => void navigator.clipboard?.writeText(t).then(() => toast({ kind: 'done', title: 'Copied' }));
+  const row = (label: string, v: string, state?: ReactNode) => <><dt>{label}</dt><dd className="row gap8"><code className="mono">{v}</code><button className="btn quiet sm" onClick={() => copy(v)}>Copy</button>{state}</dd></>;
+  return (
+    <section className="card pad">
+      <div className="sec-h"><h2>GitHub App addresses</h2>
+        <button className="btn ghost sm" disabled={busy} onClick={async () => { setBusy(true); try { await post('/api/admin/github/addresses'); onCheck(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(false); } }}>{busy ? <Spinner /> : null}Check now</button>
+      </div>
+      <p className="faint">If Hive moves to another address, GitHub has to know. Hive moves the webhook itself. Change the other two in the app’s settings on GitHub: <b>Setup URL</b> and <b>Callback URL</b>.</p>
+      <dl className="kv">
+        {row('Webhook', g.addresses.webhook, c ? (c.webhook === 'error' ? <span className="chip fail" title={c.error}><St kind="fail" />Couldn’t check</span> : <span className="chip ok"><St kind="done" />{c.webhook === 'fixed' ? 'Moved here' : 'Right'}</span>) : undefined)}
+        {row('Setup URL', g.addresses.setupUrl)}
+        {row('Callback URL', g.addresses.callbackUrl)}
+      </dl>
+      {c?.webhook === 'fixed' && c.was && <p className="note">Was {c.was}.</p>}
+      <div className="row gap8">
+        <a className="btn ghost sm" href={g.settingsUrl} target="_blank" rel="noopener">App settings on GitHub<Icon name="arrow" /></a>
+        {g.orgSettingsUrl && <a className="btn quiet sm" href={g.orgSettingsUrl} target="_blank" rel="noopener">If an organization owns it</a>}
+      </div>
+    </section>
   );
 }
 

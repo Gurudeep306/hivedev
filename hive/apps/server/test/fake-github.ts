@@ -21,6 +21,8 @@ export class FakeGitHub {
   readonly keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   readonly appId = 4242;
   readonly webhookSecret = 'whsec-test';
+  /** The app's webhook address, as GitHub has it. */
+  hookUrl = 'https://new.hivedev.in/api/github/webhook';
   installations = [{ id: 77, account: { login: 'acme' }, repos: ['acme/shop'] }];
   pulls = new Map<string, Pull[]>();
   /** Status https://shop.test/health answers with. */
@@ -166,6 +168,11 @@ export class FakeGitHub {
     const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
     let m: RegExpMatchArray | null;
     try {
+      if (p === '/app/hook/config') {
+        this.verifyJwt(auth);
+        if (method === 'PATCH') this.hookUrl = String(body.url);
+        return json({ url: this.hookUrl, content_type: 'json', insecure_ssl: '0' });
+      }
       if (p === '/app/installations') { this.verifyJwt(auth); return json(this.installations.map(({ id, account }) => ({ id, account }))); }
       if ((m = p.match(/^\/app\/installations\/(\d+)\/access_tokens$/))) {
         this.verifyJwt(auth);

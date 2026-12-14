@@ -9,6 +9,7 @@ import { lockKeys, passkeys, users, vaultItems } from '../db/schema.js';
 import { saveChallenge as saveCh, takeChallenge as takeCh, verifyAssertion } from '../auth/webauthn.js';
 import { markStepUp, requireStepUp, requireUser, startSession, STEP_UP_MS } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
+import { otherSite } from '../auth/sites.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 
 const limited = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
@@ -21,6 +22,8 @@ export async function passkeyRoutes(app: FastifyInstance) {
   const saveChallenge = (kind: 'register' | 'login' | 'stepup', challenge: string, userId: string | null) => saveCh(app.hive, kind, challenge, userId);
   const takeChallenge = (id: string, kind: 'register' | 'login' | 'stepup', userId: string | null) => takeCh(app.hive, id, kind, userId);
   const userPasskeys = (userId: string) => db.select().from(passkeys).where(eq(passkeys.userId, userId)).all();
+  /** Only passkeys made for the site Hive runs under can be used here. */
+  const usable = (userId: string) => userPasskeys(userId).filter((p) => !otherSite(p.rpId, app.hive));
 
   // ── Add a passkey to your account ──
   app.post('/api/passkeys/register/options', async (req) => {
@@ -31,7 +34,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
     const options = await generateRegistrationOptions({
       rpName: config.name, rpID: config.rpId, userName: u.username, userDisplayName: u.displayName,
       userID: Buffer.from(row.webauthnId, 'base64url'), attestationType: 'none',
-      excludeCredentials: userPasskeys(u.id).map((p) => ({ id: p.id, transports: p.transports ?? undefined })),
+      excludeCredentials: usable(u.id).map((p) => ({ id: p.id, transports: p.transports ?? undefined })),
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
       // Ask for PRF at creation: security keys only enable it (hmac-secret) when asked here. Needed for passkey-locked keys.
       extensions: { credProps: true, prf: {} } as never,
@@ -49,7 +52,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
     const c = v.registrationInfo.credential;
     if (db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.id, c.id)).get()) throw badRequest('passkey_exists', 'That passkey is already added.');
     const name = body.name || guessName(req, v.registrationInfo.credentialDeviceType);
-    db.insert(passkeys).values({ id: c.id, userId: u.id, publicKey: Buffer.from(c.publicKey), counter: c.counter, transports: (c.transports as string[] | undefined) ?? null, deviceType: v.registrationInfo.credentialDeviceType, backedUp: v.registrationInfo.credentialBackedUp, name }).run();
+    db.insert(passkeys).values({ id: c.id, userId: u.id, rpId: config.rpId, publicKey: Buffer.from(c.publicKey), counter: c.counter, transports: (c.transports as string[] | undefined) ?? null, deviceType: v.registrationInfo.credentialDeviceType, backedUp: v.registrationInfo.credentialBackedUp, name }).run();
     audit(req, 'passkey.added', u.id, { name });
     return { ok: true, id: c.id, name };
   });
@@ -66,6 +69,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
     const response = body.response as unknown as AuthenticationResponseJSON;
     const pk = db.select().from(passkeys).where(eq(passkeys.id, String(response.id ?? ''))).get();
     const user = pk && db.select().from(users).where(eq(users.id, pk.userId)).get();
+    if (pk && otherSite(pk.rpId, app.hive)) throw unauthorized(`That passkey was made for ${pk.rpId}. Sign in with your password, then add a passkey for ${config.rpId}.`);
     if (!pk || !user || user.disabledAt) { audit(req, 'auth.login_failed', null, { method: 'passkey' }, null); throw unauthorized('That passkey isn’t registered here.'); }
     await check(pk, response, expectedChallenge);
     startSession(req, reply, user.id, 'passkey', { stepUp: true });
@@ -76,8 +80,8 @@ export async function passkeyRoutes(app: FastifyInstance) {
   // ── Step-up: prove it's you again before something sensitive ──
   app.post('/api/passkeys/stepup/options', async (req) => {
     const u = requireUser(req);
-    const mine = userPasskeys(u.id);
-    if (!mine.length) throw badRequest('no_passkey', 'This account has no passkey. Use your password instead.');
+    const mine = usable(u.id);
+    if (!mine.length) throw badRequest('no_passkey', userPasskeys(u.id).length ? `Your passkeys were made for another address. Use your password, then add a passkey for ${config.rpId}.` : 'This account has no passkey. Use your password instead.');
     const options = await generateAuthenticationOptions({ rpID: config.rpId, userVerification: 'required', allowCredentials: mine.map((p) => ({ id: p.id, transports: (p.transports ?? undefined) as never })) });
     return { challengeId: saveChallenge('stepup', options.challenge, u.id), options };
   });
@@ -88,7 +92,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
     const expectedChallenge = takeChallenge(body.challengeId, 'stepup', u.id);
     const response = body.response as unknown as AuthenticationResponseJSON;
     const pk = db.select().from(passkeys).where(and(eq(passkeys.id, String(response.id ?? '')), eq(passkeys.userId, u.id))).get();
-    if (!pk) throw unauthorized('Use one of your own passkeys.');
+    if (!pk || otherSite(pk.rpId, app.hive)) throw unauthorized('Use one of your own passkeys.');
     await check(pk, response, expectedChallenge, true);
     markStepUp(req);
     audit(req, 'auth.stepup', u.id, { method: 'passkey' });
@@ -98,7 +102,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
   // ── Manage your passkeys ──
   app.get('/api/passkeys', async (req) => {
     const u = requireUser(req);
-    return { passkeys: userPasskeys(u.id).map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt, backedUp: p.backedUp, deviceType: p.deviceType })) };
+    return { passkeys: userPasskeys(u.id).map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt, backedUp: p.backedUp, deviceType: p.deviceType, site: p.rpId ?? config.rpId, here: !otherSite(p.rpId, app.hive) })), site: config.rpId };
   });
   app.patch('/api/passkeys/:id', async (req) => {
     const u = requireUser(req);

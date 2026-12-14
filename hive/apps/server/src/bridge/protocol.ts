@@ -109,4 +109,11 @@ export const BridgeMessage = z.discriminatedUnion('t', [
 export type BridgeMessage = z.infer<typeof BridgeMessage>;
 
 /** Server → Bridge messages that aren't commands. */
-export type ServerNotice = { t: 'welcome'; bridgeId: string; user: string } | { t: 'bye'; reason: string };
+export type ServerNotice = { t: 'welcome'; bridgeId: string; user: string; origin?: string; originSig?: string } | { t: 'bye'; reason: string };
+
+/** The server's public address, signed for this connection: a Bridge saves it only if the signature is right (Hive moved). */
+const originText = (bridgeId: string, nonce: string, origin: string) => `hive-origin:v1:${bridgeId}:${nonce}:${origin}`;
+export const signOrigin = (key: KeyObject, bridgeId: string, nonce: string, origin: string) => sign(null, Buffer.from(originText(bridgeId, nonce, origin)), key).toString('base64url');
+export function verifyOrigin(serverKey: KeyObject, bridgeId: string, nonce: string, origin: string, sig: string) {
+  try { return /^https?:\/\/[^/]+$/.test(origin) && verify(null, Buffer.from(originText(bridgeId, nonce, origin)), serverKey, Buffer.from(sig, 'base64url')); } catch { return false; }
+}

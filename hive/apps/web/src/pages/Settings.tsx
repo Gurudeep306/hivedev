@@ -33,7 +33,7 @@ export { useLoad };
 
 const ZONES = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['UTC']; } })();
 
-type Passkey = { id: string; name: string; createdAt: number; lastUsedAt: number | null; backedUp: boolean; deviceType: string };
+type Passkey = { id: string; name: string; createdAt: number; lastUsedAt: number | null; backedUp: boolean; deviceType: string; site?: string; here?: boolean };
 type Sess = { id: string; current: boolean; createdAt: number; lastSeenAt: number; method: string; userAgent: string | null; ip: string | null };
 
 const device = (ua: string | null) => {
@@ -49,7 +49,7 @@ export function Account() {
   const toast = useToast();
   const theme = useTheme();
   const [params] = useSearchParams();
-  const pk = useLoad<{ passkeys: Passkey[] }>('/api/passkeys');
+  const pk = useLoad<{ passkeys: Passkey[]; site?: string }>('/api/passkeys');
   const ss = useLoad<{ sessions: Sess[] }>('/api/sessions');
   const gha = useLoad<{ account: { login: string; connectedAt: number } | null; available: boolean }>('/api/github/account');
   const [busy, setBusy] = useState<string>();
@@ -97,18 +97,19 @@ export function Account() {
         </div>
         {!pk.data ? <HexLoad label="Loading passkeys…" /> : pk.data.passkeys.length === 0 ? (
           <p className="empty">No passkeys yet. Add one to sign in without a password.</p>
-        ) : (
+        ) : (<>
+          {pk.data.passkeys.some((p) => p.here === false) && <div className="banner warn" role="status"><St kind="warn" /><div><b>Hive moved to {pk.data.site}</b><p>Passkeys made for the old address can’t sign in here. Add a passkey for {pk.data.site}, then remove the old ones.</p></div></div>}
           <ul className="rows">
             {pk.data.passkeys.map((p) => (
               <li key={p.id}>
                 <Icon name="passkey" />
-                <div className="grow"><b>{p.name}</b><small>{p.backedUp ? 'Synced' : 'This device only'} · added {ago(p.createdAt)} · used {ago(p.lastUsedAt)}</small></div>
+                <div className="grow"><b>{p.name}</b><small>{p.here === false ? <>Made for {p.site}: can’t be used here · </> : null}{p.backedUp ? 'Synced' : 'This device only'} · added {ago(p.createdAt)} · used {ago(p.lastUsedAt)}</small></div>
                 <button className="btn quiet sm" onClick={() => { const n = prompt('Name this passkey', p.name); if (n?.trim()) void run('rn', () => patch(`/api/passkeys/${p.id}`, { name: n.trim() }), 'Renamed'); }}>Rename</button>
                 <button className="btn quiet sm danger" disabled={busy === p.id} onClick={() => confirm(`Remove “${p.name}”? You won’t be able to sign in with it.`) && void run(p.id, () => del(`/api/passkeys/${p.id}`), 'Passkey removed')}>Remove</button>
               </li>
             ))}
           </ul>
-        )}
+        </>)}
       </section>
 
       <section className="card pad">

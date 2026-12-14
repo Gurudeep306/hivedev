@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { passkeys, recoveryCodes, sessions, users } from '../db/schema.js';
+import { otherSite } from '../auth/sites.js';
 import { lockSession } from '../lib/lock.js';
 import { endSession, markStepUp, requireStepUp, requireUser, revokeUserSessions, startSession, STEP_UP_MS } from '../auth/session.js';
 import { DisplayName, Email, newRecoveryCodes, normCode, Password, Username } from '../auth/users.js';
@@ -20,11 +21,13 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.get('/api/auth/me', async (req) => {
     const u = requireUser(req);
-    const pk = db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, u.id)).all().length;
+    const all = db.select({ rpId: passkeys.rpId }).from(passkeys).where(eq(passkeys.userId, u.id)).all();
+    // Only passkeys made for this address count; ones from an old address are listed apart.
+    const pk = all.filter((p) => !otherSite(p.rpId, app.hive)).length;
     const hasPassword = !!db.select({ p: users.passwordHash }).from(users).where(eq(users.id, u.id)).get()?.p;
     const codesLeft = db.select({ id: recoveryCodes.id }).from(recoveryCodes).where(and(eq(recoveryCodes.userId, u.id), isNull(recoveryCodes.usedAt))).all().length;
     const stepUpUntil = req.session?.stepUpAt ? req.session.stepUpAt + STEP_UP_MS : null;
-    return { user: u, passkeys: pk, hasPassword, recoveryCodesLeft: codesLeft, stepUpUntil, sessionMethod: req.session?.method };
+    return { user: u, passkeys: pk, oldPasskeys: all.length - pk, site: app.hive.config.rpId, hasPassword, recoveryCodesLeft: codesLeft, stepUpUntil, sessionMethod: req.session?.method };
   });
 
   app.post('/api/auth/login', limited, async (req, reply) => {

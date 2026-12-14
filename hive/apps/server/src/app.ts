@@ -20,6 +20,8 @@ import { Sessions } from './bridge/sessions.js';
 import { Engine, registerBuildStages } from './pipeline/engine.js';
 import { registerCheckStages } from './pipeline/stages-checks.js';
 import { registerShipStages } from './pipeline/stages-ship.js';
+import { settlePasskeySites } from './auth/sites.js';
+import { syncWebhook } from './github/addresses.js';
 
 export type Hive = { config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
@@ -54,6 +56,9 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   registerShipStages(hive.engine);
   wireMemberships(hive);
   wireExams(hive);
+  settlePasskeySites(hive);
+  // If Hive moved to another address, point the GitHub App's webhook here (quietly; the Control Room shows the result).
+  app.addHook('onReady', async () => { if (config.production) void syncWebhook(hive); });
   app.decorate('hive', hive);
   app.addHook('onClose', async () => { hive.engine.stop(); hive.jobs?.stop(); hive.sessions.close(); hive.bridges.close(); hive.unlocks.clear(); db.$client.close(); });
 

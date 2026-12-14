@@ -32,6 +32,8 @@ export const passkeys = sqliteTable('passkeys', {
   deviceType: text('device_type'),
   backedUp: integer('backed_up', { mode: 'boolean' }).notNull().default(false),
   name: text('name').notNull(),
+  /** The site name (WebAuthn RP ID) the passkey was made for. A passkey works only there. */
+  rpId: text('rp_id'),
   createdAt: createdAt(),
   lastUsedAt: integer('last_used_at'),
 }, (t) => [index('passkeys_user').on(t.userId)]);

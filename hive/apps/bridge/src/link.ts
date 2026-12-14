@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { hostname, platform, release } from 'node:os';
 import {
-  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, type AgentInfo, type CommandPayload, type SessionEvent, type UsageReading, type VerifyState,
+  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, verifyOrigin, type AgentInfo, type CommandPayload, type SessionEvent, type UsageReading, type VerifyState,
 } from '../../server/src/bridge/protocol.js';
 import { AgentHost } from './acp-host.js';
 import { VERSION, type Config, type Folder } from './config.js';
@@ -18,7 +18,7 @@ const ref = (x: unknown) => { const s = String(x ?? ''); if (!/^[\w./-]{1,200}$/
 
 type Session = { host: AgentHost; agentId: string; folder: Folder; root: string; worktree: boolean; busy: boolean };
 export type Status = { state: 'connecting' | 'online' | 'offline' | 'refused'; detail?: string; sessions: number };
-type Opts = { fetch?: typeof fetch; WebSocket?: typeof WebSocket; onStatus?: (s: Status) => void; registryAgents?: RegistryAgent[]; readUsage?: () => UsageReading[] };
+type Opts = { onMoved?: (origin: string) => void; fetch?: typeof fetch; WebSocket?: typeof WebSocket; onStatus?: (s: Status) => void; registryAgents?: RegistryAgent[]; readUsage?: () => UsageReading[] };
 
 const PERMISSION_WAIT_MS = 10 * 60_000;
 const USAGE_EVERY_MS = 30_000;
@@ -103,9 +103,17 @@ export class Link {
   event(e: SessionEvent) { this.send({ t: 'event', event: e }); }
 
   private async onMessage(raw: string) {
-    let msg: { t?: string; reason?: string };
+    let msg: { t?: string; reason?: string; origin?: string; originSig?: string };
     try { msg = JSON.parse(raw); } catch { return; }
-    if (msg.t === 'welcome') { this.retry = 1000; this.status('online'); this.sendUsage(true); return; }
+    if (msg.t === 'welcome') {
+      this.retry = 1000;
+      // Hive moved to a new address: save it, but only when the server signed it for this connection.
+      if (msg.origin && msg.originSig && msg.origin !== this.cfg.origin && verifyOrigin(this.serverKey, this.st.bridgeId, this.st.nonce, msg.origin, msg.originSig)) {
+        this.cfg = { ...this.cfg, origin: msg.origin };
+        this.opts.onMoved?.(msg.origin);
+      }
+      this.status('online'); this.sendUsage(true); return;
+    }
     if (msg.t === 'bye') return;
     if (msg.t !== 'cmd') return;
     const v = verifyCommand(this.serverKey, msg, this.st);

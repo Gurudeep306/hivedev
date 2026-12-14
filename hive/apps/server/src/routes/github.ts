@@ -10,6 +10,7 @@ import { deleteSetting, getSetting, setSetting } from '../lib/settings.js';
 
 import { appRecord, appSecrets, type AppRecord, type AppSecrets as Secrets } from '../github/client.js';
 import { connectGithub, forgetGithub, githubAccount } from '../github/user.js';
+import { githubAddresses, lastAddressCheck, syncWebhook } from '../github/addresses.js';
 import { requireUser } from '../auth/session.js';
 
 /**
@@ -25,7 +26,18 @@ export async function githubRoutes(app: FastifyInstance) {
   app.get('/api/admin/github', async (req) => {
     requireRole(req, 'admin');
     const r = record();
-    return r ? { connected: true, id: r.id, slug: r.slug, owner: r.owner, htmlUrl: r.htmlUrl, installUrl: `${r.htmlUrl}/installations/new`, createdAt: r.createdAt } : { connected: false };
+    return r ? { connected: true, id: r.id, slug: r.slug, owner: r.owner, htmlUrl: r.htmlUrl, installUrl: `${r.htmlUrl}/installations/new`, createdAt: r.createdAt,
+      // A personal app's settings page; an organization's app lives under the organization's settings instead.
+      settingsUrl: `https://github.com/settings/apps/${r.slug}`, orgSettingsUrl: r.owner ? `https://github.com/organizations/${r.owner}/settings/apps/${r.slug}` : null,
+      addresses: githubAddresses(config.origin), check: lastAddressCheck(app.hive) ?? null } : { connected: false };
+  });
+
+  /** Check (and fix) the webhook address now, e.g. right after moving Hive. */
+  app.post('/api/admin/github/addresses', async (req) => {
+    requireRole(req, 'admin');
+    const c = await syncWebhook(app.hive);
+    if (c?.webhook === 'fixed') audit(req, 'github.webhook_moved', c.was ?? null, { to: githubAddresses(config.origin).webhook });
+    return { check: c };
   });
 
   app.post('/api/admin/github/manifest', async (req) => {

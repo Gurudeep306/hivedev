@@ -135,9 +135,35 @@ describe('Bridge end to end', () => {
     expect([200, 404]).toContain(r.statusCode);
   });
 
+  it('follows Hive to a new address only when the server signed it for this connection', async () => {
+    link.stop();
+    await until(() => !app.hive.bridges.isOnline(cfg.bridgeId));
+    const moved: string[] = [];
+    const conf = app.hive.config as { origin: string };
+    conf.origin = 'https://hivedev.in'; // the server now says it lives elsewhere
+    const l2 = new Link({ ...cfg }, { registryAgents: [], onMoved: (o) => moved.push(o) });
+    try {
+      await l2.start();
+      await until(() => moved.length > 0);
+    } finally { l2.stop(); conf.origin = origin; }
+    link = new Link(cfg, { registryAgents: [], onStatus: (st) => statuses.push(st) });
+    await link.start();
+    await until(() => app.hive.bridges.isOnline(cfg.bridgeId));
+    expect(moved).toEqual(['https://hivedev.in']);
+    expect(l2.cfg.origin).toBe('https://hivedev.in');
+    const { privateKeyFromSeed, publicKeyRaw, publicKeyFromRaw, signOrigin, verifyOrigin } = await import('../../server/src/bridge/protocol.js');
+    const k = privateKeyFromSeed(Buffer.alloc(32, 7)), pub = publicKeyFromRaw(publicKeyRaw(k));
+    const sig = signOrigin(k, 'b1', 'n1', 'https://hivedev.in');
+    expect(verifyOrigin(pub, 'b1', 'n1', 'https://hivedev.in', sig)).toBe(true);
+    expect(verifyOrigin(pub, 'b1', 'n2', 'https://hivedev.in', sig)).toBe(false); // another connection
+    expect(verifyOrigin(pub, 'b1', 'n1', 'https://evil.example', sig)).toBe(false);
+    expect(verifyOrigin(pub, 'b1', 'n1', 'https://hivedev.in/x', signOrigin(k, 'b1', 'n1', 'https://hivedev.in/x'))).toBe(false); // an origin, not a path
+  }, 30_000);
+
   it('stops for good when removed from Hive', async () => {
     const r = await app.inject({ method: 'POST', url: '/api/bridge/unpair', headers: { authorization: `Bearer ${cfg.token}` } });
     expect(r.statusCode).toBe(200);
     await until(() => statuses.some((s) => s.state === 'refused'));
   });
+
 });

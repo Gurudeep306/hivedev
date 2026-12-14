@@ -60,7 +60,7 @@ async function start() {
     if (s.state === 'refused') process.exit(1);
   };
   if (!cfg.folders.length) console.log('No folders shared yet: agents can’t work anywhere until you add one (hive-bridge folders add <path>).');
-  const link = new Link(cfg, { onStatus: show });
+  const link = new Link(cfg, { onStatus: show, onMoved: (origin) => { save({ ...load()!, origin }); console.log(`Hive moved to ${new URL(origin).host}: saved. The next start connects there directly.`); } });
   console.log('Checking your agents…');
   await link.start();
   for (const a of link.agents) console.log(`  ${a.signedIn === 'yes' ? '✓' : a.installed ? '!' : '·'} ${a.name}${a.version ? ` ${a.version}` : ''}${a.signedIn === 'yes' ? '' : ` — ${a.detail ?? 'not ready'}`}`);

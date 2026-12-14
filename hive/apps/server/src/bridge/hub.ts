@@ -7,7 +7,7 @@ import { deriveKey } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import { sha256, token } from '../lib/ids.js';
 import {
-  BridgeMessage, COMMAND_TTL_MS, Hello, HEARTBEAT_MS, OFFLINE_AFTER_MS, privateKeyFromSeed, publicKeyRaw, signCommand,
+  BridgeMessage, COMMAND_TTL_MS, Hello, HEARTBEAT_MS, OFFLINE_AFTER_MS, privateKeyFromSeed, publicKeyRaw, signCommand, signOrigin,
   type AgentInfo, type CommandName, type FolderInfo, type SessionEvent, type ServerNotice, type UsageReading, type ExamReport,
 } from './protocol.js';
 
@@ -71,7 +71,7 @@ export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId
     this.saveFolders(row.b.id, h.folders);
     const conn: Conn = { socket, bridgeId: row.b.id, userId: row.b.userId, nonce: h.nonce, seq: 0, lastBeat: now, savedAt: now, pending: new Map() };
     this.conns.set(conn.bridgeId, conn);
-    this.notice(socket, { t: 'welcome', bridgeId: conn.bridgeId, user: row.b.userId });
+    this.notice(socket, { t: 'welcome', bridgeId: conn.bridgeId, user: row.b.userId, origin: this.hive.config.origin, originSig: signOrigin(this.key, conn.bridgeId, h.nonce, this.hive.config.origin) });
     bus.publish('bridge.online', { bridgeId: conn.bridgeId }, { userId: conn.userId });
     this.emit('online', { bridgeId: conn.bridgeId, userId: conn.userId });
     return conn;
