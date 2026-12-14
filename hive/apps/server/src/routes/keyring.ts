@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHash } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { syncMemberships } from '../bridge/membership.js';
 import { challenges, keyringEntries, vaultItems } from '../db/schema.js';
 import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
@@ -81,7 +82,8 @@ export async function keyringRoutes(app: FastifyInstance) {
     const base = { id, userId: u.id, provider: def.id, label, plan: body.plan ?? null, position: nextPosition(u.id), dailyRequestCap: body.dailyRequestCap ?? null, updatedAt: now };
 
     if (def.auth === 'bridge') {
-      db.insert(keyringEntries).values({ ...base, status: 'waiting', statusDetail: 'Connects through your Bridge (phase 4). Your login stays on your machine.' }).run();
+      db.insert(keyringEntries).values({ ...base, status: 'waiting', statusDetail: 'Connects through your Bridge. Your login stays on your machine.' }).run();
+      syncMemberships(hive, u.id);
     } else {
       if (!body.secret) throw badRequest('secret_required', 'Paste the key.');
       if (def.id === 'custom' && !body.baseUrl) throw badRequest('base_required', 'Enter the server’s base URL.');

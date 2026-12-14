@@ -8,6 +8,8 @@ import { randomBytes } from 'node:crypto';
 import { DEFAULT_COMMANDS, home, load, must, save, VERSION } from './config.js';
 import { Link, osName, type Status } from './link.js';
 import { installBinary, registry } from './registry.js';
+import * as U from './usage.js';
+import { createInterface } from 'node:readline/promises';
 
 const HELP = `Hive Bridge ${VERSION}: runs your own agents on this machine for your Hive.
 
@@ -16,6 +18,7 @@ const HELP = `Hive Bridge ${VERSION}: runs your own agents on this machine for y
   status                                       show pairing, folders and agents
   folders list | add <path> [--label <l>] [--commands git,npm] | remove <id>
   agents list | check | install <id> | add <id> <command> [args…] | enable <id> | disable <id>
+  usage claude [--off]                         let Hive's Fuel page see your Claude 5-hour and 7-day use (asks first)
   backup pull [file]                           download your Hive's latest backup (owner only)
   unpair                                       remove this machine from Hive
 
@@ -120,6 +123,32 @@ async function agents(args: string[]) {
   }
 }
 
+async function usage(args: string[]) {
+  const c = must();
+  if (args[0] !== 'claude') throw new Error('Usage: hive-bridge usage claude [--off]   (Codex and others: their agents report what they can during sessions)');
+  if (args.includes('--off')) {
+    U.uninstall();
+    delete c.consents[U.CONSENT]; save(c);
+    console.log('Done: your previous Claude Code status line is back, and the Bridge stopped reading Claude usage.');
+    return;
+  }
+  const p = U.plannedChange();
+  console.log(`To show your Claude 5-hour and 7-day use on Fuel, the Bridge would change one setting in:\n  ${p.file}\n`);
+  console.log(`  "statusLine" now:   ${p.before ? JSON.stringify(p.before) : '(none)'}`);
+  console.log(`  "statusLine" after: ${JSON.stringify(p.after)}\n`);
+  console.log(`and add the script ${U.scriptPath()}. Claude Code runs it to draw the status line; it keeps only the`);
+  console.log(`"rate_limits" part (percent used, reset time) in ${U.usageFile()}${p.before ? ' and still shows your current status line' : ''}.`);
+  console.log('Nothing else Claude Code sends is kept. Undo any time: hive-bridge usage claude --off\n');
+  if (args.includes('--show')) return;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = (await rl.question('Type "yes" to make this change: ')).trim().toLowerCase();
+  rl.close();
+  if (answer !== 'yes') { console.log('Nothing changed.'); return; }
+  U.install();
+  c.consents[U.CONSENT] = Date.now(); save(c);
+  console.log('Done. Readings appear on Fuel (marked “~”) after Claude Code next draws its status line, while “hive-bridge start” runs.');
+}
+
 async function backup(args: string[]) {
   const c = must();
   const r = await fetch(`${c.origin}/api/backups/latest`, { headers: { authorization: `Bearer ${c.token}` } });
@@ -144,6 +173,7 @@ async function main() {
     case 'status': return status();
     case 'folders': return folders(args);
     case 'agents': return agents(args);
+    case 'usage': return usage(args);
     case 'backup': return backup(args.slice(args[0] === 'pull' ? 1 : 0));
     case 'unpair': return unpair();
     case '--version': case '-v': return console.log(VERSION);

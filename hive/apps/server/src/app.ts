@@ -13,13 +13,15 @@ import { EventBus } from './lib/events.js';
 import { HttpError } from './lib/errors.js';
 import { loadSession, type SessionInfo, type SessionUser } from './auth/session.js';
 import { routes } from './routes/index.js';
+import { wireMemberships } from './bridge/membership.js';
 import { BridgeHub } from './bridge/hub.js';
+import { Sessions } from './bridge/sessions.js';
 
 export type Hive = { config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
   unlocks: Map<string, { userId: string; key: Buffer; until: number }>;
-  /** Live Bridge connections (phase 4). */
-  bridges: BridgeHub };
+  /** Live Bridge connections and the agent sessions open on them. */
+  bridges: BridgeHub; sessions: Sessions };
 
 declare module 'fastify' {
   interface FastifyInstance { hive: Hive }
@@ -37,10 +39,12 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
     bodyLimit: 1024 * 1024,
   });
   const db = opts.db ?? openDb(join(config.dataDir, 'hive.db'));
-  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges'> as Hive;
+  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges' | 'sessions'> as Hive;
   hive.bridges = new BridgeHub(hive);
+  hive.sessions = new Sessions(hive);
+  wireMemberships(hive);
   app.decorate('hive', hive);
-  app.addHook('onClose', async () => { hive.jobs?.stop(); hive.bridges.close(); hive.unlocks.clear(); db.$client.close(); });
+  app.addHook('onClose', async () => { hive.jobs?.stop(); hive.sessions.close(); hive.bridges.close(); hive.unlocks.clear(); db.$client.close(); });
 
   await app.register(cookie);
   await app.register(rateLimit, { global: false });

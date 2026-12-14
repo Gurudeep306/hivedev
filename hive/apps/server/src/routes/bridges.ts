@@ -127,6 +127,42 @@ export async function bridgeRoutes(app: FastifyInstance) {
     return { ok: true, ms: Date.now() - t0 };
   });
 
+  // ── Agents on your Bridge: check them, try one ──
+  app.post('/api/bridges/:id/check', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { u, b } = own(req, id);
+    await hive.bridges.send(u.id, b.id, 'agents.check', {}, 5 * 60_000); // starts each agent once
+    return { bridge: view(b) };
+  });
+
+  /** One prompt to one agent, streamed to you as `bridge.event`s. It runs in a throwaway worktree of the folder. */
+  app.post('/api/bridges/:id/try', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { b } = own(req, id);
+    const u = requireRole(req, 'member');
+    const body = z.object({ agentId: z.string().min(1).max(80), folderId: z.string().min(1).max(80), prompt: z.string().trim().min(1).max(4000) }).parse(req.body);
+    if (!db.select().from(bridgeFolders).where(and(eq(bridgeFolders.bridgeId, b.id), eq(bridgeFolders.folderId, body.folderId))).get()) throw badRequest('folder', 'That folder isn’t shared on this Bridge.');
+    const s = await hive.sessions.start(u.id, b.id, { ...body, purpose: 'try' });
+    audit(req, 'bridge.try', b.id, { agentId: body.agentId, folderId: body.folderId });
+    return { sessionId: s.sessionId };
+  });
+
+  app.post('/api/sessions/:sid/cancel', async (req) => {
+    const { sid } = z.object({ sid: z.string() }).parse(req.params);
+    await hive.sessions.cancel(requireUser(req).id, sid);
+    return { ok: true };
+  });
+
+  /** Answers an agent's question. `optionId: null` means "no": a cancel is never an approval. */
+  app.post('/api/sessions/:sid/answer', async (req) => {
+    const { sid } = z.object({ sid: z.string() }).parse(req.params);
+    const body = z.object({ requestId: z.string().min(1).max(200), optionId: z.string().min(1).max(200).nullable() }).parse(req.body);
+    const u = requireUser(req);
+    await hive.sessions.answer(u.id, sid, body.requestId, body.optionId);
+    audit(req, 'bridge.answer', sid, { answer: body.optionId ?? 'cancelled' });
+    return { ok: true };
+  });
+
   /** Admins see who has a Bridge and whether it's online: names and versions only, never folders or agents' details. */
   app.get('/api/admin/bridges', async (req) => {
     requireRole(req, 'admin');

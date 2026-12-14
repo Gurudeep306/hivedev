@@ -88,6 +88,32 @@ describe('Bridge end to end', () => {
     await hub.send(userId, cfg.bridgeId, 'session.close', { sessionId: s.sessionId });
   });
 
+  it('a Try from the web: one prompt, streamed, then the worktree and its branch are gone', async () => {
+    const r = await api('POST', `/api/bridges/${cfg.bridgeId}/try`, { agentId: 'fake', folderId: 'f_repo', prompt: 'hello' });
+    expect(r.sessionId).toBeTruthy();
+    await stopped(r.sessionId, 1);
+    expect(said(r.sessionId)).toBe('Hello from the fake agent.');
+    const tries = () => execFileSync('git', ['-C', repo, 'branch', '--list', '--format=%(refname:short)', 'hive/try-*']).toString().split('\n').filter((b) => b && b !== 'hive/try-1');
+    await until(() => tries().length === 0);
+    expect(readFileSync(join(repo, 'README.md'), 'utf8')).toBe('hello repo'); // your checkout untouched
+    const { entries } = await api('GET', '/api/fuel/ledger');
+    expect(entries[0]).toMatchObject({ purpose: 'try', model: 'fake', status: 'ok', costUsd: null });
+  });
+
+  it('sends Claude usage only after you agreed', async () => {
+    const reading = { agentId: 'claude-acp', meter: 'claude.5h', label: '5-hour limit', usedPct: 40, resetsAt: Date.now() + 3600e3, exact: false };
+    const got: unknown[] = [];
+    app.hive.bridges.on('usage', (u) => got.push(...u.readings));
+    const l = new Link({ ...cfg, consents: {} }, { registryAgents: [], readUsage: () => [reading] });
+    l.sendUsage();
+    (l as unknown as { ws: { readyState: number; send: (m: string) => void } }).ws = { readyState: 1, send: (m) => got.push(JSON.parse(m)) };
+    l.sendUsage();
+    expect(got).toEqual([]);
+    l.cfg.consents['claude-statusline'] = Date.now();
+    l.sendUsage(); l.sendUsage(); // unchanged readings go once
+    expect(got).toEqual([{ t: 'usage', readings: [reading] }]);
+  });
+
   it('refuses folders it doesn’t share and agents it hasn’t enabled', async () => {
     const hub = app.hive.bridges;
     await expect(hub.send(userId, cfg.bridgeId, 'session.start', { agentId: 'fake', folderId: 'f_other' })).rejects.toThrow(/isn’t shared/);

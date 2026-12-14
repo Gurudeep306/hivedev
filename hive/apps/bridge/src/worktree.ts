@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { home } from './config.js';
 
@@ -21,6 +21,8 @@ export async function addWorktree(repo: string, name: string) {
   return { dir, branch };
 }
 
-export async function removeWorktree(repo: string, dir: string) {
+/** Removes a worktree; with `dropBranch`, its `hive/…` branch too (a Try keeps nothing). */
+export async function removeWorktree(repo: string, dir: string, dropBranch = false) {
   try { await git('git', ['-C', repo, 'worktree', 'remove', '--force', dir]); } catch { /* already gone */ }
+  if (dropBranch) try { await git('git', ['-C', repo, 'branch', '-D', `hive/${basename(dir)}`]); } catch { /* none */ }
 }

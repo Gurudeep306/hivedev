@@ -85,6 +85,7 @@ export type SessionEvent = z.infer<typeof SessionEvent>;
 
 /** Plan limits a Bridge read on your machine (e.g. Claude Code's status line, after you agreed). */
 export const UsageReading = z.object({ agentId: z.string(), meter: z.string().max(40), label: z.string().max(80), usedPct: z.number().min(0).max(100), resetsAt: z.number().nullable(), exact: z.boolean() });
+export type UsageReading = z.infer<typeof UsageReading>;
 
 export const BridgeMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('beat'), at: z.number() }),

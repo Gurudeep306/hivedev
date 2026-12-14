@@ -1,18 +1,20 @@
 import { randomBytes } from 'node:crypto';
 import { hostname, platform, release } from 'node:os';
 import {
-  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, type AgentInfo, type CommandPayload, type SessionEvent, type VerifyState,
+  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, type AgentInfo, type CommandPayload, type SessionEvent, type UsageReading, type VerifyState,
 } from '../../server/src/bridge/protocol.js';
 import { AgentHost } from './acp-host.js';
 import { VERSION, type Config, type Folder } from './config.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
-import { addWorktree, isGitRepo } from './worktree.js';
+import { CONSENT, readClaude } from './usage.js';
+import { addWorktree, isGitRepo, removeWorktree } from './worktree.js';
 
-type Session = { host: AgentHost; agentId: string; folder: Folder; root: string; busy: boolean };
+type Session = { host: AgentHost; agentId: string; folder: Folder; root: string; worktree: boolean; busy: boolean };
 export type Status = { state: 'connecting' | 'online' | 'offline' | 'refused'; detail?: string; sessions: number };
-type Opts = { fetch?: typeof fetch; WebSocket?: typeof WebSocket; onStatus?: (s: Status) => void; registryAgents?: RegistryAgent[] };
+type Opts = { fetch?: typeof fetch; WebSocket?: typeof WebSocket; onStatus?: (s: Status) => void; registryAgents?: RegistryAgent[]; readUsage?: () => UsageReading[] };
 
 const PERMISSION_WAIT_MS = 10 * 60_000;
+const USAGE_EVERY_MS = 30_000;
 export const osName = () => `${platform() === 'darwin' ? 'macOS' : platform() === 'win32' ? 'Windows' : platform() === 'linux' ? 'Linux' : platform()} ${release().split('.')[0]}`;
 
 /**
@@ -23,6 +25,8 @@ export class Link {
   private ws: WebSocket | null = null;
   private st!: VerifyState;
   private beat: NodeJS.Timeout | null = null;
+  private usageTimer: NodeJS.Timeout | null = null;
+  private lastUsage = '';
   private retry = 1000;
   private stopped = false;
   private sessions = new Map<string, Session>();
@@ -41,11 +45,24 @@ export class Link {
     this.stopped = false;
     if (!this.agents.length) await this.checkAgents().catch(() => undefined);
     this.connect();
+    this.usageTimer = setInterval(() => this.sendUsage(), USAGE_EVERY_MS);
+    this.usageTimer.unref?.();
+  }
+
+  /** Plan limits read on this machine, only for what you agreed to. Sent when they change. */
+  sendUsage(force = false) {
+    if (!this.cfg.consents[CONSENT]) return;
+    const readings = (this.opts.readUsage ?? readClaude)();
+    const key = JSON.stringify(readings);
+    if (!readings.length || (key === this.lastUsage && !force)) return;
+    this.lastUsage = key;
+    this.send({ t: 'usage', readings });
   }
 
   stop() {
     this.stopped = true;
     if (this.beat) clearInterval(this.beat);
+    if (this.usageTimer) clearInterval(this.usageTimer);
     for (const s of this.sessions.values()) s.host.close();
     this.sessions.clear();
     this.ws?.close();
@@ -80,7 +97,7 @@ export class Link {
   private async onMessage(raw: string) {
     let msg: { t?: string; reason?: string };
     try { msg = JSON.parse(raw); } catch { return; }
-    if (msg.t === 'welcome') { this.retry = 1000; this.status('online'); return; }
+    if (msg.t === 'welcome') { this.retry = 1000; this.status('online'); this.sendUsage(true); return; }
     if (msg.t === 'bye') return;
     if (msg.t !== 'cmd') return;
     const v = verifyCommand(this.serverKey, msg, this.st);
@@ -121,7 +138,7 @@ export class Link {
         const host = await AgentHost.start(launch, { event: (e) => this.event(e), permission: (ask) => this.ask(ask) }, root);
         let sessionId: string;
         try { sessionId = await host.newSession(root, folder.commands); } catch (e) { host.close(); throw e; }
-        this.sessions.set(sessionId, { host, agentId, folder, root, busy: false });
+        this.sessions.set(sessionId, { host, agentId, folder, root, worktree: root !== folder.path, busy: false });
         this.status('online');
         return { sessionId, worktree: root !== folder.path };
       }
@@ -137,7 +154,15 @@ export class Link {
         return { accepted: true };
       }
       case 'session.cancel': { const s = this.session(a.sessionId); s.host.cancel(String(a.sessionId)); for (const [id, r] of this.asks) if (id.startsWith(`${a.sessionId}:`)) r(null); return {}; }
-      case 'session.close': { const s = this.sessions.get(String(a.sessionId)); s?.host.close(); this.sessions.delete(String(a.sessionId)); this.status('online'); return {}; }
+      case 'session.close': {
+        const s = this.sessions.get(String(a.sessionId));
+        s?.host.close();
+        this.sessions.delete(String(a.sessionId));
+        // A Try leaves nothing behind; a worker's worktree stays until its work is merged (phase 5).
+        if (s?.worktree && a.discard === true) await removeWorktree(s.folder.path, s.root, true);
+        this.status('online');
+        return {};
+      }
       case 'permission.answer': {
         const r = this.asks.get(`${a.sessionId}:${a.requestId}`);
         if (!r) throw new Error('That question was already answered or expired.');

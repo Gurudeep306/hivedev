@@ -36,7 +36,7 @@ export function blockReason(hive: Pick<Hive, 'db'>, entry: Entry, model: string)
   const def = provider(entry.provider);
   if (!def) return 'This source is no longer in the catalog.';
   if (!entry.enabled) return 'This source is turned off.';
-  if (def.auth === 'bridge') return `${def.name} runs through your Bridge, which arrives in phase 4.`;
+  if (def.auth === 'bridge') return `${def.name} runs only through its own agent on your Bridge, never as an API key.`;
   if (entry.dailyRequestCap != null && requestsToday(hive, entry.id) >= entry.dailyRequestCap) return `Today’s cap of ${entry.dailyRequestCap} requests is used up.`;
   if (couldCost(def, entry, model)) {
     if (def.id === 'openrouter' && !entry.allowPaidModels) return `${model} is a paid model. This source only uses free models until you allow paid ones.`;
