@@ -37,7 +37,7 @@ export function Fuel() {
   const { data, err, reload } = useLoad<FuelData>('/api/fuel');
   const led = useLoad<{ entries: LedgerRow[] }>(`/api/fuel/ledger?range=${range}&limit=50`);
   const [busy, setBusy] = useState(false);
-  useLive(useCallback((t) => { if (t === 'fuel.alert') { reload(); led.reload(); } }, [reload, led.reload])); // eslint-disable-line react-hooks/exhaustive-deps
+  useLive(useCallback((t) => { if (t === 'fuel.alert' || t === 'fuel.updated' || t === 'keyring.changed') { reload(); led.reload(); } }, [reload, led.reload])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = async () => { setBusy(true); try { await post('/api/fuel/refresh'); reload(); led.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(false); } };
   if (err) return <Banner kind="warn" title="Couldn’t load Fuel">{err}</Banner>;
@@ -86,7 +86,7 @@ export function Fuel() {
             <div className="list sources">
               {rows.map(({ s: src, m }) => (
                 <div className={`src${src.enabled ? '' : ' off'}`} key={`${src.id}:${m?.meter ?? 'none'}`}>
-                  <div className="who"><span className="logo-tile">{src.mono}</span><div style={{ minWidth: 0 }}><b>{src.name} · {src.label}</b><small>{m ? `${m.label}${m.exact ? '' : ' (~)'}` : src.status === 'waiting' ? 'Waiting for your Bridge (phase 4)' : src.statusDetail ?? 'No reading yet'}</small></div></div>
+                  <div className="who"><span className="logo-tile">{src.mono}</span><div style={{ minWidth: 0 }}><b>{src.name} · {src.label}</b><small>{m ? `${m.label}${m.exact ? '' : ' (~)'}` : src.statusDetail ?? (src.status === 'waiting' ? 'Waiting for your Bridge' : 'No reading yet')}</small></div></div>
                   {m?.pct != null ? <Gauge pct={m.pct} /> : <div className="gauge-text faint">{m ? `${m.exact ? '' : '~'}${amount(m.used, m.limit, m.unit)} · no limit set` : '—'}</div>}
                   <span className={`pct ${m?.pct != null && m.pct >= 80 ? 'hot' : ''}`}>{m?.pct != null ? `${m.exact ? '' : '~'}${Math.round(m.pct)}%` : ''}</span>
                   <div className="when">{m ? `${m.exact ? '' : '~'}${amount(m.used, m.limit, m.unit)}` : COST_LABEL[src.cost]}

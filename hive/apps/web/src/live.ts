@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 type Handler = (type: string, payload: { at: number; data: any }) => void;
 const handlers = new Set<Handler>();
 let source: EventSource | null = null;
-const TYPES = ['audit', 'security', 'member.joined', 'member.disabled', 'backup.done', 'backup.verified', 'backup.verify_failed', 'github.connected', 'break-glass', 'fuel.alert', 'guard.changed'];
+const TYPES = ['audit', 'security', 'member.joined', 'member.disabled', 'backup.done', 'backup.verified', 'backup.verify_failed', 'github.connected', 'break-glass', 'fuel.alert', 'guard.changed',
+  'bridge.paired', 'bridge.online', 'bridge.offline', 'bridge.agents', 'bridge.removed', 'bridge.rejected', 'bridge.event', 'bridge.session', 'exam.progress', 'keyring.changed', 'fuel.updated'];
 
 /** One EventSource for the app; the browser resumes with Last-Event-ID on its own after a drop. */
 export function connectLive() {

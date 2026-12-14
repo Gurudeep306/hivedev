@@ -231,3 +231,38 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 .tag.lock { display: inline-flex; align-items: center; gap: 4px; }
 .tag.lock svg { width: 11px; height: 11px; }
 @media (max-width: 900px) { .lockbox { flex-wrap: wrap; } .lockbox > .row { width: 100%; } }
+
+/* ── Phase 4: Bridges, Agents & Models ── */
+.pad-x { padding: 14px 18px 10px; margin: 0; }
+.tbl .r, .tbl th.r { text-align: right; }
+.dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+.dot { width: 9px; height: 9px; border-radius: 2px; background: var(--line-2); }
+.dot.ok { background: var(--sage); }
+.dot.no { background: var(--copper); }
+.agents-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.agents-grid .cat-item { align-items: flex-start; padding: 10px 12px; }
+.agents-grid .labels { display: flex; flex-wrap: wrap; gap: 4px; }
+.stream { border-radius: var(--r-md); padding: 12px 14px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); display: grid; gap: 8px; max-height: 46vh; overflow: auto; font-size: 13px; }
+.stream p { margin: 0; white-space: pre-wrap; line-height: 20px; overflow-wrap: anywhere; }
+.stream p.thought { color: var(--text-3); font-style: italic; }
+.stream .tool { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12.5px; }
+.stream .tool .mono { overflow-wrap: anywhere; }
+.stream .plan { margin: 0; padding-left: 20px; color: var(--text-2); font-size: 12.5px; line-height: 20px; }
+.stream .plan li.completed { text-decoration: line-through; text-decoration-color: var(--line-2); color: var(--text-3); }
+.stream .plan li.in_progress { color: var(--text); font-weight: 540; }
+.stream .ask { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--panel); box-shadow: inset 0 0 0 1px oklch(0.78 0.13 75 / .45); }
+.stream .ask b { display: inline-flex; gap: 6px; align-items: center; font-weight: 560; }
+.bridge { padding: 0; }
+.bridge-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; flex-wrap: wrap; }
+.bridge-h h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 15px/20px var(--sans); }
+.bridge-h small { color: var(--text-3); font-size: 12.5px; }
+.bridge-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 18px 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text-2); }
+.pair-steps { margin: 0; padding-left: 20px; display: grid; gap: 14px; line-height: 20px; }
+.pair-steps li::marker { color: var(--text-3); font-family: var(--mono); }
+.pair-steps .copybox { margin-top: 6px; }
+.big-code { font: 600 26px/32px var(--mono); letter-spacing: .08em; }
+@media (max-width: 720px) {
+  .agents-grid { grid-template-columns: 1fr; }
+  .tbl th, .tbl td { padding: 10px 12px; }
+  .tbl td.actions { white-space: normal; }
+}

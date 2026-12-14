@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { enrollLock, passkeyError, prfSupported, unlockKeys } from '../passkey';
 import { dayClock, zoneOf } from '../fmt';
-import { useOutletContext } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
+import { useLive } from '../live';
 import { del, get, message, patch, post, api, type Me } from '../api';
 import { COST_LABEL, TRAINING_LABEL, usd } from '../fmt';
 import { Icon, St } from '../ui/icons';
@@ -16,7 +17,7 @@ export type Entry = {
   status: 'ok' | 'failing' | 'unknown' | 'waiting'; statusDetail: string | null; checkedAt: number | null; expiresAt: number | null; terms: string | null;
 };
 const GROUPS: [string, string, string][] = [
-  ['membership', 'Memberships', 'Plans you already pay for. Your login stays on your machine; the Bridge connects them in phase 4.'],
+  ['membership', 'Memberships', 'Plans you already pay for. Your login stays on your machine; your Bridge runs each plan’s own agent.'],
   ['openrouter', 'OpenRouter', 'Many models, one account. Free models cost nothing.'],
   ['free', 'Free tiers', 'Best effort. May use prompts for training, so private projects skip them.'],
   ['coding-plan', 'Coding plans', 'Subscription plans with an API key. Check each plan’s tool rules.'],
@@ -54,6 +55,7 @@ export function Keyring() {
   const canAdd = me.user.role !== 'viewer';
   const entries = kr.data?.entries ?? [];
   const pmap = useMemo(() => new Map((cat.data?.providers ?? []).map((p) => [p.id, p])), [cat.data]);
+  useLive(useCallback((t) => { if (t === 'keyring.changed') kr.reload(); }, [kr.reload])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = async (key: string, fn: () => Promise<unknown>, done?: string) => {
     setBusy(key);
@@ -109,7 +111,7 @@ export function Keyring() {
                   <div className="ktag-actions">
                     <button className="btn quiet sm icon-only" aria-label={`Move ${e.name} up`} disabled={i === 0 || !!busy} onClick={() => move(i, -1)}><Icon name="up" /></button>
                     <button className="btn quiet sm icon-only" aria-label={`Move ${e.name} down`} disabled={i === entries.length - 1 || !!busy} onClick={() => move(i, 1)}><Icon name="down" /></button>
-                    {e.auth !== 'bridge' && <button className="btn ghost sm" onClick={() => setTryOn(e)}>Try</button>}
+                    {e.auth === 'bridge' ? <Link className="btn ghost sm" to={e.status === 'waiting' ? '/bridges' : '/agents'}>{e.status === 'waiting' ? 'Bridge' : 'Agents'}</Link> : <button className="btn ghost sm" onClick={() => setTryOn(e)}>Try</button>}
                     {e.auth !== 'bridge' && <button className="btn quiet sm" disabled={busy === e.id} onClick={() => void act(e.id, () => post(`/api/keyring/${e.id}/check`), 'Checked')}>{busy === e.id ? <Spinner /> : null}Check</button>}
                     <button className="btn quiet sm" onClick={() => setEdit(e)}>Settings</button>
                   </div>

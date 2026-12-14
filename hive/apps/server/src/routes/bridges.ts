@@ -7,10 +7,18 @@ import { z } from 'zod';
 import { bridgeAgents, bridgeFolders, bridges, challenges, users } from '../db/schema.js';
 import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
-import { badRequest, notFound, unauthorized } from '../lib/errors.js';
+import { badRequest, HttpError, notFound, unauthorized } from '../lib/errors.js';
 import { newId, sha256, token } from '../lib/ids.js';
 import { PROTOCOL } from '../bridge/protocol.js';
 import { examBoard, pickMaster } from '../bridge/master.js';
+import { PROVIDER_FOR } from '../bridge/membership.js';
+
+const REGISTRY = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
+const RegistryFile = z.object({ agents: z.array(z.object({
+  id: z.string().max(80), name: z.string().max(120), version: z.string().max(60), description: z.string().max(1000).optional(), repository: z.string().url().max(300).optional().catch(undefined),
+  distribution: z.object({ npx: z.unknown().optional(), binary: z.unknown().optional(), uvx: z.unknown().optional() }).passthrough(),
+}).passthrough()).max(500) }).passthrough();
+type CatalogAgent = { id: string; name: string; version: string; description: string | null; repository: string | null; install: string; membership: string | null };
 
 const CODE_MS = 10 * 60_000;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
@@ -163,6 +171,23 @@ export async function bridgeRoutes(app: FastifyInstance) {
     audit(req, 'bridge.answer', sid, { answer: body.optionId ?? 'cancelled' });
     return { ok: true };
   });
+
+  // ── The ACP registry: every agent a Bridge can run. Read at most once a day; the last good copy is kept. ──
+  let reg: { at: number; agents: CatalogAgent[] } | null = null;
+  const loadRegistry = async () => {
+    if (reg && Date.now() - reg.at < 864e5) return { agents: reg.agents, at: reg.at, stale: false };
+    try {
+      const r = await hive.fetch(REGISTRY, { signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const body = RegistryFile.parse(await r.json());
+      reg = { at: Date.now(), agents: body.agents.map((a) => ({ id: a.id, name: a.name, version: a.version, description: a.description ?? null, repository: a.repository ?? null, install: a.distribution.npx ? 'npx' : a.distribution.binary ? 'binary' : a.distribution.uvx ? 'uvx' : 'other', membership: PROVIDER_FOR[a.id] ?? null })) };
+      return { agents: reg.agents, at: reg.at, stale: false };
+    } catch (e) {
+      if (reg) return { agents: reg.agents, at: reg.at, stale: true };
+      throw new HttpError(502, 'registry', `Couldn’t read the ACP registry (${(e as Error).message}).`);
+    }
+  };
+  app.get('/api/agents/catalog', async (req) => { requireUser(req); return loadRegistry(); });
 
   // ── Master exam and order ──
   /** Runs the Master exam for one agent on this Bridge. Results arrive as `exam.progress` events and land on the scoreboard. */

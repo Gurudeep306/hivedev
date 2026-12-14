@@ -19,6 +19,8 @@ import { Account, Activity, SettingsLayout } from './pages/Settings';
 import { Audit, Backups, ControlLayout, GitHub, Instance, Members, Overview, Terms } from './pages/Control';
 import { Keyring } from './pages/Keyring';
 import { Fuel } from './pages/Fuel';
+import { Agents } from './pages/Agents';
+import { Bridges } from './pages/Bridges';
 import { OpenRouterDone } from './pages/OpenRouterDone';
 
 const needsSetup = async () => (await get<{ needsSetup: boolean }>('/api/setup')).needsSetup;
@@ -75,6 +77,8 @@ const router = createBrowserRouter([
       { path: 'keyring', element: <Keyring /> },
       { path: 'keyring/openrouter', element: <OpenRouterDone /> },
       { path: 'fuel', element: <Fuel /> },
+      { path: 'agents', element: <Agents /> },
+      { path: 'bridges', element: <Bridges /> },
       { path: 'control', loader: adminLoader, element: <ControlLayout />, children: [
         { index: true, element: <Overview /> },
         { path: 'members', element: <Members /> },

@@ -125,3 +125,25 @@ describe('hand-off note', () => {
     expect(readHandoff(md)).toEqual({ plan: h.plan, done: h.done, next: h.next, decisions: h.decisions, questions: [] });
   });
 });
+
+describe('agent catalogue', () => {
+  it('reads the ACP registry at most once a day', async () => {
+    let calls = 0;
+    const fetch = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ version: '1', agents: [
+        { id: 'claude-acp', name: 'Claude Agent', version: '0.117.1', description: 'ACP wrapper', repository: 'https://github.com/x/y', distribution: { npx: { package: 'p@1' } } },
+        { id: 'goose', name: 'goose', version: '1', distribution: { binary: {} } },
+      ] }), { headers: { 'content-type': 'application/json' } });
+    }) as typeof globalThis.fetch;
+    t.cleanup(); t = await makeApp({}, { fetch });
+    const { c } = await setupOwner(t);
+    const r = (await c.get('/api/agents/catalog')).json;
+    expect(r.agents).toEqual([
+      { id: 'claude-acp', name: 'Claude Agent', version: '0.117.1', description: 'ACP wrapper', repository: 'https://github.com/x/y', install: 'npx', membership: 'claude' },
+      { id: 'goose', name: 'goose', version: '1', description: null, repository: null, install: 'binary', membership: null },
+    ]);
+    await c.get('/api/agents/catalog');
+    expect(calls).toBe(1);
+  });
+});

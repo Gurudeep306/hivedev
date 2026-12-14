@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 'react-router';
-import { post, type Me } from '../api';
+import { get, post, type Me } from '../api';
 import { connectLive, disconnectLive, useLive } from '../live';
 import { Icon, Mark, St } from './icons';
 import { useToast } from './kit';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 
-const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Control room', keyring: 'Keyring', fuel: 'Fuel' };
+const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Control room', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -28,14 +28,20 @@ export function Shell({ me }: { me: Me }) {
   }, [menu]);
 
   useEffect(() => { connectLive(); return () => disconnectLive(); }, []);
+  type MiniBridge = { id: string; name: string; online: boolean; lastSeenAt: number | null; agents: { name: string; installed: boolean; signedIn: string }[] };
+  const [bridges, setBridges] = useState<MiniBridge[]>([]);
+  const loadBridges = useCallback(() => { get<{ bridges: MiniBridge[] }>('/api/bridges').then((r) => setBridges(r.bridges), () => undefined); }, []);
+  useEffect(loadBridges, [loadBridges]);
+  const bridge = bridges.find((b) => b.online) ?? bridges[0];
   useEffect(() => { const on = () => setOnline(navigator.onLine); addEventListener('online', on); addEventListener('offline', on); return () => { removeEventListener('online', on); removeEventListener('offline', on); }; }, []);
   useLive(useCallback((type, p) => {
+    if (type === 'bridge.online' || type === 'bridge.offline' || type === 'bridge.agents' || type === 'bridge.removed' || type === 'bridge.paired') loadBridges();
     if (type === 'member.joined') toast({ kind: 'done', title: `${p.data.displayName} joined`, body: `as ${p.data.role}` });
     if (type === 'break-glass') { toast({ kind: 'fail', title: 'Break-glass used', body: `by ${p.data.by}. Runs are paused.` }); revalidate(); }
     if (type === 'backup.verify_failed') toast({ kind: 'fail', title: 'A backup failed its restore test', body: 'Open Control room → Backups.' });
     if (type === 'fuel.alert') toast({ kind: p.data.threshold >= 100 ? 'fail' : 'need', title: `${p.data.label} passed ${p.data.threshold}%`, body: 'See Fuel for when it resets.' });
     if (type === 'security' && p.data.kind === 'recovery_used') toast({ kind: 'need', title: 'A recovery code was used', body: 'Make new codes in Settings.' });
-  }, [toast, revalidate]));
+  }, [toast, revalidate, loadBridges]));
 
   const signOut = async () => { await post('/api/auth/logout'); disconnectLive(); nav('/sign-in'); };
   const section = loc.pathname.split('/')[1] ?? '';
@@ -58,15 +64,21 @@ export function Shell({ me }: { me: Me }) {
           {item('/projects', 'folder', 'Projects', null, true)}
           <div className="nav-label">Resources</div>
           {item('/fuel', 'fuel', 'Fuel')}
-          {item('/agents', 'agents', 'Agents', null, true)}
+          {item('/agents', 'agents', 'Agents')}
           {item('/keyring', 'key', 'Keyring')}
-          {item('/bridges', 'plug', 'Bridges', null, true)}
+          {item('/bridges', 'plug', 'Bridges')}
           <div className="nav-label">{admin ? 'Admin' : 'You'}</div>
           {admin && item('/control', 'shield', 'Control room')}
           <a href="/design/index.html?screen=design" target="_blank" rel="noopener"><Icon name="palette" />Design system</a>
           {item('/settings', 'gear', 'Settings')}
         </nav>
         <div className="side-foot">
+          {bridge && (
+            <NavLink to="/bridges" className="bridge-card" aria-label={`Bridge ${bridge.name}: ${bridge.online ? 'online' : 'offline'}`}>
+              <b><St kind={bridge.online ? 'live' : 'warn'} />{bridge.name}</b>
+              <span className="faint" style={{ fontSize: 12 }}>{bridge.online ? `Online · ${bridge.agents.filter((a) => a.installed && a.signedIn === 'yes').map((a) => a.name).join(', ') || 'no agents signed in'}` : 'Offline: run hive-bridge start'}</span>
+            </NavLink>
+          )}
           {!online && <div className="bridge-card"><b><St kind="warn" />Offline</b><span className="faint" style={{ fontSize: 12 }}>Changes wait until you’re back.</span></div>}
           <div className="me">
             <span className="avatar">{me.user.displayName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
