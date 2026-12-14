@@ -222,3 +222,12 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 @media (prefers-reduced-motion: reduce) { .side { transition: none !important; } .hexload i, .toast, dialog.modal[open] { animation: none; } }
 .seg button { display: inline-flex; align-items: center; gap: 6px; }
 .l + .seg, .row > .l { align-self: center; }
+
+/* Passkey lock */
+.lockbox { display: flex; align-items: center; gap: 14px; }
+.lockbox p { margin: 4px 0 0; font-size: 12.5px; max-width: 70ch; }
+.lockbox .lock-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }
+.lockbox.open .lock-ico { color: var(--honey); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--honey) 45%, transparent); }
+.tag.lock { display: inline-flex; align-items: center; gap: 4px; }
+.tag.lock svg { width: 11px; height: 11px; }
+@media (max-width: 900px) { .lockbox { flex-wrap: wrap; } .lockbox > .row { width: 100%; } }

@@ -8,21 +8,23 @@ import { costsMoney, isFreeTier, provider } from '../providers/catalog.js';
 import { chat } from '../providers/client.js';
 import { blockReason, couldCost, fxRate, monthStartUtc, paidAllowed, spentThisMonth } from '../providers/guard.js';
 import { entriesOf, ledgerSince, meters, monthTotals, recordRequest } from '../providers/fuel.js';
-import { refreshEntry, targetFor } from '../providers/target.js';
+import { isLocked, refreshEntry, targetFor } from '../providers/target.js';
+import { unlockedKey } from '../lib/lock.js';
 
 const csvCell = (v: unknown) => { const s = v == null ? '' : String(v); const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
 
 export async function fuelRoutes(app: FastifyInstance) {
   const hive = app.hive;
   const { db } = hive;
-  const doRefresh = (e: Parameters<typeof refreshEntry>[1]) => refreshEntry(hive, e);
+  const doRefresh = (e: Parameters<typeof refreshEntry>[1], sessionId?: string) => refreshEntry(hive, e, sessionId);
 
   /** Order in which a run would use your sources, and why any would be skipped. Free tiers are skipped for private work. */
-  const routing = (userId: string, privateWork = false) => entriesOf(hive, userId).map((e) => {
+  const routing = (userId: string, sessionId?: string, privateWork = false) => entriesOf(hive, userId).map((e) => {
     const def = provider(e.provider);
     let reason: string | null = null;
     if (!def) reason = 'Not in the catalog.';
     else if (e.status === 'failing') reason = e.statusDetail ?? 'The key is failing.';
+    else if (isLocked(hive, e) && !unlockedKey(hive, sessionId, userId)) reason = 'Locked with your passkey: usable only while you have your keys unlocked.';
     else if (privateWork && isFreeTier(def)) reason = 'Free tier: blocked for private projects.';
     else reason = blockReason(hive, e, def.id === 'openrouter' ? 'openrouter/free' : 'default');
     return { id: e.id, usable: !reason, reason };
@@ -47,13 +49,13 @@ export async function fuelRoutes(app: FastifyInstance) {
         nextReset: next ? { at: next.resetsAt, label: `${next.source.name} · ${next.label}` } : null,
         highest: low ? { pct: low.pct, label: `${low.source.name} · ${low.label}` } : null,
       },
-      sources, routing: routing(u.id), alerts,
+      sources, routing: routing(u.id, req.session?.id), alerts,
     };
   });
 
   app.post('/api/fuel/refresh', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req) => {
     const u = requireUser(req);
-    for (const e of entriesOf(hive, u.id)) await doRefresh(e);
+    for (const e of entriesOf(hive, u.id)) await doRefresh(e, req.session?.id);
     return { ok: true };
   });
 
@@ -87,9 +89,9 @@ export async function fuelRoutes(app: FastifyInstance) {
     if (!e) throw notFound();
     const blocked = blockReason(hive, e, model);
     if (blocked) { recordRequest(hive, e, model, 'try', { blocked }); throw new HttpError(403, 'blocked', blocked); }
-    const r = await chat(hive, targetFor(hive, e), { model, messages: [{ role: 'user', content: prompt }], maxTokens: 300 });
+    const r = await chat(hive, targetFor(hive, e, req.session?.id), { model, messages: [{ role: 'user', content: prompt }], maxTokens: 300 });
     recordRequest(hive, e, model, 'try', r);
-    await doRefresh(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!);
+    await doRefresh(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!, req.session?.id);
     if (!r.ok) throw new HttpError(r.status === 429 ? 429 : 502, r.status === 429 ? 'rate_limited' : 'provider', r.error ?? 'The source failed.');
     return { text: r.text, model: r.model, tokensIn: r.tokensIn, tokensOut: r.tokensOut, tokensCached: r.tokensCached, costUsd: r.costUsd, latencyMs: r.latencyMs, couldCost: couldCost(provider(e.provider)!, e, model) };
   });

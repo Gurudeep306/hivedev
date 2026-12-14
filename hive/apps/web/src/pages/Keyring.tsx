@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { enrollLock, passkeyError, prfSupported, unlockKeys } from '../passkey';
+import { dayClock, zoneOf } from '../fmt';
 import { useOutletContext } from 'react-router';
 import { del, get, message, patch, post, api, type Me } from '../api';
 import { COST_LABEL, TRAINING_LABEL, usd } from '../fmt';
@@ -9,7 +11,7 @@ import { useLoad } from './Settings';
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
 export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; freeTier: boolean; costsMoney: boolean; terms: Terms | null };
 export type Entry = {
-  id: string; provider: string; name: string; mono: string; group: string; cost: string; training: string; auth: string; label: string; plan: string | null; hint: string | null;
+  id: string; provider: string; name: string; mono: string; group: string; cost: string; training: string; auth: string; label: string; plan: string | null; hint: string | null; vaultItemId: string | null; locked: boolean;
   position: number; enabled: boolean; monthlyCapUsd: number | null; dailyRequestCap: number | null; allowPaidModels: boolean;
   status: 'ok' | 'failing' | 'unknown' | 'waiting'; statusDetail: string | null; checkedAt: number | null; expiresAt: number | null; terms: string | null;
 };
@@ -43,6 +45,7 @@ export function Keyring() {
   const toast = useToast();
   const cat = useLoad<{ providers: Provider[]; paidAllowed: boolean }>('/api/catalog');
   const kr = useLoad<{ entries: Entry[] }>('/api/keyring');
+  const lock = useLoad<LockState>('/api/lock');
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState<Entry>();
   const [tryOn, setTryOn] = useState<Entry>();
@@ -70,6 +73,7 @@ export function Keyring() {
       </div>
       <div className="vstack">
         {cat.data && !cat.data.paidAllowed && entries.some((e) => e.cost === 'pay-per-use') && <Banner kind="info" title="₹0 guard is on">Paid sources stay off until the owner allows them in the Control Room.</Banner>}
+        {lock.data && entries.some((e) => e.vaultItemId) && <PasskeyLock lock={lock.data} passkeys={me.passkeys} tz={zoneOf(me)} onChange={() => { lock.reload(); kr.reload(); }} />}
         {!kr.data ? <HexLoad label="Loading your keyring…" /> : entries.length === 0 ? (
           <section className="card pad empty-ring">
             <svg viewBox="0 0 64 64" width="56" height="56" className="empty-mark" aria-hidden="true"><circle cx="20" cy="20" r="12" /><path d="M29 29l22 22M44 44l5-5M39 39l5-5" /></svg>
@@ -99,6 +103,7 @@ export function Keyring() {
                       <span className="tag">{TRAINING_LABEL[e.training] ?? e.training}</span>
                       {e.provider === 'openrouter' && <span className="tag">{e.allowPaidModels ? 'Paid models allowed' : 'Free models only'}</span>}
                       {e.terms && e.terms !== 'ok' && <span className="tag warn">Terms: {e.terms}</span>}
+                      {e.locked && <span className="tag lock"><Icon name="lock" />Locked with passkey</span>}
                     </div>
                   </div>
                   <div className="ktag-actions">
@@ -116,7 +121,7 @@ export function Keyring() {
         <Secrets />
       </div>
       {adding && cat.data && <AddSource providers={cat.data.providers} paidAllowed={cat.data.paidAllowed} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); kr.reload(); }} />}
-      {edit && <EntrySettings e={edit} p={pmap.get(edit.provider)} paidAllowed={!!cat.data?.paidAllowed} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); kr.reload(); }} onReplace={() => { setReplace(edit); setEdit(undefined); }} />}
+      {edit && <EntrySettings e={edit} p={pmap.get(edit.provider)} paidAllowed={!!cat.data?.paidAllowed} lock={lock.data} onLock={() => { lock.reload(); kr.reload(); }} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); kr.reload(); }} onReplace={() => { setReplace(edit); setEdit(undefined); }} />}
       {tryOn && <TryPrompt e={tryOn} onClose={() => { setTryOn(undefined); kr.reload(); }} />}
       {replace && <ReplaceKey e={replace} onClose={() => setReplace(undefined)} onDone={() => { setReplace(undefined); kr.reload(); }} />}
     </>
@@ -221,8 +226,16 @@ function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Pr
   );
 }
 
-function EntrySettings({ e, p, paidAllowed, onClose, onSaved, onReplace }: { e: Entry; p?: Provider; paidAllowed: boolean; onClose: () => void; onSaved: () => void; onReplace: () => void }) {
+function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onReplace }: { e: Entry; p?: Provider; paidAllowed: boolean; lock?: LockState; onLock: () => void; onClose: () => void; onSaved: () => void; onReplace: () => void }) {
   const toast = useToast();
+  const [locked, setLocked] = useState(e.locked);
+  const [locking, setLocking] = useState(false);
+  const canToggleLock = !!lock?.setUp && !!lock.unlockedUntil && !!e.vaultItemId;
+  const toggleLock = async (v: boolean) => {
+    setLocking(true);
+    try { await post(`/api/lock/items/${e.vaultItemId}`, { locked: v }); setLocked(v); toast({ kind: 'done', title: v ? 'Locked with your passkey' : 'Lock removed' }); onLock(); }
+    catch (err) { toast({ kind: 'fail', title: message(err) }); } finally { setLocking(false); }
+  };
   const [f, setF] = useState({ label: e.label, plan: e.plan ?? '', enabled: e.enabled, daily: e.dailyRequestCap?.toString() ?? '', cap: e.monthlyCapUsd?.toString() ?? '', paid: e.allowPaidModels });
   const [busy, setBusy] = useState(false);
   const mayCost = e.cost === 'pay-per-use' || e.provider === 'openrouter';
@@ -257,10 +270,55 @@ function EntrySettings({ e, p, paidAllowed, onClose, onSaved, onReplace }: { e: 
             {turningOnCost && paidAllowed && <Banner kind="warn" title="This can cost money">Requests may be charged up to your monthly cap. You’ll confirm with your passkey.</Banner>}
           </>
         )}
+        {e.vaultItemId && (
+          <div className="col gap8">
+            <Switch on={locked} onChange={(v) => void toggleLock(v)} label="Lock this key with my passkey" disabled={!canToggleLock || locking} />
+            <small className="faint">{!lock?.setUp ? 'Set up the passkey lock on the Keyring page first.' : !lock.unlockedUntil ? 'Unlock your keys first to change this.' : 'Only usable while you’re signed in with your keys unlocked; never by unattended runs.'}</small>
+          </div>
+        )}
         {e.checkedAt && <small className="faint">Last checked {ago(e.checkedAt)}{e.statusDetail ? ` · ${e.statusDetail}` : ''}</small>}
         {p && <TermsNote p={p} />}
       </div>
     </Dialog>
+  );
+}
+
+export type LockState = { setUp: boolean; passkeys: { id: string; name: string; since: number }[]; unlockedUntil: number | null; lockedItems: number };
+
+/** Passkey lock (WebAuthn PRF): set up, unlock for this session, lock again. */
+function PasskeyLock({ lock, passkeys, tz, onChange }: { lock: LockState; passkeys: number; tz: string; onChange: () => void }) {
+  const toast = useToast();
+  const [prf, setPrf] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState<string>();
+  useEffect(() => { void prfSupported().then(setPrf); }, []);
+  const run = async (k: string, fn: () => Promise<unknown>, done: string) => {
+    setBusy(k);
+    try { await fn(); toast({ kind: 'done', title: done }); onChange(); } catch (e) { toast({ kind: 'fail', title: e instanceof Error && e.name !== 'Error' ? passkeyError(e) : message(e) }); } finally { setBusy(undefined); }
+  };
+  const open = !!lock.unlockedUntil;
+  const more = passkeys > lock.passkeys.length;
+  return (
+    <section className={`card pad lockbox${open ? ' open' : ''}`} aria-label="Passkey lock">
+      <span className="lock-ico" aria-hidden="true"><Icon name="lock" /></span>
+      <div className="grow">
+        <div className="row gap8 center-y wrap"><b>Passkey lock</b>
+          {lock.setUp && <span className={`chip ${open ? 'ok' : ''}`}>{open ? `Unlocked until ${dayClock(lock.unlockedUntil!, tz)}` : 'Locked'}</span>}
+        </div>
+        <p className="faint">
+          {!lock.setUp ? 'Lock chosen keys with your passkey. A locked key opens only in a session where you unlocked it: never for unattended runs, and not from a copy of the server. Lose every passkey that opens them and you’ll need to add those keys again.'
+            : open ? `This session can use your ${lock.lockedItems === 1 ? 'locked key' : `${lock.lockedItems} locked keys`}. Signing out, locking, or a server restart locks them again.`
+            : `${lock.lockedItems === 1 ? '1 key needs' : `${lock.lockedItems} keys need`} your passkey before this session can use ${lock.lockedItems === 1 ? 'it' : 'them'}. Runs skip locked keys.`}
+        </p>
+        {prf === false && <p className="warn-text" style={{ fontSize: 12.5, margin: 0 }}>This browser can’t use the passkey lock (no PRF support). Recent Chrome, Edge and Safari can.</p>}
+        {!lock.setUp && passkeys === 0 && <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>Add a passkey in Settings → Security first.</p>}
+      </div>
+      <div className="row gap8 wrap">
+        {!lock.setUp && <button className="btn ghost sm" disabled={passkeys === 0 || prf === false || !!busy} onClick={() => void run('set', enrollLock, 'Passkey lock is set up')}>{busy === 'set' && <Spinner />}Set up</button>}
+        {lock.setUp && !open && <button className="btn primary sm" disabled={!!busy} onClick={() => void run('open', unlockKeys, 'Keys unlocked for this session')}>{busy === 'open' ? <Spinner /> : <Icon name="passkey" />}Unlock</button>}
+        {lock.setUp && open && more && <button className="btn quiet sm" disabled={!!busy} onClick={() => void run('add', enrollLock, 'That passkey can open your keys too')}>{busy === 'add' && <Spinner />}Add another passkey</button>}
+        {lock.setUp && open && <button className="btn ghost sm" disabled={!!busy} onClick={() => void run('lock', () => post('/api/lock/lock'), 'Locked')}>Lock now</button>}
+      </div>
+    </section>
   );
 }
 

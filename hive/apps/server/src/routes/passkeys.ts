@@ -2,16 +2,15 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import {
-  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
+  generateAuthenticationOptions, generateRegistrationOptions, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
-import { challenges, passkeys, users } from '../db/schema.js';
+import { lockKeys, passkeys, users, vaultItems } from '../db/schema.js';
+import { saveChallenge as saveCh, takeChallenge as takeCh, verifyAssertion } from '../auth/webauthn.js';
 import { markStepUp, requireStepUp, requireUser, startSession, STEP_UP_MS } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
-import { newId } from '../lib/ids.js';
 
-const CHALLENGE_MS = 5 * 60_000;
 const limited = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 const Json = z.record(z.string(), z.unknown());
 
@@ -19,18 +18,8 @@ export async function passkeyRoutes(app: FastifyInstance) {
   const { db, config } = app.hive;
   const rp = { rpID: config.rpId, expectedOrigin: config.origin };
 
-  const saveChallenge = (kind: 'register' | 'login' | 'stepup', challenge: string, userId: string | null) => {
-    const id = newId('ch_');
-    db.insert(challenges).values({ id, kind, challenge, userId, expiresAt: Date.now() + CHALLENGE_MS }).run();
-    return id;
-  };
-  /** Challenges are single use: read and delete together. */
-  const takeChallenge = (id: string, kind: string, userId: string | null) => {
-    const row = db.select().from(challenges).where(eq(challenges.id, id)).get();
-    if (row) db.delete(challenges).where(eq(challenges.id, id)).run();
-    if (!row || row.kind !== kind || row.expiresAt < Date.now() || (userId !== null && row.userId !== userId)) throw badRequest('challenge', 'That request expired. Try again.');
-    return row.challenge;
-  };
+  const saveChallenge = (kind: 'register' | 'login' | 'stepup', challenge: string, userId: string | null) => saveCh(app.hive, kind, challenge, userId);
+  const takeChallenge = (id: string, kind: 'register' | 'login' | 'stepup', userId: string | null) => takeCh(app.hive, id, kind, userId);
   const userPasskeys = (userId: string) => db.select().from(passkeys).where(eq(passkeys.userId, userId)).all();
 
   // ── Add a passkey to your account ──
@@ -44,7 +33,8 @@ export async function passkeyRoutes(app: FastifyInstance) {
       userID: Buffer.from(row.webauthnId, 'base64url'), attestationType: 'none',
       excludeCredentials: userPasskeys(u.id).map((p) => ({ id: p.id, transports: p.transports ?? undefined })),
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
-      extensions: { credProps: true } as never,
+      // Ask for PRF at creation: security keys only enable it (hmac-secret) when asked here. Needed for passkey-locked keys.
+      extensions: { credProps: true, prf: {} } as never,
     });
     return { challengeId: saveChallenge('register', options.challenge, u.id), options };
   });
@@ -127,19 +117,15 @@ export async function passkeyRoutes(app: FastifyInstance) {
     const hasPassword = !!db.select({ p: users.passwordHash }).from(users).where(eq(users.id, u.id)).get()?.p;
     if (!mine.some((p) => p.id === id)) throw notFound();
     if (mine.length === 1 && !hasPassword) throw badRequest('last_method', 'This is your only way to sign in. Add another passkey or a password first.');
+    const locks = db.select({ p: lockKeys.passkeyId }).from(lockKeys).where(eq(lockKeys.userId, u.id)).all();
+    const lockedItems = db.select({ id: vaultItems.id }).from(vaultItems).where(and(eq(vaultItems.userId, u.id), eq(vaultItems.locked, true))).all().length;
+    if (lockedItems && locks.length === 1 && locks[0]!.p === id) throw badRequest('locked_keys', 'This passkey is the only one that can open your locked keys. Unlock them for good, or set up another passkey for locked keys, first.');
     db.delete(passkeys).where(and(eq(passkeys.id, id), eq(passkeys.userId, u.id))).run();
     audit(req, 'passkey.removed', u.id);
     return { ok: true };
   });
 
-  async function check(pk: typeof passkeys.$inferSelect, response: AuthenticationResponseJSON, expectedChallenge: string, requireUV = false) {
-    const v = await verifyAuthenticationResponse({
-      response, expectedChallenge, expectedOrigin: rp.expectedOrigin, expectedRPID: rp.rpID, requireUserVerification: requireUV,
-      credential: { id: pk.id, publicKey: new Uint8Array(pk.publicKey), counter: pk.counter, transports: (pk.transports ?? undefined) as never },
-    }).catch(() => ({ verified: false as const, authenticationInfo: null }));
-    if (!v.verified) throw unauthorized('That passkey check failed. Try again.');
-    db.update(passkeys).set({ counter: v.authenticationInfo.newCounter, lastUsedAt: Date.now() }).where(eq(passkeys.id, pk.id)).run();
-  }
+  const check = (pk: typeof passkeys.$inferSelect, response: AuthenticationResponseJSON, expectedChallenge: string, requireUV = false) => verifyAssertion(app.hive, pk, response, expectedChallenge, requireUV);
 }
 
 function guessName(req: FastifyRequest, deviceType: string) {

@@ -72,7 +72,7 @@ export const invites = sqliteTable('invites', {
 /** Short-lived WebAuthn challenges, bound to a session or a pending sign-in. */
 export const challenges = sqliteTable('challenges', {
   id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock'] }).notNull(),
   userId: text('user_id'),
   challenge: text('challenge').notNull(),
   expiresAt: integer('expires_at').notNull(),
@@ -92,9 +92,20 @@ export const vaultItems = sqliteTable('vault_items', {
   kind: text('kind').notNull(), // api-key | token | note
   hint: text('hint'), // last 4 characters, shown in lists
   sealed: blob('sealed', { mode: 'buffer' }).notNull(),
+  /** Locked items are sealed with the owner's lock key, which only a passkey (WebAuthn PRF) can open. */
+  locked: integer('locked', { mode: 'boolean' }).notNull().default(false),
   createdAt: createdAt(),
   updatedAt: integer('updated_at').notNull(),
 }, (t) => [index('vault_user').on(t.userId)]);
+
+/** A user's lock key, wrapped once per enrolled passkey with a key derived from that passkey's PRF output. Never stored unwrapped. */
+export const lockKeys = sqliteTable('lock_keys', {
+  passkeyId: text('passkey_id').primaryKey().references(() => passkeys.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  salt: blob('salt', { mode: 'buffer' }).notNull(),
+  wrapped: blob('wrapped', { mode: 'buffer' }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('lock_user').on(t.userId)]);
 
 export const auditLog = sqliteTable('audit_log', {
   id: integer('id').primaryKey({ autoIncrement: true }),

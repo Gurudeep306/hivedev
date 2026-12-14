@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { and, eq, lt } from 'drizzle-orm';
 import { sessions, users, type Role } from '../db/schema.js';
 import { sha256, token } from '../lib/ids.js';
+import { lockSession } from '../lib/lock.js';
 import { forbidden, stepUpRequired, unauthorized } from '../lib/errors.js';
 
 export const SESSION_DAYS = 30;
@@ -71,7 +72,7 @@ export function markStepUp(req: FastifyRequest) {
 export function revokeUserSessions(req: FastifyRequest, userId: string, exceptId?: string) {
   const { db } = req.server.hive;
   const all = db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId)).all();
-  for (const s of all) if (s.id !== exceptId) db.delete(sessions).where(and(eq(sessions.id, s.id), eq(sessions.userId, userId))).run();
+  for (const s of all) if (s.id !== exceptId) { db.delete(sessions).where(and(eq(sessions.id, s.id), eq(sessions.userId, userId))).run(); lockSession(req.server.hive, s.id); }
 }
 
 export function pruneSessions(req: { server: FastifyRequest['server'] }) {

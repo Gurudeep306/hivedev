@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { lockWhere } from '../lib/lock.js';
 import { loadavg, cpus, totalmem, freemem } from 'node:os';
 import { statfs, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -74,6 +75,7 @@ export async function controlRoutes(app: FastifyInstance) {
     const me = requireRole(req, 'owner');
     requireStepUp(req);
     const r = db.delete(sessions).where(ne(sessions.userId, me.id)).run();
+    lockWhere(app.hive, (userId) => userId !== me.id);
     setSetting(db, 'runs.paused', true);
     audit(req, 'instance.break_glass', null, { sessionsEnded: r.changes });
     app.hive.bus.publish('break-glass', { by: me.displayName }, 'all');

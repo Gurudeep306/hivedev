@@ -7,7 +7,7 @@ import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
 import { newId, token } from '../lib/ids.js';
-import { sealFor } from '../lib/vault.js';
+import { sealSecret, unlockedKey } from '../lib/lock.js';
 import { CATALOG, costsMoney, isFreeTier, provider, type ProviderDef } from '../providers/catalog.js';
 import { baseOf, checkKey, listModels, openRouterExchange, type Model, type Target } from '../providers/client.js';
 import { couldCost, paidAllowed } from '../providers/guard.js';
@@ -32,19 +32,20 @@ export async function keyringRoutes(app: FastifyInstance) {
   };
   const view = (e: Entry) => {
     const def = provider(e.provider);
-    const hint = e.vaultItemId ? db.select({ h: vaultItems.hint }).from(vaultItems).where(eq(vaultItems.id, e.vaultItemId)).get()?.h ?? null : null;
+    const item = e.vaultItemId ? db.select({ h: vaultItems.hint, locked: vaultItems.locked }).from(vaultItems).where(eq(vaultItems.id, e.vaultItemId)).get() : undefined;
+    const hint = item?.h ?? null;
     return {
       id: e.id, provider: e.provider, name: def?.name ?? e.provider, mono: def?.mono ?? '?', group: def?.group, cost: def?.cost, training: def?.training, auth: def?.auth,
-      label: e.label, plan: e.plan, baseUrl: e.baseUrl, hint, position: e.position, enabled: e.enabled,
+      label: e.label, plan: e.plan, baseUrl: e.baseUrl, hint, vaultItemId: e.vaultItemId, locked: !!item?.locked, position: e.position, enabled: e.enabled,
       monthlyCapUsd: e.monthlyCapUsd, dailyRequestCap: e.dailyRequestCap, allowPaidModels: e.allowPaidModels,
       status: e.status, statusDetail: e.statusDetail, checkedAt: e.checkedAt, expiresAt: e.expiresAt, createdAt: e.createdAt,
       terms: terms.get(e.provider)?.status ?? null,
     };
   };
   const nextPosition = (userId: string) => (db.select({ m: sql<number>`coalesce(max(${keyringEntries.position}), -1)` }).from(keyringEntries).where(eq(keyringEntries.userId, userId)).get()!.m) + 1;
-  const storeSecret = (userId: string, def: ProviderDef, label: string, secret: string) => {
+  const storeSecret = (userId: string, def: ProviderDef, label: string, secret: string, locked = false, sessionId?: string) => {
     const id = newId('v_'), now = Date.now();
-    db.insert(vaultItems).values({ id, userId, name: `${def.name} · ${label}`, kind: 'api-key', hint: hintOf(secret), sealed: sealFor(hive, userId, id, secret), updatedAt: now }).run();
+    db.insert(vaultItems).values({ id, userId, name: `${def.name} · ${label}`, kind: 'api-key', hint: hintOf(secret), sealed: sealSecret(hive, userId, id, secret, locked, sessionId), locked, updatedAt: now }).run();
     return id;
   };
   const setStatus = (id: string, r: Awaited<ReturnType<typeof checkKey>>) =>
@@ -123,10 +124,14 @@ export async function keyringRoutes(app: FastifyInstance) {
     const { secret } = z.object({ secret: SecretStr }).parse(req.body);
     const def = provider(e.provider)!;
     if (def.auth === 'bridge') throw badRequest('no_key', 'Memberships have no key here.');
+    // A locked key stays locked: the new one is sealed with your lock key, so this needs your keys unlocked.
+    const wasLocked = !!e.vaultItemId && !!db.select({ l: vaultItems.locked }).from(vaultItems).where(eq(vaultItems.id, e.vaultItemId)).get()?.l;
+    if (wasLocked && !unlockedKey(hive, req.session?.id, u.id)) throw new HttpError(423, 'locked', 'This key is locked with your passkey. Unlock your keys first.');
     const r = await checkKey(hive, { def, secret, baseUrl: baseOf(def, e.baseUrl) });
     if (!r.ok && r.reason === 'rejected') throw badRequest('key_rejected', r.detail);
+    const vaultItemId = storeSecret(u.id, def, e.label, secret, wasLocked, req.session?.id);
     if (e.vaultItemId) db.delete(vaultItems).where(and(eq(vaultItems.id, e.vaultItemId), eq(vaultItems.userId, u.id))).run();
-    db.update(keyringEntries).set({ vaultItemId: storeSecret(u.id, def, e.label, secret), updatedAt: Date.now() }).where(eq(keyringEntries.id, id)).run();
+    db.update(keyringEntries).set({ vaultItemId, updatedAt: Date.now() }).where(eq(keyringEntries.id, id)).run();
     setStatus(id, r);
     modelCache.delete(id);
     audit(req, 'keyring.key_replaced', id);
@@ -147,8 +152,8 @@ export async function keyringRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string() }).parse(req.params);
     const { e } = own(req, id);
     if (provider(e.provider)?.auth === 'bridge') return { entry: view(e) };
-    setStatus(id, await checkKey(hive, targetFor(hive, e)));
-    await refreshEntry(hive, db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!);
+    setStatus(id, await checkKey(hive, targetFor(hive, e, req.session?.id)));
+    await refreshEntry(hive, db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!, req.session?.id);
     return { entry: view(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!) };
   });
 
@@ -158,10 +163,11 @@ export async function keyringRoutes(app: FastifyInstance) {
     const hit = modelCache.get(id);
     if (hit && Date.now() - hit.at < 10 * 60_000) return { models: hit.models };
     try {
-      const models = await listModels(hive, targetFor(hive, e));
+      const models = await listModels(hive, targetFor(hive, e, req.session?.id));
       modelCache.set(id, { at: Date.now(), models });
       return { models };
     } catch (err) {
+      if (err instanceof HttpError) throw err;
       throw new HttpError(502, 'provider', (err as Error).message);
     }
   });

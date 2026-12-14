@@ -15,6 +15,13 @@
       "when": 1797242701026,
       "tag": "0001_phase3_fuel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797243762733,
+      "tag": "0002_passkey_lock",
+      "breakpoints": true
     }
   ]
 }

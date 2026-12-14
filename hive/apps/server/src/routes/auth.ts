@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { passkeys, recoveryCodes, sessions, users } from '../db/schema.js';
+import { lockSession } from '../lib/lock.js';
 import { endSession, markStepUp, requireStepUp, requireUser, revokeUserSessions, startSession, STEP_UP_MS } from '../auth/session.js';
 import { DisplayName, Email, newRecoveryCodes, normCode, Password, Username } from '../auth/users.js';
 import { audit } from '../lib/audit.js';
@@ -50,6 +51,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/api/auth/logout', async (req, reply) => {
     if (req.user) audit(req, 'auth.logout', req.user.id);
+    if (req.session) lockSession(app.hive, req.session.id);
     endSession(req, reply);
     return { ok: true };
   });

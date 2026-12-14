@@ -1,5 +1,5 @@
 // A software passkey for tests: produces real WebAuthn registration and assertion responses (P-256, "none" attestation).
-import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 
 function cbor(v: unknown): Buffer {
   const head = (major: number, n: number) => n < 24 ? Buffer.from([(major << 5) | n]) : n < 256 ? Buffer.from([(major << 5) | 24, n]) : Buffer.from([(major << 5) | 25, n >> 8, n & 255]);
@@ -18,6 +18,14 @@ export class SoftPasskey {
   private key: KeyObject;
   private pub: KeyObject;
   userHandle?: string;
+  /** Stands in for the authenticator's PRF (hmac-secret): the same salt always gives the same 32 bytes. */
+  private prfSecret = randomBytes(32);
+  prf(saltB64u: string) { return createHmac('sha256', this.prfSecret).update(Buffer.concat([Buffer.from('WebAuthn PRF\0'), Buffer.from(saltB64u, 'base64url')])).digest().toString('base64url'); }
+  /** The PRF result for this passkey from options that ask for it by credential, as the web app sends it. */
+  prfFor(options: { extensions?: { prf?: { evalByCredential?: Record<string, { first: string }> } } }) {
+    const salt = options.extensions?.prf?.evalByCredential?.[b64u(this.id)]?.first;
+    return salt ? this.prf(salt) : undefined;
+  }
   constructor(public rpId: string, public origin: string) {
     const kp = generateKeyPairSync('ec', { namedCurve: 'P-256' });
     this.key = kp.privateKey; this.pub = kp.publicKey;

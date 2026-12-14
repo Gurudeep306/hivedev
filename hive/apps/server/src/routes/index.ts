@@ -13,7 +13,8 @@ import { backupRoutes } from './backups.js';
 import { controlRoutes } from './control.js';
 import { keyringRoutes } from './keyring.js';
 import { fuelRoutes } from './fuel.js';
+import { lockRoutes } from './lock.js';
 
 export const routes: Array<(app: FastifyInstance) => Promise<void>> = [
-  healthRoutes, setupRoutes, authRoutes, passkeyRoutes, inviteRoutes, adminUserRoutes, vaultRoutes, auditRoutes, streamRoutes, githubRoutes, backupRoutes, controlRoutes, fuelRoutes, keyringRoutes,
+  healthRoutes, setupRoutes, authRoutes, passkeyRoutes, inviteRoutes, adminUserRoutes, vaultRoutes, auditRoutes, streamRoutes, githubRoutes, backupRoutes, controlRoutes, fuelRoutes, keyringRoutes, lockRoutes,
 ];
