@@ -37,7 +37,7 @@ export function examBoard(hive: Hive, userId: string) {
 // ── Master order (FINAL-PLAN §7) ──
 
 export type Choice =
-  | { kind: 'bridge'; bridgeId: string; bridgeName: string; agentId: string; version: string | null; entryId: string; why: string }
+  | { kind: 'bridge'; bridgeId: string; bridgeName: string; agentId: string; agentName: string; version: string | null; entryId: string; why: string }
   | { kind: 'copilot-cloud'; entryId: string; why: string }
   | { kind: 'api'; entryId: string; why: string }
   | { kind: 'wait'; reason: string };
@@ -78,7 +78,7 @@ export function pickMaster(hive: Hive, userId: string, now = Date.now()): { choi
       const ex = latestExam(hive, userId, agentId, a.version);
       if (!ex) { why = `Hasn’t taken the Master exam${a.version ? ` for version ${a.version}` : ''}.`; continue; }
       if (!ex.passed) { why = `Didn’t pass the Master exam (${Math.round(ex.score * 100)}%).`; continue; }
-      ranked.push({ c: { kind: 'bridge', bridgeId: b.id, bridgeName: b.name, agentId, version: a.version, entryId: e.id, why: `${def.name} on ${b.name}: passed the Master exam with ${Math.round(ex.score * 100)}%.` }, score: ex.score, pos: e.position });
+      ranked.push({ c: { kind: 'bridge', bridgeId: b.id, bridgeName: b.name, agentId, agentName: a.name, version: a.version, entryId: e.id, why: `${def.name} on ${b.name}: passed the Master exam with ${Math.round(ex.score * 100)}%.` }, score: ex.score, pos: e.position });
       why = null;
       break;
     }

@@ -11,7 +11,7 @@ export type Bridge = { id: string; name: string; os: string; version: string; on
 type Exam = { agentId: string; version: string | null; score: number; passed: boolean; tasks: { id: string; ok: boolean; note?: string }[]; at: number; bridgeId: string | null };
 type Progress = Omit<Exam, 'at' | 'bridgeId'> & { done: boolean; error?: string };
 type CatalogAgent = { id: string; name: string; version: string; description: string | null; repository: string | null; install: string; membership: string | null };
-type Choice = { kind: 'bridge'; bridgeName: string; agentId: string; why: string } | { kind: 'copilot-cloud'; why: string } | { kind: 'api'; why: string } | { kind: 'wait'; reason: string };
+type Choice = { kind: 'bridge'; bridgeName: string; agentId: string; agentName?: string; why: string } | { kind: 'copilot-cloud'; why: string } | { kind: 'api'; why: string } | { kind: 'wait'; reason: string };
 type Master = { choice: Choice; considered: { label: string; ok: boolean; reason: string }[] };
 
 /** Exam task titles, as the Bridge names them. */
@@ -38,13 +38,14 @@ export function Agents() {
   const [busy, setBusy] = useState<string>();
   const [q, setQ] = useState('');
 
+  const nameOf = useCallback((id: string) => br.data?.bridges.flatMap((b) => b.agents).find((a) => a.id === id)?.name ?? id, [br.data]);
   useLive(useCallback((t, p) => {
     if (t === 'exam.progress') {
       setProgress((x) => ({ ...x, [p.data.agentId]: p.data }));
-      if (p.data.done) { ex.reload(); ms.reload(); toast({ kind: p.data.passed ? 'done' : 'need', title: `${p.data.agentId}: ${Math.round(p.data.score * 100)}%`, body: p.data.passed ? 'Passed the Master exam.' : p.data.error ?? 'Didn’t pass the Master exam.' }); }
+      if (p.data.done) { ex.reload(); ms.reload(); toast({ kind: p.data.passed ? 'done' : 'need', title: `${nameOf(p.data.agentId)}: ${Math.round(p.data.score * 100)}%`, body: p.data.passed ? 'Passed the Master exam.' : p.data.error ?? 'Didn’t pass the Master exam.' }); }
     }
     if (t === 'bridge.online' || t === 'bridge.offline' || t === 'bridge.agents' || t === 'bridge.removed') { br.reload(); ms.reload(); }
-  }, [ex.reload, ms.reload, br.reload, toast])); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ex.reload, ms.reload, br.reload, toast, nameOf])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bridges = br.data?.bridges ?? [];
   const exams = ex.data?.exams ?? [];
@@ -107,7 +108,7 @@ export function Agents() {
           )}
         </section>
 
-        <Scoreboard exams={exams} progress={progress} />
+        <Scoreboard exams={exams} progress={progress} nameOf={nameOf} />
 
         <section className="card pad">
           <div className="card-h"><h2 className="h2">Catalogue</h2><span className="faint" style={{ fontSize: 12 }}>{cat.data ? `${cat.data.agents.length} agents in the ACP registry · read ${ago(cat.data.at)}${cat.data.stale ? ' (couldn’t refresh)' : ''}` : ''}</span></div>
@@ -147,7 +148,7 @@ export function Agents() {
 function MasterCard({ m }: { m?: Master }) {
   if (!m) return <section className="card pad"><HexLoad label="Working out who leads…" /></section>;
   const c = m.choice;
-  const head = c.kind === 'bridge' ? `${c.agentId} on ${c.bridgeName}` : c.kind === 'copilot-cloud' ? 'Copilot cloud agent' : c.kind === 'api' ? 'A paid source you allowed' : 'Nobody yet: work waits';
+  const head = c.kind === 'bridge' ? `${c.agentName ?? c.agentId} on ${c.bridgeName}` : c.kind === 'copilot-cloud' ? 'Copilot cloud agent' : c.kind === 'api' ? 'A paid source you allowed' : 'Nobody yet: work waits';
   return (
     <section className="card pad">
       <div className="card-h"><h2 className="h2">Who leads your work now</h2><span className="faint" style={{ fontSize: 12 }}>Order: your plans on your Bridge → Copilot cloud → paid only if allowed → wait</span></div>
@@ -162,7 +163,7 @@ function MasterCard({ m }: { m?: Master }) {
   );
 }
 
-function Scoreboard({ exams, progress }: { exams: Exam[]; progress: Record<string, Progress> }) {
+function Scoreboard({ exams, progress, nameOf }: { exams: Exam[]; progress: Record<string, Progress>; nameOf: (id: string) => string }) {
   const live = Object.values(progress).filter((p) => !p.done);
   return (
     <section className="card" style={{ padding: 0 }}>
@@ -171,10 +172,10 @@ function Scoreboard({ exams, progress }: { exams: Exam[]; progress: Record<strin
         <div className="ledger-wrap"><table className="tbl">
           <thead><tr><th>Agent</th><th>Version</th><th>Tasks</th><th className="r">Score</th><th>When</th></tr></thead>
           <tbody>
-            {live.map((p) => <tr key={`live:${p.agentId}`}><td><b>{p.agentId}</b></td><td className="mono faint">{p.version ?? '…'}</td><td><Dots tasks={p.tasks} /></td><td className="r"><Spinner /></td><td className="faint">running</td></tr>)}
+            {live.map((p) => <tr key={`live:${p.agentId}`}><td><b>{nameOf(p.agentId)}</b></td><td className="mono faint">{p.version ?? '…'}</td><td><Dots tasks={p.tasks} /></td><td className="r"><Spinner /></td><td className="faint">running</td></tr>)}
             {exams.map((e) => (
               <tr key={`${e.agentId}@${e.version}@${e.at}`}>
-                <td><b>{e.agentId}</b></td><td className="mono faint">{e.version ?? '—'}</td><td><Dots tasks={e.tasks} /></td>
+                <td><b>{nameOf(e.agentId)}</b></td><td className="mono faint">{e.version ?? '—'}</td><td><Dots tasks={e.tasks} /></td>
                 <td className="r"><span className={`chip ${e.passed ? 'ok' : 'warn'}`}>{Math.round(e.score * 100)}%</span></td><td className="faint">{ago(e.at)}</td>
               </tr>
             ))}
