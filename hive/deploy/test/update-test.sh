@@ -39,7 +39,7 @@ ok "marked as failed" '[ -e /opt/hive/failed/$v3 ]'
 ok "current points at v2" '[ "$(readlink /opt/hive/current)" = /opt/hive/releases/$v2 ]'
 bash $S update; ok "failed version not retried" '[ "$(commit)" = "$v2" ] && ! grep -q "New version ${v3:0:7}.*" <(tail -n 1 /var/log/hive-update.log)'
 
-git -C /work revert -q --no-edit HEAD && git -C /work push -q origin live
+git -C /work revert --no-edit HEAD >/dev/null && git -C /work push -q origin live
 v4=$(git -C /work rev-parse HEAD)
 bash $S update; ok "a fix after a failure goes live" '[ "$(commit)" = "$v4" ]'
 bash $S status

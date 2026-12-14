@@ -137,7 +137,7 @@ update() {
   [ -n "$want" ] || { say "Couldn't reach GitHub; trying again later."; return 0; }
   have="$(sed -n 's/^HIVE_COMMIT=//p' "$ROOT/current/.runenv" 2>/dev/null || true)"
   if [ "$want" = "$have" ] && [ "${FORCE:-0}" != 1 ]; then
-    healthy "" || { say "Hive isn't answering; restarting it."; systemctl restart hive; }
+    healthy "" || { say "Hive isn't answering; restarting it."; systemctl restart hive 9>&-; }
     return 0
   fi
   [ -e "$ROOT/failed/$want" ] && [ "${FORCE:-0}" != 1 ] && return 0
@@ -158,8 +158,8 @@ update() {
 
   switch_to "$ROOT/releases/$want"
   write_unit
-  systemctl enable -q hive
-  systemctl restart hive
+  systemctl enable -q hive 9>&-
+  systemctl restart hive 9>&-
   for _ in $(seq 1 60); do healthy "$want" && break; sleep 2; done
   if healthy "$want"; then
     say "Version ${want:0:7} is live."
@@ -172,10 +172,10 @@ update() {
   journalctl -u hive -n 40 --no-pager >>"$LOG" 2>&1 || true
   touch "$ROOT/failed/$want"
   [ -n "$prev" ] || die "There is no earlier version to go back to. See $LOG."
-  systemctl stop hive
+  systemctl stop hive 9>&-
   [ -n "$backup" ] && { cp "$backup" "$DATA/hive.db"; rm -f "$DATA/hive.db-wal" "$DATA/hive.db-shm"; chown hive:hive "$DATA/hive.db"; }
   switch_to "$prev"
-  systemctl restart hive
+  systemctl restart hive 9>&-
   for _ in $(seq 1 60); do healthy "$have" && break; sleep 2; done
   healthy "$have" && say "Back on ${have:0:7}." || say "The earlier version isn't answering either. See $LOG."
   return 1
