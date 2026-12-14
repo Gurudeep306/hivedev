@@ -99,20 +99,30 @@ describe('master order', () => {
     expect(pick().choice.kind).toBe('copilot-cloud');
   });
 
-  it('free tiers never lead; a paid source leads only when allowed and capped', async () => {
+  it('free tiers never lead; a paid source leads only when allowed, capped and budgeted; coding plans lead first', async () => {
     const { userId, pick } = await setup([]);
     const db = t.app.hive.db;
     const add = (id: string, provider: string, extra: Partial<typeof keyringEntries.$inferInsert> = {}) => db.insert(keyringEntries).values({ id, userId, provider, label: 'Main', status: 'ok', ...extra }).run();
-    add('k_groq', 'groq');
+    add('k_groq', 'groq', { model: 'llama' });
     add('k_oa', 'openai', { position: 1 });
     expect(pick().considered).toEqual(expect.arrayContaining([
       { label: 'Groq · Main', ok: false, reason: 'Free tiers never lead work.' },
-      { label: 'OpenAI API · Main', ok: false, reason: expect.stringContaining('₹0 guard') },
+      { label: 'OpenAI API · Main', ok: false, reason: expect.stringContaining('No model chosen') },
     ]));
+    db.update(keyringEntries).set({ model: 'gpt-x' }).where(eq(keyringEntries.id, 'k_oa')).run();
+    expect(pick().considered).toEqual(expect.arrayContaining([{ label: 'OpenAI API · Main', ok: false, reason: expect.stringContaining('₹0 guard') }]));
     setSetting(db, 'guard.allowPaid', true);
     expect(pick().choice.kind).toBe('wait'); // still needs a cap
     db.update(keyringEntries).set({ monthlyCapUsd: 5 }).where(eq(keyringEntries.id, 'k_oa')).run();
     expect(pick().choice).toMatchObject({ kind: 'api', entryId: 'k_oa' });
+    // A Work Order with a ₹0 paid budget never picks a paid source.
+    const zero = pickMaster(t.app.hive, userId, Date.now(), undefined, { maxPaidInr: 0 });
+    expect(zero.choice.kind).toBe('wait');
+    expect(zero.considered).toEqual(expect.arrayContaining([{ label: 'OpenAI API · Main', ok: false, reason: expect.stringContaining('paid budget is ₹0') }]));
+    // A coding plan you pay for leads before paid sources, even at ₹0.
+    add('k_kimi', 'kimi', { position: 2, model: 'kimi-k2' });
+    expect(pickMaster(t.app.hive, userId, Date.now(), undefined, { maxPaidInr: 0 }).choice).toMatchObject({ kind: 'api', entryId: 'k_kimi' });
+    expect(pick().choice).toMatchObject({ kind: 'api', entryId: 'k_kimi' });
   });
 });
 

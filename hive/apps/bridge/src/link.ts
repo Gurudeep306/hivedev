@@ -8,6 +8,8 @@ import { VERSION, type Config, type Folder } from './config.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
 import { CONSENT, readClaude } from './usage.js';
 import { runExam } from './exam.js';
+import { Blocked } from './policy.js';
+import { wtList, wtRead, wtRun, wtWrite } from './tools.js';
 import { addWorktree, commitAll, diff as gitDiff, fetchRef, isGitRepo, merge as gitMerge, ownWorktree, push as gitPush, removeWorktree, revert as gitRevert, squash as gitSquash, state as gitState } from './worktree.js';
 
 /** Names and refs from the server are checked even though commands are signed. */
@@ -221,6 +223,21 @@ export class Link {
         return { head: await gitPush(await ownWorktree(f.path, name(a.name)), String(a.remote ?? ''), branch, typeof a.token === 'string' ? a.token : null, a.force === true) };
       }
       case 'git.revert': { const f = this.folder(a.folderId); return { head: await gitRevert(await ownWorktree(f.path, name(a.name)), ref(a.sha)) }; }
+      // ── Tools for agents that run on Hive's server: same folder, same allowed programs, same read-only rule ──
+      case 'wt.list': case 'wt.read': case 'wt.write': case 'wt.run': {
+        const f = this.folder(a.folderId);
+        const root = await ownWorktree(f.path, name(a.name));
+        const ro = a.mode !== 'write';
+        try {
+          if (c.cmd === 'wt.list') return await wtList(root, a.path);
+          if (c.cmd === 'wt.read') return wtRead(root, a.path);
+          if (c.cmd === 'wt.write') return wtWrite(root, a.path, a.content, ro);
+          return await wtRun(root, a.command, a.args, f.commands, ro);
+        } catch (e) {
+          if (e instanceof Blocked) return { blocked: e.what.slice(0, 300) };
+          throw e;
+        }
+      }
       default: throw new Error(`This Bridge doesn’t do “${c.cmd}” yet.`);
     }
   }

@@ -4,6 +4,9 @@ import { bridgeAgents, bridges, keyringEntries } from '../db/schema.js';
 import { provider } from '../providers/catalog.js';
 
 export const COPILOT_CLOUD = 'copilot-cloud';
+/** API sources from the same maker as a membership count as the same family for review. */
+const FAMILY: Record<string, string> = { anthropic: 'claude', openai: 'codex' };
+export const familyOf = (providerId: string | null | undefined) => (providerId ? FAMILY[providerId] ?? providerId : null);
 export const apiAgent = (entryId: string) => `api:${entryId}`;
 export const apiEntryOf = (agentId: string | null | undefined) => (agentId?.startsWith('api:') ? agentId.slice(4) : null);
 

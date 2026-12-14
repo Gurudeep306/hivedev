@@ -6,7 +6,7 @@ import { Readable, Writable } from 'node:stream';
 import * as acp from '@agentclientprotocol/sdk';
 import type { SessionEvent } from '../../server/src/bridge/protocol.js';
 import { VERSION } from './config.js';
-import { Blocked, cleanEnv, mustBeAllowed, mustBeInside } from './policy.js';
+import { Blocked, cleanEnv, mustBeAllowed, mustBeInside, readOnlyGit } from './policy.js';
 import type { Launch } from './registry.js';
 
 export type PermissionAsk = { sessionId: string; requestId: string; title: string; options: { optionId: string; name: string; kind: string }[] };
@@ -17,9 +17,6 @@ export type Hooks = {
   permission(ask: PermissionAsk): Promise<string | null>;
 };
 type Policy = { root: string; commands: string[]; readOnly: boolean };
-/** In a read-only session (planning, review), only these git subcommands run, and nothing is written. */
-const READ_ONLY_GIT = ['log', 'diff', 'show', 'status', 'grep', 'ls-files', 'blame', 'rev-parse'];
-const readOnlyGit = (args: string[]) => READ_ONLY_GIT.includes(args[0] ?? '') && !args.some((a) => /^(--output|-O|--open-files-in-pager|--ext-diff)/.test(a));
 type Term = { child: ChildProcess; out: string; truncated: boolean; limit: number; exit: Promise<{ exitCode: number | null; signal: string | null }>; done: { exitCode: number | null; signal: string | null } | null };
 
 const MAX_OUT = 256 * 1024;

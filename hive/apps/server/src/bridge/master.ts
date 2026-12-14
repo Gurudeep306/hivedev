@@ -2,9 +2,10 @@ import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import type { Hive } from '../app.js';
 import { bridgeAgents, bridges, examResults, keyringEntries } from '../db/schema.js';
 import { getSetting } from '../lib/settings.js';
-import { isFreeTier, provider } from '../providers/catalog.js';
+import { provider } from '../providers/catalog.js';
 import { meters } from '../providers/fuel.js';
-import { blockReason, couldCost } from '../providers/guard.js';
+import { apiNotAllowed } from '../pipeline/api-agent.js';
+import { apiAgent } from '../pipeline/names.js';
 import { AGENT_FOR } from './membership.js';
 import type { ExamReport } from './protocol.js';
 
@@ -47,12 +48,12 @@ export type Considered = { label: string; ok: boolean; reason: string };
  * Who should lead a piece of work, right now:
  *   1. the best subscription agent on your online Bridge that passed the Master exam (for its current version) and has fuel;
  *   2. the Copilot cloud agent, when no Bridge agent can and you have Copilot and the GitHub App;
- *   3. a paid API source, only if you added one and allowed it (₹0 guard on, cap set);
+ *   3. an API source with a model set for runs: a coding plan you pay for, or a paid source you allowed (₹0 guard off, cap set, paid budget above ₹0);
  *   4. otherwise wait, with the reason.
  * Free tiers never lead. Every candidate is listed with why it was or wasn't picked.
  */
 /** `allowed`: only these Keyring sources (a project's or a Work Order's list). */
-export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed?: string[], only: { bridgeId?: string; exclude?: string[] } = {}): { choice: Choice; considered: Considered[] } {
+export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed?: string[], only: { bridgeId?: string; exclude?: string[]; maxPaidInr?: number } = {}): { choice: Choice; considered: Considered[] } {
   const { db } = hive;
   const considered: Considered[] = [];
   const entries = db.select().from(keyringEntries).where(eq(keyringEntries.userId, userId)).orderBy(asc(keyringEntries.position)).all().filter((e) => !allowed || allowed.includes(e.provider));
@@ -95,17 +96,18 @@ export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed
   if (copilot && app) return { choice: { kind: 'copilot-cloud', entryId: copilot.id, why: 'No agent on an online Bridge can lead; Copilot’s cloud agent works through your GitHub App.' }, considered };
   considered.push({ label: 'Copilot cloud agent', ok: false, reason: !copilot ? 'No Copilot membership in your Keyring.' : 'The GitHub App isn’t connected.' });
 
-  // 3. A paid API source you allowed. Free tiers never lead.
-  for (const e of entries) {
-    const def = provider(e.provider);
-    if (!def || def.auth === 'bridge') continue;
+  // 3. An API source with a model for runs: coding plans first (already paid for), then paid sources you allowed. Free tiers never lead.
+  const apis = entries.filter((e) => { const d = provider(e.provider); return d && d.auth !== 'bridge'; })
+    .sort((a, b) => Number(provider(a.provider)!.cost !== 'subscription') - Number(provider(b.provider)!.cost !== 'subscription') || a.position - b.position);
+  for (const e of apis) {
+    const def = provider(e.provider)!;
     const label = `${def.name} · ${e.label}`;
-    if (isFreeTier(def)) { considered.push({ label, ok: false, reason: 'Free tiers never lead work.' }); continue; }
-    if (!couldCost(def, e)) { considered.push({ label, ok: false, reason: 'Only memberships through your Bridge or paid sources you allowed can lead.' }); continue; }
-    const blocked = blockReason(hive, e, 'default');
+    if (only.exclude?.includes(apiAgent(e.id))) { considered.push({ label, ok: false, reason: 'Handed off from: out of its limit for now.' }); continue; }
+    // Without a Work Order (the Agents page), the paid budget isn't known yet: judge the source alone.
+    const blocked = apiNotAllowed(hive, e, 'lead', only.maxPaidInr ?? Number.POSITIVE_INFINITY);
     if (blocked) { considered.push({ label, ok: false, reason: blocked }); continue; }
-    considered.push({ label, ok: true, reason: 'Allowed paid source.' });
-    return { choice: { kind: 'api', entryId: e.id, why: `${label}: a paid source you allowed, within its monthly cap.` }, considered };
+    considered.push({ label, ok: true, reason: 'Ready.' });
+    return { choice: { kind: 'api', entryId: e.id, why: def.cost === 'subscription' ? `${label} (${e.model}): a coding plan you already pay for.` : `${label} (${e.model}): a paid source you allowed, within its caps.` }, considered };
   }
 
   // 4. Wait

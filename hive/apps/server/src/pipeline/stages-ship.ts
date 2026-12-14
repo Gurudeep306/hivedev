@@ -8,7 +8,8 @@ import { addDossier } from '../routes/projects.js';
 import { readiness } from './checks.js';
 import { worktreeOf, type Ctx, type Engine, type Outcome, type Run } from './engine.js';
 import { TurnError } from './turns.js';
-import { agentName } from './names.js';
+import { agentName, apiAgent, apiEntryOf, familyOf } from './names.js';
+import { apiNotAllowed, entryById } from './api-agent.js';
 import * as P from './prompts.js';
 
 type Finding = { severity: 'high' | 'medium' | 'low'; file: string; line: number; message: string };
@@ -18,15 +19,24 @@ const SEV = new Set(['high', 'medium', 'low']);
  * The reviewer is from a different family than the Master (a Claude Master is reviewed by Codex, and so on),
  * on the same Bridge, from a membership you allowed for this Work Order. It reads; it can't change anything.
  */
-export function pickReviewer(e: Engine, c: Ctx): { agentId: string; name: string } | null {
-  const masterFamily = PROVIDER_FOR[c.run.masterAgent ?? ''] ?? c.run.masterAgent;
-  const enabled = new Set(e.hive.db.select().from(keyringEntries).where(and(eq(keyringEntries.userId, c.run.userId), eq(keyringEntries.enabled, true))).orderBy(asc(keyringEntries.position)).all().map((k) => k.provider));
-  const agents = e.hive.db.select().from(bridgeAgents).where(eq(bridgeAgents.bridgeId, c.run.bridgeId!)).all();
+export function pickReviewer(e: Engine, c: Ctx): { agentId: string; name: string; api: boolean } | null {
+  const masterEntry = apiEntryOf(c.run.masterAgent);
+  const masterFamily = familyOf(masterEntry ? entryById(e.hive, masterEntry)?.provider : PROVIDER_FOR[c.run.masterAgent ?? ''] ?? c.run.masterAgent);
+  const entries = e.hive.db.select().from(keyringEntries).where(and(eq(keyringEntries.userId, c.run.userId), eq(keyringEntries.enabled, true))).orderBy(asc(keyringEntries.position)).all()
+    .filter((k) => familyOf(k.provider) !== masterFamily && c.body.allowedProviders.includes(k.provider));
+  const agents = c.run.bridgeId ? e.hive.db.select().from(bridgeAgents).where(eq(bridgeAgents.bridgeId, c.run.bridgeId)).all() : [];
   const tried = new Set<string>(c.memo.reviewersTried ?? []);
-  for (const p of enabled) {
-    if (p === masterFamily || !c.body.allowedProviders.includes(p)) continue;
-    const a = agents.find((x) => PROVIDER_FOR[x.agentId] === p && x.installed && x.signedIn === 'yes' && !tried.has(x.agentId));
-    if (a) return { agentId: a.agentId, name: a.name };
+  // 1. A membership agent of another family on your Bridge.
+  for (const k of entries) {
+    const a = agents.find((x) => PROVIDER_FOR[x.agentId] === k.provider && x.installed && x.signedIn === 'yes' && !tried.has(x.agentId));
+    if (a) return { agentId: a.agentId, name: agentName(e.hive, a.agentId, c.run.bridgeId) ?? a.name, api: false };
+  }
+  // 2. Otherwise an API source you allowed, with a model set: it sees only the diff and the Work Order.
+  for (const k of entries) {
+    const id = apiAgent(k.id);
+    if (tried.has(id) || provider(k.provider)?.auth === 'bridge') continue;
+    if (apiNotAllowed(e.hive, k, 'review', c.body.budget.maxPaidInr)) continue;
+    return { agentId: id, name: agentName(e.hive, id) ?? k.label, api: true };
   }
   return null;
 }
@@ -47,12 +57,12 @@ async function review(e: Engine, c: Ctx): Promise<Outcome> {
   const d = await e.bridge<{ diff: string; truncated: boolean }>(c, 'git.diff', { name: wt, base: c.memo.base });
   let rv: { reviewer: string | null; reviewerName: string | null; summary: string; findings: Finding[]; sha: string | null } = {
     reviewer: null, reviewerName: null, findings: [], sha: c.run.headSha,
-    summary: 'No agent from another family is on this Bridge, so nobody reviewed this independently. A person has to review it before it merges.',
+    summary: 'No agent or API source from another family that you allowed could review this, so nobody reviewed it independently. A person has to review it before it merges.',
   };
   for (let who = pickReviewer(e, c); who; who = pickReviewer(e, c)) {
     const over = e.overBudget(c); if (over) return over;
     try {
-      const r = await e.turn(c, { agentId: who.agentId, worktree: wt, readOnly: true, label: `${who.name} reviews`, text: P.reviewPrompt(c.wo.title, c.body, d.diff, d.truncated) });
+      const r = await e.turn(c, { agentId: who.agentId, worktree: wt, readOnly: true, label: `${who.name} reviews`, text: P.reviewPrompt(c.wo.title, c.body, d.diff, d.truncated, !who.api), tools: !who.api, role: 'review' });
       const j = P.readJson<{ summary?: string; findings?: unknown }>(r.text);
       rv = { reviewer: who.agentId, reviewerName: agentName(e.hive, who.agentId, c.run.bridgeId) ?? who.name, sha: c.run.headSha, summary: j?.summary ? String(j.summary).slice(0, 2000) : `The reviewer's reply wasn't in the expected form: ${r.text.slice(0, 600)}`, findings: findingsOf(j?.findings) };
       break;

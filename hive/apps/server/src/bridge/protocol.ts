@@ -19,7 +19,7 @@ export const publicKeyFromRaw = (raw: Buffer) => createPublicKey({ key: Buffer.c
 // ── Commands: server → Bridge, always signed ──
 export const CommandName = z.enum([
   'ping', 'agents.check', 'agents.install', 'session.start', 'session.prompt', 'session.cancel', 'session.close', 'permission.answer', 'exam.run', 'usage.consent',
-  'worktree.add', 'worktree.remove', 'git.state', 'git.diff', 'git.commit', 'git.merge', 'git.push', 'git.revert', 'git.squash',
+  'worktree.add', 'worktree.remove', 'git.state', 'git.diff', 'git.commit', 'git.merge', 'git.push', 'git.revert', 'git.squash', 'wt.list', 'wt.read', 'wt.write', 'wt.run',
 ]);
 export type CommandName = z.infer<typeof CommandName>;
 

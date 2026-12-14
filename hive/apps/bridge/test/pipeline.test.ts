@@ -12,16 +12,19 @@ import { loadConfig } from '../../server/src/config.js';
 import { examResults } from '../../server/src/db/schema.js';
 import { schedulePlaybooks } from '../../server/src/pipeline/playbooks.js';
 import { FakeGitHub, GH_API } from '../../server/test/fake-github.js';
+import { fakeModel } from './fake-model.js';
 import { Link } from '../src/link.js';
 import type { Config } from '../src/config.js';
 
 const FAKE = fileURLToPath(new URL('./fake-agent.mjs', import.meta.url));
 let app: Awaited<ReturnType<typeof buildApp>>, origin: string, dir: string, clone: string, cookie = '';
 let link: Link, cfg: Config, gh: FakeGitHub, projectId: string, userId: string;
+const KIMI_KEY = 'sk-kimi-test-key-1234567890';
+const kimi = fakeModel('api.moonshot.ai', KIMI_KEY);
 
 const freePort = () => new Promise<number>((res) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as { port: number }).port; s.close(() => res(p)); }); });
 const until = async (fn: () => boolean | Promise<boolean>, ms = 20_000) => { const end = Date.now() + ms; while (!(await fn())) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
-async function api(method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) {
+async function api(method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, body?: unknown) {
   const r = await app.inject({ method, url, payload: body as object, headers: { 'x-hive': '1', origin, cookie } });
   const set = r.cookies.find((c) => c.name === 'hive');
   if (set) cookie = `hive=${set.value}`;
@@ -56,7 +59,7 @@ beforeAll(async () => {
   execFileSync('git', ['clone', '-q', gh.bare('acme/shop'), clone]);
   const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
-  app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: '127.0.0.1' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase }), { fetch: gh.fetch });
+  app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: '127.0.0.1' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase }), { fetch: (async (u: RequestInfo | URL, i?: RequestInit) => (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
   await app.listen({ port, host: '127.0.0.1' });
   gh.connect(app);
   const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
@@ -335,6 +338,57 @@ describe('pipeline: plan → build → evidence → push', () => {
     got = (await api('GET', `/api/playbooks/${pb.id}`)).playbook;
     expect(got.signedAt).toBeNull();
     expect(got.nextRunAt).toBeNull();
+  }, 90_000);
+
+  it('an API source leads: Hive’s own loop works through the Bridge, inside the worktree, under the same rules', async () => {
+    const k = await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY });
+    const kimiId = k.entry.id as string;
+    await api('PATCH', `/api/keyring/${kimiId}`, { model: 'kimi-k2' });
+    await rules({ allowedProviders: ['claude', 'codex', 'kimi'] });
+    const before = kimi.calls.length;
+    const id = await startRun('Kimi leads', body({ allowedProviders: ['kimi', 'codex'], master: { bridgeId: cfg.bridgeId, agentId: `api:${kimiId}` } }));
+    await at(id, 'merge', 'paused');
+    let r = await run(id);
+    expect(r.run.masterAgent).toBe(`api:${kimiId}`);
+    expect(r.run.masterName).toBe('Kimi (Moonshot) · Main (kimi-k2)');
+    expect(r.run.planText).toContain('Add discount()');
+    expect(r.run.review).toMatchObject({ reviewer: 'codex-acp', reviewerName: 'Codex on laptop' });
+    expect(git(gh.bare('acme/shop'), 'show', `${r.run.branch}:src/cart.js`)).toContain('discount');
+    expect(git(gh.bare('acme/shop'), 'log', '--format=%an', `main..${r.run.branch}`)).toContain('Kimi');
+    // Every model call went to the key's model, with the tool protocol, and is in the ledger against this run.
+    const calls = kimi.calls.slice(before);
+    expect(calls.every((x) => x.model === 'kimi-k2' && x.messages[0]!.role === 'system')).toBe(true);
+    const rows = app.hive.db.$client.prepare("select purpose, status, run_id from ledger where entry_id = ?").all(kimiId) as { purpose: string; status: string; run_id: string }[];
+    expect(rows.length).toBe(calls.length);
+    expect(rows.every((x) => x.purpose === 'run' && x.status === 'ok' && x.run_id === id)).toBe(true);
+    // The Bridge held the line: no writes while planning, no shells, nothing outside the worktree.
+    const blocked = (app.hive.db.$client.prepare("select data from run_events where run_id = ? and kind = 'blocked'").all(id) as { data: string }[]).map((x) => JSON.parse(x.data).what as string);
+    expect(blocked.some((w) => w.includes('PLAN.md') && w.includes('read-only'))).toBe(true);
+    expect(blocked.some((w) => w.includes('“bash”'))).toBe(true);
+    expect(blocked.some((w) => w.includes('outside the work folder'))).toBe(true);
+    expect(git(gh.bare('acme/shop'), 'ls-tree', '-r', '--name-only', r.run.branch)).not.toContain('PLAN.md');
+    const card = r.inbox.find((i: { topic: string }) => i.topic === 'merge');
+    await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'close' });
+    await ended(id);
+    r = await run(id);
+    expect(['done', 'cancelled', 'failed']).toContain(r.run.state);
+  }, 90_000);
+
+  it('with no other family on the Bridge, an API source reviews from the diff alone', async () => {
+    const kimiId = (await api('GET', '/api/keyring')).entries.find((e: { provider: string }) => e.provider === 'kimi').id as string;
+    const before = kimi.calls.length;
+    const id = await startRun('Claude, reviewed by Kimi', body({ allowedProviders: ['claude', 'kimi'] }));
+    await at(id, 'merge', 'paused');
+    const r = await run(id);
+    expect(r.run.masterAgent).toBe('claude-acp');
+    expect(r.run.review).toMatchObject({ reviewer: `api:${kimiId}`, reviewerName: 'Kimi (Moonshot) · Main (kimi-k2)', findings: [{ severity: 'low', file: 'src/cart.js' }] });
+    expect(r.run.review.summary).toContain('cart.js changed');
+    const calls = kimi.calls.slice(before);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.messages).toHaveLength(1);
+    expect(calls[0]!.messages[0]!.content).toContain('You see only the diff below');
+    expect(r.run.readiness.score).toBeGreaterThanOrEqual(80);
+    await api('POST', `/api/runs/${id}/cancel`);
   }, 90_000);
 
   it('only signed Work Orders run, one run at a time, from your own clone', async () => {

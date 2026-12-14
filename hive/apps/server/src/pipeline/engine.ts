@@ -9,7 +9,8 @@ import { Inbox, type Item } from './inbox.js';
 import { TurnError, Turns, type TurnCtx, type TurnResult } from './turns.js';
 import * as P from './prompts.js';
 import { checkOwnership } from './ownership.js';
-import { agentName } from './names.js';
+import { agentName, apiAgent, apiEntryOf, COPILOT_CLOUD } from './names.js';
+import { apiTurn } from './api-agent.js';
 import { secretGate } from './stages-checks.js';
 
 export type Run = typeof runs.$inferSelect;
@@ -137,15 +138,18 @@ export class Engine {
   /** A membership ran out: write the hand-off note and let the next agent in the master order take over. */
   handoff(c: Ctx, reason: string): Outcome {
     const tried = [...(c.memo.handedOff ?? []), c.run.masterAgent].filter(Boolean) as string[];
-    const { choice } = pickMaster(this.hive, c.run.userId, Date.now(), c.body.allowedProviders, { bridgeId: c.run.bridgeId!, exclude: tried });
-    if (choice.kind !== 'bridge') return { pause: `${c.run.masterAgent} reached its limit (${reason.slice(0, 200)}) and no other agent on your Bridge can take over. Resume when its limit resets.` };
-    const note = handoffNote({ from: c.run.masterAgent, to: choice.agentId, reason: reason.slice(0, 300), at: Date.now(), plan: (c.memo.planEntries ?? []).map((p: { content: string }) => p.content), done: c.memo.doneNotes ?? [], next: [`Continue the ${c.run.stage} stage`], decisions: [], questions: [] });
+    const { choice } = pickMaster(this.hive, c.run.userId, Date.now(), c.body.allowedProviders, { bridgeId: c.run.bridgeId!, exclude: tried, maxPaidInr: c.body.budget.maxPaidInr });
+    const from = agentName(this.hive, c.run.masterAgent, c.run.bridgeId) ?? c.run.masterAgent;
+    if (choice.kind !== 'bridge' && choice.kind !== 'api') return { pause: `${from} can’t go on (${reason.slice(0, 200)}) and nobody else you allowed can take over. Resume when its limit resets.` };
+    const to = choice.kind === 'bridge' ? choice.agentId : apiAgent(choice.entryId);
+    const toName = agentName(this.hive, to, c.run.bridgeId) ?? to;
+    const note = handoffNote({ from, to: toName, reason: reason.slice(0, 300), at: Date.now(), plan: (c.memo.planEntries ?? []).map((p: { content: string }) => p.content), done: c.memo.doneNotes ?? [], next: [`Continue the ${c.run.stage} stage`], decisions: [], questions: [] });
     this.memo(c, { handedOff: tried, handoffNote: note });
-    this.update(c.run.id, { masterAgent: choice.agentId });
-    this.event(c.run.id, c.run.userId, 'handoff', { from: c.run.masterAgent, to: choice.agentId, reason, note });
-    addDossier(this.hive, c.project.id, 'handoff', `Run "${c.run.title}": ${c.run.masterAgent} → ${choice.agentId} (${reason.slice(0, 160)}).`, { runId: c.run.id });
-    c.run.masterAgent = choice.agentId;
-    return { next: c.run.stage, note: `Handed off to ${choice.agentId}` };
+    this.update(c.run.id, { masterAgent: to });
+    this.event(c.run.id, c.run.userId, 'handoff', { from, to: toName, reason, note });
+    addDossier(this.hive, c.project.id, 'handoff', `Run "${c.run.title}": ${from} → ${toName} (${reason.slice(0, 160)}).`, { runId: c.run.id });
+    c.run.masterAgent = to;
+    return { next: c.run.stage, note: `Handed off to ${toName}` };
   }
 
   private offlineTooLong(bridgeId: string) {
@@ -276,12 +280,18 @@ export class Engine {
   }
 
   /** One agent turn with the budget checked first. */
-  async turn(c: Ctx, o: { agentId: string; worktree: string; readOnly?: boolean; text: string; label: string }): Promise<TurnResult> {
-    const sessionId = await this.turns.start(c.turn, { agentId: o.agentId, worktree: o.worktree, readOnly: o.readOnly });
-    try {
+  async turn(c: Ctx, o: { agentId: string; worktree: string; readOnly?: boolean; text: string; label: string; tools?: boolean; role?: 'lead' | 'review' }): Promise<TurnResult> {
+    const entryId = apiEntryOf(o.agentId);
+    const counted = () => {
       this.update(c.run.id, { turns: c.run.turns + 1 });
       c.run.turns += 1;
       this.event(c.run.id, c.run.userId, 'turn', { label: o.label, agentId: o.agentId, agentName: agentName(this.hive, o.agentId, c.run.bridgeId), readOnly: !!o.readOnly });
+    };
+    // An API source: Hive's own loop, with the Bridge running each tool call in the worktree.
+    if (entryId) { counted(); return apiTurn(this, c, { entryId, worktree: o.worktree, readOnly: !!o.readOnly, text: o.text, tools: o.tools ?? true, role: o.role ?? 'lead' }); }
+    const sessionId = await this.turns.start(c.turn, { agentId: o.agentId, worktree: o.worktree, readOnly: o.readOnly });
+    try {
+      counted();
       return await this.turns.prompt(sessionId, o.text);
     } finally { this.turns.close(sessionId); }
   }
@@ -317,18 +327,23 @@ export const STAGE_TITLE: Record<RunStage, string> = {
 /** Picks the Master (fixed by the Work Order, or by the master order on the run's own Bridge) and makes the run's worktree. */
 async function plan(e: Engine, c: Ctx): Promise<Outcome> {
   if (!c.run.masterAgent) {
-    let agent = c.body.master?.bridgeId === c.run.bridgeId ? c.body.master.agentId : null;
-    if (c.body.master && c.body.master.bridgeId !== c.run.bridgeId) return { fail: 'The Work Order names a Master on another Bridge than your clone of this project.' };
+    const fixed = c.body.master;
+    let agent: string | null = null;
+    if (fixed && (apiEntryOf(fixed.agentId) || fixed.agentId === COPILOT_CLOUD)) agent = fixed.agentId;
+    else if (fixed && fixed.bridgeId !== c.run.bridgeId) return { fail: 'The Work Order names a Master on another Bridge than your clone of this project.' };
+    else if (fixed) agent = fixed.agentId;
     if (!agent) {
-      const { choice } = pickMaster(e.hive, c.run.userId, Date.now(), c.body.allowedProviders, { bridgeId: c.run.bridgeId! });
+      const { choice } = pickMaster(e.hive, c.run.userId, Date.now(), c.body.allowedProviders, { bridgeId: c.run.bridgeId!, maxPaidInr: c.body.budget.maxPaidInr });
       if (choice.kind === 'bridge') agent = choice.agentId;
+      else if (choice.kind === 'api') agent = apiAgent(choice.entryId);
       else if (choice.kind === 'wait') return { pause: `Nobody can lead yet: ${choice.reason}` };
-      else return { pause: `The master order picked ${choice.kind === 'api' ? 'a paid API source' : 'Copilot’s cloud agent'}. Runs led that way arrive in phase 7; until then a run needs an agent on your Bridge that passed the Master exam.` };
+      else agent = COPILOT_CLOUD;
     }
     e.update(c.run.id, { masterAgent: agent });
     c.run.masterAgent = agent;
-    e.event(c.run.id, c.run.userId, 'master', { agentId: agent });
+    e.event(c.run.id, c.run.userId, 'master', { agentId: agent, agentName: agentName(e.hive, agent, c.run.bridgeId) });
   }
+  if (c.run.masterAgent === COPILOT_CLOUD) return { pause: 'Copilot’s cloud agent was picked to lead. Connect your GitHub account in Settings first.' };
   const over = e.overBudget(c); if (over) return over;
   if (!c.memo.base) {
     const tok = (await c.gh.token()).token;

@@ -13,7 +13,7 @@ export type WOBody = {
   goal: string; acceptance: string[]; risks: string[]; master: { bridgeId: string; agentId: string } | null;
   workers: { agentId: string; task: string; ownership: Ownership }[]; budget: { maxTurns: number; maxMinutes: number; maxPaidInr: number }; allowedProviders: string[];
 };
-export type WOVersion = { id: string; version: number; projectId: string; userId: string; title: string; body: WOBody; hash: string; createdAt: number; signedBy: string | null; signedAt: number | null };
+export type WOVersion = { id: string; version: number; projectId: string; userId: string; title: string; body: WOBody; hash: string; createdAt: number; signedBy: string | null; signedAt: number | null; masterName?: string | null };
 type Preview = { master: { choice: { kind: string; bridgeName?: string; agentName?: string; agentId?: string; why?: string; reason?: string }; considered: { label: string; ok: boolean; reason: string }[] }; warnings: string[] };
 
 const empty = (allowed: string[]): WOBody => ({ goal: '', acceptance: [''], risks: [], master: null, workers: [], budget: { maxTurns: 40, maxMinutes: 90, maxPaidInr: 0 }, allowedProviders: allowed });
@@ -65,7 +65,7 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
   const nav = useNavigate();
   const toast = useToast();
   const br = useLoad<{ bridges: Bridge[] }>('/api/bridges');
-  const kr = useLoad<{ entries: { provider: string; name: string; label: string }[] }>('/api/keyring');
+  const kr = useLoad<{ entries: { id: string; provider: string; name: string; label: string; auth: string; model?: string | null; enabled: boolean }[] }>('/api/keyring');
   const [title, setTitle] = useState(start?.title ?? '');
   const [b, setB] = useState<WOBody>(start?.body ?? empty(project.rules.allowedProviders));
   const [preview, setPreview] = useState<Preview>();
@@ -75,6 +75,13 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
   const [drafting, setDrafting] = useState(false);
   const agents = (br.data?.bridges ?? []).flatMap((x) => x.agents.filter((a) => a.installed).map((a) => ({ key: `${x.id}:${a.id}`, bridgeId: x.id, agentId: a.id, label: `${a.name} on ${x.name}${x.online ? '' : ' (offline)'}` })));
   const names = new Map((kr.data?.entries ?? []).map((e) => [e.provider, e.name]));
+  // API sources with a model for runs, and Copilot's cloud agent, can lead too (when this Work Order allows them).
+  const leads = [
+    ...agents,
+    ...(kr.data?.entries ?? []).filter((e) => e.auth !== 'bridge' && e.enabled && e.model && b.allowedProviders.includes(e.provider))
+      .map((e) => ({ key: `:api:${e.id}`, bridgeId: '', agentId: `api:${e.id}`, label: `${e.name} · ${e.label} (${e.model})` })),
+    ...(b.allowedProviders.includes('copilot') ? [{ key: ':copilot-cloud', bridgeId: '', agentId: 'copilot-cloud', label: 'Copilot cloud agent (on GitHub)' }] : []),
+  ];
   const body = useMemo(() => clean(b), [b]);
 
   useEffect(() => {
@@ -132,9 +139,9 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
       <section className="card pad">
         <div className="sec-h"><h2>Who works on it</h2></div>
         <div className="col gap12">
-          <Field id="wo-m" label="Master" hint="Automatic follows the master order: your best agent that passed the exam, on an online Bridge.">
-            <select id="wo-m" className="input" value={b.master ? `${b.master.bridgeId}:${b.master.agentId}` : ''} onChange={(e) => { const a = agents.find((x) => x.key === e.target.value); setB({ ...b, master: a ? { bridgeId: a.bridgeId, agentId: a.agentId } : null }); }}>
-              <option value="">Automatic</option>{agents.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
+          <Field id="wo-m" label="Master" hint="Automatic follows the master order: your best agent that passed the exam on an online Bridge, then Copilot’s cloud agent, then an API source with a model set. Free tiers never lead.">
+            <select id="wo-m" className="input" value={b.master ? `${b.master.bridgeId}:${b.master.agentId}` : ''} onChange={(e) => { const a = leads.find((x) => x.key === e.target.value); setB({ ...b, master: a ? { bridgeId: a.bridgeId, agentId: a.agentId } : null }); }}>
+              <option value="">Automatic</option>{leads.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
             </select>
           </Field>
           {b.workers.map((w, i) => (
@@ -240,7 +247,7 @@ export function WorkOrderPage() {
           {b.acceptance.length > 0 && <><h3>Acceptance checks</h3><ul>{b.acceptance.map((x) => <li key={x}>{x}</li>)}{project?.rules.ciRequired && <li>CI passes</li>}</ul></>}
           {b.risks.length > 0 && <><h3>Risks</h3><ul>{b.risks.map((x) => <li key={x}>{x}</li>)}</ul></>}
           <dl className="kv" style={{ gridTemplateColumns: '140px 1fr' }}>
-            <dt>Master</dt><dd>{b.master ? b.master.agentId : 'Automatic (master order)'}</dd>
+            <dt>Master</dt><dd>{b.master ? cur.masterName ?? b.master.agentId : 'Automatic (master order)'}</dd>
             <dt>Workers</dt><dd>{b.workers.length ? b.workers.map((w, i) => <div key={i}>{w.agentId}: {w.task} <span className="faint">(owns {w.ownership.owns.join(', ') || '—'}; read-only {w.ownership.readOnly.join(', ') || '—'})</span></div>) : 'None: the Master works alone'}</dd>
             <dt>Budget</dt><dd>{b.budget.maxTurns} turns · {b.budget.maxMinutes} minutes · ₹{b.budget.maxPaidInr} paid</dd>
             <dt>Sources</dt><dd>{b.allowedProviders.join(', ') || '—'}</dd>

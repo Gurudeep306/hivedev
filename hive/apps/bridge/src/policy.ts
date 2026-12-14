@@ -40,3 +40,7 @@ export function cleanEnv(extra: { name: string; value: string }[] = []) {
   for (const e of extra) if (!/^HIVE_/i.test(e.name)) env[e.name] = e.value;
   return env;
 }
+
+/** In a read-only session (planning, review), only these git subcommands run, and nothing is written. */
+const READ_ONLY_GIT = ['log', 'diff', 'show', 'status', 'grep', 'ls-files', 'blame', 'rev-parse'];
+export const readOnlyGit = (args: string[]) => READ_ONLY_GIT.includes(args[0] ?? '') && !args.some((a) => /^(--output|-O|--open-files-in-pager|--ext-diff)/.test(a));

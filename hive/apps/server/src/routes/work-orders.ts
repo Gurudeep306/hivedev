@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { bridgeAgents, bridges, projectMembers, workOrders, type WorkOrderBody } from '../db/schema.js';
+import { bridgeAgents, bridges, keyringEntries, projectMembers, workOrders, type WorkOrderBody } from '../db/schema.js';
 import { requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import { newId, sha256 } from '../lib/ids.js';
+import { apiNotAllowed } from '../pipeline/api-agent.js';
+import { agentName, apiEntryOf, COPILOT_CLOUD } from '../pipeline/names.js';
 import { pickMaster } from '../bridge/master.js';
 import { provider, costsMoney } from '../providers/catalog.js';
 import { paidAllowed } from '../providers/guard.js';
@@ -38,7 +40,16 @@ export function checkBody(hive: Hive, userId: string, rules: { allowedProviders:
   if (outside.length) throw badRequest('providers', `This project doesn’t allow: ${outside.map((p) => provider(p)?.name ?? p).join(', ')}.`);
   if (b.workers.length > rules.maxWorkers) throw badRequest('workers', `This project allows at most ${rules.maxWorkers} worker${rules.maxWorkers === 1 ? '' : 's'}.`);
   const warnings: string[] = [];
-  if (b.master) {
+  const apiMaster = b.master ? apiEntryOf(b.master.agentId) : null;
+  if (b.master && apiMaster) {
+    const e = hive.db.select().from(keyringEntries).where(and(eq(keyringEntries.id, apiMaster), eq(keyringEntries.userId, userId))).get();
+    if (!e) throw badRequest('master', 'That API source isn’t in your Keyring.');
+    if (!b.allowedProviders.includes(e.provider)) throw badRequest('master', 'Allow the Master’s source for this Work Order too.');
+    const why = apiNotAllowed(hive, e, 'lead', b.budget.maxPaidInr);
+    if (why) warnings.push(`The Master you chose can’t lead right now: ${why}`);
+  } else if (b.master && b.master.agentId === COPILOT_CLOUD) {
+    if (!b.allowedProviders.includes('copilot')) throw badRequest('master', 'Allow GitHub Copilot for this Work Order to let its cloud agent lead.');
+  } else if (b.master) {
     const br = hive.db.select().from(bridges).where(and(eq(bridges.id, b.master.bridgeId), eq(bridges.userId, userId))).get();
     if (!br || br.revokedAt) throw badRequest('master', 'The Master must be an agent on one of your own Bridges.');
     const a = hive.db.select().from(bridgeAgents).where(and(eq(bridgeAgents.bridgeId, br.id), eq(bridgeAgents.agentId, b.master.agentId))).get();
@@ -77,7 +88,7 @@ export async function workOrderRoutes(app: FastifyInstance) {
     const b = z.object({ projectId: z.string().max(80), body: Body }).parse(req.body);
     const { p } = projectFor(hive, u.id, b.projectId, 'member');
     const warnings = checkBody(hive, u.id, p.rules, b.body);
-    return { master: pickMaster(hive, u.id, Date.now(), b.body.allowedProviders), warnings };
+    return { master: pickMaster(hive, u.id, Date.now(), b.body.allowedProviders, { maxPaidInr: b.body.budget.maxPaidInr }), warnings };
   });
 
   app.post('/api/work-orders', async (req) => {
@@ -96,7 +107,7 @@ export async function workOrderRoutes(app: FastifyInstance) {
     const versions = db.select().from(workOrders).where(eq(workOrders.id, (req.params as { id: string }).id)).orderBy(desc(workOrders.version)).all();
     if (!versions.length) throw notFound('No such Work Order.');
     canSee(hive, u.id, versions[0]!.projectId);
-    return { versions, mine: versions[0]!.userId === u.id };
+    return { versions: versions.map((v) => ({ ...v, masterName: v.body.master ? agentName(hive, v.body.master.agentId, v.body.master.bridgeId || null) : null })), mine: versions[0]!.userId === u.id };
   });
 
   /** Every edit is a new version. Signatures stay with the version they signed. */

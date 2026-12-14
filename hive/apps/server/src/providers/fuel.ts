@@ -71,13 +71,13 @@ export async function refresh(hive: Hive, e: Entry, target?: () => Target) {
   }
 }
 
-export function recordRequest(hive: Hive, e: Entry, model: string, purpose: string, r: ChatResult | { blocked: string }) {
+export function recordRequest(hive: Hive, e: Entry, model: string, purpose: string, r: ChatResult | { blocked: string }, on: { runId?: string | null; projectId?: string | null } = {}) {
   if ('blocked' in r) {
-    hive.db.insert(ledger).values({ userId: e.userId, entryId: e.id, provider: e.provider, model, purpose, status: 'blocked', note: r.blocked.slice(0, 200) }).run();
+    hive.db.insert(ledger).values({ userId: e.userId, entryId: e.id, provider: e.provider, model, purpose, runId: on.runId ?? null, projectId: on.projectId ?? null, status: 'blocked', note: r.blocked.slice(0, 200) }).run();
     return;
   }
   hive.db.insert(ledger).values({
-    userId: e.userId, entryId: e.id, provider: e.provider, model: r.model || model, purpose,
+    userId: e.userId, entryId: e.id, provider: e.provider, model: r.model || model, purpose, runId: on.runId ?? null, projectId: on.projectId ?? null,
     tokensIn: r.tokensIn, tokensOut: r.tokensOut, tokensCached: r.tokensCached, costUsd: r.costUsd,
     status: r.ok ? 'ok' : r.status === 429 ? 'rate_limited' : 'error', httpStatus: r.status || null, latencyMs: r.latencyMs, note: r.error?.slice(0, 200) ?? null,
   }).run();

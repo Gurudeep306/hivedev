@@ -68,8 +68,8 @@ export function changesPrompt(note: string) {
   return `[hive:changes] The reviewer asked for changes:\n\n${note}\n\nMake them, run the tests and commit.\n\n${DECISIONS_HELP}`;
 }
 
-export function reviewPrompt(title: string, b: WorkOrderBody, diff: string, truncated: boolean) {
-  return [`[hive:review] Review this change as an independent reviewer. You can read the repository; you can't change it.`, '', wo(title, b, false), '',
+export function reviewPrompt(title: string, b: WorkOrderBody, diff: string, truncated: boolean, canRead = true) {
+  return [`[hive:review] Review this change as an independent reviewer. ${canRead ? 'You can read the repository; you can\'t change it.' : 'You see only the diff below and the Work Order.'}`, '', wo(title, b, false), '',
     'Look for bugs, missing tests, security problems and anything that doesn\'t meet the goal. Don\'t comment on style unless it hides a bug.',
     'Reply with only a JSON object in a ```json block:',
     '{"summary": "two sentences", "findings": [{"severity": "high|medium|low", "file": "path", "line": 12, "message": "what and why"}]}',

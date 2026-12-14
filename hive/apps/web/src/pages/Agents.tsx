@@ -148,7 +148,7 @@ export function Agents() {
 function MasterCard({ m }: { m?: Master }) {
   if (!m) return <section className="card pad"><HexLoad label="Working out who leads…" /></section>;
   const c = m.choice;
-  const head = c.kind === 'bridge' ? `${c.agentName ?? c.agentId} on ${c.bridgeName}` : c.kind === 'copilot-cloud' ? 'Copilot cloud agent' : c.kind === 'api' ? 'A paid source you allowed' : 'Nobody yet: work waits';
+  const head = c.kind === 'bridge' ? `${c.agentName ?? c.agentId} on ${c.bridgeName}` : c.kind === 'copilot-cloud' ? 'Copilot cloud agent' : c.kind === 'api' ? 'An API source you allowed' : 'Nobody yet: work waits';
   return (
     <section className="card pad">
       <div className="card-h"><h2 className="h2">Who leads your work now</h2><span className="faint" style={{ fontSize: 12 }}>Order: your plans on your Bridge → Copilot cloud → paid only if allowed → wait</span></div>
