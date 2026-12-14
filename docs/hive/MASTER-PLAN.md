@@ -11,6 +11,8 @@ This file is **the plan**. The earlier files are the research record:
 
 Where they disagree with this file, **this file wins** (§17).
 
+> **v4 amendments (14 Dec 2026):** [`PLAN-REVIEW-4.md`](PLAN-REVIEW-4.md) (zero-cost rule: free hosting, free voice, zero-cost Master order, errors J1–J16) and [`UI-PREMIUM-V2.md`](UI-PREMIUM-V2.md) (the premium design spec for every part, which replaces §10 and fixes U1–U20). Where they differ from this file, they win.
+
 **What changed since v2:** you decided Hive will be **open source** and **used by many people**, with **every possible membership** connected. That changes the architecture, the legal model, accounts, security and the admin panel. All 31 issues from v2 (H1–H31) are now resolved in the plan (§15). This pass found 30 new issues (I1–I30); they are resolved in §16.
 
 Contents:
