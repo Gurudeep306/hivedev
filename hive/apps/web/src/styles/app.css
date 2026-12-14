@@ -310,3 +310,22 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 }
 .review-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 @media (max-width: 1100px) { .review-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── ⌘K palette ── */
+dialog.palette { width: min(640px, calc(100vw - 24px)); max-height: min(560px, calc(100dvh - 48px)); margin: 10vh auto auto; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow), 0 0 0 1px var(--line-2); overflow: hidden; display: none; flex-direction: column; }
+dialog.palette[open] { display: flex; }
+.pal-in { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--text-3); }
+.pal-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 400 15px/22px var(--sans); }
+.pal-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
+.pal-list li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--r-md); cursor: pointer; color: var(--text-2); }
+.pal-list li b { display: block; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-list li small { display: block; color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-list li .grow { min-width: 0; }
+.pal-list li.on { background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line-2); }
+.pal-list li.pal-empty { cursor: default; padding: 16px 10px; }
+.pal-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; }
+.pal-answer { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.pal-text { white-space: pre-wrap; line-height: 1.55; }
+.err-text { color: var(--red, var(--copper)); margin: 0; }
+.pal-btn { display: none; }
+@media (max-width: 900px) { .pal-btn { display: inline-grid; } dialog.palette { margin-top: 8px; } .pal-foot .faint:last-child { display: none; } }

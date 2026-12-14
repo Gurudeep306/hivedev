@@ -23,6 +23,11 @@ export function specPrompt(repo: string, idea: string) {
   ].join('\n');
 }
 
+export function askPrompt(repo: string, question: string) {
+  return [`[hive:ask] Someone on the team asks about the repository ${repo}. Read the code you need to answer. Do not change anything.`, '',
+    `Question: ${question}`, '', 'Answer in plain words, in a few short paragraphs at most. Name the files you looked at.'].join('\n');
+}
+
 export function planPrompt(title: string, b: WorkOrderBody, ciRequired: boolean, workers: { n: number; agentId: string; task: string }[]) {
   return [`[hive:plan] You are the Master for this Work Order. Read the repository; do not change files in this step.`, '', wo(title, b, ciRequired), '',
     workers.length ? `Workers will help in parallel, each on its own branch:\n${workers.map((w) => `- Worker ${w.n} (${w.agentId}): ${w.task}`).join('\n')}\nDon't do their parts yourself.` : '',

@@ -114,7 +114,7 @@ export class Turns {
     const runId = o.ctx.runId.startsWith('r_') ? o.ctx.runId : null;
     const p = PROVIDER_FOR[o.agentId] ?? 'acp-other';
     const entry = this.hive.db.select({ id: keyringEntries.id }).from(keyringEntries).where(and(eq(keyringEntries.userId, o.ctx.userId), eq(keyringEntries.provider, p))).orderBy(asc(keyringEntries.position)).get();
-    this.hive.db.insert(ledger).values({ userId: o.ctx.userId, entryId: entry?.id ?? null, provider: p, model: o.agentId, purpose: runId ? 'run' : 'spec', runId, projectId: o.ctx.projectId, status: 'ok', latencyMs: Date.now() - o.startedAt, costUsd: null, note: `Bridge · run ${o.ctx.runId}`.slice(0, 200) }).run();
+    this.hive.db.insert(ledger).values({ userId: o.ctx.userId, entryId: entry?.id ?? null, provider: p, model: o.agentId, purpose: runId ? 'run' : o.ctx.runId.startsWith('ask-') ? 'ask' : 'spec', runId, projectId: o.ctx.projectId, status: 'ok', latencyMs: Date.now() - o.startedAt, costUsd: null, note: `Bridge · run ${o.ctx.runId}`.slice(0, 200) }).run();
   }
 
   shutdown() { for (const o of this.open.values()) { clearTimeout(o.timer); } this.open.clear(); }

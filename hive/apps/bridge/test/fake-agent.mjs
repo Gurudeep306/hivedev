@@ -137,6 +137,10 @@ async function doRun(client, sid, cwd, stage, text) {
   switch (stage) {
     case 'spec':
       return say(client, sid, '```json\n{"title": "Discount codes", "goal": "Shoppers can enter a discount code; total() applies it.", "acceptance": ["total() applies a 10% code"], "risks": ["rounding"]}\n```');
+    case 'ask': {
+      const src = await read('src/cart.js');
+      return say(client, sid, `total() is in src/cart.js. It reads ${src.split('\n').length} lines and sums each item's price times quantity.`);
+    }
     case 'plan':
       await client.notify('session/update', { sessionId: sid, update: { sessionUpdate: 'plan', entries: [{ content: 'Add discount() to src/cart.js', priority: 'high', status: 'pending' }, { content: 'Test it', priority: 'high', status: 'pending' }] } });
       try { await write('PLAN.md', 'x'); } catch { /* read-only, as expected */ }

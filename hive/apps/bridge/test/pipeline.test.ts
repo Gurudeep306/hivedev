@@ -352,4 +352,22 @@ describe('pipeline: plan → build → evidence → push', () => {
     const d = await api('POST', '/api/work-orders/spec', { projectId, idea: 'let shoppers use discount codes' });
     expect(d).toMatchObject({ title: 'Discount codes', acceptance: ['total() applies a 10% code'], by: 'claude-acp' });
   }, 60_000);
+
+  it('search finds runs, decisions and Inbox cards; ask answers from the code without changing it', async () => {
+    const s = await api('GET', `/api/search?q=${encodeURIComponent('Ship it')}`);
+    expect(s.hits.some((h: { kind: string; href: string }) => h.kind === 'run' && h.href.startsWith('/runs/r_'))).toBe(true);
+    expect(s.hits.some((h: { kind: string }) => h.kind === 'work')).toBe(true);
+    const shop = await api('GET', '/api/search?q=acme%2Fshop');
+    expect(shop.hits[0]).toMatchObject({ kind: 'project', title: 'Shop', href: `/projects/${projectId}` });
+    expect((await api('GET', '/api/search?q=%25')).hits).toEqual([]);
+    const dec = await api('GET', '/api/search?q=D-');
+    expect(Array.isArray(dec.hits)).toBe(true);
+    const before = git(clone, 'status', '--porcelain');
+    const a = await api('POST', '/api/ask', { projectId, question: 'Where is the cart total worked out?' });
+    expect(a.answer).toContain('src/cart.js');
+    expect(a.by).toBe('Claude Code on laptop');
+    expect(git(clone, 'status', '--porcelain')).toBe(before);
+    const fuel = app.hive.db.$client.prepare("select count(*) n from ledger where purpose = 'ask'").get() as { n: number };
+    expect(fuel.n).toBe(1);
+  }, 60_000);
 });

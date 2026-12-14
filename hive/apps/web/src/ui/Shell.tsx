@@ -1,3 +1,4 @@
+import { Palette } from './Palette';
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { get, post, type Me } from '../api';
@@ -18,6 +19,12 @@ export function Shell({ me }: { me: Me }) {
   const admin = me.user.role === 'owner' || me.user.role === 'admin';
   const [online, setOnline] = useState(true);
   const [menu, setMenu] = useState(false);
+  const [pal, setPal] = useState(false);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setMenu(false); setPal((x) => !x); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   useEffect(() => setMenu(false), [loc.pathname]);
   useEffect(() => {
     if (!menu) return;
@@ -63,7 +70,7 @@ export function Shell({ me }: { me: Me }) {
       <aside id="side" className={`side${menu ? ' open' : ''}`} aria-label="Main">
         <button className="btn quiet icon-only side-close" aria-label="Close menu" onClick={() => setMenu(false)}><Icon name="x" /></button>
         <div className="ws"><Mark size={22} /><div><div className="ws-name">Hive</div><div className="ws-sub">{location.host}</div></div></div>
-        <button className="search" disabled title="Search and ask arrive with runs (phase 5)"><Icon name="search" /><span>Search or ask</span><kbd>⌘K</kbd></button>
+        <button className="search" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span>Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>
         <nav className="nav">
           {item('/', 'home', 'Home')}
           {item('/inbox', 'inbox', 'Inbox', needs > 0 ? <span className="count">{needs}</span> : null)}
@@ -101,7 +108,7 @@ export function Shell({ me }: { me: Me }) {
         <header className="bar">
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
           <div className="crumbs">{location.host}<span>/</span><b>{TITLES[section] ?? section}</b></div>
-          <div className="right">{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />Add a passkey</NavLink>}</div>
+          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />Add a passkey</NavLink>}</div>
         </header>
         <div className="scroll"><main className="page" id="main"><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">
@@ -112,6 +119,7 @@ export function Shell({ me }: { me: Me }) {
           ))}
         </nav>
       </div>
+      <Palette open={pal} onClose={() => setPal(false)} />
       <StepUpGate hasPasskey={me.passkeys > 0} hasPassword={me.hasPassword} />
     </div>
   );
