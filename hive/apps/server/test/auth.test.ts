@@ -162,3 +162,29 @@ describe('invites and roles', () => {
     expect((await new Client(t.app).get(`/api/invites/open/${tok}`)).json.valid).toBe(false);
   });
 });
+
+describe('sign-up', () => {
+  it('is invite only until the owner opens it; open sign-up makes members only', async () => {
+    const { c: owner } = await setupOwner(t);
+    const stranger = new Client(t.app);
+    expect((await stranger.get('/api/signup')).json).toEqual({ open: false });
+    expect((await stranger.post('/api/signup', { username: 'sam', displayName: 'Sam', password: PASSWORD })).status).toBe(403);
+
+    // Only the owner opens it, with a fresh check.
+    const { c: admin } = await invite(owner, 'admin', 'ada');
+    expect((await admin.patch('/api/admin/signup', { open: true })).status).toBe(403);
+    expireStepUp();
+    expect((await owner.patch('/api/admin/signup', { open: true })).json.error).toBe('step_up_required');
+    await owner.post('/api/auth/stepup/password', { password: PASSWORD });
+    expect((await owner.patch('/api/admin/signup', { open: true })).json).toEqual({ open: true });
+
+    const r = await stranger.post('/api/signup', { username: 'sam', displayName: 'Sam', password: PASSWORD, role: 'owner' });
+    expect(r.status).toBe(200);
+    expect((await stranger.get('/api/auth/me')).json.user).toMatchObject({ username: 'sam', role: 'member' });
+    expect((await new Client(t.app).post('/api/signup', { username: 'sam', displayName: 'Sam 2', password: PASSWORD })).status).toBe(400);
+
+    // Closing it again needs no extra check.
+    expect((await owner.patch('/api/admin/signup', { open: false })).json).toEqual({ open: false });
+    expect((await new Client(t.app).post('/api/signup', { username: 'kim', displayName: 'Kim', password: PASSWORD })).status).toBe(403);
+  });
+});

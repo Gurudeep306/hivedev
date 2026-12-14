@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { invites, users } from '../db/schema.js';
-import { requireRole, startSession } from '../auth/session.js';
+import { requireRole, requireStepUp, startSession } from '../auth/session.js';
+import { getSetting, setSetting } from '../lib/settings.js';
 import { createUser, DisplayName, Password, Username } from '../auth/users.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
@@ -38,6 +39,27 @@ export async function inviteRoutes(app: FastifyInstance) {
     db.update(invites).set({ revokedAt: Date.now() }).where(and(eq(invites.id, id), isNull(invites.usedAt))).run();
     audit(req, 'invite.revoked', id);
     return { ok: true };
+  });
+
+  // Sign-up: invite only unless the owner opens it. Open sign-up makes members, never admins.
+  const signupOpen = () => getSetting<boolean>(db, 'signup.open') === true;
+  app.get('/api/signup', async () => ({ open: signupOpen() }));
+  app.patch('/api/admin/signup', async (req) => {
+    const me = requireRole(req, 'owner');
+    const { open } = z.object({ open: z.boolean() }).parse(req.body);
+    if (open) requireStepUp(req);
+    setSetting(db, 'signup.open', open);
+    audit(req, open ? 'signup.opened' : 'signup.closed', me.id);
+    return { open };
+  });
+  app.post('/api/signup', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+    if (!signupOpen()) throw forbidden('This Hive is invite only. Ask the owner for an invite link.');
+    const body = z.object({ username: Username, displayName: DisplayName, password: Password }).parse(req.body);
+    const id = await createUser(app.hive, { username: body.username, displayName: body.displayName, password: body.password, role: 'member' });
+    startSession(req, reply, id, 'signup', { stepUp: true });
+    audit(req, 'signup.joined', id, { role: 'member' }, id);
+    app.hive.bus.publish('member.joined', { id, displayName: body.displayName, role: 'member' }, 'admins');
+    return { ok: true, needsPasskey: true };
   });
 
   const openInvite = (t: string) => {

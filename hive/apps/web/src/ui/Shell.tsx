@@ -75,7 +75,7 @@ export function Shell({ me }: { me: Me }) {
           {item('/', 'home', 'Home', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
           {item('/runs', 'runs', 'Runs')}
           {item('/settings', 'gear', 'Settings')}
-          {admin && item('/control', 'shield', 'Admin panel')}
+          {admin && item('/settings/admin', 'shield', 'Admin panel')}
         </nav>
         <div className="side-foot">
           {bridge && (

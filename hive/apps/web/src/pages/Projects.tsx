@@ -58,7 +58,7 @@ export function Projects() {
   );
 }
 
-function NewProject({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function NewProject({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const nav = useNavigate();
   const toast = useToast();
   const repos = useLoad<{ connected: boolean; repos: Repo[] }>('/api/github/repos');
@@ -82,7 +82,7 @@ function NewProject({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     <Dialog open title="New project" onClose={onClose} footer={<button className="btn primary" disabled={!r || busy} onClick={() => void save()}>{busy && <Spinner />}Create project</button>}>
       {repos.err ? <Banner kind="warn" title="Couldn’t reach GitHub">{repos.err}</Banner>
         : !repos.data ? <HexLoad label="Asking GitHub for your repositories…" />
-        : !repos.data.connected ? <Banner kind="info" title="Connect GitHub first">An owner connects the Hive GitHub App in <Link to="/control/github">Admin panel → GitHub</Link>, then installs it on the repositories Hive may work on.</Banner>
+        : !repos.data.connected ? <Banner kind="info" title="Connect GitHub first">An owner connects the Hive GitHub App in <Link to="/settings/github">Admin panel → GitHub</Link>, then installs it on the repositories Hive may work on.</Banner>
         : repos.data.repos.length === 0 ? <Banner kind="info" title="No repositories yet">Install the Hive GitHub App on at least one repository, then come back.</Banner>
         : (
           <div className="col gap12">

@@ -3,29 +3,10 @@ import { NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router
 import { del, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, useToast } from '../ui/kit';
+import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
 import { actionText, useLoad } from './Settings';
 
 const owner = (me: Me) => me.user.role === 'owner';
-
-export function ControlLayout() {
-  const me = useOutletContext<Me>();
-  return (
-    <>
-      <div className="page-h"><div><h1>Admin panel</h1><p className="lede">Health, people, audit and backups for this Hive.</p></div></div>
-      <nav className="tabs" aria-label="Admin panel">
-        <NavLink to="/control" end>Overview</NavLink>
-        <NavLink to="/control/members">Members</NavLink>
-        <NavLink to="/control/audit">Audit log</NavLink>
-        {owner(me) && <NavLink to="/control/backups">Backups</NavLink>}
-        <NavLink to="/control/github">GitHub</NavLink>
-        <NavLink to="/control/terms">Terms cards</NavLink>
-        <NavLink to="/control/instance">Instance</NavLink>
-      </nav>
-      <Outlet context={me} />
-    </>
-  );
-}
 
 type Health = {
   version: string; node: string; uptimeS: number;
@@ -84,9 +65,17 @@ export function Members() {
   useLive(useCallback((t) => { if (t === 'member.joined') { users.reload(); invs.reload(); } }, [users.reload, invs.reload])); // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast({ kind: 'done', title: done }); users.reload(); invs.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } };
   const roles = owner(me) ? ['admin', 'member', 'viewer'] : ['member', 'viewer'];
+  const signup = useLoad<{ open: boolean }>('/api/signup');
 
   return (
     <div className="vstack">
+      {owner(me) && signup.data && (
+        <section className="card pad">
+          <div className="sec-h"><h2>Who can join</h2></div>
+          <Switch on={signup.data.open} label={signup.data.open ? 'Open sign-up: anyone can make an account (as a member, with their own AI subscriptions)' : 'Invite only: people join with an invite link you send'}
+            onChange={(v) => void act(() => patch('/api/admin/signup', { open: v }).then(() => signup.reload()), v ? 'Sign-up is open' : 'Invite only')} />
+        </section>
+      )}
       <section className="card">
         <div className="sec-h pad-x"><h2>People</h2><button className="btn primary sm" onClick={() => { setLink(undefined); setF({ role: 'member', note: '', days: 7 }); setOpen(true); }}><Icon name="plus" />Invite</button></div>
         {!users.data ? <HexLoad label="Loading people…" /> : (

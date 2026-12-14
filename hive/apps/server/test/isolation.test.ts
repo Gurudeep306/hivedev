@@ -30,6 +30,7 @@ const PUBLIC = new Set([
   'GET /api/github/callback', 'GET /api/github/oauth', 'POST /api/github/webhook',
   'GET /api/backups/latest', 'POST /api/bridge/pair', 'POST /api/bridge/unpair', 'GET /api/bridge/ws', 'GET /bridge/hive-bridge.mjs',
   'POST /api/auth/logout', 'GET /api/catalog', 'GET /api/agents/catalog',
+  'GET /api/signup', 'POST /api/signup',
 ]);
 /** Public routes that may answer 2xx signed out, and why. */
 const OPEN_2XX: Record<string, string> = {
@@ -41,6 +42,7 @@ const OPEN_2XX: Record<string, string> = {
   'GET /api/catalog': 'the public catalogue of providers',
   'GET /api/agents/catalog': 'the public catalogue of agents',
   'GET /api/invites/open/:token': 'whether an invite link is valid (no details when it isn\'t)',
+  'GET /api/signup': 'whether sign-up is open (the front page shows Sign up or Join)',
 };
 
 function fill(url: string) {

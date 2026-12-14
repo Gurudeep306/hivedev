@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { decisions, evidence, inboxItems, projectMembers, projects, receipts, runEvents, runs, runSteps } from '../db/schema.js';
+import { bridges, decisions, evidence, inboxItems, projectMembers, projects, receipts, runEvents, runs, runSteps } from '../db/schema.js';
 import { requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
@@ -11,6 +11,9 @@ import { projectFor } from './projects.js';
 import { pickMaster } from '../bridge/master.js';
 import { specPrompt, readJson } from '../pipeline/prompts.js';
 import { agentName, COPILOT_CLOUD } from '../pipeline/names.js';
+import { appRecord } from '../github/client.js';
+import { scoutSettings } from '../scout/scout.js';
+import { isNull } from 'drizzle-orm';
 
 export async function runRoutes(app: FastifyInstance) {
   const hive = app.hive, db = hive.db, engine = hive.engine;
@@ -95,7 +98,10 @@ export async function runRoutes(app: FastifyInstance) {
     const notes = db.select({ id: inboxItems.id }).from(inboxItems).where(and(eq(inboxItems.userId, u.id), eq(inboxItems.state, 'open'), eq(inboxItems.kind, 'notify'))).all().length;
     const decs = mine.length ? db.select().from(decisions).where(and(inArray(decisions.projectId, mine), gt(decisions.at, since))).orderBy(desc(decisions.at)).limit(10).all() : [];
     const projs = mine.length ? db.select({ id: projects.id, name: projects.name }).from(projects).where(inArray(projects.id, mine)).all() : [];
-    return { needs, notes, live, ended, decisions: decs, projects: projs };
+    // What is still missing before Hive can work for you (Home's "Get Hive working").
+    const mineBridges = db.select({ id: bridges.id }).from(bridges).where(and(eq(bridges.userId, u.id), isNull(bridges.revokedAt))).all();
+    const setup = { github: !!appRecord(app.hive), bridge: mineBridges.length > 0, bridgeOnline: mineBridges.some((b) => app.hive.bridges.isOnline(b.id)), projects: projs.length, scout: scoutSettings(app.hive, u.id).on };
+    return { needs, notes, live, ended, decisions: decs, projects: projs, setup };
   });
 
   app.get('/api/runs/:id/events', async (req) => {

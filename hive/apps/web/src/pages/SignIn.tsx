@@ -39,7 +39,7 @@ export function SignIn() {
       <div className="form">
         <Mark size={40} />
         <h1>Sign in to Hive</h1>
-        <p className="sub">{location.host} · private instance</p>
+        <p className="sub">{location.host}</p>
         {mode === 'passkey' ? (
           <>
             <button className="btn primary lg" onClick={() => void passkey()} disabled={busy} autoFocus>{busy ? <Spinner /> : <Icon name="passkey" />}Continue with passkey</button>
@@ -55,7 +55,7 @@ export function SignIn() {
           </form>
         )}
         {err && <p className="err" role="alert">{err}</p>}
-        <p className="fine">Lost your passkey? <Link to="/recover">Use a recovery code</Link>. New here? Ask the owner for an invite link.</p>
+        <p className="fine">Lost your passkey? <Link to="/recover">Use a recovery code</Link>. New here? <Link to="/sign-up">Sign up</Link> · <Link to="/">About Hive</Link></p>
       </div>
     </AuthLayout>
   );

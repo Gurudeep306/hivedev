@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet, useOutletContext, useRevalidator, useSearchParams } from 'react-router';
+import { NavLink, Outlet, useLocation, useOutletContext, useRevalidator, useSearchParams } from 'react-router';
 import { del, get, message, patch, post, type Me } from '../api';
 import { addPasskey, passkeyError, passkeysSupported } from '../passkey';
 import { setTheme, useTheme } from '../theme';
@@ -7,18 +7,34 @@ import { Icon, St } from '../ui/icons';
 import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast } from '../ui/kit';
 import { RecoveryCodes } from '../ui/RecoveryCodes';
 
+const ADMIN_TABS = ['admin', 'members', 'github', 'backups', 'audit', 'terms', 'instance'];
 export function SettingsLayout() {
   const me = useOutletContext<Me>();
+  const admin = me.user.role === 'owner' || me.user.role === 'admin';
+  const adminPage = ADMIN_TABS.includes(useLocation().pathname.split('/')[2] ?? '');
   return (
     <>
-      <div className="page-h"><div><h1>Settings</h1><p className="lede">Your sign-in, Scout, and every other page under Advanced.</p></div></div>
-      <nav className="tabs" aria-label="Settings">
+      <div className="page-h"><div><h1>{adminPage ? 'Admin panel' : 'Settings'}</h1><p className="lede">{adminPage ? 'Members, GitHub, backups, the audit log and the server, in the same place as your own settings.' : 'Your sign-in, Scout, and every other page under Advanced.'}</p></div></div>
+      <nav className="tabs" aria-label="Your settings">
+        <span className="tabs-label">You</span>
         <NavLink to="/settings" end>Account &amp; security</NavLink>
         <NavLink to="/settings/scout">Scout</NavLink>
         <NavLink to="/settings/notifications">Notifications</NavLink>
         <NavLink to="/settings/activity">Your activity</NavLink>
         <NavLink to="/settings/advanced">Advanced</NavLink>
       </nav>
+      {admin && (
+        <nav className="tabs" aria-label="Admin panel">
+          <span className="tabs-label">Admin</span>
+          <NavLink to="/settings/admin">Overview</NavLink>
+          <NavLink to="/settings/members">Members</NavLink>
+          <NavLink to="/settings/github">GitHub</NavLink>
+          {me.user.role === 'owner' && <NavLink to="/settings/backups">Backups</NavLink>}
+          <NavLink to="/settings/audit">Audit log</NavLink>
+          <NavLink to="/settings/terms">Terms cards</NavLink>
+          <NavLink to="/settings/instance">Server</NavLink>
+        </nav>
+      )}
       <Outlet context={me} />
     </>
   );

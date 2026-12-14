@@ -4,7 +4,7 @@ import { Icon, Mark } from './icons';
 const hexPts = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 90); return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 
 /** The sign-in honeycomb: a band of honey cells that shrink like a halftone as they leave it. Deterministic. */
-const Field = memo(function Field() {
+export const HoneyField = memo(function Field() {
   const W = 760, H = 900, r = 21, w = Math.sqrt(3) * r, rh = 1.5 * r;
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const cells: React.ReactElement[] = [];
@@ -22,7 +22,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="signin">
       <div className="art">
-        <Field />
+        <HoneyField />
         <div className="brand"><Mark size={26} />Hive</div>
         <div className="claim">
           <h2>Every AI you pay for, <span>working as one hive.</span></h2>

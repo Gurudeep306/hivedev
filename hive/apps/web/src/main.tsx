@@ -14,10 +14,12 @@ import { SignIn } from './pages/SignIn';
 import { Recover } from './pages/Recover';
 import { Setup } from './pages/Setup';
 import { Invite } from './pages/Invite';
+import { Welcome } from './pages/Welcome';
+import { SignUp } from './pages/SignUp';
 import { Home } from './pages/Home';
 import { Account, Activity, SettingsLayout } from './pages/Settings';
 import { Advanced, ScoutSettings } from './pages/ScoutSettings';
-import { Audit, Backups, ControlLayout, GitHub, Instance, Members, Overview, Terms } from './pages/Control';
+import { Audit, Backups, GitHub, Instance, Members, Overview, Terms } from './pages/Control';
 import { Keyring } from './pages/Keyring';
 import { Fuel } from './pages/Fuel';
 import { Agents } from './pages/Agents';
@@ -41,6 +43,8 @@ async function appLoader({ request }: LoaderFunctionArgs) {
     if (me.user.theme === 'dark' || me.user.theme === 'light') setTheme(me.user.theme);
     return me;
   } catch (e) {
+    // Signed out on the front page: the public homepage. Anywhere else: sign in first.
+    if (e instanceof ApiError && e.status === 401 && new URL(request.url).pathname === '/') return null;
     if (e instanceof ApiError && e.status === 401) throw redirect(`/sign-in${new URL(request.url).pathname !== '/' ? `?next=${encodeURIComponent(new URL(request.url).pathname)}` : ''}`);
     throw e;
   }
@@ -58,7 +62,7 @@ async function publicLoader() {
 }
 const setupLoader = async () => ((await needsSetup()) ? null : redirect('/'));
 
-function AppRoot() { return <Shell me={useLoaderData() as Me} />; }
+function AppRoot() { const me = useLoaderData() as Me | null; return me ? <Shell me={me} /> : <Welcome />; }
 function Failure() {
   const e = useRouteError();
   return (
@@ -72,6 +76,7 @@ const router = createBrowserRouter([
   { path: '/setup', loader: setupLoader, element: <Setup />, errorElement: <Failure /> },
   { path: '/sign-in', loader: publicLoader, element: <SignIn />, errorElement: <Failure /> },
   { path: '/recover', loader: publicLoader, element: <Recover />, errorElement: <Failure /> },
+  { path: '/sign-up', loader: publicLoader, element: <SignUp />, errorElement: <Failure /> },
   { path: '/invite/:token', element: <Invite />, errorElement: <Failure /> },
   {
     id: 'app', path: '/', loader: appLoader, element: <AppRoot />, errorElement: <Failure />, shouldRevalidate: () => true,
@@ -82,6 +87,13 @@ const router = createBrowserRouter([
         { path: 'keys', element: <Navigate to="/keyring" replace /> },
         { path: 'activity', element: <Activity /> },
         { path: 'notifications', element: <Notifications /> },
+        { path: 'admin', loader: adminLoader, element: <Overview /> },
+        { path: 'members', loader: adminLoader, element: <Members /> },
+        { path: 'audit', loader: adminLoader, element: <Audit /> },
+        { path: 'backups', loader: adminLoader, element: <Backups /> },
+        { path: 'github', loader: adminLoader, element: <GitHub /> },
+        { path: 'instance', loader: adminLoader, element: <Instance /> },
+        { path: 'terms', loader: adminLoader, element: <Terms /> },
         { path: 'scout', element: <ScoutSettings /> },
         { path: 'advanced', element: <Advanced /> },
       ] },
@@ -102,15 +114,9 @@ const router = createBrowserRouter([
       { path: 'playbooks', element: <Playbooks /> },
       { path: 'playbooks/new', element: <NewPlaybook /> },
       { path: 'playbooks/:id', element: <PlaybookPage /> },
-      { path: 'control', loader: adminLoader, element: <ControlLayout />, children: [
-        { index: true, element: <Overview /> },
-        { path: 'members', element: <Members /> },
-        { path: 'audit', element: <Audit /> },
-        { path: 'backups', element: <Backups /> },
-        { path: 'github', element: <GitHub /> },
-        { path: 'instance', element: <Instance /> },
-        { path: 'terms', element: <Terms /> },
-      ] },
+      // Old addresses of the admin pages, now tabs in Settings.
+      { path: 'control', loader: () => redirect('/settings/admin') },
+      { path: 'control/:tab', loader: ({ params, request }) => redirect(`/settings/${params.tab}${new URL(request.url).search}`) },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

@@ -96,7 +96,7 @@ export function Bridges() {
   );
 }
 
-function PairDialog({ download, onClose }: { download?: string; onClose: () => void }) {
+export function PairDialog({ download, onClose }: { download?: string; onClose: () => void }) {
   const [code, setCode] = useState<{ code: string; expiresAt: number; command: string; download: string }>();
   const [err, setErr] = useState<string>();
   const [paired, setPaired] = useState<string>();

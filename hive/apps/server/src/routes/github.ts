@@ -78,7 +78,7 @@ export async function githubRoutes(app: FastifyInstance) {
     setSetting(db, 'github.app', { id: g.id, slug: g.slug, owner: g.owner?.login ?? '', htmlUrl: g.html_url, clientId: g.client_id, sealed, createdAt: Date.now() } satisfies AppRecord);
     audit(req, 'github.connected', g.slug, { id: g.id }, null);
     app.hive.bus.publish('github.connected', { slug: g.slug }, 'admins');
-    return reply.redirect('/control/github?connected=1');
+    return reply.redirect('/settings/github?connected=1');
   });
 
   // ── Your own GitHub account, for Copilot-led runs ──

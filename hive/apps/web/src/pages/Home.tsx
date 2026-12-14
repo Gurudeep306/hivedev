@@ -5,12 +5,13 @@ import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, HexLoad } from '../ui/kit';
 import { ScoutBox } from '../ui/Scout';
+import { AdminCard, GetStarted, type SetupState } from '../ui/GetStarted';
 import { InboxCard, type InboxItem } from './Inbox';
 import { STAGES, STATE_TEXT, stateSt } from './Runs';
 import { useLoad } from './Settings';
 
 type R = { id: string; title: string; projectId: string; stage: string; state: string; note: string | null; prNumber: number | null; startedAt: number; endedAt: number | null; turns: number };
-type HomeData = { needs: InboxItem[]; notes: number; live: R[]; ended: R[]; decisions: { projectId: string; number: number; title: string; runId: string | null; at: number }[]; projects: { id: string; name: string }[] };
+type HomeData = { needs: InboxItem[]; notes: number; live: R[]; ended: R[]; decisions: { projectId: string; number: number; title: string; runId: string | null; at: number }[]; projects: { id: string; name: string }[]; setup: SetupState };
 
 /** Home: the morning edition. What needs you first, then what's running, then what happened since yesterday. */
 export function Home() {
@@ -23,10 +24,6 @@ export function Home() {
   const steps: { done: boolean; title: string; body: string; to: string; cta: string; show: boolean }[] = [
     { done: me.passkeys > 0, title: 'Add a passkey', body: 'Sign in with your fingerprint or face. Nothing to leak.', to: '/settings', cta: 'Add passkey', show: true },
     { done: me.recoveryCodesLeft >= 5, title: 'Keep recovery codes', body: `${me.recoveryCodesLeft} of 10 left. Make new ones if you used some.`, to: '/settings', cta: 'Open settings', show: true },
-    { done: false, title: 'Connect GitHub', body: 'Create Hive’s own GitHub App in two clicks, then install it on a repository.', to: '/control/github', cta: 'Connect', show: me.user.role === 'owner' },
-    { done: false, title: 'Pair your laptop', body: 'The Bridge runs the agents you pay for on your own machine.', to: '/bridges', cta: 'Open Bridges', show: me.user.role !== 'viewer' },
-    { done: (data?.projects.length ?? 0) > 0, title: 'Add a project', body: 'Pick a repository and your clone of it.', to: '/projects', cta: 'Add project', show: me.user.role !== 'viewer' },
-    { done: false, title: 'Invite your team', body: 'Send a link. They pick their own passkey.', to: '/control/members', cta: 'Invite', show: admin },
   ];
   const ready = steps.filter((s) => s.show && !s.done);
   const pname = (id: string) => data?.projects.find((p) => p.id === id)?.name ?? '';
@@ -45,6 +42,7 @@ export function Home() {
       </div>
       {!data ? <HexLoad label="Reading the morning edition…" /> : (
         <div className="vstack">
+          {me.user.role !== 'viewer' && <GetStarted me={me} s={data.setup} onChange={reload} />}
           <ScoutBox canAsk={me.user.role !== 'viewer'} />
           {data.needs.length > 0 && (
             <section className="card pad" aria-label="Needs you">
@@ -79,9 +77,10 @@ export function Home() {
               </ul>
             )}
           </section>
+          {admin && <AdminCard me={me} />}
           {ready.length > 0 && (
             <section className="card pad">
-              <div className="sec-h"><h2>Get ready</h2><span className="faint">{ready.length} left</span></div>
+              <div className="sec-h"><h2>Keep your account safe</h2></div>
               <ul className="checklist">
                 {ready.map((s) => (
                   <li key={s.title}><span className="tick"><St kind="need" /></span><div><b>{s.title}</b><small>{s.body}</small></div>
