@@ -14,6 +14,7 @@ const Env = z.object({
   /** Base64 32-byte key. If unset, one is created in the data dir (mode 0600). */
   HIVE_INSTANCE_KEY: z.string().optional(),
   HIVE_WEB_DIR: z.string().optional(),
+  HIVE_BRIDGE_FILE: z.string().optional(),
   HIVE_TRUST_PROXY: z.enum(['0', '1']).default('1'),
   NODE_ENV: z.string().default('development'),
 });
@@ -27,6 +28,8 @@ export type Config = {
   name: string;
   instanceKey?: string;
   webDir?: string;
+  /** The built Bridge (apps/bridge/dist/hive-bridge.mjs), served for download. */
+  bridgeFile?: string;
   trustProxy: boolean;
   /** Secure cookies need https; plain http is allowed only for localhost development. */
   secureCookies: boolean;
@@ -47,6 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     name: e.HIVE_NAME,
     instanceKey: e.HIVE_INSTANCE_KEY,
     webDir: e.HIVE_WEB_DIR,
+    bridgeFile: e.HIVE_BRIDGE_FILE,
     trustProxy: e.HIVE_TRUST_PROXY === '1',
     secureCookies: origin.protocol === 'https:',
     production: e.NODE_ENV === 'production',

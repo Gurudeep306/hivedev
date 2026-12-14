@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { createReadStream } from 'node:fs';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { backups } from '../db/schema.js';
+import { backups, bridges, users } from '../db/schema.js';
 import { requireRole, requireStepUp } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { backupPath, runBackup, verifyBackup } from '../lib/backup.js';
@@ -63,7 +63,10 @@ export async function backupRoutes(app: FastifyInstance) {
   app.get('/api/backups/latest', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const want = getSetting<string>(db, 'backup.pullTokenHash');
     const got = String(req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-    if (!want || !got || sha256(got) !== want) throw unauthorized('Bad backup token.');
+    // The pull token, or the owner's own Bridge (backups hold everyone's data, so no one else's Bridge).
+    const ownerBridge = got && db.select({ role: users.role }).from(bridges).innerJoin(users, eq(users.id, bridges.userId))
+      .where(and(eq(bridges.tokenHash, sha256(got)), isNull(bridges.revokedAt), isNull(users.disabledAt))).get()?.role === 'owner';
+    if (!got || (!ownerBridge && (!want || sha256(got) !== want))) throw unauthorized('Bad backup token.');
     const b = list()[0];
     if (!b) throw notFound('No backups yet.');
     audit(req, 'backup.pulled', b.id, {}, null);

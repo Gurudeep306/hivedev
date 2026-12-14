@@ -1,0 +1,184 @@
+import { randomBytes } from 'node:crypto';
+import { hostname, platform, release } from 'node:os';
+import {
+  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, type AgentInfo, type CommandPayload, type SessionEvent, type VerifyState,
+} from '../../server/src/bridge/protocol.js';
+import { AgentHost } from './acp-host.js';
+import { VERSION, type Config, type Folder } from './config.js';
+import { launchFor, registry, type RegistryAgent } from './registry.js';
+import { addWorktree, isGitRepo } from './worktree.js';
+
+type Session = { host: AgentHost; agentId: string; folder: Folder; root: string; busy: boolean };
+export type Status = { state: 'connecting' | 'online' | 'offline' | 'refused'; detail?: string; sessions: number };
+type Opts = { fetch?: typeof fetch; WebSocket?: typeof WebSocket; onStatus?: (s: Status) => void; registryAgents?: RegistryAgent[] };
+
+const PERMISSION_WAIT_MS = 10 * 60_000;
+export const osName = () => `${platform() === 'darwin' ? 'macOS' : platform() === 'win32' ? 'Windows' : platform() === 'linux' ? 'Linux' : platform()} ${release().split('.')[0]}`;
+
+/**
+ * The Bridge's link to Hive: dials out, says hello, checks every command's signature, runs it, reports back.
+ * Reconnects by itself with backoff. Nothing listens on this machine.
+ */
+export class Link {
+  private ws: WebSocket | null = null;
+  private st!: VerifyState;
+  private beat: NodeJS.Timeout | null = null;
+  private retry = 1000;
+  private stopped = false;
+  private sessions = new Map<string, Session>();
+  private asks = new Map<string, (optionId: string | null) => void>();
+  agents: AgentInfo[] = [];
+  private serverKey;
+
+  constructor(public cfg: Config, private opts: Opts = {}) {
+    this.serverKey = publicKeyFromRaw(Buffer.from(cfg.serverKey, 'base64url'));
+  }
+
+  private status(state: Status['state'], detail?: string) { this.opts.onStatus?.({ state, detail, sessions: this.sessions.size }); }
+  private async reg() { return this.opts.registryAgents ?? registry(this.opts.fetch); }
+
+  async start() {
+    this.stopped = false;
+    if (!this.agents.length) await this.checkAgents().catch(() => undefined);
+    this.connect();
+  }
+
+  stop() {
+    this.stopped = true;
+    if (this.beat) clearInterval(this.beat);
+    for (const s of this.sessions.values()) s.host.close();
+    this.sessions.clear();
+    this.ws?.close();
+  }
+
+  private connect() {
+    if (this.stopped) return;
+    this.status('connecting');
+    const WS = this.opts.WebSocket ?? WebSocket;
+    const url = `${this.cfg.origin.replace(/^http/, 'ws')}/api/bridge/ws`;
+    const ws = new WS(url);
+    this.ws = ws;
+    const nonce = randomBytes(16).toString('hex');
+    this.st = { bridgeId: this.cfg.bridgeId, nonce, lastSeq: 0 };
+    ws.onopen = () => {
+      this.send({ t: 'hello', v: 1, token: this.cfg.token, nonce, name: this.cfg.name || hostname(), os: osName(), version: VERSION, agents: this.agents, folders: this.cfg.folders.map((f) => ({ id: f.id, label: f.label })) });
+      this.beat = setInterval(() => this.send({ t: 'beat', at: Date.now() }), HEARTBEAT_MS);
+    };
+    ws.onmessage = (ev) => void this.onMessage(String(ev.data));
+    ws.onclose = (ev) => {
+      if (this.beat) { clearInterval(this.beat); this.beat = null; }
+      if (ev.code === 4401 || ev.code === 4403) { this.stopped = true; this.status('refused', ev.reason || 'This Bridge was removed from Hive. Pair it again.'); return; }
+      this.status('offline', ev.reason || undefined);
+      if (!this.stopped) { const wait = this.retry; this.retry = Math.min(this.retry * 2, 30_000); setTimeout(() => this.connect(), wait).unref?.(); }
+    };
+    ws.onerror = () => undefined; // onclose follows
+  }
+
+  private send(m: unknown) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  event(e: SessionEvent) { this.send({ t: 'event', event: e }); }
+
+  private async onMessage(raw: string) {
+    let msg: { t?: string; reason?: string };
+    try { msg = JSON.parse(raw); } catch { return; }
+    if (msg.t === 'welcome') { this.retry = 1000; this.status('online'); return; }
+    if (msg.t === 'bye') return;
+    if (msg.t !== 'cmd') return;
+    const v = verifyCommand(this.serverKey, msg, this.st);
+    if (!v.ok) { this.send({ t: 'rejected', reason: v.reason }); return; } // never act on an unsigned or stale command
+    try {
+      const data = await this.run(v.cmd);
+      this.send({ t: 'result', id: v.cmd.id, ok: true, data });
+    } catch (e) {
+      this.send({ t: 'result', id: v.cmd.id, ok: false, error: (e as Error).message.slice(0, 1000) });
+    }
+  }
+
+  private folder(id: unknown) {
+    const f = this.cfg.folders.find((x) => x.id === id);
+    if (!f) throw new Error('That folder isn’t shared on this Bridge.');
+    return f;
+  }
+  private session(id: unknown) {
+    const s = this.sessions.get(String(id));
+    if (!s) throw new Error('That session has ended.');
+    return s;
+  }
+
+  /** Each command, after its signature checked out. Arguments are still validated: a signed command is not a blank cheque. */
+  private async run(c: CommandPayload): Promise<unknown> {
+    const a = c.args as Record<string, unknown>;
+    switch (c.cmd) {
+      case 'ping': return { at: Date.now() };
+      case 'agents.check': { const agents = await this.checkAgents(); this.send({ t: 'agents', agents }); return { agents }; }
+      case 'session.start': {
+        const agentId = String(a.agentId ?? '');
+        if (!this.cfg.enabled.includes(agentId) && !this.cfg.agents[agentId]) throw new Error('That agent isn’t enabled on this Bridge.');
+        const folder = this.folder(a.folderId);
+        const launch = launchFor(this.cfg, await this.reg(), agentId);
+        if (!launch) throw new Error('That agent isn’t installed on this Bridge.');
+        let root = folder.path;
+        if (a.worktree && await isGitRepo(folder.path)) root = (await addWorktree(folder.path, String(a.worktree))).dir;
+        const host = await AgentHost.start(launch, { event: (e) => this.event(e), permission: (ask) => this.ask(ask) }, root);
+        let sessionId: string;
+        try { sessionId = await host.newSession(root, folder.commands); } catch (e) { host.close(); throw e; }
+        this.sessions.set(sessionId, { host, agentId, folder, root, busy: false });
+        this.status('online');
+        return { sessionId, worktree: root !== folder.path };
+      }
+      case 'session.prompt': {
+        const s = this.session(a.sessionId);
+        if (s.busy) throw new Error('That session is still working.');
+        const text = String(a.text ?? '').slice(0, 100_000);
+        s.busy = true;
+        // Turns can take a long time: accept now, report through events (stop / error).
+        s.host.prompt(String(a.sessionId), text)
+          .catch((e) => this.event({ kind: 'error', sessionId: String(a.sessionId), message: (e as Error).message.slice(0, 1000) }))
+          .finally(() => { s.busy = false; });
+        return { accepted: true };
+      }
+      case 'session.cancel': { const s = this.session(a.sessionId); s.host.cancel(String(a.sessionId)); for (const [id, r] of this.asks) if (id.startsWith(`${a.sessionId}:`)) r(null); return {}; }
+      case 'session.close': { const s = this.sessions.get(String(a.sessionId)); s?.host.close(); this.sessions.delete(String(a.sessionId)); this.status('online'); return {}; }
+      case 'permission.answer': {
+        const r = this.asks.get(`${a.sessionId}:${a.requestId}`);
+        if (!r) throw new Error('That question was already answered or expired.');
+        r(typeof a.optionId === 'string' ? a.optionId : null);
+        return {};
+      }
+      default: throw new Error(`This Bridge doesn’t do “${c.cmd}” yet.`);
+    }
+  }
+
+  /** Waits for your answer from Hive. No answer within 10 minutes counts as cancelled. */
+  private ask(ask: { sessionId: string; requestId: string; title: string; options: { optionId: string; name: string; kind: string }[] }) {
+    const key = `${ask.sessionId}:${ask.requestId}`;
+    return new Promise<string | null>((resolve) => {
+      const done = (v: string | null) => { clearTimeout(timer); this.asks.delete(key); resolve(v); };
+      const timer = setTimeout(() => done(null), PERMISSION_WAIT_MS);
+      this.asks.set(key, done);
+      this.event({ kind: 'permission', ...ask });
+    });
+  }
+
+  /** Starts each enabled agent briefly to ask its version and whether it's signed in. */
+  async checkAgents(): Promise<AgentInfo[]> {
+    const reg = await this.reg().catch(() => [] as RegistryAgent[]);
+    const ids = [...new Set([...this.cfg.enabled, ...Object.keys(this.cfg.agents)])];
+    const out: AgentInfo[] = [];
+    for (const id of ids) {
+      const r = reg.find((x) => x.id === id);
+      const name = r?.name ?? id;
+      const launch = launchFor(this.cfg, reg, id);
+      if (!launch) { out.push({ id, name, version: r?.version ?? null, installed: false, signedIn: 'unknown', detail: 'Not installed on this machine.', capabilities: {} }); continue; }
+      let host: AgentHost | null = null;
+      try {
+        host = await AgentHost.start(launch, { event: () => undefined, permission: async () => null });
+        const s = await host.signedIn();
+        out.push({ id, name, version: host.init.agentInfo?.version ?? launch.version, installed: true, signedIn: s.signedIn, detail: s.detail, capabilities: (host.init.agentCapabilities ?? {}) as Record<string, unknown> });
+      } catch (e) {
+        out.push({ id, name, version: launch.version, installed: false, signedIn: 'unknown', detail: (e as Error).message.slice(0, 300), capabilities: {} });
+      } finally { host?.close(); }
+    }
+    this.agents = out;
+    return out;
+  }
+}

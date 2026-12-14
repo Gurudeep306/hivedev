@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { bridgeAgents, bridgeFolders, bridges, challenges, users } from '../db/schema.js';
@@ -77,6 +79,15 @@ export async function bridgeRoutes(app: FastifyInstance) {
     audit(req, 'bridge.removed', b.id, { by: 'bridge' }, b.userId);
     hive.bus.publish('bridge.removed', { bridgeId: b.id }, { userId: b.userId });
     return { ok: true };
+  });
+
+  /** The Bridge itself, one file, from your own Hive (no npm account or publishing needed). */
+  const bridgeFile = config.bridgeFile ?? join(process.cwd(), '../bridge/dist/hive-bridge.mjs');
+  let built: { body: Buffer; sha256: string } | null = null;
+  app.get('/bridge/hive-bridge.mjs', async (_req, reply) => {
+    if (!built && existsSync(bridgeFile)) { const body = readFileSync(bridgeFile); built = { body, sha256: createHash('sha256').update(body).digest('hex') }; }
+    if (!built) return reply.status(404).send({ error: 'not_found', message: 'The Bridge isn’t built on this server yet.' });
+    return reply.type('text/javascript').header('X-Hive-Sha256', built.sha256).header('Content-Disposition', 'attachment; filename="hive-bridge.mjs"').header('Cache-Control', 'no-cache').send(built.body);
   });
 
   app.get('/api/bridge/ws', { websocket: true }, (socket) => hive.bridges.attach(socket));
