@@ -33,3 +33,26 @@ export class Client {
   patch = (u: string, b?: unknown) => this.req('PATCH', u, b ?? {});
   del = (u: string) => this.req('DELETE', u);
 }
+
+import { readFileSync } from 'node:fs';
+export const PASSWORD = 'correct horse battery staple';
+
+/** Sets up a fresh instance and returns a signed-in owner client. */
+export async function setupOwner(t: { app: FastifyInstance; dir: string }, username = 'gurudeep') {
+  const c = new Client(t.app);
+  const setupCode = readFileSync(join(t.dir, 'setup-code'), 'utf8').trim();
+  const r = await c.post('/api/setup', { setupCode, username, displayName: 'Gurudeep', password: PASSWORD });
+  if (r.status !== 200) throw new Error(`setup failed: ${JSON.stringify(r.json)}`);
+  return { c, recoveryCodes: r.json.recoveryCodes as string[] };
+}
+
+/** Invites someone with a role and returns their signed-in client. */
+export async function invite(owner: Client, role: 'admin' | 'member' | 'viewer', username: string) {
+  const inv = await owner.post('/api/invites', { role });
+  const tok = String(inv.json.url).split('/invite/')[1];
+  const c = new Client(owner.app);
+  const r = await c.post(`/api/invites/open/${tok}/accept`, { username, displayName: username, password: PASSWORD });
+  if (r.status !== 200) throw new Error(`invite failed: ${JSON.stringify(r.json)}`);
+  const me = await c.get('/api/auth/me');
+  return { c, id: me.json.user.id as string };
+}
