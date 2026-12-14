@@ -10,6 +10,7 @@ import { audit } from '../lib/audit.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { newId, sha256, token } from '../lib/ids.js';
 import { PROTOCOL } from '../bridge/protocol.js';
+import { examBoard, pickMaster } from '../bridge/master.js';
 
 const CODE_MS = 10 * 60_000;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
@@ -162,6 +163,26 @@ export async function bridgeRoutes(app: FastifyInstance) {
     audit(req, 'bridge.answer', sid, { answer: body.optionId ?? 'cancelled' });
     return { ok: true };
   });
+
+  // ── Master exam and order ──
+  /** Runs the Master exam for one agent on this Bridge. Results arrive as `exam.progress` events and land on the scoreboard. */
+  app.post('/api/bridges/:id/exam', { config: { rateLimit: { max: 4, timeWindow: '1 minute' } } }, async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { b } = own(req, id);
+    const u = requireRole(req, 'member');
+    const { agentId } = z.object({ agentId: z.string().min(1).max(80) }).parse(req.body);
+    await hive.bridges.send(u.id, b.id, 'exam.run', { agentId }, 30_000);
+    audit(req, 'bridge.exam', b.id, { agentId });
+    return { ok: true };
+  });
+
+  app.get('/api/exams', async (req) => {
+    const u = requireUser(req);
+    return { exams: examBoard(hive, u.id).map((e) => ({ agentId: e.agentId, version: e.version, score: e.score, passed: e.passed, tasks: e.tasks, at: e.at, bridgeId: e.bridgeId })) };
+  });
+
+  /** Who would lead your work right now, and why each candidate was or wasn't picked. */
+  app.get('/api/master', async (req) => pickMaster(hive, requireUser(req).id));
 
   /** Admins see who has a Bridge and whether it's online: names and versions only, never folders or agents' details. */
   app.get('/api/admin/bridges', async (req) => {

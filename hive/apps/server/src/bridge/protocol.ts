@@ -87,6 +87,14 @@ export type SessionEvent = z.infer<typeof SessionEvent>;
 export const UsageReading = z.object({ agentId: z.string(), meter: z.string().max(40), label: z.string().max(80), usedPct: z.number().min(0).max(100), resetsAt: z.number().nullable(), exact: z.boolean() });
 export type UsageReading = z.infer<typeof UsageReading>;
 
+/** Master exam progress and result, scored on the Bridge by checks. */
+export const ExamReport = z.object({
+  agentId: z.string().max(80), version: z.string().max(40).nullable(),
+  tasks: z.array(z.object({ id: z.string().max(20), ok: z.boolean(), note: z.string().max(300).optional() })).max(20),
+  score: z.number().min(0).max(1), passed: z.boolean(), done: z.boolean(), error: z.string().max(500).optional(),
+});
+export type ExamReport = z.infer<typeof ExamReport>;
+
 export const BridgeMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('beat'), at: z.number() }),
   z.object({ t: z.literal('result'), id: z.string(), ok: z.boolean(), data: z.unknown().optional(), error: z.string().max(1000).optional() }),
@@ -95,6 +103,7 @@ export const BridgeMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('folders'), folders: z.array(FolderInfo).max(100) }),
   z.object({ t: z.literal('usage'), readings: z.array(UsageReading).max(20) }),
   z.object({ t: z.literal('rejected'), reason: z.string().max(100) }),
+  z.object({ t: z.literal('exam'), report: ExamReport }),
 ]);
 export type BridgeMessage = z.infer<typeof BridgeMessage>;
 

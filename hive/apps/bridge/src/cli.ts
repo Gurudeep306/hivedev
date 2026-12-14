@@ -7,7 +7,8 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { DEFAULT_COMMANDS, home, load, must, save, VERSION } from './config.js';
 import { Link, osName, type Status } from './link.js';
-import { installBinary, registry } from './registry.js';
+import { installBinary, launchFor, registry } from './registry.js';
+import { runExam, TASKS } from './exam.js';
 import * as U from './usage.js';
 import { createInterface } from 'node:readline/promises';
 
@@ -17,7 +18,7 @@ const HELP = `Hive Bridge ${VERSION}: runs your own agents on this machine for y
   start                                        connect and wait for work (keep this running)
   status                                       show pairing, folders and agents
   folders list | add <path> [--label <l>] [--commands git,npm] | remove <id>
-  agents list | check | install <id> | add <id> <command> [args…] | enable <id> | disable <id>
+  agents list | check | exam <id> | install <id> | add <id> <command> [args…] | enable <id> | disable <id>
   usage claude [--off]                         let Hive's Fuel page see your Claude 5-hour and 7-day use (asks first)
   backup pull [file]                           download your Hive's latest backup (owner only)
   unpair                                       remove this machine from Hive
@@ -114,6 +115,14 @@ async function agents(args: string[]) {
     const r = await installBinary(a);
     c.enabled = [...new Set([...c.enabled, a.id])]; save(c);
     console.log(`Installed ${a.name} ${r.version} (checksum verified) and enabled it.`);
+  } else if (sub === 'exam') {
+    const id = args[0];
+    const launch = id && launchFor(c, await registry().catch(() => []), id);
+    if (!launch) throw new Error('Usage: hive-bridge agents exam <id>  (an enabled, installed agent)');
+    console.log(`Master exam for ${id}: ${TASKS.length} tasks in a scratch project under ${home()}/exam. This uses your ${id} plan.`);
+    let shown = 0;
+    const r = await runExam(id, launch, (p) => { for (const t of p.tasks.slice(shown)) console.log(`  ${t.ok ? '✓' : '✕'} ${TASKS.find((x) => x.id === t.id)?.title ?? t.id}${t.note ? ` (${t.note})` : ''}`); shown = p.tasks.length; });
+    console.log(`Score ${Math.round(r.score * 100)}%: ${r.passed ? 'passed' : 'not passed'}. Run it from Hive’s Agents page to put it on your scoreboard.`);
   } else if (sub === 'check') {
     const link = new Link(c);
     for (const a of await link.checkAgents()) console.log(`${a.signedIn === 'yes' ? '✓' : '·'} ${a.name} ${a.version ?? ''} ${a.signedIn === 'yes' ? 'signed in' : a.detail ?? ''}`);

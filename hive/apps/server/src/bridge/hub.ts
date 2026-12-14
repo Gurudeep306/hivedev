@@ -8,7 +8,7 @@ import { HttpError } from '../lib/errors.js';
 import { sha256, token } from '../lib/ids.js';
 import {
   BridgeMessage, COMMAND_TTL_MS, Hello, HEARTBEAT_MS, OFFLINE_AFTER_MS, privateKeyFromSeed, publicKeyRaw, signCommand,
-  type AgentInfo, type CommandName, type FolderInfo, type SessionEvent, type ServerNotice, type UsageReading,
+  type AgentInfo, type CommandName, type FolderInfo, type SessionEvent, type ServerNotice, type UsageReading, type ExamReport,
 } from './protocol.js';
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
@@ -20,7 +20,7 @@ export const bridgeOffline = () => new HttpError(409, 'bridge_offline', 'That Br
  * Live Bridge connections. Bridges dial out to `/api/bridge/ws`; nothing ever connects to a person's machine.
  * Every command is signed with the instance's Bridge key and bound to one Bridge, one connection and a sequence number.
  */
-export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId: string; event: SessionEvent }]; usage: [{ bridgeId: string; userId: string; readings: UsageReading[] }]; agents: [{ bridgeId: string; userId: string }]; online: [{ bridgeId: string; userId: string }]; offline: [{ bridgeId: string; userId: string }] }> {
+export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId: string; event: SessionEvent }]; usage: [{ bridgeId: string; userId: string; readings: UsageReading[] }]; agents: [{ bridgeId: string; userId: string }]; exam: [{ bridgeId: string; userId: string; report: ExamReport }]; online: [{ bridgeId: string; userId: string }]; offline: [{ bridgeId: string; userId: string }] }> {
   private conns = new Map<string, Conn>();
   private sweep: NodeJS.Timeout;
   readonly publicKey: string;
@@ -98,6 +98,7 @@ export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId
       case 'agents': this.saveAgents(c.bridgeId, msg.agents); this.changed(c); return;
       case 'folders': this.saveFolders(c.bridgeId, msg.folders); this.changed(c); return;
       case 'usage': this.emit('usage', { bridgeId: c.bridgeId, userId: c.userId, readings: msg.readings }); return;
+      case 'exam': this.emit('exam', { bridgeId: c.bridgeId, userId: c.userId, report: msg.report }); return;
       case 'rejected': this.hive.bus.publish('bridge.rejected', { bridgeId: c.bridgeId, reason: msg.reason }, { userId: c.userId }); return;
     }
   }

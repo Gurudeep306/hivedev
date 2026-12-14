@@ -14,6 +14,7 @@ import { HttpError } from './lib/errors.js';
 import { loadSession, type SessionInfo, type SessionUser } from './auth/session.js';
 import { routes } from './routes/index.js';
 import { wireMemberships } from './bridge/membership.js';
+import { wireExams } from './bridge/master.js';
 import { BridgeHub } from './bridge/hub.js';
 import { Sessions } from './bridge/sessions.js';
 
@@ -43,6 +44,7 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   hive.bridges = new BridgeHub(hive);
   hive.sessions = new Sessions(hive);
   wireMemberships(hive);
+  wireExams(hive);
   app.decorate('hive', hive);
   app.addHook('onClose', async () => { hive.jobs?.stop(); hive.sessions.close(); hive.bridges.close(); hive.unlocks.clear(); db.$client.close(); });
 

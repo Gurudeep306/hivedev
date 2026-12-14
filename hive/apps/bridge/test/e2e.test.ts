@@ -114,6 +114,16 @@ describe('Bridge end to end', () => {
     expect(got).toEqual([{ t: 'usage', readings: [reading] }]);
   });
 
+  it('runs the Master exam from the web and puts the result on the scoreboard', async () => {
+    process.env.FAKE_EXAM = 'good';
+    try {
+      expect((await api('POST', `/api/bridges/${cfg.bridgeId}/exam`, { agentId: 'fake' })).ok).toBe(true);
+      let exams: { agentId: string; score: number; passed: boolean; version: string }[] = [];
+      for (let i = 0; i < 300 && !exams.length; i++) { exams = (await api('GET', '/api/exams')).exams; await new Promise((r) => setTimeout(r, 50)); }
+      expect(exams[0]).toMatchObject({ agentId: 'fake', version: '9.9.9', score: 1, passed: true });
+    } finally { delete process.env.FAKE_EXAM; }
+  }, 30_000);
+
   it('refuses folders it doesn’t share and agents it hasn’t enabled', async () => {
     const hub = app.hive.bridges;
     await expect(hub.send(userId, cfg.bridgeId, 'session.start', { agentId: 'fake', folderId: 'f_other' })).rejects.toThrow(/isn’t shared/);

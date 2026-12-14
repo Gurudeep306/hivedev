@@ -7,6 +7,7 @@ import { AgentHost } from './acp-host.js';
 import { VERSION, type Config, type Folder } from './config.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
 import { CONSENT, readClaude } from './usage.js';
+import { runExam } from './exam.js';
 import { addWorktree, isGitRepo, removeWorktree } from './worktree.js';
 
 type Session = { host: AgentHost; agentId: string; folder: Folder; root: string; worktree: boolean; busy: boolean };
@@ -30,6 +31,7 @@ export class Link {
   private retry = 1000;
   private stopped = false;
   private sessions = new Map<string, Session>();
+  private examining: string | null = null;
   private asks = new Map<string, (optionId: string | null) => void>();
   agents: AgentInfo[] = [];
   private serverKey;
@@ -168,6 +170,20 @@ export class Link {
         if (!r) throw new Error('That question was already answered or expired.');
         r(typeof a.optionId === 'string' ? a.optionId : null);
         return {};
+      }
+      case 'exam.run': {
+        const agentId = String(a.agentId ?? '');
+        if (!this.cfg.enabled.includes(agentId) && !this.cfg.agents[agentId]) throw new Error('That agent isn’t enabled on this Bridge.');
+        if (this.examining) throw new Error(`The exam is already running for ${this.examining}.`);
+        const launch = launchFor(this.cfg, await this.reg(), agentId);
+        if (!launch) throw new Error('That agent isn’t installed on this Bridge.');
+        this.examining = agentId;
+        // Takes minutes with a real agent: accept now, report after each task.
+        runExam(agentId, launch, (report) => this.send({ t: 'exam', report }))
+          .then((report) => this.send({ t: 'exam', report }))
+          .catch((e) => this.send({ t: 'exam', report: { agentId, version: launch.version, tasks: [], score: 0, passed: false, done: true, error: (e as Error).message.slice(0, 500) } }))
+          .finally(() => { this.examining = null; });
+        return { accepted: true };
       }
       default: throw new Error(`This Bridge doesn’t do “${c.cmd}” yet.`);
     }
