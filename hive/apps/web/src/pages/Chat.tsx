@@ -15,7 +15,7 @@ type Src = { title: string; url: string };
 type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm'; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; meta: Meta; at: number };
 type Source = { id: string; name: string; model: string; free: boolean; house: boolean };
-type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string }
+type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'waking'; source: string } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string }
   | { t: 'cands'; list: { i: number; source: string; model: string }[] } | { t: 'cdelta'; i: number; d: string } | { t: 'cdone'; i: number; ok: boolean; text: string; note?: string }
   | { t: 'checking'; source: string } | { t: 'check'; check: Check | null } | { t: 'swarm'; tasks: Task[] };
 type Mode = 'all' | 'swarm';
@@ -57,7 +57,7 @@ export function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!id);
-  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; sources?: Src[]; searchNote?: string; cands?: Cand[]; checking?: string; check?: Check | null; swarm?: Task[] } | null>(null);
+  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; waking?: string; sources?: Src[]; searchNote?: string; cands?: Cand[]; checking?: string; check?: Check | null; swarm?: Task[] } | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [answered, setAnswered] = useState(0);
   const radar = useRadar(answered);
@@ -159,8 +159,9 @@ export function Chat() {
           const e = JSON.parse(l) as Ev;
           if (e.t === 'user') setMsgs((m) => [...m, e.message]);
           else if (e.t === 'searching') setLive((x) => (x ? { ...x, searching: true } : x));
+          else if (e.t === 'waking') setLive((x) => (x ? { ...x, waking: e.source } : x));
           else if (e.t === 'sources') setLive((x) => (x ? { ...x, searching: false, sources: e.hits, searchNote: e.note } : x));
-          else if (e.t === 'source') setLive((x) => ({ ...x, text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model }));
+          else if (e.t === 'source') setLive((x) => ({ ...x, text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model, waking: undefined }));
           else if (e.t === 'delta') setLive((x) => (x ? { ...x, text: x.text + e.d } : x));
           else if (e.t === 'cands') setLive((x) => (x ? { ...x, cands: e.list.map((c) => ({ source: c.source, model: c.model, text: '', ok: false })) } : x));
           else if (e.t === 'cdelta') setLive((x) => (x?.cands ? { ...x, cands: x.cands.map((c, i) => (i === e.i ? { ...c, text: c.text + e.d } : c)) } : x));
@@ -300,7 +301,7 @@ export function Chat() {
                     {(live.checking || live.check) && <CheckNote check={live.check} checking={live.checking} />}
                     <div className="working" role="status">
                       <BusyBees size={20} />
-                      <span>{live.searching ? 'Searching the web…' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
+                      <span>{live.searching ? 'Searching the web…' : live.waking && !live.text ? 'Waking your cloud box… (up to 2 minutes)' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
                       {live.source && <span className="faint">· {live.source}</span>}
                     </div>
                     {live.notes.length > 0 && <p className="msg-note">{live.notes.at(-1)}, so trying the next one.</p>}

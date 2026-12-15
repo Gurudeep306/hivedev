@@ -28,7 +28,7 @@ const PUBLIC = new Set([
   'GET /api/health', 'GET /api/setup', 'POST /api/setup', 'GET /api/instance',
   'POST /api/auth/login', 'POST /api/auth/recovery', 'POST /api/passkeys/login/options', 'POST /api/passkeys/login/verify',
   'GET /api/invites/open/:token', 'POST /api/invites/open/:token/accept',
-  'GET /api/github/callback', 'GET /api/github/oauth', 'POST /api/github/webhook',
+  'GET /api/github/callback', 'GET /api/github/oauth', 'GET /api/box/github/callback', 'POST /api/github/webhook',
   'GET /api/backups/latest', 'POST /api/bridge/pair', 'POST /api/bridge/unpair', 'GET /api/bridge/ws', 'GET /bridge/hive-bridge.mjs',
   'POST /api/auth/logout', 'GET /api/catalog', 'GET /api/agents/catalog',
   'GET /api/signup', 'POST /api/signup',

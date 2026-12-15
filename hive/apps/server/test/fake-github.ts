@@ -2,6 +2,7 @@
 // Nothing here talks to github.com.
 import { createVerify, generateKeyPairSync, createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +11,14 @@ import { deriveKey, seal } from '../src/lib/crypto.js';
 import { setSetting } from '../src/lib/settings.js';
 
 export const GH_API = 'https://api.github.test';
+/** The cloud box's OAuth app, as tests register it. */
+export const BOX_CLIENT = 'Ov23liBoxClient01';
+export const BOX_SECRET_VALUE = 'box0secret0value0abcdef0123456789';
+type Keys = { publicKey: Uint8Array; privateKey: Uint8Array };
+const sodium = createRequire(import.meta.url)('libsodium-wrappers') as {
+  ready: Promise<void>; crypto_box_keypair(): Keys; crypto_box_seal_open(c: Uint8Array, pk: Uint8Array, sk: Uint8Array): Uint8Array;
+  from_base64(s: string, v: number): Uint8Array; to_base64(b: Uint8Array, v: number): string; to_string(b: Uint8Array): string; base64_variants: { ORIGINAL: number };
+};
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim();
 
 type Check = { name: string; conclusion: 'success' | 'failure' | null; title?: string; summary?: string; annotations?: { path: string; line: number; message: string }[] };
@@ -156,6 +165,66 @@ export class FakeGitHub {
     return git(work, 'rev-parse', 'HEAD');
   }
 
+  // ── Codespaces, for the cloud box: an OAuth app (classic token, `codespace` scope) and the box itself ──
+  boxScope = 'codespace';
+  boxTokens = new Set<string>();
+  codespaces = new Map<string, { name: string; state: string; repo: string; ref: string; devcontainer: string; machine: string; idle: number; displayName: string }>();
+  codespaceSecrets = new Map<string, { encrypted: string; keyId: string; repos: number[] }>();
+  /** Called when a box is created or started: tests pair or connect a fake Bridge here. */
+  onCodespaceStart: ((name: string) => void) | null = null;
+  private sodiumKeys: { publicKey: Uint8Array; privateKey: Uint8Array } | null = null;
+
+  /** Opens a Codespaces secret the way GitHub does (tests check what Hive sealed). */
+  async openSecret(name: string) {
+    const s = this.codespaceSecrets.get(name);
+    if (!s || !this.sodiumKeys) return null;
+    await sodium.ready;
+    return sodium.to_string(sodium.crypto_box_seal_open(sodium.from_base64(s.encrypted, sodium.base64_variants.ORIGINAL), this.sodiumKeys.publicKey, this.sodiumKeys.privateKey));
+  }
+
+  private boxOAuth(body: Record<string, string>, json: (x: unknown, status?: number) => Response) {
+    if (body.client_secret !== BOX_SECRET_VALUE) return json({ error: 'incorrect_client_credentials' });
+    if (body.code !== 'box-code') return json({ error: 'bad_verification_code', error_description: 'The code passed is incorrect or expired.' });
+    const t = `gho_${Math.random().toString(36).slice(2)}`;
+    this.boxTokens.add(t);
+    return json({ access_token: t, scope: this.boxScope, token_type: 'bearer' });
+  }
+
+  private async codespacesApi(token: string, method: string, p: string, body: Record<string, unknown>, json: (x: unknown, status?: number) => Response) {
+    if (!this.boxTokens.has(token)) return json({ message: 'Bad credentials' }, 401);
+    let m: RegExpMatchArray | null;
+    if (p === '/user') return json({ login: 'box-user', id: 9 });
+    if ((m = p.match(/^\/repos\/([^/]+\/[^/]+)$/))) return json({ id: 555, full_name: m[1] });
+    if (p === '/user/codespaces/secrets/public-key') {
+      await sodium.ready;
+      const keys = (this.sodiumKeys ??= sodium.crypto_box_keypair());
+      return json({ key_id: 'k1', key: sodium.to_base64(keys.publicKey, sodium.base64_variants.ORIGINAL) });
+    }
+    if ((m = p.match(/^\/user\/codespaces\/secrets\/([A-Z_]+)$/))) {
+      if (method === 'PUT') { this.codespaceSecrets.set(m[1]!, { encrypted: String(body.encrypted_value), keyId: String(body.key_id), repos: body.selected_repository_ids as number[] }); return new Response(null, { status: 201 }); }
+      if (method === 'DELETE') return this.codespaceSecrets.delete(m[1]!) ? new Response(null, { status: 204 }) : json({ message: 'Not Found' }, 404);
+    }
+    if ((m = p.match(/^\/repos\/([^/]+\/[^/]+)\/codespaces$/)) && method === 'POST') {
+      const name = `box-${this.codespaces.size + 1}-x7k`;
+      this.codespaces.set(name, { name, state: 'Starting', repo: m[1]!, ref: String(body.ref), devcontainer: String(body.devcontainer_path), machine: String(body.machine), idle: Number(body.idle_timeout_minutes), displayName: String(body.display_name) });
+      this.onCodespaceStart?.(name);
+      return json(this.csView(name), 201);
+    }
+    if ((m = p.match(/^\/user\/codespaces\/([^/]+)(\/start|\/stop)?$/))) {
+      const cs = this.codespaces.get(decodeURIComponent(m[1]!));
+      if (!cs) return json({ message: 'Not Found' }, 404);
+      if (m[2] === '/start') { cs.state = 'Available'; this.onCodespaceStart?.(cs.name); return json(this.csView(cs.name)); }
+      if (m[2] === '/stop') { cs.state = 'Shutdown'; return json(this.csView(cs.name)); }
+      if (method === 'DELETE') { this.codespaces.delete(cs.name); return new Response(null, { status: 202 }); }
+      return json(this.csView(cs.name));
+    }
+    return json({ message: 'Not Found' }, 404);
+  }
+  private csView(name: string) {
+    const c = this.codespaces.get(name)!;
+    return { name: c.name, state: c.state, web_url: `https://${c.name}.github.dev`, machine: { name: c.machine }, last_used_at: new Date().toISOString() };
+  }
+
   fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.origin === 'https://shop.test') return new Response('', { status: this.health }); // the project's health URL
@@ -179,6 +248,8 @@ export class FakeGitHub {
         this.tokensIssued.push({ installation: Number(m[1]), repos: body.repositories, permissions: body.permissions });
         return json({ token: `ghs_${m[1]}_${Math.random().toString(36).slice(2)}`, expires_at: new Date(Date.now() + 3600_000).toISOString() }, 201);
       }
+      if (p === '/login/oauth/access_token' && method === 'POST' && body.client_id === BOX_CLIENT) return this.boxOAuth(body, json);
+      if (auth.startsWith('Bearer gho_')) return await this.codespacesApi(auth.slice(7), method, p, body, json);
       if (p === '/login/oauth/access_token' && method === 'POST') {
         if (body.client_id !== 'Iv1' || body.client_secret !== 'x') return json({ error: 'incorrect_client_credentials' });
         const ok = body.code === 'good-code' || (body.grant_type === 'refresh_token' && [...this.userTokens.values()].includes(body.refresh_token));

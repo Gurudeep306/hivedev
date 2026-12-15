@@ -13,6 +13,7 @@ import { newId, sha256, token } from '../lib/ids.js';
 import { PROTOCOL } from '../bridge/protocol.js';
 import { examBoard, pickMaster } from '../bridge/master.js';
 import { PROVIDER_FOR } from '../bridge/membership.js';
+import { linkBoxBridge } from '../box/box.js';
 
 const REGISTRY = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
 const RegistryFile = z.object({ agents: z.array(z.object({
@@ -57,7 +58,7 @@ export async function bridgeRoutes(app: FastifyInstance) {
     const raw = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
     const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
     const expiresAt = Date.now() + CODE_MS;
-    db.delete(challenges).where(and(eq(challenges.kind, 'bridge'), eq(challenges.userId, u.id))).run(); // one live code per person
+    db.delete(challenges).where(and(eq(challenges.kind, 'bridge'), eq(challenges.userId, u.id), eq(challenges.challenge, ''))).run(); // one live code per person (a cloud box keeps its own)
     db.insert(challenges).values({ id: codeId(code), kind: 'bridge', userId: u.id, challenge: '', expiresAt }).run();
     audit(req, 'bridge.code', u.id);
     return { code, expiresAt, command: `node hive-bridge.mjs pair ${config.origin} ${code}`, download: `${config.origin}/bridge/hive-bridge.mjs` };
@@ -77,6 +78,7 @@ export async function bridgeRoutes(app: FastifyInstance) {
     const t = token(32), bridgeId = newId('br_');
     db.insert(bridges).values({ id: bridgeId, userId: row.userId, name: body.name, os: body.os, version: body.version, tokenHash: sha256(t) }).run();
     audit(req, 'bridge.paired', bridgeId, { name: body.name, os: body.os }, row.userId);
+    if (row.challenge === 'box') linkBoxBridge(hive, row.userId, bridgeId);
     hive.bus.publish('bridge.paired', { bridgeId }, { userId: row.userId });
     return { bridgeId, token: t, serverKey: hive.bridges.publicKey, hive: { name: config.name, origin: config.origin }, ws: `${config.origin.replace(/^http/, 'ws')}/api/bridge/ws` };
   });

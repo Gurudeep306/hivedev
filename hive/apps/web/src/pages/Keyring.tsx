@@ -10,6 +10,7 @@ import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast
 import { RestingBee } from '../ui/Bees';
 import { useLoad } from './Settings';
 import { PlanAccounts } from './PlanAccounts';
+import { CloudBox } from './CloudBox';
 import '../styles/keyring.css';
 
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
@@ -125,6 +126,7 @@ export function Keyring() {
           </ol>
         )}
         <PlanAccounts canAdd={canAdd} />
+        <CloudBox canAdd={canAdd} isAdmin={me.user.role === 'owner' || me.user.role === 'admin'} />
         <Secrets />
       </div>
       {adding && cat.data && <AddSource providers={cat.data.providers} paidAllowed={cat.data.paidAllowed} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); kr.reload(); }} />}

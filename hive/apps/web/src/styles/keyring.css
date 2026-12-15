@@ -66,3 +66,11 @@
 @media (prefers-reduced-motion: reduce) { .signin-steps li.now .dot { animation: none; } }
 .plan-alt { margin-top: 12px; font-size: 13px; } .plan-alt summary { cursor: pointer; color: var(--text-2); } .plan-alt p { margin: 8px 0; }
 @media (max-width: 640px) { .plan-list li { flex-wrap: wrap; } .plan-list li > .row { width: 100%; justify-content: flex-end; } }
+
+/* Cloud box (a Codespace in your own GitHub account) */
+.cloud-box .h2 { margin: 0; display: inline-flex; align-items: center; gap: 8px; }
+.cloud-box .banner { margin-top: 14px; }
+.cloud-box .box-note { margin: 14px 0 0; }
+.cloud-box .box-go { margin-top: 14px; }
+.cloud-box .box-facts { margin: 14px 0 0; }
+.cloud-box .box-facts .state { display: inline-flex; align-items: center; gap: 6px; }

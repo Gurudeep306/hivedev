@@ -1,0 +1,2 @@
+/* Settings → admin pages only (loaded with them, not on first load). */
+.box-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }

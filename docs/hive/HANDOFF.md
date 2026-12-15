@@ -90,6 +90,7 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
 - Publish the Bridge (needs your free npm account, plus a free npm organisation called `hivedev` for the `@hivedev` scope, or rename the package):
   `cd hive/apps/bridge && npm login && npm publish`
 - First Docker image: `git tag v0.1.0 && git push origin v0.1.0`. GitHub Actions builds the image and publishes it as a package. Make the package public once in GitHub → Packages.
+- Turn on cloud boxes: on GitHub, go to Settings → Developer settings → OAuth Apps → New OAuth App. Use homepage `https://hivedev.in` and callback `https://hivedev.in/api/box/github/callback`. Register it, generate a client secret, and paste the ID and secret in Hive → Settings → GitHub → Cloud boxes. The repository is this one (owner/hivedev); the branch must contain `.devcontainer/hive-box/`.
 - Release the AWS Elastic IP 13.50.86.2 and terminate the EC2 instance.
 - Enter your hosting provider in Admin → Server.
 

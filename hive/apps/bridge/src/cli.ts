@@ -5,7 +5,7 @@ import { basename, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
-import { DEFAULT_COMMANDS, home, load, must, save, VERSION } from './config.js';
+import { DEFAULT_COMMANDS, home, load, must, pairFromEnv, save, VERSION } from './config.js';
 import { Link, osName, type Status } from './link.js';
 import { installBinary, launchFor, registry } from './registry.js';
 import { runExam, TASKS } from './exam.js';
@@ -16,6 +16,7 @@ import { createInterface } from 'node:readline/promises';
 const HELP = `Hive Bridge ${VERSION}: runs your own agents on this machine for your Hive.
 
   pair <hive address> <code> [--name <name>]   pair this machine (make the code on your Hive's Bridge page)
+  pair --from-env [--name <name>]              pair with HIVE_PAIR (set for you on a Hive cloud box)
   start                                        connect and wait for work (keep this running)
   status                                       show pairing, folders and agents
   folders list | add <path> [--label <l>] [--commands git,npm] | remove <id>
@@ -38,8 +39,10 @@ function flag(args: string[], name: string) {
 }
 
 async function pair(args: string[]) {
+  const fromEnv = args.includes('--from-env');
+  if (fromEnv) args.splice(args.indexOf('--from-env'), 1);
   const name = flag(args, 'name') ?? hostname();
-  const [address, code] = args;
+  const [address, code] = fromEnv ? pairFromEnv(process.env.HIVE_PAIR) : args;
   if (!address || !code) throw new Error('Usage: hive-bridge pair <your Hive address> <code>');
   const origin = new URL(address.includes('://') ? address : `https://${address}`).origin;
   if (!origin.startsWith('https://') && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new Error('Use your Hive’s https address.');

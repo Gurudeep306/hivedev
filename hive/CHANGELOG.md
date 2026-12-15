@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Cloud box.** One click makes a free GitHub Codespace in your own GitHub account. It runs your Hive Bridge with the
+  official Claude Code and Codex programs, so your plan accounts answer with your laptop off. It sleeps when idle, and
+  a chat that picks one of its accounts wakes it ("Waking your cloud box…", up to ~2 minutes). You can wake it, put it
+  to sleep, pair it again or delete it on Your AIs. The owner turns cloud boxes on once in Settings → GitHub.
 - **Chat.** Hive opens on a normal chat with any AI you connected. Auto tries your free sources first and moves on
   when one is out (it tells you which answered), and a free no-key model answers when nothing is connected yet.
 - **The side panel.** Slides build one by one, then show a thumbnail strip, a big view, present mode and PowerPoint

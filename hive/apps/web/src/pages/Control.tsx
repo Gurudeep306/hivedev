@@ -1,10 +1,11 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
 import { api, del, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
 import { ActionTag, device, useLoad } from './Settings';
+import '../styles/control.css';
 
 const owner = (me: Me) => me.user.role === 'owner';
 
@@ -360,7 +361,60 @@ export function GitHub() {
         ) : <p className="faint">Not connected. Ask the owner to connect GitHub.</p>}
       </section>
       {data.connected && <GhAddresses g={data} onCheck={reload} />}
+      <BoxSetup canEdit={owner(me)} />
     </div>
+  );
+}
+
+type BoxApp = { configured: boolean; clientId: string | null; repo: string | null; ref: string | null; savedAt: number | null; callback: string; homepage: string };
+/** Cloud boxes: one GitHub OAuth app (free, registered once) lets each person make a Codespace in their own account. */
+function BoxSetup({ canEdit }: { canEdit: boolean }) {
+  const toast = useToast();
+  const { data, reload } = useLoad<BoxApp>('/api/admin/box');
+  const [f, setF] = useState<{ clientId: string; clientSecret: string; repo: string; ref: string }>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (data && !f) setF({ clientId: data.clientId ?? '', clientSecret: '', repo: data.repo ?? '', ref: data.ref ?? 'main' }); }, [data, f]);
+  if (!data || !f) return null;
+  const copy = (t: string) => void navigator.clipboard?.writeText(t).then(() => toast({ kind: 'done', title: 'Copied' }));
+  const save = async () => {
+    setBusy(true);
+    try { await api('PUT', '/api/admin/box', { ...f, clientSecret: f.clientSecret || undefined }); toast({ kind: 'done', title: 'Cloud boxes are on' }); setF({ ...f, clientSecret: '' }); reload(); }
+    catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(false); }
+  };
+  const off = async () => {
+    if (!confirm('Turn cloud boxes off? Boxes people already made stay in their GitHub accounts; Hive can’t make or wake them until this is set up again.')) return;
+    try { await del('/api/admin/box'); toast({ kind: 'done', title: 'Cloud boxes are off' }); setF(undefined); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); }
+  };
+  return (
+    <section className="card pad">
+      <div className="sec-h"><h2><Icon name="cloud" />Cloud boxes</h2>{data.configured ? <span className="chip ok"><St kind="done" />On</span> : <span className="chip"><St kind="need" />Off</span>}</div>
+      <p className="faint">Lets each person make a free GitHub Codespace in their own GitHub account that runs their plan accounts with their laptop off. It needs one GitHub OAuth app (free, separate from the GitHub App above).</p>
+      <ol className="howto">
+        <li>On GitHub: <b>Settings → Developer settings → OAuth Apps → New OAuth App</b>.</li>
+        <li>Homepage URL and Authorization callback URL: copy them from below.</li>
+        <li>Register it, then <b>Generate a new client secret</b>, and paste both here.</li>
+      </ol>
+      <dl className="kv">
+        <dt>Homepage URL</dt><dd className="row gap8"><code className="mono">{data.homepage}</code><button className="btn quiet sm" onClick={() => copy(data.homepage)}>Copy</button></dd>
+        <dt>Callback URL</dt><dd className="row gap8"><code className="mono">{data.callback}</code><button className="btn quiet sm" onClick={() => copy(data.callback)}>Copy</button></dd>
+      </dl>
+      {canEdit ? (
+        <form className="col gap8" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="box-grid">
+            <Field id="box-cid" label="Client ID"><input id="box-cid" className="input mono" value={f.clientId} onChange={(e) => setF({ ...f, clientId: e.target.value })} autoComplete="off" /></Field>
+            <Field id="box-sec" label="Client secret" hint={data.configured ? 'Leave empty to keep the saved one.' : 'Sealed on this server; never shown again.'}><input id="box-sec" className="input mono" type="password" value={f.clientSecret} onChange={(e) => setF({ ...f, clientSecret: e.target.value })} autoComplete="off" /></Field>
+          </div>
+          <div className="box-grid">
+            <Field id="box-repo" label="Box template repository" hint="Public, with .devcontainer/hive-box. Usually this Hive’s own repository (owner/name)."><input id="box-repo" className="input mono" value={f.repo} onChange={(e) => setF({ ...f, repo: e.target.value })} placeholder="owner/hivedev" autoComplete="off" /></Field>
+            <Field id="box-ref" label="Branch"><input id="box-ref" className="input mono" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} autoComplete="off" /></Field>
+          </div>
+          <div className="row gap8">
+            <button className="btn primary sm" disabled={busy || !f.clientId || !f.repo || !f.ref || (!data.configured && !f.clientSecret)}>{busy && <Spinner />}{data.configured ? 'Save' : 'Turn on cloud boxes'}</button>
+            {data.configured && <button type="button" className="btn quiet sm danger" onClick={() => void off()}>Turn off</button>}
+          </div>
+        </form>
+      ) : <p className="faint">{data.configured ? `On, using ${data.repo} (${data.ref}).` : 'Only the owner can turn this on.'}</p>}
+    </section>
   );
 }
 

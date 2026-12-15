@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
-import { publicKeyFromRaw, verifyCommand, type AgentInfo, type CommandPayload, type FolderInfo, type VerifyState } from '../src/bridge/protocol.js';
+import { publicKeyFromRaw, verifyCommand, type AgentInfo, type CommandPayload, type FolderInfo, type PlanInfo, type VerifyState } from '../src/bridge/protocol.js';
 
 export type Paired = { bridgeId: string; token: string; serverKey: string };
 
@@ -23,7 +23,7 @@ export class FakeBridge {
   handlers: Partial<Record<CommandPayload['cmd'], (c: CommandPayload) => unknown>> = {};
   constructor(public app: FastifyInstance, public p: Paired) {}
 
-  async connect(opts: { token?: string; agents?: AgentInfo[]; folders?: FolderInfo[] } = {}) {
+  async connect(opts: { token?: string; agents?: AgentInfo[]; folders?: FolderInfo[]; plans?: PlanInfo[] } = {}) {
     this.ws = await (this.app as any).injectWS('/api/bridge/ws');
     const nonce = randomBytes(16).toString('hex');
     this.st = { bridgeId: this.p.bridgeId, nonce, lastSeq: 0 };
@@ -44,6 +44,7 @@ export class FakeBridge {
       t: 'hello', v: 1, token: opts.token ?? this.p.token, nonce, name: 'Test laptop', os: 'linux', version: '0.1.0',
       agents: opts.agents ?? [{ id: 'claude-acp', name: 'Claude Agent', version: '0.117.1', installed: true, signedIn: 'yes', detail: null, capabilities: {} }],
       folders: opts.folders ?? [{ id: 'f_hive', label: 'hivedev' }],
+      ...(opts.plans ? { plans: opts.plans } : {}),
     });
     await this.until(() => this.notices.some((n) => n.t === 'welcome') || !!this.closed);
     return this;

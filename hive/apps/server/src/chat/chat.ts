@@ -2,6 +2,7 @@
 // out; with nothing connected, a free no-key model answers. What a reply makes (slides, a document, a chart, a picture,
 // a web page) is written as fenced blocks in its text; the web app shows them in the side panel.
 import { and, asc, desc, eq } from 'drizzle-orm';
+import { boxBridgeId, wakeBox } from '../box/box.js';
 import type { Hive } from '../app.js';
 import { chatMessages, chats, type ChatMeta } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
@@ -96,9 +97,11 @@ export type Source = { kind: 'entry'; entry: Entry; name: string; model: string;
 export const PLAN_NAMES = { claude: 'Claude', codex: 'ChatGPT · Codex', antigravity: 'Google AI · Antigravity' } as const;
 const PLAN_PROGRAMS = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' } as const;
 
-/** Plan accounts that are signed in on a Bridge that is online now. */
+/** Plan accounts that are signed in on a Bridge that is online now, or on your cloud box. */
 export function planSources(hive: Hive, userId: string): Source[] {
-  const bs = hive.db.select().from(bridges).where(and(eq(bridges.userId, userId), isNull(bridges.revokedAt))).all().filter((b) => hive.bridges.isOnline(b.id));
+  // Your cloud box counts even while it sleeps: picking one of its accounts wakes it.
+  const box = boxBridgeId(hive, userId);
+  const bs = hive.db.select().from(bridges).where(and(eq(bridges.userId, userId), isNull(bridges.revokedAt))).all().filter((b) => b.id === box || hive.bridges.isOnline(b.id));
   if (!bs.length) return [];
   return hive.db.select().from(bridgePlans).where(inArray(bridgePlans.bridgeId, bs.map((b) => b.id))).all()
     .filter((p) => p.installed && p.signedIn === 'yes')
@@ -109,6 +112,8 @@ export type Event =
   | { t: 'source'; source: string; model: string; note?: string }
   | { t: 'delta'; d: string }
   | { t: 'searching' }
+  /** Your cloud box is asleep: Hive is starting it before your plan account answers. */
+  | { t: 'waking'; source: string }
   | { t: 'sources'; hits: Hit[]; via: string; note?: string }
   | { t: 'done'; message: typeof chatMessages.$inferSelect; chat: typeof chats.$inferSelect }
   | { t: 'error'; message: string }
@@ -334,6 +339,13 @@ export class ChatService {
 
     const notes: string[] = [];
     for (const s of picked) {
+      if (s.kind === 'plan' && !this.hive.bridges.isOnline(s.bridgeId)) {
+        emit({ t: 'waking', source: s.name });
+        if (!(await wakeBox(this.hive, userId, req.signal))) {
+          emit({ t: 'error', message: 'Your cloud box didn’t wake up in time. Try again in a minute, or open Your AIs to check it.' });
+          return;
+        }
+      }
       emit({ t: 'source', source: s.name, model: s.model, note: notes.at(-1) });
       const r = await this.call(s, msgs, (d) => emit({ t: 'delta', d }), req.sessionId, req.signal);
       if (r.blocked) { notes.push(`${s.name}: ${r.blocked}`); continue; }

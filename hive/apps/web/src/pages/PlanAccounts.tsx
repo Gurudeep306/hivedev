@@ -60,7 +60,7 @@ export function PlanAccounts({ canAdd }: { canAdd: boolean }) {
           <li><b>Pick where your accounts live.</b><span className="faint">Your own computer, a free GitHub Codespace (works with your laptop off), or any server. Hive’s server never holds your logins.</span></li>
           <li><b>Connect it to Hive.</b><span className="faint">One command. It dials out to Hive; nothing on it is opened to the internet.</span></li>
           <li><b>Add your accounts and sign in here.</b><span className="faint">Hive shows each company’s own sign-in page. Then use them in any chat, anywhere.</span></li>
-          <li className="plan-how-go"><Link className="btn primary sm" to="/bridges"><Icon name="arrow" size={14} />Set up a Bridge</Link></li>
+          <li className="plan-how-go"><span className="row gap8 wrap"><a className="btn primary sm" href="#box-h"><Icon name="cloud" size={14} />Use a cloud box</a><Link className="btn sm" to="/bridges">Use my own computer</Link></span></li>
         </ol>
       ) : plans.length === 0 ? (
         <p className="faint" style={{ margin: '14px 0 0' }}>No accounts yet. {canAdd && <button className="linkish" onClick={() => setAdding(true)}>Add your first one</button>}</p>

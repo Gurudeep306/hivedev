@@ -53,3 +53,10 @@ export function must(): Config {
   if (!c) throw new Error('This machine is not paired yet. Run: hive-bridge pair <your Hive address> <code>');
   return c;
 }
+
+/** `HIVE_PAIR` is "<hive address> <code>": a cloud box gets it as a GitHub Codespaces secret from Hive. */
+export function pairFromEnv(v: string | undefined) {
+  const [address, code, ...rest] = (v ?? '').trim().split(/\s+/);
+  if (!address || !code || rest.length) throw new Error('HIVE_PAIR isn’t set. Make the cloud box again from Your AIs in Hive, or use: hive-bridge pair <address> <code>');
+  return [address, code] as const;
+}

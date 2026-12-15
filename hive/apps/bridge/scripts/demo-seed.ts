@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { buildApp } from '../../server/src/app.js';
 import { loadConfig } from '../../server/src/config.js';
 import { examResults } from '../../server/src/db/schema.js';
-import { FakeGitHub, GH_API } from '../../server/test/fake-github.js';
+import { BOX_CLIENT, BOX_SECRET_VALUE, FakeGitHub, GH_API } from '../../server/test/fake-github.js';
+import { connectBoxGithub, createBox, saveBoxApp } from '../../server/src/box/box.js';
 import { fakeModel } from '../test/fake-model.js';
 import { Link } from '../src/link.js';
 import type { Config } from '../src/config.js';
@@ -86,6 +87,13 @@ const work = (await api('POST', '/api/plans', { bridgeId: cfg.bridgeId, cli: 'cl
 await api('POST', '/api/plans', { bridgeId: cfg.bridgeId, cli: 'codex', label: 'Personal' });
 writeFileSync(join(process.env.HIVE_BRIDGE_HOME!, 'accounts', work.id, '.fake-signed-in'), 'yes');
 await api('POST', '/api/plans/check');
+// The cloud box: a Codespace in the owner's own GitHub account, paired, asleep now.
+saveBoxApp(app.hive, { clientId: BOX_CLIENT, clientSecret: BOX_SECRET_VALUE, repo: 'acme/hivedev', ref: 'main' });
+await connectBoxGithub(app.hive, userId, 'box-code');
+const box = await createBox(app.hive, userId);
+const boxCode = (await gh.openSecret('HIVE_PAIR'))!.split(' ')[1];
+await app.inject({ method: 'POST', url: '/api/bridge/pair', payload: { code: boxCode, name: 'Cloud box', os: 'linux', version: '0.1.0', protocol: 1 } });
+gh.codespaces.get(box.name)!.state = 'Shutdown';
 for (const agentId of ['claude-acp', 'codex-acp']) app.hive.db.insert(examResults).values({ userId, bridgeId: cfg.bridgeId, agentId, version: '9.9.9', score: 1, passed: true, tasks: [], at: Date.now() }).run();
 const shopId = (await api('POST', '/api/projects', { name: 'Shop', repo: 'acme/shop', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_shop' })).id;
 const docsId = (await api('POST', '/api/projects', { name: 'Docs site', repo: 'acme/docs', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_docs' })).id;

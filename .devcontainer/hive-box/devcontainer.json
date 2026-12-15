@@ -1,0 +1,13 @@
+{
+  // Hive cloud box: made for you by Hive (Your AIs → Cloud box), in your own GitHub account.
+  // It runs your Hive Bridge with the official Claude Code and Codex programs, so your plan accounts
+  // work with your laptop off. It sleeps after 30 idle minutes; Hive wakes it when a chat needs it.
+  "name": "Hive cloud box",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "hostRequirements": { "cpus": 2 },
+  // Sign-ins and the Bridge's pairing live here, so they survive sleep.
+  "containerEnv": { "HIVE_BRIDGE_HOME": "/workspaces/.hive-bridge" },
+  "postCreateCommand": "bash hive/box/create.sh",
+  "postStartCommand": "bash hive/box/start.sh",
+  "customizations": { "codespaces": { "openFiles": ["hive/box/README.md"] } }
+}
