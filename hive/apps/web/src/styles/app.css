@@ -1000,3 +1000,13 @@ time[title]:hover { text-decoration-color: var(--text-3); }
 .inline-code { font: 500 0.9em/1 var(--mono); padding: 2px 5px; border-radius: 5px; background: var(--hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
 /* A switch label that wraps stays left-aligned beside its switch */
 .switch-ctl { text-align: left; }
+
+/* Control Room: counts after a deletion or break-glass, the Version card, audit date filters. */
+.moved-list { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.ver-kv { grid-template-columns: 72px minmax(0, 1fr); margin-bottom: 8px; }
+.ver-kv dd.trunc { max-width: none; }
+.filters { flex-wrap: wrap; }
+.filters > input.input { flex: 1 1 150px; min-width: 0; max-width: 220px; }
+.date-range { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.date-f { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
+.date-f .input { width: auto; }

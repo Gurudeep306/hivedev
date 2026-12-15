@@ -26,31 +26,26 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
   - **Tests:** `apps/server/test/people.test.ts` (new) and the break-glass test in `control.test.ts`.
 - Personal names are scrubbed from the tests: the default test username is `owner`.
 
+- B2, web UI: done (Control.tsx). UI audit: 0 blocking across 120 page views. Checked in dark, light and at phone width.
+  - **Members:** each person you may manage gets a "Manage" dialog. It lists their signed-in devices, each with a Sign out button, and has an Export button (step-up first). It also has a Delete button: a hand-over picker (active members, admins and the owner; never viewers or disabled people), confirmed by typing their username, and it shows the moved counts afterwards.
+  - **Overview:** a Version card shows the running and newest short sha, a state pill and the newest commit message.
+  - **Server (Instance):** after break-glass, a card shows the counts it returned. Resume handles step-up through api().
+  - **Audit log:** from/to date inputs.
+- CI: fixed the bridge typecheck error that made `hive-ci` fail on 81bc994 and 9d1b2cc.
+
 ## Next, in order
-1. **B2 web UI** (follow `docs/hive/DESIGN-SYSTEM.md`, copying the patterns of the existing Admin pages):
-   - **Admin → Members:** for each person, add:
-     - a "Sessions" list, with a button to sign out each one;
-     - an "Export" button that downloads the JSON;
-     - a "Delete" button that opens a dialog with a hand-over picker (members and admins only).
-     - Steps that need step-up should use the existing step-up flow.
-   - **Admin → Overview:**
-     - a Version card showing running vs newest, a state pill and the commit message;
-     - after break-glass, a summary of the counts it returned;
-     - a "Resume runs" button that shows while `runs.paused` is set.
-   - **Audit page:** add from/to date inputs.
-   - Then build the web app, run the crawl in dark, light and phone width, and run `pnpm --filter @hivedev/web ui:audit` until it shows 0 blocking. Commit and push.
-2. **B3: Docker.**
+1. **B3: Docker.**
    - Add a `Dockerfile` and `docker-compose.yml` for the server and web, plus a GitHub Actions workflow that builds the image on a tag (free).
    - Make the Bridge npm package ready to publish; publishing needs the user's npm account, so leave that step to the user.
-3. **B5: release files.**
+2. **B5: release files.**
    - `LICENSE`: AGPL-3.0 for server and web, Apache-2.0 for Bridge and tokens.
    - `README`, `CONTRIBUTING`, `SECURITY`, `CODE_OF_CONDUCT`, `CHANGELOG`, and a "What's new" panel in the app.
    - CI budgets.
-4. **B4: docs and demo.**
+3. **B4: docs and demo.**
    - User docs.
    - A static demo build (`VITE_DEMO`).
    - A GitHub Pages workflow.
-5. **Final check.**
+4. **Final check.**
    - All test suites, the UI audit and the crawl.
    - Confirm the live site: `/api/health` on hivedev.in should show the pushed commit about 5 minutes after the push.
    - Screenshots of every page, and a report to the user.

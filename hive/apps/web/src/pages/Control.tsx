@@ -1,10 +1,10 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
-import { del, ensureStepUp, message, patch, post, type Me } from '../api';
+import { api, del, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
-import { ActionTag, useLoad } from './Settings';
+import { ActionTag, device, useLoad } from './Settings';
 
 const owner = (me: Me) => me.user.role === 'owner';
 
@@ -49,8 +49,36 @@ export function Overview() {
           : <><div className="big num">{h.daysLeft} <small>days</small></div><small className="faint">{h.provider || 'Hosting'} · free until {h.endsOn}</small></>}</div>
         <div className="card pad"><span className="l">Database</span><div className="big num">{bytes(data.db.bytes)}</div><small className="faint">{data.db.users} people · {data.db.sessions} sessions · {data.db.events} events</small></div>
       </div>
+      <VersionCard />
       <p className="faint mono" style={{ fontSize: 12 }}>Hive {data.version} · Node {data.node} · up {up(data.uptimeS)}</p>
     </div>
+  );
+}
+
+type Ver = { version: string; running: string | null; branch: string | null; repo: string | null; newest: { sha: string; at: string | null; message: string } | null; state: 'current' | 'pending' | 'failed' | 'unknown' | 'unmanaged'; startedAt: number };
+const short = (sha: string | null | undefined) => sha ? sha.slice(0, 7) : '—';
+const VSTATE: Record<Ver['state'], { chip: string; st?: 'done' | 'live' | 'fail' | 'warn'; word: string; note: string }> = {
+  current: { chip: 'ok', st: 'done', word: 'Up to date', note: 'The server runs the newest version on its branch.' },
+  pending: { chip: '', st: 'live', word: 'Update coming', note: 'The server checks every 5 minutes, builds the new version next to the running one, then switches.' },
+  failed: { chip: 'warn', st: 'fail', word: 'Update failed', note: 'The newest version didn’t build or start, so the server went back to the running one. It retries when a newer version lands.' },
+  unknown: { chip: 'warn', st: 'warn', word: 'Can’t check', note: 'GitHub couldn’t be reached just now, so the newest version is unknown.' },
+  unmanaged: { chip: '', word: 'Not managed', note: 'This server wasn’t installed with deploy/setup.sh, so it doesn’t update itself.' },
+};
+function VersionCard() {
+  const { data, err } = useLoad<Ver>('/api/admin/version');
+  if (err) return <Banner kind="warn" title="Couldn’t check the version">{err}</Banner>;
+  if (!data) return <HexLoad label="Checking the version…" rows={2} />;
+  const k = VSTATE[data.state];
+  return (
+    <section className="card pad">
+      <div className="sec-h"><h2>Version</h2><span className={`chip ${k.chip}`}>{k.st && <St kind={k.st} />}{k.word}</span></div>
+      <dl className="kv ver-kv">
+        <dt>Running</dt><dd className="mono">{short(data.running)}{data.branch && <span className="faint"> · {data.branch}</span>} <small className="faint">· started <When ms={data.startedAt} /></small></dd>
+        <dt>Newest</dt><dd className="mono">{data.newest ? (data.repo ? <a href={`https://github.com/${data.repo}/commit/${data.newest.sha}`} target="_blank" rel="noopener">{short(data.newest.sha)}</a> : short(data.newest.sha)) : '—'}{data.newest?.at && <small className="faint"> · <When ms={Date.parse(data.newest.at)} /></small>}</dd>
+        {data.newest && <><dt>Change</dt><dd className="trunc" title={data.newest.message}>{data.newest.message}</dd></>}
+      </dl>
+      <small className="faint">{k.note}</small>
+    </section>
   );
 }
 
@@ -64,6 +92,7 @@ export function Members() {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ role: 'member', note: '', days: 7 });
   const [link, setLink] = useState<string>();
+  const [manage, setManage] = useState<User>();
   useLive(useCallback((t) => { if (t === 'member.joined') { users.reload(); invs.reload(); } }, [users.reload, invs.reload])); // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast({ kind: 'done', title: done }); users.reload(); invs.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } };
   const roles = owner(me) ? ['admin', 'member', 'viewer'] : ['member', 'viewer'];
@@ -94,7 +123,7 @@ export function Members() {
                     </select>)}</td>
                   <td className="num">{u.passkeys}</td>
                   <td className="faint">{u.disabledAt ? 'Disabled' : ago(u.lastSeenAt)}</td>
-                  <td className="actions">{!locked && (u.disabledAt
+                  <td className="actions">{mayManage(me, u) && <button className="btn quiet sm" onClick={() => setManage(u)}>Manage</button>}{!locked && (u.disabledAt
                     ? <button className="btn quiet sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/enable`), 'Enabled')}>Enable</button>
                     : <button className="btn quiet sm danger" onClick={() => confirm(`Disable ${u.displayName}? They’re signed out everywhere.`) && void act(() => post(`/api/admin/users/${u.id}/disable`), 'Disabled')}>Disable</button>)}</td>
                 </tr>
@@ -116,6 +145,7 @@ export function Members() {
           </table>
         )}
       </section>
+      {manage && users.data && <ManagePerson key={manage.id} person={manage} people={users.data.users} onClose={() => setManage(undefined)} onDeleted={() => { setManage(undefined); users.reload(); }} />}
       <Dialog open={open} title={link ? 'Send this link' : 'Invite someone'} onClose={() => setOpen(false)}
         footer={link ? <button className="btn primary" onClick={() => setOpen(false)}>Done</button> : <button className="btn primary" onClick={async () => { try { const r = await post<{ url: string }>('/api/invites', { role: f.role, note: f.note.trim() || undefined, days: f.days }); setLink(r.url); invs.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Create link</button>}>
         {link ? (<><p className="faint">Anyone with this link can join once, as <b>{f.role}</b>. It works for {f.days} days. Hive doesn’t send email, so share it yourself.</p><CopyBox value={link} label="invite link" /></>) : (
@@ -130,11 +160,93 @@ export function Members() {
   );
 }
 
+/** Who I may act on: nobody acts on the owner or themself here; only the owner acts on admins. */
+const mayManage = (me: Me, u: User) => u.id !== me.user.id && u.role !== 'owner' && (u.role !== 'admin' || owner(me));
+
+type PersonSession = { id: string; createdAt: number; lastSeenAt: number; method: string; userAgent: string | null; ip: string | null };
+type Moved = { handedTo: string; projects: number; workOrders: number; runs: number; playbooks: number };
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** One person: their sessions, an export of their data, and deletion with a hand-over of their work. */
+function ManagePerson({ person: u, people, onClose, onDeleted }: { person: User; people: User[]; onClose: () => void; onDeleted: () => void }) {
+  const toast = useToast();
+  const ss = useLoad<{ sessions: PersonSession[] }>(`/api/admin/users/${u.id}/sessions`);
+  const heirs = people.filter((p) => p.id !== u.id && !p.disabledAt && (p.role === 'member' || p.role === 'admin' || p.role === 'owner'));
+  const [busy, setBusy] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
+  const [handTo, setHandTo] = useState('');
+  const [typed, setTyped] = useState('');
+  const [moved, setMoved] = useState<Moved>();
+  const run = async (key: string, fn: () => Promise<unknown>) => { setBusy(key); try { await fn(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(undefined); } };
+  if (moved) return (
+    <Dialog open title={`${u.displayName} was deleted`} onClose={onDeleted} footer={<button className="btn primary" onClick={onDeleted}>Done</button>}>
+      <p>Their work now belongs to <b>@{moved.handedTo}</b>:</p>
+      <ul className="moved-list num">
+        <li>{plural(moved.projects, 'project')}</li><li>{plural(moved.workOrders, 'Work Order')}</li><li>{plural(moved.runs, 'run')}</li>
+        <li>{plural(moved.playbooks, 'Playbook')}{moved.playbooks > 0 && <small className="faint"> · off until @{moved.handedTo} signs them</small>}</li>
+      </ul>
+      <p className="faint">Their sessions, passkeys, keys and personal settings are gone.</p>
+    </Dialog>
+  );
+  if (deleting) return (
+    <Dialog open title={`Delete ${u.displayName}?`} onClose={() => setDeleting(false)}
+      footer={<><button className="btn ghost" onClick={() => setDeleting(false)}>Back</button>
+        <button className="btn danger" disabled={!handTo || typed !== u.username || busy === 'del'} onClick={() => void run('del', async () => { setMoved(await api<Moved>('DELETE', `/api/admin/users/${u.id}`, { handTo })); })}>{busy === 'del' ? <Spinner /> : null}Delete for good</button></>}>
+      <div className="col gap12">
+        <p>Their active runs stop, they’re signed out everywhere, and their account, passkeys and keys are deleted. This can’t be undone. Export their data first if you may need it.</p>
+        {heirs.length === 0 ? <Banner kind="warn" title="Nobody can take over">Their projects need a new owner: an active member or admin. Invite one first.</Banner> : (
+          <Field id="heir" label="Hand their work to" hint="Projects, Work Orders and runs move to this person. Playbooks move too, switched off until they sign them.">
+            <select id="heir" className="input" value={handTo} onChange={(e) => setHandTo(e.target.value)}>
+              <option value="">Choose a person…</option>
+              {heirs.map((p) => <option key={p.id} value={p.id}>{p.displayName} (@{p.username}, {p.role})</option>)}
+            </select>
+          </Field>
+        )}
+        <Field id="cfu" label={`Type ${u.username} to confirm`}><input id="cfu" className="input mono" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoCapitalize="none" /></Field>
+      </div>
+    </Dialog>
+  );
+  return (
+    <Dialog open wide title={`Manage ${u.displayName}`} onClose={onClose}>
+      <div className="col gap16">
+        <p className="faint">@{u.username} · <span style={{ textTransform: 'capitalize' }}>{u.role}</span> · joined <When ms={u.createdAt} />{u.disabledAt ? ' · disabled' : ''}</p>
+        <section>
+          <div className="sec-h"><h2>Signed-in devices</h2></div>
+          {ss.err ? <Banner kind="warn" title="Couldn’t load their devices">{ss.err}</Banner> : !ss.data ? <HexLoad label="Loading devices…" rows={2} /> : ss.data.sessions.length === 0 ? <p className="empty">Not signed in anywhere.</p> : (
+            <ul className="rows">
+              {ss.data.sessions.map((s) => (
+                <li key={s.id}>
+                  <St kind="done" />
+                  <div className="grow"><b>{device(s.userAgent)}</b><small>{s.method} · {s.ip ?? 'unknown IP'} · active <When ms={s.lastSeenAt} /></small></div>
+                  <button className="btn quiet sm" disabled={busy === s.id} onClick={() => void run(s.id, async () => { await del(`/api/admin/users/${u.id}/sessions/${s.id}`); toast({ kind: 'done', title: 'Signed out' }); ss.reload(); })}>{busy === s.id ? <Spinner /> : null}Sign out</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section>
+          <div className="sec-h"><h2>Their data</h2></div>
+          <p className="faint" style={{ margin: '0 0 12px' }}>A JSON file of everything they own. Passwords, keys and tokens are listed but not included.</p>
+          <button className="btn ghost sm" disabled={busy === 'exp'} onClick={() => void run('exp', async () => { if (await ensureStepUp()) location.href = `/api/admin/users/${u.id}/export`; })}><Icon name="download" />Export</button>
+        </section>
+        <section className="card pad danger-zone">
+          <h3><St kind="fail" />Delete this person</h3>
+          <p className="faint">Their shared work goes to someone you choose; everything personal is deleted.</p>
+          <button className="btn danger sm" onClick={() => { setHandTo(''); setTyped(''); setDeleting(true); }}>Delete…</button>
+        </section>
+      </div>
+    </Dialog>
+  );
+}
+
 type Entry = { id: number; at: number; action: string; target: string | null; ip: string | null; actor: string | null; detail: string | null };
 export function Audit() {
   const [action, setAction] = useState('');
   const [actor, setActor] = useState('');
-  const q = new URLSearchParams({ limit: '100', ...(action && { action }), ...(actor && { actor }) }).toString();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const q = new URLSearchParams({ limit: '100', ...(action && { action }), ...(actor && { actor }), ...(day.test(from) && { from }), ...(day.test(to) && { to }) }).toString();
   const { data, reload } = useLoad<{ entries: Entry[] }>(`/api/admin/audit?${q}`);
   useLive(useCallback((t) => { if (t === 'audit') reload(); }, [reload]));
   return (
@@ -142,7 +254,12 @@ export function Audit() {
       <div className="sec-h pad-x"><h2>Audit log</h2><span className="faint">Everything anyone did, newest first. It can’t be edited.</span></div>
       <div className="filters pad-x">
         <input className="input sm" placeholder="Action starts with…" aria-label="Filter by action" value={action} onChange={(e) => setAction(e.target.value)} />
-        <input className="input sm" placeholder="Username" aria-label="Filter by person" value={actor} onChange={(e) => setActor(e.target.value)} />
+        <input className="input sm" placeholder="Username" aria-label="Filter by person" value={actor} onChange={(e) => setActor(e.target.value)} autoCapitalize="none" spellCheck={false} />
+        <span className="date-range">
+        <label className="date-f"><span>From</span><input type="date" className="input sm" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="date-f"><span>To</span><input type="date" className="input sm" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+        {(from || to) && <button className="btn quiet sm" onClick={() => { setFrom(''); setTo(''); }}>Clear</button>}
+        </span>
         <span className="grow" />
         <a className="btn ghost sm" href={`/api/admin/audit?${q}&format=csv`}><Icon name="download" />Export CSV</a>
       </div>
@@ -274,6 +391,7 @@ function GhAddresses({ g, onCheck }: { g: Extract<Gh, { connected: true }>; onCh
   );
 }
 
+type Glass = { sessionsEnded: number; runsStopped: number; pairingCodes: number; pullToken: number; pushSubscriptions: number };
 type Inst = { instanceName: string; hosting: { provider: string; endsOn: string; remindFrom: string }; runsPaused: boolean; allowPaid: boolean; fxUsdInr: number };
 export function Instance() {
   const me = useOutletContext<Me>();
@@ -282,12 +400,25 @@ export function Instance() {
   const [draft, setDraft] = useState<Inst>();
   const [glass, setGlass] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [glassed, setGlassed] = useState<Glass>();
   if (!data) return <HexLoad label="Loading instance…" />;
   const d = draft ?? data, ro = !owner(me);
   const set = (h: Partial<Inst['hosting']>) => setDraft({ ...d, hosting: { ...d.hosting, ...h } });
   return (
     <div className="vstack">
-      {data.runsPaused && <Banner kind="warn" title="Runs are paused (break-glass)" action={owner(me) && <button className="btn ghost sm" onClick={async () => { await post('/api/admin/resume'); toast({ kind: 'done', title: 'Runs resumed' }); reload(); }}>Resume</button>}>Everyone else was signed out. Resume when it’s safe.</Banner>}
+      {data.runsPaused && <Banner kind="warn" title="Runs are paused (break-glass)" action={owner(me) && <button className="btn ghost sm" onClick={async () => { try { await post('/api/admin/resume'); toast({ kind: 'done', title: 'Runs resumed' }); setGlassed(undefined); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Resume</button>}>Everyone else was signed out. Resume when it’s safe.</Banner>}
+      {glassed && (
+        <section className="card pad" aria-live="polite">
+          <div className="sec-h"><h2>What break-glass did</h2><span className="chip ok"><St kind="done" />Done</span></div>
+          <ul className="moved-list num">
+            <li>{plural(glassed.sessionsEnded, 'session')} ended (everyone but you)</li>
+            <li>{plural(glassed.runsStopped, 'run')} stopped; new runs and Playbooks wait until you resume</li>
+            <li>{plural(glassed.pairingCodes, 'Bridge pairing code')} deleted</li>
+            <li>{glassed.pullToken ? 'Backup pull token revoked' : 'No backup pull token to revoke'}</li>
+            <li>{plural(glassed.pushSubscriptions, 'push subscription')} of other people removed</li>
+          </ul>
+        </section>
+      )}
       <section className="card pad">
         <div className="sec-h"><h2>Instance</h2></div>
         <div className="col gap12">
@@ -309,7 +440,7 @@ export function Instance() {
           <button className="btn danger sm" onClick={() => { setConfirmText(''); setGlass(true); }}>Use break-glass</button>
         </section>
       )}
-      <Dialog open={glass} title="Use break-glass?" onClose={() => setGlass(false)} footer={<button className="btn danger" disabled={confirmText !== 'BREAK GLASS'} onClick={async () => { try { const r = await post<{ sessionsEnded: number }>('/api/admin/break-glass'); toast({ kind: 'done', title: 'Break-glass done', body: `${r.sessionsEnded} sessions ended. Runs paused.` }); setGlass(false); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Sign everyone out</button>}>
+      <Dialog open={glass} title="Use break-glass?" onClose={() => setGlass(false)} footer={<button className="btn danger" disabled={confirmText !== 'BREAK GLASS'} onClick={async () => { try { const r = await post<Glass>('/api/admin/break-glass'); toast({ kind: 'done', title: 'Break-glass done', body: `${plural(r.sessionsEnded, 'session')} ended. Runs paused.` }); setGlass(false); setGlassed(r); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Sign everyone out</button>}>
         <p>Everyone except you is signed out now, and runs pause until you resume.</p>
         <Field id="bg" label="Type BREAK GLASS to confirm"><input id="bg" className="input mono" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" /></Field>
       </Dialog>
