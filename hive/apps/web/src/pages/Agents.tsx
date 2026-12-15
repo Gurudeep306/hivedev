@@ -266,7 +266,7 @@ export function TryAgent({ bridges, initial, onClose }: { bridges: Bridge[]; ini
         <Field id="tp" label="Prompt" hint="Runs in a throwaway copy (git worktree) of the folder, removed afterwards. Uses your plan; recorded in your ledger."><textarea id="tp" className="input" rows={3} value={prompt} disabled={busy} onChange={(e) => setPrompt(e.target.value)} maxLength={4000} /></Field>
         {err && <Banner kind="warn" title="Didn’t start">{err}</Banner>}
         {(sid || state === 'starting') && (
-          <div className="stream" aria-live="polite">
+          <div className="stream" aria-live="polite" tabIndex={0} role="region" aria-label="What the agent is doing">
             {state === 'starting' && !sid && <p className="faint row gap6 center-y" style={{ margin: 0 }}><Spinner />Starting the agent on {b?.name}… the first start can take a minute.</p>}
             {items.map((i, n) => i.k === 'text' ? <p key={n} className={i.thought ? 'thought' : ''}>{i.text}</p>
               : i.k === 'tool' ? <div key={n} className="tool"><St kind={i.status === 'completed' ? 'done' : i.status === 'failed' ? 'fail' : 'live'} /><span className="mono">{i.title}</span></div>

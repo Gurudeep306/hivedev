@@ -226,7 +226,7 @@ icon buttons without names, one h1, tab titles, and JavaScript errors. Exit code
 `--only=runs,settings` limits pages; `--json=out.json` saves everything. Set `PLAYWRIGHT=/path/to/playwright` if
 Playwright lives elsewhere.
 
-Last full run (15 Dec 2026): **0 blocking, 0 warnings** across 120 page views (30 pages incl. the 404). Keep it there.
+Last full run (15 Dec 2026): **0 blocking, 0 warnings** across 120 page views (30 pages incl. the 404), against the sample Hive from `apps/bridge/scripts/demo-seed.ts` (real runs, keys and ledger), which finds more than an empty Hive. Keep it there.
 
 Also open every page once with the browser console and network panel open (or a Playwright crawl that listens to
 `pageerror`, `console` errors and responses ≥ 400): a premium page logs nothing red.

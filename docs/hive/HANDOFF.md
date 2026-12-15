@@ -56,6 +56,9 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
     - A crawl of every page and detail page, served under `/hivedev/`, had 0 JavaScript errors and 0 failed requests, on desktop and phone.
   - `.github/workflows/hive-pages.yml` publishes the demo to GitHub Pages. hive-ci also builds the demo.
 
+- UI audit against the seeded Hive (real runs, keys, ledger): fixed what only shows up with data. Light-theme copper is now `oklch(0.54 0.15 50)` (≥ 4.6:1 on every light surface), the agent streams and the Fuel ledger are keyboard-reachable regions, the run stream's text is back on the type scale, and the small links and buttons have bigger hit targets. Now 0 blocking, 0 warnings across 120 page views.
+  - Run the audit with data: start `apps/bridge/scripts/demo-seed.ts`, then `HIVE_RUN=<a run id> HIVE_URL=http://localhost:4500 HIVE_USER=owner HIVE_PASS=demo-password-123 node scripts/ui-audit.mjs`.
+
 ## Next, in order
 1. **Final check.**
    - All test suites, the UI audit and the crawl.

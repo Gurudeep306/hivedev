@@ -72,7 +72,7 @@ export function Bridges() {
             <div className="bridge-foot">
               <span><b>Folders:</b> {b.folders.length ? b.folders.map((f) => <span key={f.id} className="tag" style={{ marginLeft: 6 }}>{f.label}</span>) : <span className="faint">none yet: <code className="mono">hive-bridge folders add &lt;path&gt;</code></span>}</span>
               <span className="faint">Paths stay on your machine.</span>
-              <Link to="/agents" style={{ marginLeft: 'auto' }}>Master exam<Icon name="arrow" /></Link>
+              <Link to="/agents" className="link-pad" style={{ marginLeft: 'auto' }}>Master exam<Icon name="arrow" /></Link>
             </div>
           </section>
         ))}

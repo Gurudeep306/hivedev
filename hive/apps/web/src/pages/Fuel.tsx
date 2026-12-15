@@ -120,7 +120,7 @@ export function Fuel() {
               </div>
             </div>
             {!led.data ? <HexLoad label="Loading ledger…" /> : led.data.entries.length === 0 ? <p className="faint" style={{ margin: 0 }}>No requests in this range. Use <b>Try</b> on a Keyring source to send one.</p> : (
-              <div className="ledger-wrap"><table className="ledger">
+              <div className="ledger-wrap" tabIndex={0} role="region" aria-label="Ledger"><table className="ledger">
                 <thead><tr><th>Time ({zoneShort(tz)})</th><th>Source</th><th>Model</th><th>Status</th><th className="r">Tokens</th><th className="r">Cost</th></tr></thead>
                 <tbody>{led.data.entries.map((r) => (
                   <tr key={r.id}><td className="mono">{dayClock(r.at, tz)}</td><td>{r.source}</td><td className="mono trunc">{r.model}</td>

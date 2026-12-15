@@ -1025,3 +1025,9 @@ time[title]:hover { text-decoration-color: var(--text-3); }
 /* Static demo: the top-bar marker that says the data is sample data and leads to installing Hive. */
 .demo-pill { color: var(--text); box-shadow: 0 0 0 1px var(--honey-line); }
 .demo-pill:hover { background: var(--honey-soft); }
+
+/* A small text link that stands alone (not in running text): padded to a comfortable target, same look. */
+.link-pad { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 0; }
+@media (pointer: coarse) { .link-pad { min-height: 40px; } .btn.sm { min-width: 40px; } }
+/* Keyboard-reachable scroll areas show where focus is. */
+.stream:focus-visible, .ledger-wrap:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }

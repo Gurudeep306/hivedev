@@ -238,9 +238,9 @@ function Stream({ events }: { events: Ev[] }) {
   return (
     <section className="card pad">
       <div className="sec-h"><h2>What the agents did</h2><span className="faint" style={{ fontSize: 12 }}>{events.length} events</span></div>
-      <div className="stream" style={{ maxHeight: 520, overflow: 'auto' }} aria-live="polite">
+      <div className="stream" style={{ maxHeight: 520, overflow: 'auto' }} aria-live="polite" tabIndex={0} role="region" aria-label="What the agents did">
         {items.length === 0 ? <p className="faint">Nothing yet.</p> : items.map((x) => (
-          <div key={x.key} className={`ev ${x.kind}`} style={{ whiteSpace: 'pre-wrap', padding: '4px 0', fontSize: x.kind === 'text' ? 13.5 : 12.5, color: x.kind === 'text' ? undefined : 'var(--text-3)', borderTop: x.kind === 'turn' ? '1px solid var(--line)' : undefined, marginTop: x.kind === 'turn' ? 8 : 0, paddingTop: x.kind === 'turn' ? 8 : 4 }}>
+          <div key={x.key} className={`ev ${x.kind}`} style={{ whiteSpace: 'pre-wrap', padding: '4px 0', fontSize: x.kind === 'text' ? 14 : 13, color: x.kind === 'text' ? undefined : 'var(--text-3)', borderTop: x.kind === 'turn' ? '1px solid var(--line)' : undefined, marginTop: x.kind === 'turn' ? 8 : 0, paddingTop: x.kind === 'turn' ? 8 : 4 }}>
             {x.kind === 'turn' ? <b>{x.text}</b> : x.kind === 'blocked' ? <><St kind="warn" /> {x.text}</> : x.text}
           </div>
         ))}
