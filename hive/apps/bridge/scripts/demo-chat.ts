@@ -189,12 +189,62 @@ Four weeks, about 3 hours a day, built around past papers.
 
 Want it as slides for your study group, or a printable one-page version?`;
 
+const MINDMAP = `Here's a map to start from.
+
+\`\`\`canvas
+{"type":"mindmap","title":"Machine learning basics","root":{"text":"Machine learning","children":[
+ {"text":"Supervised","children":[{"text":"Regression"},{"text":"Classification"},{"text":"Labelled data"}]},
+ {"text":"Unsupervised","children":[{"text":"Clustering"},{"text":"Dimensionality reduction"}]},
+ {"text":"Reinforcement","children":[{"text":"Agents and rewards"},{"text":"Games and robots"}]},
+ {"text":"Workflow","children":[{"text":"Collect and clean data"},{"text":"Train and validate"},{"text":"Deploy and monitor"}]},
+ {"text":"Pitfalls","children":[{"text":"Overfitting"},{"text":"Biased data"},{"text":"Leaking test data"}]}]}}
+\`\`\`
+
+Double-click any idea to rename it, or press Tab to add a branch.`;
+const PLAN = `Here's your project as a board.
+
+\`\`\`canvas
+{"type":"plan","title":"Final-year project: campus food app","columns":[
+ {"name":"To do","cards":[{"text":"Write the project report outline"},{"text":"User testing with 10 students","note":"Week 6"},{"text":"Prepare the viva slides"}]},
+ {"name":"Doing","cards":[{"text":"Build the order screen"},{"text":"Payments with a test gateway","note":"Sandbox only"}]},
+ {"name":"Done","cards":[{"text":"Pick the topic and guide"},{"text":"Database design"},{"text":"Login and sign-up"}]}]}
+\`\`\`
+
+Drag cards between columns as you go.`;
+const COMPARE = `Here's how they compare for a first language.
+
+\`\`\`canvas
+{"type":"compare","title":"Python vs JavaScript as a first language","options":["Python","JavaScript"],"rows":[
+ {"label":"Reading the code","values":["Very clean, close to English","More symbols and quirks"],"best":0},
+ {"label":"Where it runs","values":["Your computer, servers, notebooks","Every web browser, plus servers"],"best":1},
+ {"label":"First visible result","values":["Scripts and charts","A web page you can click"],"best":1},
+ {"label":"Data and AI work","values":["The standard choice","Possible, less common"],"best":0},
+ {"label":"Jobs in India","values":["Many, in data and backend","Many, in web and full-stack"]}],
+ "verdict":"Start with Python if you lean towards data or AI; start with JavaScript if you want to build websites quickly. Both are free to learn."}
+\`\`\``;
+const BOARD = `A calm, warm board to start from.
+
+\`\`\`canvas
+{"type":"board","title":"Honey café mood board","items":[
+ {"image":"a sunlit café counter with honey jars and pale oak wood, soft morning light, photography"},
+ {"color":"#E8B04B","name":"Honey"},{"word":"Slow mornings"},
+ {"image":"close-up of a ceramic cup of latte with honey drizzle on a linen napkin, warm tones"},
+ {"color":"#2B2118","name":"Roast"},{"note":"Hand-written menu boards, a hexagon tile wall behind the counter, plants by the window."},
+ {"color":"#F4EBDD","name":"Oat milk"},
+ {"image":"hexagonal ceramic wall tiles in warm cream and amber, interior design photography"},
+ {"word":"Golden"}]}
+\`\`\``;
+
 export function demoAnswer(last: string, system = '', model = ''): string {
-  const t = last.toLowerCase();
+  const t = last.replace(/\n\n\(Make (this|a picture)[\s\S]*$/, '').toLowerCase();
   if (system.startsWith('You check')) return 'AGREE';
   if (system.startsWith('Split')) return PLAN_PARTS;
   if (system.startsWith('You are one bee')) return BEE(last.split('Your part: ')[1] ?? 'This part');
   if (last.includes('Your bees already wrote')) return STUDY;
+  if (/mind ?map/.test(t)) return MINDMAP;
+  if (/on a board|kanban/.test(t)) return PLAN;
+  if (/mood board/.test(t)) return BOARD;
+  if (/^compare|vs\.? /.test(t)) return COMPARE;
   if (/revise|revision/.test(t)) return model === 'openai' ? REVISE_B : REVISE_A;
   if (/waggle dance means|von frisch/.test(t)) return FRISCH;
   if (system.includes('Web results (searched')) return WEB;

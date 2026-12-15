@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { get } from '../api';
-import { chartOf, imageUrl, KIND_LABEL, slidesOf, titleOf, type Kind } from '../chat/artifacts';
+import { canvasOf, CANVAS_LABEL, chartOf, imageUrl, KIND_ICON, KIND_LABEL, slidesOf, titleOf, type Kind } from '../chat/artifacts';
 import { Chart, SlideCard } from '../chat/Panel';
 import { RestingBee } from '../ui/Bees';
 import { Icon } from '../ui/icons';
 import { HexLoad, When } from '../ui/kit';
 
 type Item = { key: string; chatId: string; chatTitle: string; messageId: string; index: number; kind: Kind; body: string; at: number };
-const FILTERS: [Kind | 'all', string][] = [['all', 'All'], ['slides', 'Slides'], ['doc', 'Documents'], ['chart', 'Charts'], ['image', 'Pictures'], ['html', 'Web pages']];
-const ICON: Record<Kind, string> = { slides: 'slides', doc: 'doc', chart: 'chart', image: 'image', html: 'globe' };
+const FILTERS: [Kind | 'all', string][] = [['all', 'All'], ['slides', 'Slides'], ['doc', 'Documents'], ['chart', 'Charts'], ['image', 'Pictures'], ['html', 'Web pages'], ['canvas', 'Canvas']];
+const ICON = KIND_ICON;
 
 /** Everything Scout made, from every chat, in one grid. */
 export function Library() {
@@ -51,6 +51,7 @@ function Thumb({ i }: { i: Item }) {
   if (i.kind === 'slides') { const s = slidesOf(i.body)[0]; return s ? <SlideCard s={s} i={0} theme="hive" /> : null; }
   if (i.kind === 'chart') { const c = chartOf(i.body); return c ? <div className="lib-chart"><Chart spec={c} mini /></div> : null; }
   if (i.kind === 'image') return <img src={imageUrl(i.body, Math.abs([...`${i.messageId}:${i.index}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 100000, 384)} alt="" loading="lazy" />;
+  if (i.kind === 'canvas') { const c = canvasOf(i.body); return c ? <div className="lib-doc lib-canvas" data-artifact><b>{CANVAS_LABEL[c.type]}</b>{c.type === 'mindmap' ? c.root.children.map((n) => n.text).join(' · ') : c.type === 'plan' ? c.columns.map((x) => `${x.name} (${x.cards.length})`).join(' · ') : c.type === 'compare' ? c.options.join(' vs ') : c.items.length + ' items'}</div> : null; }
   if (i.kind === 'doc') return <div className="lib-doc" data-artifact>{i.body.replace(/^#.*$/m, '').replace(/[#*_`>\-]/g, '').trim().slice(0, 320)}</div>;
   return <div className="lib-web"><Icon name="globe" size={28} /></div>;
 }

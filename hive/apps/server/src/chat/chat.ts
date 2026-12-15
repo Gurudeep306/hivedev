@@ -33,7 +33,7 @@ export function takeMemories(text: string) {
 const memoryPrompt = (m: Memory) => !m.on ? '' : `${m.items.length ? `\n\nWhat you remember about the user from earlier chats (use it when it helps, don't recite it):\n${m.items.map((i) => `- ${i.text}`).join('\n')}` : ''}
 When the user tells you a lasting fact or preference about themselves (their name, work, studies, city, tastes, how they like answers), add one last line: <remember>the fact, short, in third person</remember>. Only lasting facts, at most one per reply, and never secrets such as passwords.`;
 
-export const TOOLS = ['slides', 'doc', 'chart', 'image', 'html'] as const;
+export const TOOLS = ['slides', 'doc', 'chart', 'image', 'html', 'canvas'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 const SYSTEM = `You are Scout, the assistant inside Hive. Be warm, clear and brief; use Markdown (headings, lists, tables, code blocks) when it helps.
@@ -43,6 +43,11 @@ When the user asks you to MAKE something, put it in ONE fenced block of the matc
 - Chart or graph: \`\`\`chart — JSON only: {"type":"bar"|"line"|"area"|"pie","title":"…","labels":["…"],"series":[{"name":"…","data":[numbers]}],"unit":"optional"}. Use real numbers from the conversation; if you estimate, say so in the title with "~".
 - Picture, photo, logo, drawing: \`\`\`image — one line: a rich visual prompt in English (subject, style, light, colours). No other text inside.
 - Web page, small app, game, calculator: \`\`\`html — one complete self-contained HTML file (inline CSS and JS, no external files), polished and responsive.
+- Mind map, project plan, mood board or side-by-side comparison: \`\`\`canvas — JSON only, one of:
+  {"type":"mindmap","title":"…","root":{"text":"…","children":[{"text":"…","children":[…]}]}} (3–6 branches, short phrases)
+  {"type":"plan","title":"…","columns":[{"name":"To do","cards":[{"text":"…","note":"optional"}]},{"name":"Doing","cards":[]},{"name":"Done","cards":[]}]}
+  {"type":"board","title":"…","items":[{"image":"a visual prompt"},{"color":"#hex","name":"…"},{"note":"…"},{"word":"…"}]} (6–12 items, mix them)
+  {"type":"compare","title":"…","options":["A","B"],"rows":[{"label":"…","values":["…","…"],"best":0}],"verdict":"…"} (best = index of the better option, or omit)
 To change something you made earlier, output the whole new version in a new block of the same kind.`;
 
 const TOOL_HINT: Record<Tool, string> = {
@@ -51,6 +56,7 @@ const TOOL_HINT: Record<Tool, string> = {
   chart: 'Make this as a chart (one ```chart block).',
   image: 'Make a picture of this (one ```image block).',
   html: 'Make this as a web page (one ```html block).',
+  canvas: 'Make this as a canvas (one ```canvas block: a mind map, plan, mood board or comparison, whichever fits).',
 };
 
 export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean } | { kind: 'house'; name: string; model: string; free: true };
@@ -387,7 +393,7 @@ No intro, no conclusion, no notes about the other parts.`;
 export function needsCheck(ask: string, answer: string) {
   if (ask.length < 12) return false;
   const maths = /\d\s*[-+*/^×÷=]\s*\d|\b(calculate|solve|equation|integral|derivative|probability|percentage|how many|how much|convert)\b/i;
-  const code = /```(?!slides|doc|chart|image|html)|\b(code|function|bug|error|regex|sql|python|javascript|typescript|java|c\+\+|compile|algorithm)\b/i;
+  const code = /```(?!slides|doc|chart|image|html|canvas)|\b(code|function|bug|error|regex|sql|python|javascript|typescript|java|c\+\+|compile|algorithm)\b/i;
   const facts = /\b(when (did|was|is|were)|who (is|was|were|invented|discovered|founded|wrote)|what year|is it true|population|capital of|how (tall|far|old|big|long|fast)|history of|fact)\b/i;
   return maths.test(ask) || code.test(ask) || code.test(answer) || facts.test(ask);
 }

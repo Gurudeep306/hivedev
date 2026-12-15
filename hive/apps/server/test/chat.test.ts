@@ -230,3 +230,26 @@ describe('Chat tricks', () => {
     expect(r.next).toBe(g.id);
   });
 });
+
+describe('Canvas and saved edits', () => {
+  it('teaches the canvas format, and your edits to something Scout made are saved into the answer', async () => {
+    const DOC = 'Here.\n\n```doc\n# Notes\nOld text\n```\n\n```canvas\n{"type":"mindmap","title":"ML","root":{"text":"ML"}}\n```\nDone.';
+    const { c } = await start({ respond: (b) => (b.messages?.[0]?.content?.startsWith('You are Scout') ? DOC : undefined) });
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'Make a mind map of ML', tool: 'canvas' }));
+    const call = fake.calls.find((x) => x.url.includes('pollinations'))!;
+    expect(call.body.messages[0].content).toContain('```canvas');
+    expect(call.body.messages.at(-1).content).toContain('one ```canvas block');
+    const mid = ev.at(-1).message.id;
+    const r = await c.patch(`/api/chats/${chat.id}/messages/${mid}/artifact`, { index: 1, body: '{"type":"mindmap","title":"ML","root":{"text":"Machine learning","children":[{"text":"Data"}]}}' });
+    expect(r.json.message.text).toContain('```canvas\n{"type":"mindmap","title":"ML","root":{"text":"Machine learning"');
+    expect(r.json.message.text).toContain('```doc\n# Notes\nOld text\n```');
+    expect(r.json.message.text.endsWith('Done.')).toBe(true);
+    expect(r.json.message.meta.edited).toBe(true);
+    // A fence inside your text can't break out of the block.
+    const r2 = await c.patch(`/api/chats/${chat.id}/messages/${mid}/artifact`, { index: 0, body: '# Notes\n```\nsneaky' });
+    expect(r2.json.message.text.match(/^```/gm)).toHaveLength(4);
+    expect((await c.patch(`/api/chats/${chat.id}/messages/${mid}/artifact`, { index: 5, body: 'x' })).status).toBe(404);
+    expect((await c.get('/api/library')).json.items.map((i: any) => i.kind)).toEqual(['doc', 'canvas']);
+  });
+});

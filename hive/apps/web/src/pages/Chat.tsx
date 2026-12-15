@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
-import { del, get, post, type Me } from '../api';
-import { KIND_LABEL, split, type Artifact, type Kind } from '../chat/artifacts';
+import { del, get, patch, post, type Me } from '../api';
+import { KIND_ICON, KIND_LABEL, split, type Artifact, type Kind } from '../chat/artifacts';
 import { chatsChanged } from '../chat/ChatList';
 import { Markdown } from '../chat/Markdown';
 import { Panel } from '../chat/Panel';
@@ -23,7 +23,7 @@ const MODES: Record<Mode, { icon: string; label: string; hint: string }> = {
   all: { icon: 'cards', label: 'Ask every AI', hint: 'Each AI answers; you pick the best' },
   swarm: { icon: 'hex', label: 'Swarm', hint: 'Bees split a big job and write it together' },
 };
-const TURN: { id: Kind; label: string }[] = [{ id: 'slides', label: 'Slides' }, { id: 'doc', label: 'A document' }, { id: 'chart', label: 'A chart' }, { id: 'html', label: 'A web page' }, { id: 'image', label: 'A picture' }];
+const TURN: { id: Kind; label: string }[] = [{ id: 'slides', label: 'Slides' }, { id: 'doc', label: 'A document' }, { id: 'chart', label: 'A chart' }, { id: 'html', label: 'A web page' }, { id: 'image', label: 'A picture' }, { id: 'canvas', label: 'A mind map' }];
 
 const TOOLS: { id: Kind; icon: string; label: string; ask: string }[] = [
   { id: 'slides', icon: 'slides', label: 'Slides', ask: 'Make slides about ' },
@@ -31,6 +31,7 @@ const TOOLS: { id: Kind; icon: string; label: string; ask: string }[] = [
   { id: 'chart', icon: 'chart', label: 'Chart', ask: 'Make a chart of ' },
   { id: 'image', icon: 'image', label: 'Picture', ask: 'Make a picture of ' },
   { id: 'html', icon: 'globe', label: 'Web page', ask: 'Build a web page for ' },
+  { id: 'canvas', icon: 'canvas', label: 'Mind map or plan', ask: 'Map out ' },
 ];
 const STARTERS = [
   { tool: 'slides' as Kind, text: 'Make 8 slides on how honeybees talk to each other' },
@@ -44,6 +45,7 @@ const FOLLOW: Record<Kind, string[]> = {
   chart: ['Show it as a line chart', 'Add another series to compare', 'Explain what the chart shows'],
   image: ['Make it more realistic', 'Try a watercolour style', 'Make it a wide banner'],
   html: ['Add a dark mode', 'Make it work better on phones', 'Add a little animation'],
+  canvas: ['Go one level deeper', 'Turn this into a plan with steps', 'Turn this into slides'],
 };
 const TEXT_FILE = /\.(txt|md|csv|tsv|json|js|jsx|ts|tsx|py|java|c|cpp|cs|go|rs|rb|php|html|css|xml|ya?ml|sql|sh|log|ini|toml)$/i;
 
@@ -317,7 +319,8 @@ export function Chat() {
           ? <><p>Anyone with this link can read the chat and see what Scout made. Files you added stay private.</p><input className="input" readOnly value={location.origin + shared} onFocus={(e) => e.target.select()} aria-label="Share link" /></>
           : <p>Make a read-only link to this chat. Anyone with it can read the chat and see what Scout made, until you stop sharing. Files you added stay private.</p>}
       </Dialog>
-      {current && <Panel versions={versions} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull} />}
+      {current && <Panel versions={versions} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull}
+        onSave={async (a, body) => { try { const r = await patch<{ message: Msg }>(`/api/chats/${id}/messages/${a.messageId}/artifact`, { index: a.index, body }); setMsgs((all) => all.map((x) => (x.id === r.message.id ? r.message : x))); toast({ kind: 'done', title: 'Saved' }); } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); throw e; } }} />}
     </div>
   );
 }
@@ -346,7 +349,7 @@ export function Body({ text, id, open, onOpen, streaming, sources }: { text: str
         ? (s.text.trim() ? <Markdown key={i} text={s.text} /> : null)
         : (
           <button key={i} className={`art-chip${open === s.art.key ? ' on' : ''}`} onClick={() => onOpen(s.art.key)} aria-label={`Open ${KIND_LABEL[s.art.kind]}: ${s.art.title}`}>
-            <span className="ac-ico"><Icon name={({ slides: 'slides', doc: 'doc', chart: 'chart', image: 'image', html: 'globe' } as const)[s.art.kind]} size={18} /></span>
+            <span className="ac-ico"><Icon name={KIND_ICON[s.art.kind]} size={18} /></span>
             <span className="ac-txt"><b>{s.art.title}</b><small>{KIND_LABEL[s.art.kind]}{!s.art.done && streaming ? ' · being made…' : s.art.kind === 'slides' ? ` · ${s.art.body.split(/^\s*---\s*$/m).filter((x) => x.trim()).length} slides` : ''}</small></span>
             <span className="ac-open">{open === s.art.key ? 'Open' : 'View'}</span>
           </button>
@@ -366,7 +369,7 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
     return (
       <div className="msg you">
         {(m.meta?.files?.length ?? 0) > 0 && <div className="msg-files">{m.meta!.files!.map((f) => <span key={f} className="cp-chip"><Icon name="doc" size={14} />{f}</span>)}</div>}
-        {m.meta?.tool && <span className="msg-tool"><Icon name="slides" size={12} />{KIND_LABEL[m.meta.tool]}</span>}
+        {m.meta?.tool && <span className="msg-tool"><Icon name={KIND_ICON[m.meta.tool]} size={12} />{KIND_LABEL[m.meta.tool]}</span>}
         <div className="bubble">{shown}</div>
       </div>
     );

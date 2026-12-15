@@ -4,11 +4,14 @@ import { Icon } from '../ui/icons';
 import { Spinner } from '../ui/kit';
 import { chartOf, download, fileSafe, imageUrl, KIND_LABEL, slidesOf, type Artifact, type ChartSpec, type Slide } from './artifacts';
 import { Markdown, mdHtml } from './Markdown';
+import { CanvasView } from './Canvas';
 
 /** The side panel: what Scout made, with its versions, full screen and downloads. */
-export function Panel({ versions, current, onPick, onClose, full, setFull }: {
+export function Panel({ versions, current, onPick, onClose, full, setFull, onSave }: {
   versions: Artifact[]; current: Artifact; onPick: (a: Artifact) => void; onClose: () => void; full: boolean; setFull: (f: boolean) => void;
+  onSave?: (a: Artifact, body: string) => Promise<void>;
 }) {
+  const save = onSave && current.messageId !== 'live' ? (body: string) => onSave(current, body) : undefined;
   const v = versions.findIndex((a) => a.key === current.key);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) { if (full) setFull(false); else onClose(); } };
@@ -32,7 +35,8 @@ export function Panel({ versions, current, onPick, onClose, full, setFull }: {
       </header>
       <div className="ap-body">
         {current.kind === 'slides' && <SlidesView art={current} />}
-        {current.kind === 'doc' && <DocView art={current} />}
+        {current.kind === 'doc' && <DocView art={current} onSave={save} />}
+        {current.kind === 'canvas' && <CanvasView art={current} onSave={save} />}
         {current.kind === 'chart' && <ChartView art={current} />}
         {current.kind === 'image' && <ImageView art={current} />}
         {current.kind === 'html' && <HtmlView art={current} />}
@@ -154,17 +158,21 @@ function SlidesView({ art }: { art: Artifact }) {
 }
 
 // ---------- Document ----------
-function DocView({ art }: { art: Artifact }) {
+function DocView({ art, onSave }: { art: Artifact; onSave?: (body: string) => Promise<void> }) {
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(art.body);
+  const [saving, setSaving] = useState(false);
   useEffect(() => setText(art.body), [art.body]);
+  const dirty = text !== art.body;
   const word = () => download(`${fileSafe(art.title)}.doc`, `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${art.title.replace(/</g, '')}</title><style>${PRINT_CSS}</style></head><body>${mdHtml(text)}</body></html>`, 'application/msword');
   return (
     <div className="doc-view">
       {art.done && (
         <div className="ap-tools">
           <div className="seg" role="group" aria-label="View"><button className={!edit ? 'on' : undefined} aria-pressed={!edit} onClick={() => setEdit(false)}>Read</button><button className={edit ? 'on' : undefined} aria-pressed={edit} onClick={() => setEdit(true)}>Edit</button></div>
+          {dirty && <span className="faint cv-dirty">Unsaved changes</span>}
           <span className="grow" />
+          {dirty && onSave && <button className="btn primary sm" disabled={saving} onClick={async () => { setSaving(true); try { await onSave(text); } catch { /* the toast said why */ } finally { setSaving(false); } }}>{saving ? <Spinner /> : <Icon name="check" size={14} />}Save</button>}
           <button className="btn ghost sm" onClick={() => printHtml(art.title, mdHtml(text))}><Icon name="download" />PDF</button>
           <button className="btn ghost sm" onClick={word}><Icon name="download" />Word</button>
           <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.md`, text, 'text/markdown')}><Icon name="download" />Markdown</button>

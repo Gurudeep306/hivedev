@@ -512,6 +512,7 @@ export const chatMessages = sqliteTable('chat_messages', {
 }, (t) => [index('chat_messages_chat_at').on(t.chatId, t.at)]);
 export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[];
   /** Ask-all: every AI's answer as a vote card; `picked` is the winner you chose. */
+  edited?: boolean;
   mode?: 'all' | 'swarm'; candidates?: { source: string; model: string; text: string; ok: boolean }[]; picked?: number;
   /** Second opinion: another AI checked a fact, code or maths answer. */
   check?: { source: string; agree: boolean; note?: string };

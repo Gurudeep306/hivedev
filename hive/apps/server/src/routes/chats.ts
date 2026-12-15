@@ -8,6 +8,7 @@ import { chatMessages, chats, ledger } from '../db/schema.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
 import { badRequest, notFound } from '../lib/errors.js';
+const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
 import { memoryOf, saveMemory, sourceId, sourcesFor, TOOLS } from '../chat/chat.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
@@ -78,7 +79,7 @@ export async function chatRoutes(app: FastifyInstance) {
     const items: { key: string; chatId: string; chatTitle: string; messageId: string; index: number; kind: string; body: string; at: number }[] = [];
     for (const r of rows) {
       let i = 0;
-      for (const m of r.m.text.matchAll(/^```(slides|doc|chart|image|html)[^\n]*\n([\s\S]*?)^```\s*$/gm)) {
+      for (const m of r.m.text.matchAll(BLOCK())) {
         items.push({ key: `${r.m.id}:${i}`, chatId: r.m.chatId, chatTitle: r.title, messageId: r.m.id, index: i, kind: m[1]!, body: m[2]!.slice(0, m[1] === 'html' ? 200_000 : 20_000), at: r.m.at });
         i++;
       }
@@ -145,6 +146,21 @@ export async function chatRoutes(app: FastifyInstance) {
     if (!m || !cand) throw notFound('That answer isn’t there any more.');
     if (!cand.ok) throw badRequest('no_answer', 'That AI didn’t answer, so it can’t win.');
     const message = hive.db.update(chatMessages).set({ text: cand.text, meta: { ...m.meta, picked: index, source: cand.source, model: cand.model } }).where(eq(chatMessages.id, m.id)).returning().get();
+    return { message };
+  });
+
+  // Your edits to something Scout made (a document, a canvas…) are saved into the answer, so they stay.
+  app.patch<{ Params: { id: string; mid: string } }>('/api/chats/:id/messages/:mid/artifact', async (req) => {
+    const c = own(requireUser(req).id, req.params.id);
+    const b = z.object({ index: z.number().int().min(0).max(50), body: z.string().min(1).max(400_000) }).parse(req.body);
+    const m = hive.db.select().from(chatMessages).where(and(eq(chatMessages.id, req.params.mid), eq(chatMessages.chatId, c.id))).get();
+    if (!m || m.role !== 'assistant') throw notFound('That answer isn’t there any more.');
+    let i = 0, hit = false;
+    const body = b.body.replace(/^```\s*$/gm, '\u200b```'); // a fence inside would end the block early
+    const text = m.text.replace(BLOCK(), (all, kind: string) => (i++ === b.index ? ((hit = true), `\`\`\`${kind}\n${body.replace(/\s+$/, '')}\n\`\`\``) : all));
+    if (!hit) throw notFound('That part of the answer isn’t there any more.');
+    const message = hive.db.update(chatMessages).set({ text, meta: { ...m.meta, edited: true } }).where(eq(chatMessages.id, m.id)).returning().get();
+    hive.db.update(chats).set({ updatedAt: Date.now() }).where(eq(chats.id, c.id)).run();
     return { message };
   });
 

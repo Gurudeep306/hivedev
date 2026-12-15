@@ -1,13 +1,14 @@
 // What a reply makes: fenced blocks of a known kind (```slides, ```doc, ```chart, ```image, ```html). Parsed while the
 // answer is still streaming, so the panel can show slides appearing one by one.
-export type Kind = 'slides' | 'doc' | 'chart' | 'image' | 'html';
-export const KINDS: Kind[] = ['slides', 'doc', 'chart', 'image', 'html'];
-export const KIND_LABEL: Record<Kind, string> = { slides: 'Slides', doc: 'Document', chart: 'Chart', image: 'Picture', html: 'Web page' };
+export type Kind = 'slides' | 'doc' | 'chart' | 'image' | 'html' | 'canvas';
+export const KINDS: Kind[] = ['slides', 'doc', 'chart', 'image', 'html', 'canvas'];
+export const KIND_LABEL: Record<Kind, string> = { slides: 'Slides', doc: 'Document', chart: 'Chart', image: 'Picture', html: 'Web page', canvas: 'Canvas' };
+export const KIND_ICON: Record<Kind, string> = { slides: 'slides', doc: 'doc', chart: 'chart', image: 'image', html: 'globe', canvas: 'canvas' };
 
 export type Artifact = { key: string; kind: Kind; body: string; done: boolean; title: string; messageId: string; index: number };
 export type Segment = { type: 'md'; text: string } | { type: 'art'; art: Artifact };
 
-const OPEN = /^```(slides|doc|chart|image|html)[^\n]*\n/m;
+const OPEN = /^```(slides|doc|chart|image|html|canvas)[^\n]*\n/m;
 
 /** Splits a message into Markdown and artifacts. An unclosed block at the end is an artifact still being written. */
 export function split(text: string, messageId: string): Segment[] {
@@ -30,6 +31,7 @@ export function split(text: string, messageId: string): Segment[] {
 }
 
 export function titleOf(kind: Kind, body: string): string {
+  if (kind === 'canvas') { const c = canvasOf(body); return c?.title || /"title"\s*:\s*"([^"]+)/.exec(body)?.[1] || 'Canvas'; }
   if (kind === 'chart') { try { return String(JSON.parse(body).title ?? 'Chart'); } catch { return /"title"\s*:\s*"([^"]+)/.exec(body)?.[1] ?? 'Chart'; } }
   if (kind === 'image') return body.trim().split(/[.,\n]/)[0]!.slice(0, 60) || 'Picture';
   if (kind === 'html') return /<title>([^<]+)/i.exec(body)?.[1]?.trim() || /<h1[^>]*>([^<]+)/i.exec(body)?.[1]?.trim() || 'Web page';
@@ -77,3 +79,46 @@ export function download(name: string, data: Blob | string, type = 'text/plain')
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+
+// ---- Canvas: mind maps, plans, mood boards and comparisons ----
+export type MindNode = { id: string; text: string; children: MindNode[] };
+export type Canvas =
+  | { type: 'mindmap'; title: string; root: MindNode }
+  | { type: 'plan'; title: string; columns: { name: string; cards: { id: string; text: string; note?: string }[] }[] }
+  | { type: 'board'; title: string; items: ({ id: string } & ({ image: string } | { color: string; name?: string } | { note: string } | { word: string }))[] }
+  | { type: 'compare'; title: string; options: string[]; rows: { label: string; values: string[]; best?: number }[]; verdict?: string };
+export const CANVAS_LABEL: Record<Canvas['type'], string> = { mindmap: 'Mind map', plan: 'Plan', board: 'Mood board', compare: 'Comparison' };
+let nid = 0;
+const uid = () => `n${(nid++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const str = (v: unknown, n = 200) => String(v ?? '').trim().slice(0, n);
+function node(j: any, depth = 0): MindNode {
+  const text = typeof j === 'string' ? j : str(j?.text ?? j?.name ?? j?.title, 120);
+  const kids = depth < 5 && Array.isArray(j?.children) ? j.children.slice(0, 12).map((c: unknown) => node(c, depth + 1)) : [];
+  return { id: uid(), text: text || '…', children: kids };
+}
+/** Reads a canvas leniently: what the AI wrote may be partial or slightly off. Null when it can't be read. */
+export function canvasOf(body: string): Canvas | null {
+  let j: any;
+  try { j = JSON.parse(body.replace(/^[^{]*/, '').replace(/[^}]*$/, '')); } catch { return null; }
+  const title = str(j.title, 120) || 'Canvas';
+  const type = ['mindmap', 'plan', 'board', 'compare'].includes(j.type) ? j.type : j.root ? 'mindmap' : j.columns ? 'plan' : j.items ? 'board' : j.options ? 'compare' : null;
+  if (type === 'mindmap') return { type, title, root: node(j.root ?? { text: title, children: j.children }) };
+  if (type === 'plan') return { type, title, columns: (Array.isArray(j.columns) ? j.columns : []).slice(0, 8).map((c: any) => ({ name: str(c?.name, 40) || 'Column', cards: (Array.isArray(c?.cards) ? c.cards : []).slice(0, 40).map((k: any) => ({ id: uid(), text: str(typeof k === 'string' ? k : k?.text, 200) || '…', note: k?.note ? str(k.note, 400) : undefined })) })) };
+  if (type === 'board') return { type, title, items: (Array.isArray(j.items) ? j.items : []).slice(0, 24).map((x: any) => x?.image ? { id: uid(), image: str(x.image, 400) } : x?.color && /^#[0-9a-f]{3,8}$/i.test(x.color) ? { id: uid(), color: x.color, name: x.name ? str(x.name, 40) : undefined } : x?.word ? { id: uid(), word: str(x.word, 40) } : { id: uid(), note: str(x?.note ?? x?.text ?? x, 300) }) };
+  if (type === 'compare') {
+    const options = (Array.isArray(j.options) ? j.options : []).slice(0, 5).map((o: unknown) => str(o, 60));
+    if (!options.length) return null;
+    return { type, title, options, verdict: j.verdict ? str(j.verdict, 600) : undefined, rows: (Array.isArray(j.rows) ? j.rows : []).slice(0, 30).map((r: any) => ({ label: str(r?.label, 60), values: options.map((_: string, i: number) => str(r?.values?.[i], 200)), best: Number.isInteger(r?.best) && r.best >= 0 && r.best < options.length ? r.best : undefined })) };
+  }
+  return null;
+}
+/** Back to the JSON the AI understands (ids are dropped). */
+export function canvasJson(c: Canvas): string {
+  const strip = (n: MindNode): unknown => (n.children.length ? { text: n.text, children: n.children.map(strip) } : { text: n.text });
+  const out = c.type === 'mindmap' ? { type: c.type, title: c.title, root: strip(c.root) }
+    : c.type === 'plan' ? { type: c.type, title: c.title, columns: c.columns.map((col) => ({ name: col.name, cards: col.cards.map(({ text, note }) => (note ? { text, note } : { text })) })) }
+    : c.type === 'board' ? { type: c.type, title: c.title, items: c.items.map(({ id: _id, ...x }) => x) }
+    : c;
+  return JSON.stringify(out, null, 1);
+}
+export const newId = uid;
