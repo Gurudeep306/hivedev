@@ -1,3 +1,4 @@
+import { BusyBees } from '../ui/Bees';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { get, message, post } from '../api';
@@ -35,7 +36,7 @@ export function Runs() {
           <td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link>{r.kind === 'revert' && <span className="chip warn">revert</span>}</td>
           <td>{pname(r.projectId)}</td>
           <td>{stageLabel(r)}</td>
-          <td><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state] ?? r.state}{r.note && <div className="faint" style={{ fontSize: 12, maxWidth: 360 }}>{r.note}</div>}</td>
+          <td>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state] ?? r.state}{r.note && <div className="faint" style={{ fontSize: 12, maxWidth: 360 }}>{r.note}</div>}</td>
           <td className="faint">{r.masterName ?? r.masterAgent ?? '—'}</td>
           <td className="faint">{ago(r.startedAt)}</td>
         </tr>
@@ -101,7 +102,7 @@ export function RunPage() {
   return (
     <>
       <div className="page-h">
-        <div><h1>{r.title}</h1><p className="lede"><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state]} · {stageLabel(r)} · started {ago(r.startedAt)} · {r.turns} agent turn{r.turns === 1 ? '' : 's'}{r.masterAgent ? <> · Master {r.masterName ?? r.masterAgent}</> : null}</p></div>
+        <div><h1>{r.title}</h1><p className="lede">{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state]} · {stageLabel(r)} · started {ago(r.startedAt)} · {r.turns} agent turn{r.turns === 1 ? '' : 's'}{r.masterAgent ? <> · Master {r.masterName ?? r.masterAgent}</> : null}</p></div>
         {data.mine && <div className="row gap6 wrap">
           {(r.state === 'paused' || r.state === 'waiting') && <button className="btn ghost" disabled={!!busy} onClick={() => void act('resume', () => post(`/api/runs/${r.id}/resume`), 'Resumed')}>{busy === 'resume' ? <Spinner /> : <Icon name="play" />}Resume</button>}
           {live && <button className="btn quiet danger" disabled={!!busy} onClick={() => confirm('Cancel this run? Agents stop; their work stays on your Bridge.') && void act('cancel', () => post(`/api/runs/${r.id}/cancel`), 'Cancelled')}>Cancel run</button>}

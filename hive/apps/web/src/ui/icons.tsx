@@ -34,7 +34,8 @@ export function Icon({ name, size = 16 }: { name: keyof typeof P | string; size?
   return <svg className="i" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: P[name] ?? '' }} />;
 }
 const CELL_H = 'M10 0 L5 8.66 L2.55 8.66 L2.55 2.5 L-2.55 2.5 L-2.55 8.66 L-5 8.66 L-10 0 L-5 -8.66 L-2.55 -8.66 L-2.55 -2.5 L2.55 -2.5 L2.55 -8.66 L5 -8.66 Z';
-export function Mark({ size = 22 }: { size?: number }) {
-  return <svg className="mark" width={size} height={size} viewBox="-12 -12 24 24" aria-hidden="true"><path d={CELL_H} className="kh" /></svg>;
+/** The Hive logo. With build, it draws its outline and then fills with honey, once, when it first appears. */
+export function Mark({ size = 22, build = false }: { size?: number; build?: boolean }) {
+  return <svg className={build ? 'mark build' : 'mark'} width={size} height={size} viewBox="-12 -12 24 24" aria-hidden="true"><path d={CELL_H} className="kh" pathLength={100} /></svg>;
 }
 export function St({ kind }: { kind: 'need' | 'live' | 'done' | 'warn' | 'fail' }) { return <span className={`st ${kind}`} aria-hidden="true" />; }

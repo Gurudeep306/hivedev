@@ -46,6 +46,16 @@ Work Orders, Playbooks, and the Inbox/Review Deck are removed as separate pages.
 
 ## 2. Look and feel
 
+> **Update after the mockup review:** the user rejected the new dark, rounded,
+> colourful mockups. Decision: **keep the design that is live on hivedev.in**
+> (warm light theme plus its dark theme, Geist font, the orange Hive "H" logo,
+> the honeycomb art). Do not change colours, fonts or the logo. What changes is
+> motion and polish: bees fly into the comb and fill cells, the comb glows under
+> the mouse and a bee follows it, working bees show running tasks, the logo
+> draws itself. Premium and calm, not cartoonish; no bee puns everywhere. The
+> table below is kept for history; where it disagrees with this note, this note
+> wins. The mockups in `mockups/v2/` are superseded.
+
 | Choice | Answer |
 |---|---|
 | Theme | **Dark by default** (Q58). **3 colour themes** to pick from in the mockups: golden, amber and a third (Q59, Q103, Q170) |

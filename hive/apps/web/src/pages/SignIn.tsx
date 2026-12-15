@@ -37,12 +37,13 @@ export function SignIn() {
   return (
     <AuthLayout>
       <div className="form">
-        <Mark size={40} />
-        <h1>Sign in to Hive</h1>
-        <p className="sub">{location.host}</p>
+        <Mark size={40} build />
+        <h1>Welcome back</h1>
+        <p className="sub">Sign in to your hive at {location.host}</p>
         {mode === 'passkey' ? (
           <>
             <button className="btn primary lg" onClick={() => void passkey()} disabled={busy} autoFocus>{busy ? <Spinner /> : <Icon name="passkey" />}Continue with passkey</button>
+            <div className="or">or</div>
             <input className="input" aria-label="Username (passkey autofill)" autoComplete="username webauthn" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
             <button className="btn ghost lg" onClick={() => setMode('password')}>Use password instead</button>
           </>
