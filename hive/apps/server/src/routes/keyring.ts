@@ -9,7 +9,7 @@ import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
 import { newId, token } from '../lib/ids.js';
 import { sealSecret, unlockedKey } from '../lib/lock.js';
-import { CATALOG, costsMoney, isFreeTier, provider, type ProviderDef } from '../providers/catalog.js';
+import { CATALOG, costsMoney, guessProviders, isFreeTier, provider, type ProviderDef } from '../providers/catalog.js';
 import { baseOf, checkKey, listModels, openRouterExchange, type Model, type Target } from '../providers/client.js';
 import { couldCost, paidAllowed } from '../providers/guard.js';
 import { loadTerms } from '../providers/terms.js';
@@ -66,6 +66,22 @@ export async function keyringRoutes(app: FastifyInstance) {
   app.get('/api/keyring', async (req) => {
     const u = requireUser(req);
     return { entries: db.select().from(keyringEntries).where(eq(keyringEntries.userId, u.id)).orderBy(asc(keyringEntries.position)).all().map(view) };
+  });
+
+  // Paste any key: work out whose it is from its shape, then check it there (only there).
+  app.post('/api/keyring/detect', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    requireRole(req, 'member');
+    const { secret } = z.object({ secret: SecretStr }).parse(req.body);
+    const matches = guessProviders(secret);
+    if (!matches.length) return { provider: null, guesses: [] };
+    const def = matches[0]!;
+    const r = await checkKey(hive, { def, secret: secret.trim(), baseUrl: baseOf(def) });
+    let models: Model[] = [];
+    if (r.ok && def.check === 'models') models = await listModels(hive, { def, secret: secret.trim(), baseUrl: baseOf(def) }).catch(() => []);
+    return {
+      provider: def.id, name: def.name, cost: def.cost, costsMoney: costsMoney(def), guesses: matches.map((m) => m.id),
+      ok: r.ok, detail: r.ok ? null : r.detail, models: models.length, freeModels: models.filter((m) => m.free).length, sample: models.slice(0, 6).map((m) => m.id),
+    };
   });
 
   app.post('/api/keyring', async (req) => {

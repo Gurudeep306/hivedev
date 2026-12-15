@@ -140,3 +140,47 @@ describe('OpenRouter connect (PKCE)', () => {
     expect((await c.post('/api/keyring/openrouter/finish', { code: 'good-code', state: state2 })).json.error).toBe('expired'); // single use
   });
 });
+
+describe('connecting is easy and honest', () => {
+  /** xAI as it really answers: 400 for a wrong key (echoing part of it), 403 when the team has no credits. */
+  const xai = (mode: 'bad' | 'nocredit' | 'ok') => (async (input: string | URL | Request, init: RequestInit = {}) => {
+    const url = String(input);
+    if (!url.startsWith('https://api.x.ai/')) return fakeProviders().fetch(input, init);
+    const key = new Headers(init.headers).get('authorization')!.slice(7);
+    if (mode === 'bad') return new Response(JSON.stringify({ code: 'Client specified an invalid argument', error: `Incorrect API key provided: ${key.slice(0, 10)}***. You can obtain an API key from https://console.x.ai.` }), { status: 400 });
+    if (mode === 'nocredit') return new Response(JSON.stringify({ error: 'Your newly created team doesn’t have any credits yet.' }), { status: 403 });
+    return new Response(JSON.stringify({ data: [{ id: 'grok-chat' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+  const KEY = 'xai-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
+
+  it('a wrong xAI key is refused with xAI’s own words, and the key is never echoed', async () => {
+    await t.cleanup(); t = await makeApp({}, { fetch: xai('bad') });
+    const { c } = await setupOwner(t);
+    const r = await c.post('/api/keyring', { provider: 'xai', secret: KEY });
+    expect(r.status).toBe(400);
+    expect(r.json.message).toMatch(/xAI · Grok rejected the key: “Incorrect API key provided: xai-…/);
+    expect(r.json.message).not.toContain('AbCdEf');
+  });
+
+  it('an xAI key without credits says so instead of “try again later”', async () => {
+    await t.cleanup(); t = await makeApp({}, { fetch: xai('nocredit') });
+    const { c } = await setupOwner(t);
+    const r = await c.post('/api/keyring', { provider: 'xai', secret: KEY });
+    expect(r.json.message).toMatch(/doesn’t have any credits yet/);
+  });
+
+  it('paste any key: Hive works out whose it is and checks it only there', async () => {
+    await t.cleanup(); t = await makeApp({}, { fetch: xai('ok') });
+    const { c } = await setupOwner(t);
+    const r = (await c.post('/api/keyring/detect', { secret: KEY })).json;
+    expect(r).toMatchObject({ provider: 'xai', name: 'xAI · Grok', ok: true, costsMoney: true, models: 1, sample: ['grok-chat'] });
+    expect((await c.post('/api/keyring/detect', { secret: 'sk-or-v1-abcdefghijklmnopqrstuvwxyz' })).json.guesses).toEqual(['openrouter']);
+    expect((await c.post('/api/keyring/detect', { secret: 'sk-proj-abcdefghijklmnopqrstuvwxyz' })).json.guesses).toEqual(['openai']);
+    expect((await c.post('/api/keyring/detect', { secret: 'gsk_abcdefghijklmnopqrstuvwxyz' })).json.guesses).toEqual(['groq']);
+    const unknown = (await c.post('/api/keyring/detect', { secret: 'mystery-key-123456789' })).json;
+    expect(unknown).toEqual({ provider: null, guesses: [] });
+    // “grok” finds xAI in the catalog.
+    const cat = (await c.get('/api/catalog')).json.providers;
+    expect(cat.find((p: any) => p.aka?.includes('grok')).id).toBe('xai');
+  });
+});

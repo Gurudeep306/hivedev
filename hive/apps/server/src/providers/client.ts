@@ -26,11 +26,26 @@ export async function checkKey(hive: Hive, t: Target): Promise<CheckResult> {
   try {
     const r = await call(hive, url, { headers: auth(t) });
     if (r.ok) return { ok: true };
-    if (r.status === 401 || r.status === 403) return { ok: false, reason: 'rejected', status: r.status, detail: `${t.def.name} rejected the key.` };
-    return { ok: false, reason: 'unreachable', status: r.status, detail: `${t.def.name} answered ${r.status}. Try again later.` };
+    const said = providerSaid(await r.text().catch(() => ''), t.secret);
+    if (r.status === 401 || r.status === 403 || (r.status === 400 && /key|auth|token|credential|permission/i.test(said)))
+      return { ok: false, reason: 'rejected', status: r.status, detail: `${t.def.name} rejected the key${said ? `: “${said}”` : '.'}` };
+    if (r.status === 402 || /credit|billing|balance|quota|payment/i.test(said))
+      return { ok: false, reason: 'rejected', status: r.status, detail: `${t.def.name} accepted the key but the account can’t be used yet${said ? `: “${said}”` : ' (no credits).'}` };
+    return { ok: false, reason: 'unreachable', status: r.status, detail: `${t.def.name} answered ${r.status}${said ? `: “${said}”` : ''}. Try again later.` };
   } catch (e) {
     return { ok: false, reason: 'unreachable', detail: `Couldn’t reach ${t.def.name} (${(e as Error).name === 'TimeoutError' ? 'timed out' : 'network error'}).` };
   }
+}
+
+/** The provider's own error message, short, with any echo of the key removed. */
+export function providerSaid(body: string, secret: string) {
+  let msg = body;
+  try { const j = JSON.parse(body); msg = j?.error?.message ?? j?.error ?? j?.message ?? j?.detail ?? j?.code ?? ''; if (typeof msg !== 'string') msg = JSON.stringify(msg); } catch { if (/<html/i.test(body)) msg = ''; }
+  msg = msg.replace(/\s+/g, ' ').trim();
+  if (secret.length >= 8) msg = msg.split(secret).join('…');
+  // Keys like "xai-AbC…" partly echoed back.
+  msg = msg.replace(/\b(sk|xai|gsk|csk|nvapi|AIza)[-_A-Za-z0-9*]{6,}/g, '$1-…');
+  return msg.slice(0, 220);
 }
 
 export const isFreeModel = (id: string) => id.endsWith(':free') || id === 'openrouter/free';

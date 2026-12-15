@@ -11,7 +11,7 @@ import { RestingBee } from '../ui/Bees';
 import { useLoad } from './Settings';
 
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
-export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; freeTier: boolean; costsMoney: boolean; terms: Terms | null };
+export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; aka?: string[]; freeTier: boolean; costsMoney: boolean; terms: Terms | null };
 export type Entry = {
   id: string; provider: string; name: string; mono: string; group: string; cost: string; training: string; auth: string; label: string; plan: string | null; hint: string | null; vaultItemId: string | null; locked: boolean;
   position: number; enabled: boolean; monthlyCapUsd: number | null; dailyRequestCap: number | null; allowPaidModels: boolean; model?: string | null;
@@ -132,6 +132,23 @@ export function Keyring() {
   );
 }
 
+type Filter = 'all' | 'free' | 'plans' | 'paid' | 'search';
+const FILTERS: [Filter, string][] = [['all', 'All'], ['free', 'Free'], ['plans', 'Plans'], ['paid', 'Pay as you go'], ['search', 'Web search']];
+type Guess = { provider: string | null; name?: string; guesses: string[]; ok?: boolean; detail?: string | null; costsMoney?: boolean; models?: number; freeModels?: number; sample?: string[] };
+
+/** Steps to get a key, shown when you pick a source. */
+function KeySteps({ p }: { p: Provider }) {
+  if (!p.keyUrl) return null;
+  const host = new URL(p.keyUrl).host;
+  return (
+    <ol className="key-steps">
+      <li><span>Open <b>{host}</b> and sign in{p.freeTier ? ' (free account)' : ''}.</span><a className="btn sm" href={p.keyUrl} target="_blank" rel="noopener noreferrer"><Icon name="arrow" size={14} />Open {host}</a></li>
+      <li><span>Create a new key{p.costsMoney ? ', and add credits or a payment method there' : ''}. Copy it.</span></li>
+      <li><span>Paste it below. Hive checks it with {p.name} before saving it, sealed with your own key.</span></li>
+    </ol>
+  );
+}
+
 function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Provider[]; paidAllowed: boolean; onClose: () => void; onAdded: () => void }) {
   const toast = useToast();
   const [p, setP] = useState<Provider>();
@@ -139,6 +156,10 @@ function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Pr
   const [or, setOr] = useState({ limitUsd: '', expiration: '90-days', paste: false });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [paste, setPaste] = useState('');
+  const [guess, setGuess] = useState<Guess | 'busy'>();
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
 
   const save = async () => {
@@ -169,36 +190,76 @@ function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Pr
         : <button className="btn primary" disabled={busy || (p.auth !== 'bridge' && !f.secret.trim()) || p.terms?.status === 'blocked'} onClick={() => void save()}>{busy && <Spinner />}{p.auth === 'bridge' ? 'Add membership' : 'Check and add'}</button>}
     </>
   );
+  const shown = (x: Provider) => {
+    if (filter === 'free' && !(x.freeTier || x.group === 'openrouter')) return false;
+    if (filter === 'plans' && !(x.group === 'membership' || x.group === 'coding-plan')) return false;
+    if (filter === 'paid' && !x.costsMoney) return false;
+    if (filter === 'search' && x.group !== 'search') return false;
+    const q = query.trim().toLowerCase();
+    return !q || [x.name, x.id, ...(x.aka ?? [])].some((n) => n.toLowerCase().includes(q));
+  };
+  const detect = async () => {
+    setGuess('busy'); setErr(undefined);
+    try { setGuess(await post<Guess>('/api/keyring/detect', { secret: paste.trim() })); } catch (e) { setGuess(undefined); setErr(message(e)); }
+  };
+  const useGuess = (g: Guess) => { const x = providers.find((y) => y.id === g.provider); if (x) { setP(x); setF((v) => ({ ...v, secret: paste.trim() })); } };
   return (
     <Dialog open title={p ? `Add ${p.name}` : 'Add a source'} onClose={onClose} footer={footer} wide>
       {!p ? (
-        <div className="catalog">
-          {GROUPS.map(([g, title, hint]) => {
-            const list = providers.filter((x) => x.group === g);
-            if (!list.length) return null;
-            return (
-              <section key={g}>
-                <div className="cat-h"><b>{title}</b><small className="faint">{hint}</small></div>
-                <div className="cat-grid">
-                  {list.map((x) => (
-                    <button key={x.id} className="cat-item" onClick={() => setP(x)} disabled={x.terms?.status === 'blocked'}>
-                      <span className="logo-tile">{x.mono}</span>
-                      <span className="grow"><b>{x.name}</b><small>{COST_LABEL[x.cost]}{x.terms?.status === 'caution' ? ' · check terms' : ''}</small></span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+        <div className="col gap12">
+          <div className="paste-key">
+            <label className="l" htmlFor="pk">Paste any key</label>
+            <div className="pk-row">
+              <input id="pk" className="input mono grow" type="password" autoComplete="off" spellCheck={false} value={paste} placeholder="gsk_…, xai-…, sk-or-…, AIza…" onChange={(e) => { setPaste(e.target.value); setGuess(undefined); }} onKeyDown={(e) => { if (e.key === 'Enter' && paste.trim().length >= 8) void detect(); }} />
+              <button className="btn" disabled={paste.trim().length < 8 || guess === 'busy'} onClick={() => void detect()}>{guess === 'busy' && <Spinner />}Find out whose</button>
+            </div>
+            {guess && guess !== 'busy' && (guess.provider ? (
+              <div className={`pk-out ${guess.ok ? 'ok' : 'bad'}`} role="status">
+                <St kind={guess.ok ? 'done' : 'fail'} />
+                <div className="grow"><b>{guess.name} key{guess.ok ? ' · it works' : ''}</b>
+                  <small>{guess.ok ? `${guess.models} models${guess.freeModels ? `, ${guess.freeModels} free` : ''}${guess.costsMoney ? '. Costs money per request: it’s added turned off.' : '.'}` : guess.detail}</small></div>
+                {guess.ok && <button className="btn primary sm" onClick={() => useGuess(guess)}>Add it</button>}
+              </div>
+            ) : <small className="faint">Hive can’t tell whose key this is from its shape, so it wasn’t sent anywhere. Pick the source below.</small>)}
+            {!guess && <small className="faint">Hive works out whose key it is from its shape and checks it only there. Nothing is saved until you add it.</small>}
+          </div>
+          <div className="cat-tools">
+            <label className="cat-search"><Icon name="search" size={16} /><span className="sr-only">Search sources</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: grok, gpt, qwen, llama…" /></label>
+            <div className="seg" role="group" aria-label="Show">
+              {FILTERS.map(([k, label]) => <button key={k} className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}
+            </div>
+          </div>
+          <div className="catalog">
+            {GROUPS.map(([g, title, hint]) => {
+              const list = providers.filter((x) => x.group === g && shown(x));
+              if (!list.length) return null;
+              return (
+                <section key={g}>
+                  <div className="cat-h"><b>{title}</b><small className="faint">{hint}</small></div>
+                  <div className="cat-grid">
+                    {list.map((x) => (
+                      <button key={x.id} className="cat-item" onClick={() => setP(x)} disabled={x.terms?.status === 'blocked'}>
+                        <span className="logo-tile">{x.mono}</span>
+                        <span className="grow"><b>{x.name}</b><small>{COST_LABEL[x.cost]}{x.terms?.status === 'caution' ? ' · check terms' : ''}</small></span>
+                        {x.costsMoney ? <span className="tag cost">Costs money</span> : x.freeTier || x.group === 'openrouter' ? <span className="tag free">Free</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+            {!providers.some(shown) && <p className="faint" style={{ textAlign: 'center' }}>Nothing matches “{query}”. Try “Other OpenAI-compatible” for any server with an OpenAI-style API.</p>}
+          </div>
         </div>
       ) : (
         <div className="col gap12">
           {p.note && <p className="faint" style={{ margin: 0 }}>{p.note}</p>}
-          {p.costsMoney && <Banner kind="warn" title="This source costs money per request">It’s added turned off. {paidAllowed ? 'Turn it on with a monthly cap in its settings.' : 'The owner must allow paid sources first (Control Room → Instance).'}</Banner>}
+          {p.costsMoney && <Banner kind="warn" title="This source costs money per request">It’s added turned off, so nothing is spent by surprise. {paidAllowed ? 'To use it, open its Settings here and set a monthly cap.' : 'To use it: an owner turns on paid sources (Admin panel → Server → ₹0 guard), then you set a monthly cap in its Settings.'}</Banner>}
           {p.auth === 'bridge' ? (
             <Field id="pl" label="Plan" hint="For your own reference, e.g. Max 5x. No login is asked for or stored."><input id="pl" className="input" value={f.plan} onChange={set('plan')} autoFocus maxLength={60} /></Field>
           ) : (
             <>
+              {!(p.auth === 'oauth' && !or.paste) && <KeySteps p={p} />}
               <Field id="lb" label="Label" hint="To tell keys apart, e.g. Personal."><input id="lb" className="input" value={f.label} onChange={set('label')} placeholder="Main" maxLength={60} autoFocus /></Field>
               {p.auth === 'oauth' && !or.paste ? (
                 <>
@@ -214,7 +275,6 @@ function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Pr
                   <Field id="sk" label="API key" hint={p.keyUrl ? undefined : 'Checked with the provider before it’s saved, then sealed with your own key.'}>
                     <input id="sk" className="input mono" type="password" autoComplete="off" spellCheck={false} value={f.secret} onChange={set('secret')} />
                   </Field>
-                  {p.keyUrl && <small className="faint">Get one at <a className="ul" href={p.keyUrl} target="_blank" rel="noopener noreferrer">{new URL(p.keyUrl).host}</a>. Checked before it’s saved, then sealed with your own key.</small>}
                   {p.fuel === 'count' && <Field id="dc" label="Daily request limit (optional)" hint="This provider has no usage API, so Hive counts requests and stops at this number."><input id="dc" className="input" inputMode="numeric" value={f.dailyRequestCap} onChange={(e) => setF({ ...f, dailyRequestCap: e.target.value.replace(/\D/g, '') })} placeholder="No limit" /></Field>}
                   {p.auth === 'oauth' && <button className="linkish" onClick={() => setOr({ ...or, paste: false })}>Connect with OpenRouter instead</button>}
                 </>
