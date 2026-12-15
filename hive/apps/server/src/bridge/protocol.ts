@@ -19,6 +19,7 @@ export const publicKeyFromRaw = (raw: Buffer) => createPublicKey({ key: Buffer.c
 // ── Commands: server → Bridge, always signed ──
 export const CommandName = z.enum([
   'ping', 'agents.check', 'agents.install', 'session.start', 'session.prompt', 'session.cancel', 'session.close', 'permission.answer', 'exam.run', 'usage.consent',
+  'plan.list', 'plan.add', 'plan.remove', 'plan.login', 'plan.paste', 'plan.ask', 'plan.cancel',
   'worktree.add', 'worktree.remove', 'git.state', 'git.diff', 'git.commit', 'git.merge', 'git.push', 'git.revert', 'git.squash', 'wt.list', 'wt.read', 'wt.write', 'wt.run',
 ]);
 export type CommandName = z.infer<typeof CommandName>;
@@ -65,9 +66,17 @@ export type AgentInfo = z.infer<typeof AgentInfo>;
 export const FolderInfo = z.object({ id: z.string().max(40), label: z.string().max(120) });
 export type FolderInfo = z.infer<typeof FolderInfo>;
 
+/** A plan account on a Bridge: the official program, signed in by its owner in its own folder. Never a login. */
+export const PlanInfo = z.object({
+  id: z.string().regex(/^[a-z]+-[0-9a-f]{8}$/), cli: z.enum(['claude', 'codex', 'antigravity']), label: z.string().max(40),
+  installed: z.boolean(), signedIn: z.enum(['yes', 'no', 'unknown']), version: z.string().max(40).nullable(), detail: z.string().max(300).nullable(),
+});
+export type PlanInfo = z.infer<typeof PlanInfo>;
+
 export const Hello = z.object({
   t: z.literal('hello'), v: z.literal(PROTOCOL), token: z.string().min(20).max(200), nonce: z.string().min(16).max(64),
   name: z.string().max(80), os: z.string().max(40), version: z.string().max(40), agents: z.array(AgentInfo).max(100), folders: z.array(FolderInfo).max(100),
+  plans: z.array(PlanInfo).max(50).default([]),
 });
 export type Hello = z.infer<typeof Hello>;
 
@@ -81,6 +90,8 @@ export const SessionEvent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stop'), sessionId: z.string(), stopReason: z.string().max(40) }),
   z.object({ kind: z.literal('error'), sessionId: z.string(), message: z.string().max(1000) }),
   z.object({ kind: z.literal('blocked'), sessionId: z.string(), what: z.string().max(300) }),
+  /** A plan sign-in in progress: the page to open, a code to type there, or a request to paste one back. */
+  z.object({ kind: z.literal('login'), sessionId: z.string(), accountId: z.string(), state: z.enum(['working', 'open', 'paste', 'done', 'failed']), url: z.string().url().startsWith('https://').max(2000).optional(), code: z.string().max(40).optional(), text: z.string().max(300).optional() }),
 ]);
 export type SessionEvent = z.infer<typeof SessionEvent>;
 
@@ -105,6 +116,7 @@ export const BridgeMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('usage'), readings: z.array(UsageReading).max(20) }),
   z.object({ t: z.literal('rejected'), reason: z.string().max(100) }),
   z.object({ t: z.literal('exam'), report: ExamReport }),
+  z.object({ t: z.literal('plans'), plans: z.array(PlanInfo).max(50) }),
 ]);
 export type BridgeMessage = z.infer<typeof BridgeMessage>;
 

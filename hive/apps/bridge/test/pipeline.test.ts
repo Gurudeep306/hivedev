@@ -72,7 +72,7 @@ beforeAll(async () => {
   cfg = {
     origin, bridgeId: p.bridgeId, token: p.token, serverKey: p.serverKey, name: 'laptop',
     folders: [{ id: 'f_shop', label: 'shop', path: clone, commands: ['node', 'git'] }],
-    agents: { 'claude-acp': { cmd: process.execPath, args: [FAKE] }, 'codex-acp': { cmd: process.execPath, args: [FAKE] } }, enabled: [], consents: {},
+    agents: { 'claude-acp': { cmd: process.execPath, args: [FAKE] }, 'codex-acp': { cmd: process.execPath, args: [FAKE] } }, enabled: [], consents: {}, accounts: [],
   };
   link = new Link(cfg, { registryAgents: [], onStatus: () => undefined });
   await link.start();

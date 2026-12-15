@@ -251,6 +251,19 @@ export const bridgeAgents = sqliteTable('bridge_agents', {
   checkedAt: integer('checked_at').notNull(),
 }, (t) => [primaryKey({ columns: [t.bridgeId, t.agentId] })]);
 
+/** Plan accounts on a Bridge (Claude Code, Codex, Antigravity), as the Bridge reports them. Never a login. */
+export const bridgePlans = sqliteTable('bridge_plans', {
+  bridgeId: text('bridge_id').notNull().references(() => bridges.id, { onDelete: 'cascade' }),
+  accountId: text('account_id').notNull(),
+  cli: text('cli', { enum: ['claude', 'codex', 'antigravity'] }).notNull(),
+  label: text('label').notNull(),
+  version: text('version'),
+  installed: integer('installed', { mode: 'boolean' }).notNull().default(false),
+  signedIn: text('signed_in', { enum: ['yes', 'no', 'unknown'] }).notNull().default('unknown'),
+  detail: text('detail'),
+  checkedAt: integer('checked_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.bridgeId, t.accountId] })]);
+
 /** Folders a Bridge allows, by id and label only. The path never leaves the machine. */
 export const bridgeFolders = sqliteTable('bridge_folders', {
   bridgeId: text('bridge_id').notNull().references(() => bridges.id, { onDelete: 'cascade' }),

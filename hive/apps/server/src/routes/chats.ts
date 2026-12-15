@@ -195,7 +195,7 @@ export async function chatRoutes(app: FastifyInstance) {
   // Free-limit radar: every AI Auto can use, in the order it tries them, with how much is left and when it refills.
   app.get('/api/chat/radar', async (req) => {
     const u = requireUser(req);
-    const all = await sourcesFor(hive, u.id, req.session?.id);
+    const all = (await sourcesFor(hive, u.id, req.session?.id)).filter((s): s is Exclude<typeof s, { kind: 'plan' }> => s.kind !== 'plan');
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const today = new Map(hive.db.select({ entryId: ledger.entryId, n: sql<number>`count(*)`, bad: sql<number>`sum(case when ${ledger.status} = 'ok' then 0 else 1 end)` })
       .from(ledger).where(and(eq(ledger.userId, u.id), gte(ledger.at, dayStart.getTime()))).groupBy(ledger.entryId).all().map((r) => [r.entryId, r]));
@@ -219,7 +219,7 @@ export async function chatRoutes(app: FastifyInstance) {
   app.get('/api/chat/sources', async (req) => {
     const u = requireUser(req);
     const all = await sourcesFor(hive, u.id, req.session?.id);
-    return { sources: all.map((s) => ({ id: sourceId(s), name: s.name, model: s.model, free: s.free, house: s.kind === 'house' })) };
+    return { sources: all.map((s) => ({ id: sourceId(s), name: s.name, model: s.model, free: s.free, house: s.kind === 'house', plan: s.kind === 'plan' ? s.cli : undefined })) };
   });
 
   app.post<{ Params: { id: string } }>('/api/chats/:id/send', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {

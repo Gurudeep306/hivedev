@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { hostname, platform, release } from 'node:os';
 import {
-  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, verifyOrigin, type AgentInfo, type CommandPayload, type SessionEvent, type UsageReading, type VerifyState,
+  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, verifyOrigin, type AgentInfo, type CommandPayload, type PlanInfo, type SessionEvent, type UsageReading, type VerifyState,
 } from '../../server/src/bridge/protocol.js';
 import { AgentHost } from './acp-host.js';
-import { VERSION, type Config, type Folder } from './config.js';
+import { save, VERSION, type Config, type Folder } from './config.js';
+import { dropAccount, isPlanCli, newAccount, planAsk, PlanLogin, planState } from './plans.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
 import { CONSENT, readClaude } from './usage.js';
 import { runExam } from './exam.js';
@@ -18,7 +19,7 @@ const ref = (x: unknown) => { const s = String(x ?? ''); if (!/^[\w./-]{1,200}$/
 
 type Session = { host: AgentHost; agentId: string; folder: Folder; root: string; worktree: boolean; busy: boolean };
 export type Status = { state: 'connecting' | 'online' | 'offline' | 'refused'; detail?: string; sessions: number };
-type Opts = { onMoved?: (origin: string) => void; fetch?: typeof fetch; WebSocket?: typeof WebSocket; onStatus?: (s: Status) => void; registryAgents?: RegistryAgent[]; readUsage?: () => UsageReading[] };
+type Opts = { onMoved?: (origin: string) => void; fetch?: typeof fetch; WebSocket?: typeof WebSocket; onStatus?: (s: Status) => void; registryAgents?: RegistryAgent[]; readUsage?: () => UsageReading[]; noSave?: boolean };
 
 const PERMISSION_WAIT_MS = 10 * 60_000;
 const USAGE_EVERY_MS = 30_000;
@@ -40,6 +41,9 @@ export class Link {
   private examining: string | null = null;
   private asks = new Map<string, (optionId: string | null) => void>();
   agents: AgentInfo[] = [];
+  plans: PlanInfo[] = [];
+  private logins = new Map<string, PlanLogin>();
+  private planAsks = new Map<string, AbortController>();
   private serverKey;
 
   constructor(public cfg: Config, private opts: Opts = {}) {
@@ -52,6 +56,7 @@ export class Link {
   async start() {
     this.stopped = false;
     if (!this.agents.length) await this.checkAgents().catch(() => undefined);
+    await this.checkPlans().catch(() => undefined);
     this.connect();
     this.usageTimer = setInterval(() => this.sendUsage(), USAGE_EVERY_MS);
     this.usageTimer.unref?.();
@@ -73,6 +78,8 @@ export class Link {
     if (this.usageTimer) clearInterval(this.usageTimer);
     for (const s of this.sessions.values()) s.host.close();
     this.sessions.clear();
+    for (const l of this.logins.values()) l.stop();
+    for (const c of this.planAsks.values()) c.abort();
     this.ws?.close();
   }
 
@@ -86,7 +93,7 @@ export class Link {
     const nonce = randomBytes(16).toString('hex');
     this.st = { bridgeId: this.cfg.bridgeId, nonce, lastSeq: 0 };
     ws.onopen = () => {
-      this.send({ t: 'hello', v: 1, token: this.cfg.token, nonce, name: this.cfg.name || hostname(), os: osName(), version: VERSION, agents: this.agents, folders: this.cfg.folders.map((f) => ({ id: f.id, label: f.label })) });
+      this.send({ t: 'hello', v: 1, token: this.cfg.token, nonce, name: this.cfg.name || hostname(), os: osName(), version: VERSION, agents: this.agents, folders: this.cfg.folders.map((f) => ({ id: f.id, label: f.label })), plans: this.plans });
       this.beat = setInterval(() => this.send({ t: 'beat', at: Date.now() }), HEARTBEAT_MS);
     };
     ws.onmessage = (ev) => void this.onMessage(String(ev.data));
@@ -131,6 +138,19 @@ export class Link {
     if (!f) throw new Error('That folder isn’t shared on this Bridge.');
     return f;
   }
+  private account(id: unknown) {
+    const a = this.cfg.accounts.find((x) => x.id === id);
+    if (!a) throw new Error('That account isn’t on this Bridge.');
+    return a;
+  }
+  /** Asks each plan program whether this account is signed in. Reads no login files. */
+  async checkPlans() {
+    this.plans = await Promise.all(this.cfg.accounts.map((a) => planState(this.cfg, a)));
+    return this.plans;
+  }
+  private async plansChanged() { await this.checkPlans(); this.send({ t: 'plans', plans: this.plans }); }
+  private saveCfg() { if (!this.opts.noSave) save(this.cfg); }
+
   private session(id: unknown) {
     const s = this.sessions.get(String(id));
     if (!s) throw new Error('That session has ended.');
@@ -142,6 +162,58 @@ export class Link {
     const a = c.args as Record<string, unknown>;
     switch (c.cmd) {
       case 'ping': return { at: Date.now() };
+      // ── Plan accounts: official programs, signed in by you, one folder each ──
+      case 'plan.list': { await this.plansChanged(); return { plans: this.plans }; }
+      case 'plan.add': {
+        if (!isPlanCli(a.cli)) throw new Error('Hive can add Claude Code, Codex or Antigravity accounts.');
+        if (this.cfg.accounts.length >= 20) throw new Error('This Bridge already has 20 accounts.');
+        const acc = newAccount(a.cli, String(a.label ?? ''));
+        this.cfg = { ...this.cfg, accounts: [...this.cfg.accounts, acc] };
+        this.saveCfg();
+        await this.plansChanged();
+        return { plan: this.plans.find((p) => p.id === acc.id) };
+      }
+      case 'plan.remove': {
+        const acc = this.account(a.accountId);
+        for (const [id, l] of this.logins) if (id.startsWith(`${acc.id}:`)) { l.stop(); this.logins.delete(id); }
+        dropAccount(acc.id);
+        this.cfg = { ...this.cfg, accounts: this.cfg.accounts.filter((x) => x.id !== acc.id) };
+        this.saveCfg();
+        await this.plansChanged();
+        return {};
+      }
+      case 'plan.login': {
+        const acc = this.account(a.accountId);
+        for (const [id, l] of this.logins) if (id.startsWith(`${acc.id}:`)) { l.stop(); this.logins.delete(id); }
+        const loginId = `${acc.id}:${randomBytes(6).toString('hex')}`;
+        const login = new PlanLogin(this.cfg, acc, (e) => {
+          this.event({ kind: 'login', sessionId: loginId, accountId: acc.id, ...e });
+          if (e.state === 'done' || e.state === 'failed') { this.logins.delete(loginId); void this.plansChanged(); }
+        });
+        this.logins.set(loginId, login);
+        login.start();
+        return { loginId };
+      }
+      case 'plan.paste': {
+        const l = this.logins.get(String(a.loginId));
+        if (!l) throw new Error('That sign-in has ended. Start it again.');
+        l.paste(String(a.code ?? ''));
+        return {};
+      }
+      case 'plan.ask': {
+        const acc = this.account(a.accountId);
+        const askId = String(a.askId ?? '');
+        if (!/^[\w-]{6,40}$/.test(askId)) throw new Error('Bad request.');
+        if (this.planAsks.size >= 4) throw new Error('This Bridge is already answering 4 chats. Try again in a moment.');
+        const ctl = new AbortController();
+        this.planAsks.set(askId, ctl);
+        // Answers can take a while: accept now, stream through events, end with stop or error.
+        planAsk(this.cfg, acc, String(a.prompt ?? ''), (d) => this.event({ kind: 'text', sessionId: askId, text: d.slice(0, 20_000), thought: false }), ctl.signal)
+          .then((r) => this.event(r.ok ? { kind: 'stop', sessionId: askId, stopReason: 'end_turn' } : { kind: 'error', sessionId: askId, message: (r.error ?? 'No answer came back.').slice(0, 1000) }))
+          .finally(() => this.planAsks.delete(askId));
+        return { accepted: true };
+      }
+      case 'plan.cancel': { this.planAsks.get(String(a.askId))?.abort(); return {}; }
       case 'agents.check': { const agents = await this.checkAgents(); this.send({ t: 'agents', agents }); return { agents }; }
       case 'session.start': {
         const agentId = String(a.agentId ?? '');

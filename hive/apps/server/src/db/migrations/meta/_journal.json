@@ -78,6 +78,13 @@
       "when": 1797339239621,
       "tag": "0010_catalogs",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797341239046,
+      "tag": "0011_bridge_plans",
+      "breakpoints": true
     }
   ]
 }

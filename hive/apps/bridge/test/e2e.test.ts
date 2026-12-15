@@ -47,7 +47,7 @@ beforeAll(async () => {
   cfg = {
     origin, bridgeId: p.bridgeId, token: p.token, serverKey: p.serverKey, name: 'e2e',
     folders: [{ id: 'f_repo', label: 'repo', path: repo, commands: ['node', 'git'] }],
-    agents: { fake: { cmd: process.execPath, args: [FAKE] } }, enabled: [], consents: {},
+    agents: { fake: { cmd: process.execPath, args: [FAKE] } }, enabled: [], consents: {}, accounts: [],
   };
   app.hive.bridges.on('event', (e) => events.push(e.event));
   link = new Link(cfg, { registryAgents: [], onStatus: (s) => statuses.push(s) });

@@ -2,13 +2,13 @@ import { EventEmitter } from 'node:events';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { WebSocket } from 'ws';
 import type { Hive } from '../app.js';
-import { bridgeAgents, bridgeFolders, bridges, users } from '../db/schema.js';
+import { bridgeAgents, bridgeFolders, bridgePlans, bridges, users } from '../db/schema.js';
 import { deriveKey } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
 import { sha256, token } from '../lib/ids.js';
 import {
   BridgeMessage, COMMAND_TTL_MS, Hello, HEARTBEAT_MS, OFFLINE_AFTER_MS, privateKeyFromSeed, publicKeyRaw, signCommand, signOrigin,
-  type AgentInfo, type CommandName, type FolderInfo, type SessionEvent, type ServerNotice, type UsageReading, type ExamReport,
+  type AgentInfo, type CommandName, type FolderInfo, type PlanInfo, type SessionEvent, type ServerNotice, type UsageReading, type ExamReport,
 } from './protocol.js';
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
@@ -69,6 +69,7 @@ export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId
     db.update(bridges).set({ os: h.os, version: h.version, lastSeenAt: now }).where(eq(bridges.id, row.b.id)).run();
     this.saveAgents(row.b.id, h.agents);
     this.saveFolders(row.b.id, h.folders);
+    this.savePlans(row.b.id, h.plans);
     const conn: Conn = { socket, bridgeId: row.b.id, userId: row.b.userId, nonce: h.nonce, seq: 0, lastBeat: now, savedAt: now, pending: new Map() };
     this.conns.set(conn.bridgeId, conn);
     this.notice(socket, { t: 'welcome', bridgeId: conn.bridgeId, user: row.b.userId, origin: this.hive.config.origin, originSig: signOrigin(this.key, conn.bridgeId, h.nonce, this.hive.config.origin) });
@@ -97,6 +98,7 @@ export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId
         return;
       case 'agents': this.saveAgents(c.bridgeId, msg.agents); this.changed(c); return;
       case 'folders': this.saveFolders(c.bridgeId, msg.folders); this.changed(c); return;
+      case 'plans': this.savePlans(c.bridgeId, msg.plans); this.hive.bus.publish('bridge.plans', { bridgeId: c.bridgeId }, { userId: c.userId }); return;
       case 'usage': this.emit('usage', { bridgeId: c.bridgeId, userId: c.userId, readings: msg.readings }); return;
       case 'exam': this.emit('exam', { bridgeId: c.bridgeId, userId: c.userId, report: msg.report }); return;
       case 'rejected': this.hive.bus.publish('bridge.rejected', { bridgeId: c.bridgeId, reason: msg.reason }, { userId: c.userId }); return;
@@ -172,6 +174,13 @@ export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId
     this.hive.db.transaction((tx) => {
       tx.delete(bridgeFolders).where(eq(bridgeFolders.bridgeId, bridgeId)).run();
       for (const f of folders) tx.insert(bridgeFolders).values({ bridgeId, folderId: f.id, label: f.label }).run();
+    });
+  }
+  private savePlans(bridgeId: string, plans: PlanInfo[]) {
+    const now = Date.now();
+    this.hive.db.transaction((tx) => {
+      tx.delete(bridgePlans).where(eq(bridgePlans.bridgeId, bridgeId)).run();
+      for (const p of plans) tx.insert(bridgePlans).values({ bridgeId, accountId: p.id, cli: p.cli, label: p.label, version: p.version, installed: p.installed, signedIn: p.signedIn, detail: p.detail, checkedAt: now }).run();
     });
   }
   private changed(c: Conn) {

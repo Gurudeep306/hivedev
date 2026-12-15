@@ -24,6 +24,10 @@ const Config = z.object({
   enabled: z.array(z.string()).default(['claude-acp', 'codex-acp', 'github-copilot-cli']),
   /** Things you agreed to, with when. E.g. adding Claude Code's status line for Fuel. */
   consents: z.record(z.string(), z.number()).default({}),
+  /** Plan accounts: Claude Code, Codex or Antigravity, each signed in in its own folder. */
+  accounts: z.array(z.object({ id: z.string(), cli: z.enum(['claude', 'codex', 'antigravity']), label: z.string() })).default([]),
+  /** Where to find each plan program, if not on PATH. */
+  planBins: z.record(z.string(), z.string()).optional(),
 });
 export type Config = z.infer<typeof Config>;
 

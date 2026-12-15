@@ -10,6 +10,7 @@ import { Link, osName, type Status } from './link.js';
 import { installBinary, launchFor, registry } from './registry.js';
 import { runExam, TASKS } from './exam.js';
 import * as U from './usage.js';
+import * as P from './plans.js';
 import { createInterface } from 'node:readline/promises';
 
 const HELP = `Hive Bridge ${VERSION}: runs your own agents on this machine for your Hive.
@@ -19,6 +20,8 @@ const HELP = `Hive Bridge ${VERSION}: runs your own agents on this machine for y
   status                                       show pairing, folders and agents
   folders list | add <path> [--label <l>] [--commands git,npm] | remove <id>
   agents list | check | exam <id> | install <id> | add <id> <command> [args…] | enable <id> | disable <id>
+  plans list | add <claude|codex|antigravity> [label] | login <id> | remove <id>
+                                               your Claude, ChatGPT/Codex and Google AI plan accounts (many of each)
   usage claude [--off]                         let Hive's Fuel page see your Claude 5-hour and 7-day use (asks first)
   backup pull [file]                           download your Hive's latest backup (owner only)
   unpair                                       remove this machine from Hive
@@ -44,7 +47,7 @@ async function pair(args: string[]) {
   const body = await r.json().catch(() => ({})) as { bridgeId?: string; token?: string; serverKey?: string; message?: string };
   if (!r.ok || !body.token) throw new Error(body.message ?? `Pairing failed (${r.status}).`);
   const old = load();
-  save({ origin, bridgeId: body.bridgeId!, token: body.token, serverKey: body.serverKey!, name, folders: old?.folders ?? [], agents: old?.agents ?? {}, enabled: old?.enabled ?? ['claude-acp', 'codex-acp', 'github-copilot-cli'], consents: old?.consents ?? {} });
+  save({ origin, bridgeId: body.bridgeId!, token: body.token, serverKey: body.serverKey!, name, folders: old?.folders ?? [], agents: old?.agents ?? {}, enabled: old?.enabled ?? ['claude-acp', 'codex-acp', 'github-copilot-cli'], consents: old?.consents ?? {}, accounts: old?.accounts ?? [], planBins: old?.planBins });
   console.log(`Paired with ${origin} as “${name}”. Next: add a folder (hive-bridge folders add <path>), then run: hive-bridge start`);
 }
 
@@ -167,6 +170,45 @@ async function backup(args: string[]) {
   console.log(`Saved ${name} (sha256 ${r.headers.get('x-hive-sha256') ?? 'unknown'}). It's encrypted with your instance key.`);
 }
 
+/** Plan accounts from this computer's terminal. Usually done from Hive's AIs page instead. */
+async function plans(args: string[]) {
+  const c = must();
+  const [sub, a1, a2] = args;
+  if (sub === 'add') {
+    if (!P.isPlanCli(a1)) throw new Error('Usage: hive-bridge plans add <claude|codex|antigravity> [label]');
+    const acc = P.newAccount(a1, a2 ?? 'Main');
+    save({ ...c, accounts: [...c.accounts, acc] });
+    console.log(`Added ${P.planSpec(a1).name} · ${acc.label} (${acc.id}). Sign in: hive-bridge plans login ${acc.id}`);
+    return;
+  }
+  if (sub === 'login') {
+    const acc = c.accounts.find((x) => x.id === a1);
+    if (!acc) throw new Error('No such account. See: hive-bridge plans list');
+    // Here the program gets this terminal, so its own sign-in works exactly as it does on its own.
+    const { spawn } = await import('node:child_process');
+    const spec = P.planSpec(acc.cli);
+    const env = { ...process.env, ...spec.env(P.accountDir(acc.id)) };
+    for (const k of Object.keys(env)) if (env[k] === undefined) delete env[k];
+    await new Promise<void>((done) => spawn(c.planBins?.[acc.cli] ?? spec.bin, spec.login, { env, stdio: 'inherit', cwd: P.accountDir(acc.id) }).on('close', () => done()).on('error', (e) => { console.error(e.message); done(); }));
+    const s = await P.planState(c, acc);
+    console.log(s.signedIn === 'yes' ? `✓ Signed in. Use it from any device in Hive’s chat: ${spec.name} · ${acc.label}.` : `Not signed in yet. ${s.detail ?? ''}`);
+    return;
+  }
+  if (sub === 'remove') {
+    const acc = c.accounts.find((x) => x.id === a1);
+    if (!acc) throw new Error('No such account.');
+    P.dropAccount(acc.id);
+    save({ ...c, accounts: c.accounts.filter((x) => x.id !== acc.id) });
+    console.log(`Removed ${acc.label}, and its sign-in on this computer.`);
+    return;
+  }
+  if (!c.accounts.length) return console.log('No plan accounts yet. Add one: hive-bridge plans add claude Work');
+  for (const acc of c.accounts) {
+    const s = await P.planState(c, acc);
+    console.log(`${s.signedIn === 'yes' ? '●' : '○'} ${acc.id}  ${P.planSpec(acc.cli).name} · ${acc.label}  ${s.signedIn === 'yes' ? 'signed in' : (s.detail ?? 'not signed in')}`);
+  }
+}
+
 async function unpair() {
   const c = must();
   const r = await fetch(`${c.origin}/api/bridge/unpair`, { method: 'POST', headers: { authorization: `Bearer ${c.token}` } }).catch(() => null);
@@ -183,6 +225,7 @@ async function main() {
     case 'folders': return folders(args);
     case 'agents': return agents(args);
     case 'usage': return usage(args);
+    case 'plans': return plans(args);
     case 'backup': return backup(args.slice(args[0] === 'pull' ? 1 : 0));
     case 'unpair': return unpair();
     case '--version': case '-v': return console.log(VERSION);

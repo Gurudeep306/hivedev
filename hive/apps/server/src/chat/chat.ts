@@ -9,7 +9,9 @@ import { getSetting, setSetting } from '../lib/settings.js';
 import { sourcesPrompt, webSearch, type Hit } from './search.js';
 import { findLinks, readLink, readsPrompt, type Read } from './read.js';
 import { canOpen } from '../lib/lock.js';
-import { vaultItems } from '../db/schema.js';
+import type { SessionEvent } from '../bridge/protocol.js';
+import { bridgePlans, bridges, vaultItems } from '../db/schema.js';
+import { inArray, isNull } from 'drizzle-orm';
 import { provider } from '../providers/catalog.js';
 import { listModels, type ChatResult, type Target } from '../providers/client.js';
 import { entriesOf, recordRequest } from '../providers/fuel.js';
@@ -88,7 +90,20 @@ const TOOL_HINT: Record<Tool, string> = {
   canvas: 'Make this as a canvas (one ```canvas block: a mind map, plan, mood board or comparison, whichever fits).',
 };
 
-export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean } | { kind: 'house'; name: string; model: string; free: true };
+export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean } | { kind: 'house'; name: string; model: string; free: true }
+  /** Your own plan account (Claude Code, Codex, Antigravity) on your Bridge. Only answers when you pick it. */
+  | { kind: 'plan'; userId: string; bridgeId: string; accountId: string; cli: 'claude' | 'codex' | 'antigravity'; name: string; model: string; free: false };
+export const PLAN_NAMES = { claude: 'Claude', codex: 'ChatGPT · Codex', antigravity: 'Google AI · Antigravity' } as const;
+const PLAN_PROGRAMS = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' } as const;
+
+/** Plan accounts that are signed in on a Bridge that is online now. */
+export function planSources(hive: Hive, userId: string): Source[] {
+  const bs = hive.db.select().from(bridges).where(and(eq(bridges.userId, userId), isNull(bridges.revokedAt))).all().filter((b) => hive.bridges.isOnline(b.id));
+  if (!bs.length) return [];
+  return hive.db.select().from(bridgePlans).where(inArray(bridgePlans.bridgeId, bs.map((b) => b.id))).all()
+    .filter((p) => p.installed && p.signedIn === 'yes')
+    .map((p) => ({ kind: 'plan' as const, userId, bridgeId: p.bridgeId, accountId: p.accountId, cli: p.cli, name: `${PLAN_NAMES[p.cli]} · ${p.label}`, model: PLAN_PROGRAMS[p.cli], free: false as const }));
+}
 export type Event =
   | { t: 'user'; message: typeof chatMessages.$inferSelect }
   | { t: 'source'; source: string; model: string; note?: string }
@@ -142,10 +157,11 @@ export async function sourcesFor(hive: Hive, userId: string, sessionId?: string)
   }
   out.sort((a, b) => Number(b.free) - Number(a.free));
   if (houseOn(hive)) out.push({ kind: 'house', name: HOUSE.name, model: HOUSE.model, free: true });
+  out.push(...planSources(hive, userId));
   return out;
 }
 
-export const sourceId = (s: Source) => (s.kind === 'house' ? 'house' : s.entry.id);
+export const sourceId = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === 'plan' ? `plan:${s.bridgeId}:${s.accountId}` : s.entry.id);
 
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -282,8 +298,10 @@ export class ChatService {
     }
     msgs.unshift({ role: 'system', content: system });
 
-    const all = await sourcesFor(this.hive, userId, req.sessionId);
-    const picked = req.source && req.source !== 'auto' ? all.filter((s) => sourceId(s) === req.source) : all;
+    const every = await sourcesFor(this.hive, userId, req.sessionId);
+    // Your plan accounts answer only when you pick them: Auto, Ask all, Swarm and checks never spend them.
+    const all = every.filter((s) => s.kind !== 'plan');
+    const picked = req.source && req.source !== 'auto' ? every.filter((s) => sourceId(s) === req.source) : all;
     if (!picked.length) {
       emit({ t: 'error', message: req.source && req.source !== 'auto' ? 'That AI can’t answer right now. Pick another or use Auto.' : 'No AI is connected yet. Add a free key in Keyring (Groq or Gemini take a minute).' });
       return;
@@ -338,6 +356,10 @@ export class ChatService {
 
   /** One request to one source, recorded in the ledger. `blocked` when the ₹0 guard stops it first. */
   private async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
+    if (s.kind === 'plan') {
+      const res = await askPlan(this.hive, s, msgs, onDelta, signal);
+      return { ok: res.ok && !!res.text, res };
+    }
     let url: string, headers: Record<string, string>;
     if (s.kind === 'entry') {
       const blocked = blockReason(this.hive, s.entry, s.model);
@@ -478,4 +500,38 @@ export function readParts(text: string): string[] {
     const parts = (JSON.parse(m[0]) as { parts?: unknown }).parts;
     return Array.isArray(parts) ? parts.filter((p): p is string => typeof p === 'string' && p.trim().length > 2).map((p) => p.trim().slice(0, 140)).slice(0, 6) : [];
   } catch { return []; }
+}
+
+/** The whole conversation as one prompt: the plan program answers fresh each time, so nothing is kept on the Bridge. */
+export function planPrompt(msgs: Msg[]) {
+  const sys = msgs.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const turns = msgs.filter((m) => m.role !== 'system');
+  const last = turns.at(-1);
+  const before = turns.slice(0, -1).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n');
+  return `${sys}\n\nYou are answering in a chat app, not working on files: reply with text only.\n\n${before ? `Conversation so far:\n${before}\n\n` : ''}Reply to this message:\n${last?.content ?? ''}`;
+}
+
+/** One answer from your own plan account, through your own Bridge. */
+async function askPlan(hive: Hive, s: Extract<Source, { kind: 'plan' }>, msgs: Msg[], onDelta: (d: string) => void, signal?: AbortSignal): Promise<ChatResult> {
+  const askId = newId('pa_').replace(/[^\w-]/g, '');
+  let text = '';
+  const started = Date.now();
+  const result = (ok: boolean, error?: string): ChatResult => ({ ok, status: ok ? 200 : 0, text, model: s.model, tokensIn: 0, tokensOut: 0, tokensCached: 0, costUsd: null, headers: new Headers(), latencyMs: Date.now() - started, error });
+  const fail = (error: string) => result(false, error);
+  return new Promise<ChatResult>((resolve) => {
+    let settled = false;
+    const end = (r: ChatResult) => { if (settled) return; settled = true; hive.bridges.off('event', on); clearTimeout(timer); resolve(r); };
+    const on = ({ userId, event }: { userId: string; event: SessionEvent }) => {
+      const e = event as { kind: string; sessionId: string; text?: string; message?: string };
+      if (userId !== s.userId || e.sessionId !== askId) return;
+      if (e.kind === 'text' && e.text) { text += e.text; onDelta(e.text); }
+      else if (e.kind === 'stop') end(result(true));
+      else if (e.kind === 'error') end(fail(e.message ?? 'The plan program stopped.'));
+    };
+    const timer = setTimeout(() => { hive.bridges.post(s.userId, s.bridgeId, 'plan.cancel', { askId }); end(fail('No answer after 10 minutes.')); }, 10 * 60_000);
+    signal?.addEventListener('abort', () => { hive.bridges.post(s.userId, s.bridgeId, 'plan.cancel', { askId }); end(fail('Stopped.')); }, { once: true });
+    hive.bridges.on('event', on);
+    hive.bridges.send(s.userId, s.bridgeId, 'plan.ask', { askId, accountId: s.accountId, prompt: planPrompt(msgs) }, 30_000)
+      .catch((e: Error) => end(fail(e.message)));
+  });
 }
