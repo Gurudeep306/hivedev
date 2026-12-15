@@ -6,6 +6,10 @@ import { useLive } from '../live';
 import { Icon, St } from './icons';
 import { Spinner, useToast } from './kit';
 
+/** File paths and code names in Scout's words (src/cart.js, total()) read as code. */
+const CODE = /((?:[\w.-]+\/)*[\w-]+\.(?:[jt]sx?|mjs|cjs|py|go|rs|rb|java|kt|swift|css|scss|html|json|ya?ml|toml|md|sql|sh)\b|\b[A-Za-z_$][\w$]*\(\))/g;
+const rich = (t: string) => t.split(CODE).map((part, i) => (i % 2 ? <code key={i} className="inline-code">{part}</code> : part));
+
 export type ScoutSettings = { on: boolean; autoStart: boolean; maxActive: number; perDay: number };
 type Ref = { runId?: string; projectId?: string; workOrderId?: string; playbookId?: string; choices?: { id: string; label: string }[]; pending?: string; tone?: 'done' | 'need' | 'fail' | 'work' };
 type Msg = { id: string; role: 'you' | 'scout' | 'step'; text: string; ref: Ref | null; at: number };
@@ -62,7 +66,7 @@ export function ScoutBox({ canAsk }: { canAsk: boolean }) {
         <div className="scout-log" role="log" aria-live="polite">
           {msgs.map((m) => (
             <div key={m.id} className={`scout-msg ${m.role}`}>
-              {m.role === 'step' ? <><St kind={TONE[m.ref?.tone ?? 'work'] ?? 'live'} /><span>{m.text}</span></> : <p>{m.text}</p>}
+              {m.role === 'step' ? <><St kind={TONE[m.ref?.tone ?? 'work'] ?? 'live'} /><span>{rich(m.text)}</span></> : <p>{rich(m.text)}</p>}
               {m.role !== 'you' && (m.ref?.runId || m.ref?.workOrderId || m.ref?.playbookId || m.ref?.choices) && (
                 <div className="scout-acts">
                   {m.ref.choices && m.id === lastQuestion?.id && m.ref.pending && m.ref.choices.map((c) => <button key={c.id} className="btn ghost sm" disabled={sending} onClick={() => void send({ text: c.label, projectId: c.id, replyTo: m.id })}>{c.label}</button>)}

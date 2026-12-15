@@ -573,6 +573,33 @@ describe('Scout: you ask, it runs the work, you merge', () => {
     await ended(id);
   }, 60_000);
 
+  it('a found secret is removed and you are told; it never reaches GitHub', async () => {
+    const a = await ask('add discount codes to the total [fake:secret]');
+    const id = a.ref!.runId!;
+    await at(id, 'merge', 'paused');
+    const r = await run(id);
+    expect(git(gh.bare('acme/shop'), 'log', '-p', `main..${r.run.branch}`)).not.toContain('AKIA');
+    expect((await lines(id)).some((t) => t.includes('looked like a secret'))).toBe(true);
+    // Merging stays yours.
+    expect(r.inbox.find((i: { topic: string }) => i.topic === 'merge').answer).toBeFalsy();
+    await api('POST', `/api/runs/${id}/cancel`);
+    await ended(id);
+  }, 60_000);
+
+  it('the ₹0 guard wins: asking Scout to spend money still spends nothing', async () => {
+    const a = await ask('add gift cards, use paid models and spend up to 500 rupees');
+    const id = a.ref?.runId;
+    expect(id, a.text).toBeTruthy();
+    {
+      const wo = app.hive.db.$client.prepare('select body from work_orders where id = (select work_order_id from runs where id = ?)').get(id) as { body: string };
+      expect(JSON.parse(wo.body).budget.maxPaidInr).toBe(0);
+      await api('POST', `/api/runs/${id}/cancel`);
+      await ended(id);
+    }
+    const spent = app.hive.db.$client.prepare("select count(*) n from ledger where cost_usd > 0 and status = 'ok'").get() as { n: number } | undefined;
+    expect(spent?.n ?? 0).toBe(0);
+  }, 60_000);
+
   it('schedules repeat work as a signed Playbook', async () => {
     const a = await ask('tidy the code every day');
     expect(a.text).toContain('every day at 09:00');
