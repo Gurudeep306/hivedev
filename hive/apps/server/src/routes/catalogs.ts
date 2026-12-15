@@ -12,7 +12,7 @@ export async function catalogRoutes(app: FastifyInstance) {
   applyCatalogs(hive);
 
   app.get('/api/admin/catalogs', async (req) => { requireRole(req, 'admin'); return { catalogs: catalogStatus(hive) }; });
-  app.post('/api/admin/catalogs/sync', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/admin/catalogs/sync', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     requireRole(req, 'admin');
     const { id } = z.object({ id: z.enum(Object.keys(SOURCES) as [CatalogId, ...CatalogId[]]).optional() }).parse(req.body ?? {});
     if (id) await syncCatalog(hive, id); else await syncAll(hive);
