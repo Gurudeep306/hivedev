@@ -1,0 +1,44 @@
+# Changelog
+
+What changed in Hive, newest first. The app shows the same list under **What's new** (bottom of the side menu).
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [SemVer](https://semver.org).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-15
+
+The first public release of the new Hive: your own AI subscriptions and free models, working as one hive, on a
+server you own.
+
+### Added
+- **Sign-in and people.** Passkeys, a password if you want one, recovery codes and a fresh check (step-up) before
+  anything sensitive. Owner, admin, member and viewer roles; invite links; optional open sign-up.
+- **Keyring and Fuel.** Keys are sealed per person, and can be locked behind a passkey. A catalogue of free and paid
+  sources, each with a terms card. Fuel shows real usage and limits. The **₹0 guard** is on by default: nothing that
+  costs money runs unless the owner allows it, and then only with a monthly cap per source.
+- **Bridge.** Runs your own coding agents (Claude Code, Codex, Copilot CLI, Antigravity, Cursor or any ACP agent) on
+  your own machine, only in folders you add and only with programs you allow. Pair it with a code; it reconnects
+  itself. An exam checks each agent before it leads.
+- **Work Orders and runs.** Write what you want, sign it, and a run plans, builds, checks, reviews and opens a pull
+  request on your GitHub App. CI loop, test guard, secret gate, dependency check, Review Deck, receipts and a deploy
+  watch. Playbooks repeat work on a schedule.
+- **Inbox, Home and Scout.** Everything that needs you in one Inbox; Home's morning edition; Scout, a one-message
+  agent that starts, schedules and stops runs and asks you before a merge.
+- **Search or ask** (⌘K / Ctrl K) across projects, Work Orders, runs, decisions, Playbooks and Inbox.
+- **Phone.** Install it as an app, with push notifications and quiet hours.
+- **Control Room** (Admin panel). Server health, hosting reminder, ₹0 guard, encrypted nightly backups with a monthly
+  restore test, a recovery kit, the audit log with filters, dates and CSV export, terms cards, the GitHub App and its
+  addresses, and a version card (running vs newest).
+- **People in the Control Room.** See and end anyone's sessions, export their data as JSON (secrets left out), and
+  delete them with their work handed to someone you choose.
+- **Break-glass.** One button signs everyone else out, stops and pauses runs, and revokes pairing codes, the backup
+  pull token and other people's push subscriptions. Resume when it's safe.
+- **Install anywhere.** One-command installer for Ubuntu with HTTPS and self-update with rollback, Azure scripts, a
+  Docker image and `docker-compose.yml`, and the Bridge as an npm package (`@hivedev/bridge`).
+
+### Security
+- Isolation tests on every route, a secret scan, and a written security review (`docs/hive/SECURITY-REVIEW.md`).
+- Tests never call real AI providers or real GitHub.
+
+[Unreleased]: https://github.com/gurudeep306/hivedev/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/gurudeep306/hivedev/releases/tag/v0.1.0

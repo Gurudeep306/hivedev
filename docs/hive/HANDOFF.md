@@ -40,16 +40,20 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
   - `.github/workflows/hive-image.yml` runs on a `v*` tag: an amd64 smoke test, then an amd64+arm64 push to `ghcr.io/<owner>/hive` using GITHUB_TOKEN. actionlint is clean.
   - The Bridge npm package `@hivedev/bridge` is ready to publish: the bin is `hive-bridge`, it has no runtime dependencies (bundled), and it includes a README and an Apache-2.0 LICENSE. `test/package.test.ts` covers it, and `npm pack` plus a global install was tried here.
 
+- B5: done.
+  - LICENSE files: AGPL-3.0 (the official text) in `apps/server` and `apps/web`, Apache-2.0 in `apps/bridge` and `packages/tokens`. There's no root LICENSE because the root also holds the old v1 code.
+  - New files: root `README.md` (the repo layout), `hive/README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1; reports go through GitHub's private reporting) and `CHANGELOG.md`.
+  - **What's new:** a button above the person card in the side menu, with a honey marker until the newest release has been opened. The dialog lists the releases from `apps/web/src/whatsnew.ts`.
+  - **CI budgets:** `hive/scripts/budgets.mjs` runs in hive-ci after the build. Limits: web JS 200 KB gz (measured 172.5), CSS 27 KB gz (22.9), Bridge 1100 KB (937). It also checks that the release notes match CHANGELOG and the package versions. The image workflow fails over 500 MB (measured ~424 MB).
+  - A missing run now shows a proper page with an h1, which clears the last 2 UI-audit warnings.
+  - Links to GitHub files use the branch `claude/youthful-darwin-wijb7u`, because `main` has no `hive/` yet. Move them to `main` after a merge (grep for `youthful-darwin`).
+
 ## Next, in order
-1. **B5: release files.**
-   - `LICENSE`: AGPL-3.0 for server and web, Apache-2.0 for Bridge and tokens.
-   - `README`, `CONTRIBUTING`, `SECURITY`, `CODE_OF_CONDUCT`, `CHANGELOG`, and a "What's new" panel in the app.
-   - CI budgets.
-2. **B4: docs and demo.**
+1. **B4: docs and demo.**
    - User docs.
    - A static demo build (`VITE_DEMO`).
    - A GitHub Pages workflow.
-3. **Final check.**
+2. **Final check.**
    - All test suites, the UI audit and the crawl.
    - Confirm the live site: `/api/health` on hivedev.in should show the pushed commit about 5 minutes after the push.
    - Screenshots of every page, and a report to the user.
@@ -70,6 +74,7 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
 - UI audit: `HIVE_URL=http://localhost:4100 HIVE_USER=owner HIVE_PASS=… node apps/web/scripts/ui-audit.mjs`, run against a built server seeded with an owner account.
 
 ## For the user
+- Turn on private vulnerability reporting (repo Settings → Code security → Private vulnerability reporting). SECURITY.md and CODE_OF_CONDUCT.md send reports there.
 - Publish the Bridge (needs your free npm account, plus a free npm organisation called `hivedev` for the `@hivedev` scope, or rename the package):
   `cd hive/apps/bridge && npm login && npm publish`
 - First Docker image: `git tag v0.1.0 && git push origin v0.1.0`. GitHub Actions builds the image and publishes it as a package. Make the package public once in GitHub → Packages.

@@ -8,6 +8,7 @@ import { Dialog, useToast } from './kit';
 import { useCrumbLabel } from './crumb';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
+import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
 
 const GROUPS: Record<string, string> = { '': 'Today', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'Your AI', agents: 'Your AI', keyring: 'Your AI', fuel: 'Your AI', settings: 'Account', control: 'Admin' };
 const SUB: Record<string, string> = { scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
@@ -27,6 +28,8 @@ export function Shell({ me }: { me: Me }) {
   const [menu, setMenu] = useState(false);
   const [pal, setPal] = useState(false);
   const [keys, setKeys] = useState(false);
+  const [news, setNews] = useState(false);
+  const [newSeen, setNewSeen] = useState(seenLatest);
   const crumb = useCrumbLabel();
   useEffect(() => {
     let g = 0;
@@ -122,6 +125,9 @@ export function Shell({ me }: { me: Me }) {
             </NavLink>
           )}
           {!online && <div className="bridge-card"><b><St kind="warn" />Offline</b><span className="faint" style={{ fontSize: 12 }}>Changes wait until you’re back.</span></div>}
+          <button className="whatsnew" onClick={() => { setNews(true); markSeen(); setNewSeen(true); }}>
+            {!newSeen && <St kind="need" />}<span className="wn-l">What’s new{!newSeen && <span className="sr-only"> (unread)</span>}</span><span className="mono faint">{LATEST}</span>
+          </button>
           <div className="me">
             <span className="avatar">{me.user.displayName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
             <div style={{ minWidth: 0, flex: 1 }}><b>{me.user.displayName}</b><small style={{ textTransform: 'capitalize' }}>{me.user.role}</small></div>
@@ -168,6 +174,16 @@ export function Shell({ me }: { me: Me }) {
             {Object.entries(GO).map(([k, [, label]]) => <div key={k}><dt>{label}</dt><dd><kbd>G</kbd><kbd>{k.toUpperCase()}</kbd></dd></div>)}
           </dl></section>
         </div>
+      </Dialog>
+      <Dialog open={news} title="What’s new" wide onClose={() => setNews(false)}>
+        {RELEASES.map((r) => (
+          <section key={r.version} className="release">
+            <h3><span className="mono">{r.version}</span> {r.title}</h3>
+            <p className="faint"><time dateTime={r.date}>{new Date(r.date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</time></p>
+            <ul>{r.items.map((i) => <li key={i}>{i}</li>)}</ul>
+          </section>
+        ))}
+        <p className="faint release-more">Every change is in <a href="https://github.com/gurudeep306/hivedev/blob/claude/youthful-darwin-wijb7u/hive/CHANGELOG.md" target="_blank" rel="noopener">the changelog</a>.</p>
       </Dialog>
       <StepUpGate hasPasskey={me.passkeys > 0} hasPassword={me.hasPassword} />
     </div>

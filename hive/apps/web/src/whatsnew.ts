@@ -1,0 +1,21 @@
+/** The "What's new" panel. Keep in step with hive/CHANGELOG.md (CI checks every version here has a heading there). */
+export type Release = { version: string; date: string; title: string; items: string[] };
+
+export const RELEASES: Release[] = [
+  {
+    version: '0.1.0', date: '2026-12-15', title: 'The first public release',
+    items: [
+      'Control Room → Members: see anyone’s signed-in devices and sign them out, export their data, or delete them and hand their work to someone you choose.',
+      'Break-glass now stops runs, pauses Playbooks and revokes pairing codes, the backup pull token and other people’s push subscriptions, then shows you what it did.',
+      'A Version card on the Admin overview shows the version running and the newest one, and whether an update is on its way.',
+      'The audit log takes a date range.',
+      'Run Hive with Docker: one image and a docker-compose.yml. The Bridge is ready as an npm package.',
+      'Scout: one message starts, schedules or stops runs, and it asks you before a merge.',
+    ],
+  },
+];
+
+export const LATEST = RELEASES[0]!.version;
+const KEY = 'hive-whatsnew-seen';
+export const seenLatest = () => { try { return localStorage.getItem(KEY) === LATEST; } catch { return true; } };
+export const markSeen = () => { try { localStorage.setItem(KEY, LATEST); } catch { /* private mode */ } };

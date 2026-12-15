@@ -1010,3 +1010,14 @@ time[title]:hover { text-decoration-color: var(--text-3); }
 .date-range { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .date-f { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
 .date-f .input { width: auto; }
+
+/* What's new: a quiet row above the person card in the side menu, and the release list in its dialog. */
+.whatsnew { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-md); background: none; color: var(--text-2); font: 500 13px/1 var(--sans); cursor: pointer; text-align: left; }
+.whatsnew:hover { background: var(--hover); color: var(--text); }
+.whatsnew .wn-l { flex: 1; } .whatsnew .mono { font-size: 12px; }
+.release + .release { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.release h3 { margin: 0; font: 600 15px/20px var(--sans); display: flex; gap: 8px; align-items: baseline; }
+.release h3 .mono { color: var(--honey-text); font-size: 13px; }
+.release > p { margin: 2px 0 8px; font-size: 13px; }
+.release-more { margin: 20px 0 0; font-size: 13px; } .release-more a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.release ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 20px; }

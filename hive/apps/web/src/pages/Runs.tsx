@@ -97,7 +97,12 @@ export function RunPage() {
     setBusy(k);
     try { await fn(); toast({ kind: 'done', title: done }); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(undefined); }
   };
-  if (err) return <Banner kind="warn" title="Couldn’t open this run">{err}</Banner>;
+  if (err) return (
+    <div className="vstack">
+      <div className="page-h"><div><p className="back"><Link to="/runs">← Runs</Link></p><h1>Couldn’t open this run</h1></div></div>
+      <Banner kind="warn" title={err}>It may have been deleted, or the link is wrong. Your runs are listed on the Runs page.</Banner>
+    </div>
+  );
   if (!data) return <HexLoad label="Loading the run…" />;
   const r = data.run;
   const live = ['running', 'waiting', 'paused'].includes(r.state);
