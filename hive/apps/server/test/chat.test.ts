@@ -86,7 +86,14 @@ describe('Previews', () => {
     const r = await c.get(url);
     expect(r.status).toBe(200);
     expect(r.res.body).toContain('<h1>Hi</h1>');
+    expect(r.res.body).toContain('localStorage');
+    const page = (await c.get((await c.post('/api/previews', { html: '<!doctype html><html><head><title>t</title></head></html>' })).json.url)).res.body;
+    expect(page.startsWith('<!doctype html><html><head><script>')).toBe(true);
     expect(r.res.headers['content-security-policy']).toMatch(/^sandbox allow-scripts/);
+    const csp = String(r.res.headers['content-security-policy']);
+    expect(csp).not.toMatch(/allow-same-origin|allow-forms|allow-popups|allow-top-navigation/);
+    expect(csp).toContain("connect-src 'none'");
+    expect(csp).toContain("form-action 'none'");
     const { c: m } = await invite(c, 'member', 'maya');
     expect((await m.get(url)).status).toBe(404);
   });

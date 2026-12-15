@@ -217,8 +217,6 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 .fine a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 
 /* ── design system page ───────────────── */
-.page:has(.ds) { max-width: 1260px; padding-top: 28px; }
-.ds { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 48px; }
 
 
 
@@ -234,7 +232,9 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 
 
 
-.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+
+   
 .row { display: flex; } .col { display: flex; flex-direction: column; } .wrap { flex-wrap: wrap; } .center { align-items: center; justify-content: center; } .center-y { align-items: center; }  
 .gap6 { gap: 6px; } .gap8 { gap: 8px; }  .gap12 { gap: 12px; } .gap16 { gap: 16px; }
 .spec { border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--line); background: var(--panel); padding: 16px 18px 18px; display: grid; gap: 12px; align-content: start; }
@@ -289,10 +289,10 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 
 .btn.sm { height: 26px; padding: 0 10px; font-size: 13px; }
 .btn.honey { background: var(--honey-soft); color: var(--honey-text); box-shadow: inset 0 0 0 1px var(--honey-line); }
-.btn.primary:hover, .btn.primary.is-hover { filter: brightness(.92); }
-[data-theme='dark'] .btn.primary:hover, [data-theme='dark'] .btn.primary.is-hover { filter: brightness(.88); }
+.btn.primary:hover { filter: brightness(.92); }
+[data-theme='dark'] .btn.primary:hover { filter: brightness(.88); }
 
-.btn.is-focus, .btn:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
+.btn:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn.icon-only { width: 30px; padding: 0; }
 .spin { width: 12px; height: 12px; border-radius: 50%; border: 1.6px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
@@ -306,7 +306,7 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 .input:disabled { opacity: .5; }
 .err { color: var(--red); }
 .err .st { scale: .8; }
-.input.select, .input.with-icon { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
+.input.select { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
 .input.select .i { margin-left: auto; color: var(--text-3); }
 
 .ctl { display: flex; align-items: center; gap: 10px; cursor: pointer; }
@@ -321,7 +321,6 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); width: 100%; }
 .tabs button { position: relative; height: 34px; padding: 0 10px; color: var(--text-2); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
 .tabs button.on { color: var(--text); }
-.tabs button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 1px; background: var(--text); }
 .tabs .count { font: 500 11px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--text-3); }
 
 .menu { width: 240px; padding: 4px; border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow); }
@@ -358,8 +357,8 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 
 .sk { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--active) 0%, var(--hover) 40%, var(--active) 80%) 0 0 / 300% 100%; animation: sk 1.6s ease-in-out infinite; }
 @keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.hexload { position: relative; width: 22px; height: 22px; }
-.hexload i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 1px; background: var(--honey); transform: rotate(calc(var(--i) * 60deg)) translateY(-8px) rotate(45deg); opacity: .2; animation: hx 1.2s linear infinite; animation-delay: calc(var(--i) * .2s); }
+
+
 @keyframes hx { 0%, 100% { opacity: .2; } 15% { opacity: 1; } 50% { opacity: .2; } }
 .empty { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 24px; }
 

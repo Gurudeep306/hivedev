@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { post } from '../api';
 import { Icon } from '../ui/icons';
 import { Spinner } from '../ui/kit';
-import { chartOf, download, fileSafe, imageUrl, KIND_LABEL, slidesOf, type Artifact, type ChartSpec, type Slide } from './artifacts';
+import { chartOf, download, fileSafe, imageUrl, KIND_LABEL, plainLines, slidesOf, type Artifact, type ChartSpec, type Slide } from './artifacts';
 import { Markdown, mdHtml } from './Markdown';
 import { CanvasView } from './Canvas';
 import '../styles/panel.css';
@@ -67,10 +67,22 @@ type Theme = (typeof THEMES)[number][0];
 
 export function SlideCard({ s, i, theme }: { s: Slide; i: number; theme: Theme }) {
   return (
-    <div className={`slide th-${theme}${i === 0 ? ' title' : ''}`} data-artifact>
+    <div className={`slide th-${theme} ly-${s.layout}${s.layout === 'title' ? ' title' : ''}`} data-artifact>
       <div className="slide-in">
-        {s.title && <h2>{s.title}</h2>}
-        {s.body && <Markdown text={s.body} className="slide-md" />}
+        {s.layout === 'quote' ? <>
+          <blockquote className="slide-q">{s.quote}</blockquote>
+          {(s.by || s.title) && <p className="slide-by">{s.by ?? s.title}</p>}
+        </> : s.layout === 'stat' ? <>
+          {s.title && <h2>{s.title}</h2>}
+          <b className="slide-stat">{s.stat}</b>
+          {s.caption && <p className="slide-cap">{s.caption}</p>}
+        </> : s.layout === 'columns' ? <>
+          {s.title && <h2>{s.title}</h2>}
+          <div className="slide-cols"><Markdown text={s.left ?? ''} className="slide-md" /><Markdown text={s.right ?? ''} className="slide-md" /></div>
+        </> : <>
+          {s.title && <h2>{s.title}</h2>}
+          {s.body && <Markdown text={s.body} className="slide-md" />}
+        </>}
       </div>
       <span className="slide-n" aria-hidden="true">{i + 1}</span>
     </div>
@@ -83,7 +95,15 @@ function SlidesView({ art }: { art: Artifact }) {
   const [theme, setTheme] = useState<Theme>('hive');
   const stage = useRef<HTMLDivElement>(null);
   const [presenting, setPresenting] = useState(false);
+  const [clock, setClock] = useState(0);
   const cur = Math.min(at, Math.max(0, slides.length - 1));
+  // The presenter's clock: starts when you present, stops when you leave full screen.
+  useEffect(() => {
+    if (!presenting) return;
+    const t0 = Date.now(); setClock(0);
+    const id = setInterval(() => setClock(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [presenting]);
   useEffect(() => { if (!art.done) setAt(Math.max(0, slides.length - 1)); }, [slides.length, art.done]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -101,23 +121,38 @@ function SlidesView({ art }: { art: Artifact }) {
     const p = new PptxGenJS();
     p.layout = 'LAYOUT_WIDE';
     const c = theme === 'paper' ? { bg: 'FBF8F1', fg: '1C1A16', acc: 'B7791F' } : theme === 'ink' ? { bg: '0E1116', fg: 'E8EDF3', acc: '7FB3D5' } : { bg: '15120D', fg: 'F3EBDD', acc: 'F2B33D' };
-    slides.forEach((s, i) => {
+    const font = 'Helvetica';
+    slides.forEach((s) => {
       const sl = p.addSlide();
       sl.background = { color: c.bg };
-      const bullets = s.body.split('\n').map((l) => l.replace(/^\s*[-*+]\s+|^\s*\d+\.\s+/, '').replace(/\*\*|__|`/g, '').trim()).filter(Boolean);
-      if (i === 0) {
-        sl.addText(s.title, { x: 0.8, y: 2.4, w: 11.7, h: 1.4, fontSize: 40, bold: true, color: c.fg, fontFace: 'Helvetica' });
-        if (bullets.length) sl.addText(bullets.join('\n'), { x: 0.8, y: 3.9, w: 11.7, h: 1.4, fontSize: 18, color: c.acc, fontFace: 'Helvetica' });
-      } else {
-        sl.addText(s.title, { x: 0.7, y: 0.5, w: 11.9, h: 0.9, fontSize: 28, bold: true, color: c.fg, fontFace: 'Helvetica' });
-        sl.addShape(p.ShapeType.rect, { x: 0.72, y: 1.42, w: 0.9, h: 0.05, fill: { color: c.acc } });
-        if (bullets.length) sl.addText(bullets.map((t) => ({ text: t, options: { bullet: true, breakLine: true } })), { x: 0.7, y: 1.75, w: 11.9, h: 5.2, fontSize: 18, color: c.fg, valign: 'top', paraSpaceAfter: 8, fontFace: 'Helvetica' });
-      }
+      const lines = plainLines(s.body);
+      const head = (y = 0.5) => s.title && sl.addText(s.title, { x: 0.7, y, w: 11.9, h: 0.9, fontSize: 28, bold: true, color: c.fg, fontFace: font });
+      const rule = (y = 1.42) => sl.addShape(p.ShapeType.rect, { x: 0.72, y, w: 0.9, h: 0.05, fill: { color: c.acc } });
+      const list = (t: string[], x: number, w: number) => t.length && sl.addText(t.map((text) => ({ text, options: { bullet: true, breakLine: true } })), { x, y: 1.75, w, h: 5.2, fontSize: 18, color: c.fg, valign: 'top', paraSpaceAfter: 8, fontFace: font });
+      if (s.layout === 'title') {
+        sl.addText(s.title, { x: 0.8, y: 2.4, w: 11.7, h: 1.4, fontSize: 40, bold: true, color: c.fg, fontFace: font });
+        if (lines.length) sl.addText(lines.join('\n'), { x: 0.8, y: 3.9, w: 11.7, h: 1.4, fontSize: 18, color: c.acc, fontFace: font });
+      } else if (s.layout === 'section') {
+        sl.addShape(p.ShapeType.rect, { x: 0.8, y: 3.0, w: 1.2, h: 0.06, fill: { color: c.acc } });
+        sl.addText(s.title, { x: 0.8, y: 3.2, w: 11.7, h: 1.2, fontSize: 36, bold: true, color: c.fg, fontFace: font });
+        if (lines.length) sl.addText(lines.join(' '), { x: 0.8, y: 4.4, w: 11.7, h: 0.8, fontSize: 18, color: c.acc, fontFace: font });
+      } else if (s.layout === 'quote') {
+        sl.addText(`“${s.quote ?? ''}”`, { x: 1.2, y: 1.6, w: 10.9, h: 3.4, fontSize: 30, italic: true, color: c.fg, fontFace: 'Georgia', valign: 'middle' });
+        if (s.by || s.title) sl.addText(`— ${s.by ?? s.title}`, { x: 1.2, y: 5.1, w: 10.9, h: 0.6, fontSize: 16, color: c.acc, fontFace: font });
+      } else if (s.layout === 'stat') {
+        head(); rule();
+        sl.addText(s.stat ?? '', { x: 0.7, y: 2.0, w: 11.9, h: 2.4, fontSize: 96, bold: true, color: c.acc, fontFace: font });
+        if (s.caption) sl.addText(s.caption, { x: 0.7, y: 4.5, w: 11.9, h: 1.0, fontSize: 22, color: c.fg, fontFace: font });
+      } else if (s.layout === 'columns') {
+        head(); rule();
+        list(plainLines(s.left ?? ''), 0.7, 5.8); list(plainLines(s.right ?? ''), 6.8, 5.8);
+      } else { head(); rule(); list(lines, 0.7, 11.9); }
       if (s.notes) sl.addNotes(s.notes);
     });
     await p.writeFile({ fileName: `${fileSafe(art.title)}.pptx` });
   };
-  const pdf = () => printHtml(art.title, slides.map((s, i) => `<section class="s${i === 0 ? ' t' : ''}"><h2>${s.title.replace(/</g, '&lt;')}</h2>${mdHtml(s.body)}</section>`).join(''), true);
+  const esc = (t = '') => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const pdf = () => printHtml(art.title, slides.map((s) => `<section class="s${s.layout === 'title' || s.layout === 'section' ? ' t' : ''}">${s.layout === 'quote' ? `<blockquote style="font:italic 24pt Georgia,serif">“${esc(s.quote)}”</blockquote><p>— ${esc(s.by ?? s.title)}</p>` : `<h2>${esc(s.title)}</h2>${s.layout === 'stat' ? `<p style="font-size:60pt;font-weight:700;margin:0">${esc(s.stat)}</p><p>${esc(s.caption)}</p>` : s.layout === 'columns' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px"><div>${mdHtml(s.left ?? '')}</div><div>${mdHtml(s.right ?? '')}</div></div>` : mdHtml(s.body)}`}</section>`).join(''), true);
   const present = () => { setPresenting(true); void stage.current?.requestFullscreen?.().catch(() => setPresenting(false)); };
 
   if (!slides.length) return <Writing what="slides" />;
@@ -141,6 +176,12 @@ function SlidesView({ art }: { art: Artifact }) {
       <div className={`sv-stage${presenting ? ' presenting' : ''}`} ref={stage} onClick={() => presenting && setAt((x) => Math.min(slides.length - 1, x + 1))}>
         <SlideCard s={slides[cur]!} i={cur} theme={theme} />
         {slides[cur]!.notes && !presenting && <p className="sv-notes"><b>Notes</b> {slides[cur]!.notes}</p>}
+        {presenting && (
+          <div className="sv-pres" aria-live="off">
+            <span className="mono">{String(Math.floor(clock / 60)).padStart(2, '0')}:{String(clock % 60).padStart(2, '0')}</span>
+            {slides[cur + 1] ? <span>Next: {slides[cur + 1]!.title || slides[cur + 1]!.quote || `Slide ${cur + 2}`}</span> : <span>Last slide</span>}
+          </div>
+        )}
         <div className="sv-nav">
           <button className="btn quiet icon-only" aria-label="Previous slide" disabled={cur === 0} onClick={(e) => { e.stopPropagation(); setAt(cur - 1); }}><Icon name="left" /></button>
           <span className="mono">{cur + 1} / {slides.length}</span>
@@ -159,13 +200,56 @@ function SlidesView({ art }: { art: Artifact }) {
 }
 
 // ---------- Document ----------
+/** Wraps the selection in the textarea with Markdown, or starts each selected line with a prefix. */
+function mdWrap(el: HTMLTextAreaElement, set: (v: string) => void, kind: 'bold' | 'italic' | 'code' | 'h2' | 'list' | 'num' | 'quote' | 'link') {
+  const { selectionStart: a, selectionEnd: b, value: v } = el;
+  const sel = v.slice(a, b);
+  let next: string, ca = a, cb = b;
+  if (kind === 'bold' || kind === 'italic' || kind === 'code') {
+    const m = kind === 'bold' ? '**' : kind === 'italic' ? '*' : '`';
+    const inner = sel || (kind === 'bold' ? 'bold text' : kind === 'italic' ? 'italic text' : 'code');
+    next = v.slice(0, a) + m + inner + m + v.slice(b); ca = a + m.length; cb = ca + inner.length;
+  } else if (kind === 'link') {
+    const inner = sel || 'link text';
+    next = `${v.slice(0, a)}[${inner}](https://)${v.slice(b)}`; ca = a + inner.length + 3; cb = ca + 8;
+  } else {
+    const start = v.lastIndexOf('\n', a - 1) + 1;
+    const block = v.slice(start, b);
+    const pre = (i: number) => (kind === 'h2' ? '## ' : kind === 'list' ? '- ' : kind === 'num' ? `${i + 1}. ` : '> ');
+    const done = block.split('\n').map((l, i) => pre(i) + l.replace(/^(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s?)/, '')).join('\n');
+    next = v.slice(0, start) + done + v.slice(b); ca = start; cb = start + done.length;
+  }
+  set(next);
+  requestAnimationFrame(() => { el.focus(); el.setSelectionRange(ca, cb); });
+}
+const MD_TOOLS = [['bold', 'B', 'Bold (Ctrl+B)'], ['italic', 'I', 'Italic (Ctrl+I)'], ['h2', 'H', 'Heading'], ['list', '•', 'Bulleted list'], ['num', '1.', 'Numbered list'], ['quote', '“', 'Quote'], ['code', '</>', 'Code'], ['link', '↗', 'Link (Ctrl+K)']] as const;
+
 function DocView({ art, onSave }: { art: Artifact; onSave?: (body: string) => Promise<void> }) {
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(art.body);
   const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ta = useRef<HTMLTextAreaElement>(null);
   useEffect(() => setText(art.body), [art.body]);
   const dirty = text !== art.body;
-  const word = () => download(`${fileSafe(art.title)}.doc`, `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${art.title.replace(/</g, '')}</title><style>${PRINT_CSS}</style></head><body>${mdHtml(text)}</body></html>`, 'application/msword');
+  const word = async () => {
+    setBusy(true);
+    try {
+      const [D, { toDocx }] = await Promise.all([import('docx'), import('./docx')]);
+      download(`${fileSafe(art.title)}.docx`, await toDocx(D, art.title, text));
+    } finally { setBusy(false); }
+  };
+  const key = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    const kind = k === 'b' ? 'bold' : k === 'i' ? 'italic' : k === 'k' ? 'link' : k === 's' ? 'save' : null;
+    if (!kind) return;
+    e.preventDefault();
+    if (kind === 'save') { if (dirty && onSave) void doSave(); return; }
+    mdWrap(e.currentTarget, setText, kind);
+  };
+  const doSave = async () => { if (!onSave) return; setSaving(true); try { await onSave(text); } catch { /* the toast said why */ } finally { setSaving(false); } };
+  const words = useMemo(() => (text.match(/[\p{L}\p{N}']+/gu) ?? []).length, [text]);
   return (
     <div className="doc-view">
       {art.done && (
@@ -173,13 +257,25 @@ function DocView({ art, onSave }: { art: Artifact; onSave?: (body: string) => Pr
           <div className="seg" role="group" aria-label="View"><button className={!edit ? 'on' : undefined} aria-pressed={!edit} onClick={() => setEdit(false)}>Read</button><button className={edit ? 'on' : undefined} aria-pressed={edit} onClick={() => setEdit(true)}>Edit</button></div>
           {dirty && <span className="faint cv-dirty">Unsaved changes</span>}
           <span className="grow" />
-          {dirty && onSave && <button className="btn primary sm" disabled={saving} onClick={async () => { setSaving(true); try { await onSave(text); } catch { /* the toast said why */ } finally { setSaving(false); } }}>{saving ? <Spinner /> : <Icon name="check" size={14} />}Save</button>}
+          {dirty && onSave && <button className="btn primary sm" disabled={saving} onClick={() => void doSave()}>{saving ? <Spinner /> : <Icon name="check" size={14} />}Save</button>}
           <button className="btn ghost sm" onClick={() => printHtml(art.title, mdHtml(text))}><Icon name="download" />PDF</button>
-          <button className="btn ghost sm" onClick={word}><Icon name="download" />Word</button>
+          <button className="btn ghost sm" disabled={busy} onClick={() => void word()}>{busy ? <Spinner /> : <Icon name="download" />}Word</button>
           <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.md`, text, 'text/markdown')}><Icon name="download" />Markdown</button>
         </div>
       )}
-      {edit ? <textarea className="doc-edit" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the document" spellCheck /> : <div className="doc-paper" data-artifact><Markdown text={text} className="md doc-md" />{!art.done && <Writing what="document" />}</div>}
+      {edit ? (
+        <div className="doc-edit-wrap">
+          <div className="doc-bar" role="toolbar" aria-label="Formatting">
+            {MD_TOOLS.map(([k, label, tip]) => <button key={k} type="button" className={`doc-b b-${k}`} title={tip} aria-label={tip} onMouseDown={(e) => e.preventDefault()} onClick={() => ta.current && mdWrap(ta.current, setText, k)}>{label}</button>)}
+            <span className="grow" />
+            <span className="faint doc-count">{words.toLocaleString()} words</span>
+          </div>
+          <div className="doc-split">
+            <textarea ref={ta} className="doc-edit" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={key} aria-label="Edit the document (Markdown)" spellCheck />
+            <div className="doc-paper doc-live" aria-label="Preview"><Markdown text={text} className="md doc-md" /></div>
+          </div>
+        </div>
+      ) : <div className="doc-paper" data-artifact><Markdown text={text} className="md doc-md" />{!art.done && <Writing what="document" />}</div>}
     </div>
   );
 }
@@ -191,6 +287,7 @@ const fmt = (n: number) => Math.abs(n) >= 1e9 ? `${+(n / 1e9).toFixed(1)}B` : Ma
 function ChartView({ art }: { art: Artifact }) {
   const spec = useMemo(() => chartOf(art.body), [art.body]);
   const [type, setType] = useState<ChartSpec['type'] | null>(null);
+  const [table, setTable] = useState(false);
   const svg = useRef<SVGSVGElement>(null);
   if (!art.done && !spec) return <Writing what="chart" />;
   if (!spec) return <p className="ap-empty">This chart couldn’t be read. Ask Scout to make it again.</p>;
@@ -206,13 +303,20 @@ function ChartView({ art }: { art: Artifact }) {
     <div className="chart-view">
       <div className="ap-tools">
         <div className="seg" role="group" aria-label="Chart type">{(['bar', 'line', 'area', 'pie'] as const).map((k) => <button key={k} className={t === k ? 'on' : undefined} aria-pressed={t === k} onClick={() => setType(k)}>{k[0]!.toUpperCase() + k.slice(1)}</button>)}</div>
+        <button className="btn quiet sm" aria-pressed={table} onClick={() => setTable(!table)}><Icon name={table ? 'chart' : 'cards'} size={14} />{table ? 'Chart' : 'Table'}</button>
         <span className="grow" />
         <button className="btn ghost sm" onClick={png}><Icon name="download" />PNG</button>
+        <button className="btn ghost sm" disabled={table} onClick={() => svg.current && download(`${fileSafe(spec.title)}.svg`, new XMLSerializer().serializeToString(svg.current), 'image/svg+xml')}><Icon name="download" />SVG</button>
         <button className="btn ghost sm" onClick={csv}><Icon name="download" />CSV</button>
       </div>
       <div className="chart-card">
         <h3>{spec.title}</h3>
-        <Chart spec={{ ...spec, type: t }} svgRef={svg} />
+        {table ? (
+          <div className="ap-scroll"><table className="tbl">
+            <thead><tr><th>Label</th>{spec.series.map((s) => <th key={s.name} className="r">{s.name}{spec.unit ? ` (${spec.unit})` : ''}</th>)}</tr></thead>
+            <tbody>{spec.labels.map((l, i) => <tr key={i}><td>{l}</td>{spec.series.map((s) => <td key={s.name} className="r">{(s.data[i] ?? 0).toLocaleString()}</td>)}</tr>)}</tbody>
+          </table></div>
+        ) : <Chart spec={{ ...spec, type: t }} svgRef={svg} />}
       </div>
     </div>
   );
@@ -327,6 +431,9 @@ function HtmlView({ art }: { art: Artifact }) {
   const [src, setSrc] = useState<string | null>(null);
   const [code, setCode] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [width, setWidth] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
+  const [n, setN] = useState(0);
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!art.done) return;
     let live = true;
@@ -338,13 +445,16 @@ function HtmlView({ art }: { art: Artifact }) {
     <div className="html-view">
       <div className="ap-tools">
         <div className="seg" role="group" aria-label="View"><button className={!code ? 'on' : undefined} aria-pressed={!code} onClick={() => setCode(false)}>Preview</button><button className={code ? 'on' : undefined} aria-pressed={code} onClick={() => setCode(true)}>Code</button></div>
+        {!code && <div className="seg" role="group" aria-label="Screen width">{(['desktop', 'tablet', 'phone'] as const).map((w) => <button key={w} className={width === w ? 'on' : undefined} aria-pressed={width === w} onClick={() => setWidth(w)}>{w[0]!.toUpperCase() + w.slice(1)}</button>)}</div>}
         <span className="grow" />
+        {code ? <button className="btn ghost sm" onClick={() => void navigator.clipboard.writeText(art.body).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}</button>
+          : <button className="btn ghost sm icon-only" aria-label="Reload the page" onClick={() => setN(n + 1)}><Icon name="refresh" /></button>}
         {src && <a className="btn ghost sm" href={src} target="_blank" rel="noopener"><Icon name="arrow" />Open in a tab</a>}
         <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.html`, art.body, 'text/html')}><Icon name="download" />HTML</button>
       </div>
-      {code ? <pre className="html-code" tabIndex={0}>{art.body}</pre>
+      {code ? <pre className="html-code html-lines" tabIndex={0} aria-label="Page code">{art.body.split('\n').map((l, i) => <span key={i}>{l || ' '}</span>)}</pre>
         : err ? <><p className="ap-empty">The live preview isn’t available here. Download the HTML to open it, or read the code.</p><pre className="html-code" tabIndex={0}>{art.body}</pre></>
-        : src ? <iframe className="html-frame" src={src} title={art.title} sandbox="allow-scripts allow-forms allow-modals allow-popups" /> : <Writing what="preview" />}
+        : src ? <div className={`html-stage w-${width}`}><iframe key={n} className="html-frame" src={src} title={art.title} sandbox="allow-scripts allow-modals" /></div> : <Writing what="preview" />}
     </div>
   );
 }

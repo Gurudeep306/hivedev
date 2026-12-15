@@ -16,10 +16,12 @@ Note: Open with the idea that the hive thinks together.
 - The straight “waggle” run points to the food, relative to the sun
 - Longer waggle = farther away (~1 s ≈ ~1 km)
 ---
-## The round dance
-- For food close to the hive (under ~50–100 m)
-- Says "search nearby", with no direction
-- Dancers share samples of the nectar
+## Round dance vs waggle dance
+- Food close to the hive (under ~50–100 m)
+- Says "search nearby", no direction
+|||
+- Food farther away
+- Points the way, relative to the sun
 ---
 ## Smell carries the details
 - Flower scent on the dancer's body tells what to look for
@@ -31,10 +33,16 @@ Note: Open with the idea that the hive thinks together.
 - Queens "pipe" before swarming
 - Bees feel vibrations through the comb with their legs
 ---
-## Deciding where to live
-- Scouts dance for new nest sites during a swarm
-- Better sites get longer, more vigorous dances
-- When enough scouts agree at one site (a quorum), the swarm flies
+# Deciding together
+How a swarm picks a new home
+---
+## How many scouts must agree
+**~15**
+Scouts at one site before the swarm flies (a quorum)
+---
+## In their words
+> The bees' dance is a language with grammar of its own.
+— Karl von Frisch
 ---
 ## What we can learn
 - Simple signals plus many voices make good decisions

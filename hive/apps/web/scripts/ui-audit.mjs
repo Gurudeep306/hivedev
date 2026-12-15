@@ -101,7 +101,7 @@ const browser = await chromium.launch();
 for (const theme of ['dark', 'light']) {
   for (const phone of [false, true]) {
     const ctx = await browser.newContext({ ...(phone ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }), bypassCSP: true });
-    await ctx.addInitScript((t) => localStorage.setItem('hive-theme', t), theme);
+    await ctx.addInitScript((t) => { try { localStorage.setItem('hive-theme', t); } catch {} }, theme);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

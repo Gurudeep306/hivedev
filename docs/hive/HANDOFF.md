@@ -265,3 +265,15 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   `ui/Turnstile.tsx`, GitHub buttons on sign-in/sign-up and in Settings, request-sent screens.
 - Demo: approval mode with Riya waiting, Sam banned, GitHub sign-in on with demo keys.
 - Test: `server/test/safety.test.ts` (fake GitHub and Turnstile).
+
+## Build-all, part 7: artifact upgrades (17 Dec 2026)
+- Slides: `slidesOf` in `web/src/chat/artifacts.ts` gives each slide a `layout` (title, section, bullets, columns,
+  quote, stat), detected from content or a `Layout:` line. `SlideCard`, the PowerPoint export and the PDF print all
+  follow it. Presenter overlay `.sv-pres` (clock + next title). The chat system prompt explains the layouts.
+- Documents: `web/src/chat/docx.ts` builds a real .docx with the `docx` package (MIT, lazy-loaded). `DocView` edit mode
+  has a toolbar (`mdWrap`), shortcuts, a word count and a split live preview in full screen.
+- Charts: Table view (uses `.tbl`) and SVG download. Web pages: Desktop/Tablet/Phone widths, Reload, numbered code.
+  The `/preview/` CSP is now `sandbox allow-scripts allow-modals` with `connect-src 'none'` and `form-action 'none'`
+  (tested in `server/test/chat.test.ts`).
+- CSS budget: all pages sit at the 50 KB line; duplicate rules were merged and dead ones pruned to make room.
+- Demo: the slides chat shows every layout; a Pomodoro web-page chat was added.

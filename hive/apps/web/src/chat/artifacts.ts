@@ -39,17 +39,51 @@ export function titleOf(kind: Kind, body: string): string {
 }
 
 // ---- Slides ----
-export type Slide = { title: string; body: string; notes: string };
+// Markdown slides separated by "---". Each slide gets one of a few fixed layouts, picked from what it holds (or from
+// a "Layout: …" line), so the AI never has to place things by hand:
+//   title    the first slide                     section  a heading alone, or a "# " heading and one line
+//   bullets  a heading and a list or text        columns  two sides split by a line with only |||
+//   quote    a "> quote" with an optional "— who"  stat     one big number ("**87%**") and a line under it
+export const LAYOUTS = ['title', 'section', 'bullets', 'columns', 'quote', 'stat'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+export type Slide = { title: string; body: string; notes: string; layout: Layout; left?: string; right?: string; quote?: string; by?: string; stat?: string; caption?: string };
+
+const STAT = /^\s*(?:\*\*|__)?\s*([~≈]?[-+]?[₹$€£]?\d[\d.,]*\s*(?:%|x|×|k|K|M|B|Cr|L|bn|m)?\+?)\s*(?:\*\*|__)?\s*$/;
 export function slidesOf(body: string): Slide[] {
-  return body.split(/^\s*---\s*$/m).map((s) => s.trim()).filter(Boolean).map((s) => {
+  return body.split(/^\s*---\s*$/m).map((s) => s.trim()).filter(Boolean).map((s, i) => {
     const lines = s.split('\n');
     const hi = lines.findIndex((l) => /^#{1,3}\s+/.test(l));
     const title = hi >= 0 ? lines[hi]!.replace(/^#{1,3}\s+/, '').trim() : '';
-    const rest = lines.filter((_, i) => i !== hi);
-    const notes = rest.filter((l) => /^\s*(Note|Notes|Speaker notes?):/i.test(l)).map((l) => l.replace(/^\s*(Note|Notes|Speaker notes?):\s*/i, '')).join(' ');
-    return { title, body: rest.filter((l) => !/^\s*(Note|Notes|Speaker notes?):/i.test(l)).join('\n').trim(), notes };
+    const rest = lines.filter((_, k) => k !== hi);
+    const isNote = (l: string) => /^\s*(Note|Notes|Speaker notes?):/i.test(l);
+    const isLayout = (l: string) => /^\s*Layout:\s*\w+\s*$/i.test(l);
+    const notes = rest.filter(isNote).map((l) => l.replace(/^\s*(Note|Notes|Speaker notes?):\s*/i, '')).join(' ');
+    const asked = rest.find(isLayout)?.replace(/^\s*Layout:\s*/i, '').trim().toLowerCase() as Layout | undefined;
+    const text = rest.filter((l) => !isNote(l) && !isLayout(l)).join('\n').trim();
+    const base = { title, body: text, notes };
+    const split = text.split(/^\s*\|\|\|\s*$/m);
+    const nonEmpty = text.split('\n').filter((l) => l.trim());
+    const BY = /^\s*(?:[—–]|--)\s*\S/;
+    const quoted = nonEmpty.some((l) => /^\s*>/.test(l)) && nonEmpty.every((l) => /^\s*>/.test(l) || BY.test(l));
+    const stat = nonEmpty.length >= 1 && nonEmpty.length <= 3 ? STAT.exec(nonEmpty[0]!) : null;
+    const pick: Layout = asked && LAYOUTS.includes(asked) ? asked
+      : i === 0 ? 'title'
+      : split.length === 2 ? 'columns'
+      : quoted ? 'quote'
+      : stat ? 'stat'
+      : !text || (/^#\s/.test(lines[hi] ?? '') && nonEmpty.length === 1 && !/^\s*([-*+]|\d+[.)])\s/.test(nonEmpty[0]!)) ? 'section'
+      : 'bullets';
+    if (pick === 'columns') return { ...base, layout: pick, left: split[0]!.trim(), right: (split[1] ?? '').trim() };
+    if (pick === 'quote') {
+      const by = nonEmpty.find((l) => BY.test(l) && !/^\s*>/.test(l));
+      return { ...base, layout: pick, quote: nonEmpty.filter((l) => /^\s*>/.test(l)).map((l) => l.replace(/^\s*>\s?/, '')).join(' ').replace(/^["“]|["”]$/g, '').trim(), by: by?.replace(/^\s*(?:[—–]|--)\s*/, '').trim() };
+    }
+    if (pick === 'stat' && stat) return { ...base, layout: pick, stat: stat[1]!.trim(), caption: nonEmpty.slice(1).join(' ').replace(/[*_`]/g, '').trim() };
+    return { ...base, layout: pick };
   });
 }
+/** Plain lines for PowerPoint: list markers and Markdown emphasis removed. */
+export const plainLines = (md: string) => md.split('\n').map((l) => l.replace(/^\s*[-*+]\s+|^\s*\d+[.)]\s+/, '').replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim()).filter(Boolean);
 
 // ---- Charts ----
 export type ChartSpec = { type: 'bar' | 'line' | 'area' | 'pie'; title: string; labels: string[]; series: { name: string; data: number[] }[]; unit?: string };

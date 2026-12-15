@@ -147,6 +147,11 @@ export async function chatRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // The preview runs in a sandbox with no origin, where localStorage throws. Many small apps save state there, so give
+  // them an in-memory stand-in: the page works, and nothing is kept once the preview closes.
+  const STORE_SHIM = '<script>(()=>{for(const k of["localStorage","sessionStorage"]){try{window[k].length}catch{const m=new Map();Object.defineProperty(window,k,{configurable:true,value:{getItem:(x)=>m.has(String(x))?m.get(String(x)):null,setItem:(x,v)=>void m.set(String(x),String(v)),removeItem:(x)=>void m.delete(String(x)),clear:()=>m.clear(),key:(i)=>[...m.keys()][i]??null,get length(){return m.size}}})}}})()</script>';
+  // After <head> (or the doctype), so the page keeps standards mode.
+  const withShim = (h: string) => { const m = /<head(?:\s[^>]*)?>/i.exec(h) ?? /<!doctype[^>]*>/i.exec(h); return m ? h.slice(0, m.index + m[0].length) + STORE_SHIM + h.slice(m.index + m[0].length) : STORE_SHIM + h; };
   // Live previews of web pages Scout made: kept in memory for an hour, shown only to the person who made them.
   const previews = new Map<string, { userId: string; html: string; at: number }>();
   app.post('/api/previews', async (req) => {
@@ -162,7 +167,7 @@ export async function chatRoutes(app: FastifyInstance) {
     const u = requireUser(req);
     const p = previews.get(req.params.token);
     if (!p || p.userId !== u.id) return reply.code(404).type('text/html').send('<p style="font:14px sans-serif;color:#888">This preview has expired. Open it again from the chat.</p>');
-    return reply.type('text/html; charset=utf-8').send(p.html);
+    return reply.type('text/html; charset=utf-8').send(withShim(p.html));
   });
 
   // Ask-all: you pick the winning vote card; its answer becomes the reply the chat continues from.

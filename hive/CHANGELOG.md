@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Better slides, documents, charts and web pages.** Slides pick a layout from what each slide holds: a section
+  break, two columns (split by a line with `|||`), a quote with who said it, or one big number. PowerPoint and PDF keep
+  those layouts, and Present shows a clock and the next slide's title. Documents download as real Word files
+  (headings, lists, tables and quotes) and have an editor with a formatting bar, shortcuts (Ctrl+B, I, K, S), a word
+  count and, in full screen, a live preview beside the text. Charts have a Table view and an SVG download. Web pages
+  can be checked at desktop, tablet and phone width, reloaded, and read as numbered code; they still run in a sealed
+  box with no network, forms or pop-ups.
 - **Sign-up and safety.** Admin panel → Sign-in sets who can join: invite only, open, or open with approval (new
   accounts wait until an admin approves them in People, and admins get an Inbox note). Admins can ban someone with a
   reason; a banned person's email and linked Google or GitHub account can't sign up again. **Continue with GitHub**

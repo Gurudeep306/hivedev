@@ -93,7 +93,11 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
     // A web page Scout made runs in its own sandbox (an opaque origin): it can't read Hive's cookies or pages.
     if (req.url.startsWith('/preview/')) {
       reply.header('X-Frame-Options', 'SAMEORIGIN');
-      reply.header('Content-Security-Policy', "sandbox allow-scripts allow-forms allow-modals allow-popups; default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'");
+      // It may load libraries, fonts and pictures, but can't send anything anywhere: no fetch, no forms, no pop-ups.
+      reply.header('Content-Security-Policy', [
+        'sandbox allow-scripts allow-modals', "default-src 'none'", "script-src 'unsafe-inline' 'unsafe-eval' https:", "style-src 'unsafe-inline' https:",
+        'img-src data: blob: https:', 'font-src data: https:', 'media-src data: blob: https:', "connect-src 'none'", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'self'",
+      ].join('; '));
       return;
     }
     reply.header('X-Frame-Options', 'DENY');

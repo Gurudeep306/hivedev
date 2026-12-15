@@ -182,7 +182,7 @@ await api('POST', '/api/signup', { username: 'riya', displayName: 'Riya Menon', 
 await api('PUT', '/api/admin/signin/github', { clientId: 'Ov23liDemoSignIn01', clientSecret: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2' });
 // Chats: one with slides, one with a chart.
 const chatIds: string[] = [];
-for (const [text, extra] of [['I’m Asha, final-year computer science at IIT. I like short answers with examples.', {}], ['How do honeybees tell each other where food is?', { web: true }], ['Make 8 slides on how honeybees talk to each other', {}], ['Chart India’s population from 1960 to 2020, every 10 years', {}], ['What’s the best way to revise for a DBMS exam in one week?', { mode: 'all' }], ['Who discovered what the waggle dance means, and when?', {}], ['Write a complete study plan for my final-year DBMS, OS and networks exams', {}], ['Make a mind map of machine learning basics', { tool: 'canvas' }], ['Put my final-year project on a board as a plan', { tool: 'canvas' }], ['Compare Python and JavaScript as a first language', { tool: 'canvas' }], ['Make a mood board for a calm honey-themed café', { tool: 'canvas' }]] as const) {
+for (const [text, extra] of [['I’m Asha, final-year computer science at IIT. I like short answers with examples.', {}], ['How do honeybees tell each other where food is?', { web: true }], ['Make 10 slides on how honeybees talk to each other', {}], ['Chart India’s population from 1960 to 2020, every 10 years', {}], ['What’s the best way to revise for a DBMS exam in one week?', { mode: 'all' }], ['Who discovered what the waggle dance means, and when?', {}], ['Write a complete study plan for my final-year DBMS, OS and networks exams', {}], ['Make a mind map of machine learning basics', { tool: 'canvas' }], ['Put my final-year project on a board as a plan', { tool: 'canvas' }], ['Compare Python and JavaScript as a first language', { tool: 'canvas' }], ['Make a mood board for a calm honey-themed café', { tool: 'canvas' }]] as const) {
   const c = (await api('POST', '/api/chats')).chat;
   chatIds.push(c.id);
   await app.inject({ method: 'POST', url: `/api/chats/${c.id}/send`, payload: { text, ...extra }, headers: { 'x-hive': '1', origin, cookie } });
@@ -200,6 +200,12 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
   const { readFileSync } = await import('node:fs');
   const pic = readFileSync(new URL('./demo-comb.jpg', import.meta.url)).toString('base64');
   await say(c.id, { text: 'What is in this picture?', images: [{ name: 'comb.jpg', mime: 'image/jpeg', data: pic }] });
+}
+// A web page, for the preview's desktop, tablet and phone widths (last, so the chat order above stays the same).
+{
+  const c = (await api('POST', '/api/chats')).chat;
+  chatIds.push(c.id);
+  await say(c.id, { text: 'Make a Pomodoro timer web page' });
 }
 // 30 days of usage for Admin → Usage (counts only; a fixed pattern so screenshots don't change).
 {
