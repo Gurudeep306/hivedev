@@ -882,3 +882,24 @@ dialog[open]::backdrop { animation: fadein .2s ease both; }
   .run-track::after, .run-track li.now .rt-dot, .nav a.on::before, dialog[open], dialog[open]::backdrop, .sig-seal, .wl-hero::after { animation: none !important; }
   .btn.primary::after { display: none; }
 }
+
+/* ============ PASS 5: phones, light, access ============ */
+.sec-h { flex-wrap: wrap; row-gap: 4px; }
+@media (max-width: 760px) {
+  .home-hero .hh-comb { width: 70%; opacity: .35; -webkit-mask-image: radial-gradient(120% 90% at 100% 0%, #000 30%, transparent 75%); mask-image: radial-gradient(120% 90% at 100% 0%, #000 30%, transparent 75%); }
+  .hh-text h1 span { text-shadow: 0 0 18px var(--panel), 0 0 2px var(--panel); }
+  .checklist li { flex-wrap: wrap; row-gap: 8px; }
+  .checklist li > div { flex: 1 1 calc(100% - 40px); }
+  .checklist li > .btn, .checklist li > a.btn { margin-left: 36px; }
+  .sec-h > .faint, .sec-h > span.faint { flex-basis: 100%; font-size: 12px; }
+  .page-h .row { flex-wrap: wrap; }
+}
+/* Keyboard focus is always visible, in honey */
+a:focus-visible, button:focus-visible, [role="option"]:focus-visible, summary:focus-visible, .set-nav a:focus-visible, .nav a:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; border-radius: 6px; }
+.input:focus-visible { outline: none; }
+/* Light theme: the honey labels need more weight on cream */
+:root[data-theme="light"] .page-h h1::before, :root[data-theme="light"] .page-h .back a, :root[data-theme="light"] .set-nav a.active .i { color: var(--honey-text); }
+:root[data-theme="light"] .rt-label { color: var(--text-2); }
+@media (max-width: 760px) { .sec-h > h2 + :last-child:not(button):not(.btn):not(.seg) { flex-basis: 100%; font-size: 12px; } }
+.card-h { flex-wrap: wrap; row-gap: 4px; }
+@media (max-width: 760px) { .card-h > .h2 + span.faint { flex-basis: 100%; } }
