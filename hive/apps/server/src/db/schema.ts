@@ -517,4 +517,8 @@ export type ChatMeta = { source?: string; model?: string; entryId?: string | nul
   /** Second opinion: another AI checked a fact, code or maths answer. */
   check?: { source: string; agree: boolean; note?: string };
   /** Swarm: the parts the bees wrote, and who wrote each. */
-  swarm?: { title: string; source?: string; state: 'done' | 'fail' }[]; };
+  swarm?: { title: string; source?: string; state: 'done' | 'fail' }[];
+  /** Study mode: the tutor teaches one step at a time; `progress` is where this reply left the topic. */
+  study?: boolean; progress?: { topic: string; step: number; of: number };
+  /** Links in the question that were read (web pages, YouTube transcripts). */
+  links?: { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string }[]; };

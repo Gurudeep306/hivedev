@@ -9,7 +9,7 @@ import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
 import { badRequest, notFound } from '../lib/errors.js';
 const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
-import { memoryOf, saveMemory, sourceId, sourcesFor, TOOLS } from '../chat/chat.js';
+import { memoryOf, saveMemory, saveStudy, sourceId, sourcesFor, studyOf, TOOLS } from '../chat/chat.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
 export async function chatRoutes(app: FastifyInstance) {
@@ -113,6 +113,34 @@ export async function chatRoutes(app: FastifyInstance) {
     return next;
   });
 
+  // Study: how far you got with each topic. Topics whose chat was deleted drop off.
+  const topics = (userId: string) => {
+    const list = studyOf(hive, userId);
+    const live = new Map(hive.chat.list(userId).map((c) => [c.id, c.title]));
+    const kept = list.filter((t) => live.has(t.chatId));
+    if (kept.length !== list.length) saveStudy(hive, userId, kept);
+    return { topics: kept.map((t) => ({ ...t, chatTitle: live.get(t.chatId)! })).sort((a, b) => b.at - a.at) };
+  };
+  app.get('/api/study', async (req) => topics(requireUser(req).id));
+  app.patch<{ Params: { id: string } }>('/api/study/:id', async (req) => {
+    const u = requireUser(req);
+    const b = z.object({ done: z.boolean() }).parse(req.body);
+    const list = studyOf(hive, u.id);
+    const t = list.find((x) => x.id === req.params.id);
+    if (!t) throw notFound('That topic is already gone.');
+    t.done = b.done || undefined;
+    if (b.done) t.step = t.of;
+    saveStudy(hive, u.id, list);
+    return topics(u.id);
+  });
+  app.delete<{ Params: { id: string } }>('/api/study/:id', async (req) => {
+    const u = requireUser(req);
+    const list = studyOf(hive, u.id);
+    if (!list.some((x) => x.id === req.params.id)) throw notFound('That topic is already gone.');
+    saveStudy(hive, u.id, list.filter((x) => x.id !== req.params.id));
+    return topics(u.id);
+  });
+
   app.delete<{ Params: { id: string } }>('/api/chats/:id', async (req) => {
     const c = own(requireUser(req).id, req.params.id);
     hive.db.delete(chats).where(eq(chats.id, c.id)).run();
@@ -206,6 +234,7 @@ export async function chatRoutes(app: FastifyInstance) {
       web: z.boolean().optional(),
       mode: z.enum(['single', 'all', 'swarm']).optional(),
       check: z.boolean().optional(),
+      study: z.boolean().optional(),
     }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0, 'Write a message.').parse(req.body);
     const out = new PassThrough();
     const stop = new AbortController();
