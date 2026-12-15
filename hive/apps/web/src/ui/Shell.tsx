@@ -9,6 +9,7 @@ import { useCrumbLabel } from './crumb';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
+import { DEMO } from '../demo/flag';
 
 const GROUPS: Record<string, string> = { '': 'Today', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'Your AI', agents: 'Your AI', keyring: 'Your AI', fuel: 'Your AI', settings: 'Account', control: 'Admin' };
 const SUB: Record<string, string> = { scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
@@ -148,7 +149,7 @@ export function Shell({ me }: { me: Me }) {
             if (!adminPage && section !== 'review' && !TITLES[section]) return <b>{leaf ?? 'Hive'}</b>;
             return leaf ? <><Link to={top[0]!}>{top[1]}</Link><span className="crumb-sep">/</span><b title={leaf}>{leaf}</b></> : <b>{top[1]}</b>;
           })()}</div>
-          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
+          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{DEMO ? <a className="pill demo-pill" href="https://github.com/gurudeep306/hivedev/tree/claude/youthful-darwin-wijb7u/hive#run-it" title="Sample data recorded from a real Hive. Nothing you do here is saved."><span className="pill-long">Demo · sample data · Install Hive</span><span className="pill-short">Demo</span></a> : me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
         </header>
         <div className="scroll"><main className="page" id="main" key={section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">

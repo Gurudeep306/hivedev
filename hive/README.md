@@ -12,6 +12,9 @@ repositories, on a server you own, at no extra cost.
 - **Yours to run.** Passkeys, sealed keys, an audit log, encrypted nightly backups with restore tests, break-glass,
   and a Control Room for people and the server.
 
+**[Try the live demo](https://gurudeep306.github.io/hivedev/)**: the real app with sample data, in your browser.
+**[Read the user guide](docs/README.md)**.
+
 ## Run it
 
 **Docker** (any machine):

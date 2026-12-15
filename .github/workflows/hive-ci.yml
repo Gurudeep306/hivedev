@@ -24,3 +24,6 @@ jobs:
       - run: pnpm build
       - name: Budgets (bundle sizes, release notes)
         run: node scripts/budgets.mjs
+      - name: The static demo builds
+        run: pnpm --filter @hivedev/web build
+        env: { VITE_DEMO: '1' }

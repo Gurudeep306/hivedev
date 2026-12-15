@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { DEMO } from './demo/flag';
 
 type Handler = (type: string, payload: { at: number; data: any }) => void;
 const handlers = new Set<Handler>();
@@ -9,7 +10,7 @@ const TYPES = ['audit', 'security', 'member.joined', 'member.disabled', 'backup.
 
 /** One EventSource for the app; the browser resumes with Last-Event-ID on its own after a drop. */
 export function connectLive() {
-  if (source) return;
+  if (source || DEMO) return;
   source = new EventSource('/api/stream');
   for (const t of TYPES) source.addEventListener(t, (e) => { const p = JSON.parse((e as MessageEvent).data); handlers.forEach((h) => h(t, p)); });
 }

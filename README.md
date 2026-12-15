@@ -3,6 +3,8 @@
 **Hive: every AI you pay for, working as one hive.** A self-hosted workspace that puts your existing AI
 subscriptions and free models to work together on your GitHub repositories, at no extra cost.
 
+**[Live demo](https://gurudeep306.github.io/hivedev/)** · **[User guide](hive/docs/README.md)**
+
 **The current Hive is in [`hive/`](hive/README.md)**: how to run it (Docker, one Ubuntu server, Azure), how it's
 built, and how to contribute. What changed is in [`hive/CHANGELOG.md`](hive/CHANGELOG.md).
 

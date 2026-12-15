@@ -1,0 +1,119 @@
+/**
+ * A Hive full of sample work, for the static demo and screenshots: the real server, the real Bridge, the fake ACP
+ * agent, a fake GitHub backed by real git repositories and a fake free model. No AI and no github.com is called.
+ *   pnpm --filter @hivedev/bridge exec tsx scripts/demo-seed.ts      → Hive on http://localhost:4500 (owner / demo-password-123)
+ * Then record it for the static demo: node ../web/scripts/demo-record.mjs
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildApp } from '../../server/src/app.js';
+import { loadConfig } from '../../server/src/config.js';
+import { examResults } from '../../server/src/db/schema.js';
+import { FakeGitHub, GH_API } from '../../server/test/fake-github.js';
+import { fakeModel } from '../test/fake-model.js';
+import { Link } from '../src/link.js';
+import type { Config } from '../src/config.js';
+
+const PORT = Number(process.env.PORT ?? 4500), PASSWORD = 'demo-password-123';
+const FAKE = fileURLToPath(new URL('../test/fake-agent.mjs', import.meta.url));
+const KIMI_KEY = 'sk-kimi-test-key-1234567890';
+const dir = mkdtempSync(join(tmpdir(), 'hive-demo-'));
+process.env.HIVE_BRIDGE_HOME = join(dir, 'bridge-home');
+const kimi = fakeModel('api.moonshot.ai', KIMI_KEY);
+const gh = new FakeGitHub();
+gh.installations[0]!.repos.push('acme/docs');
+gh.createRepo('acme/docs');
+const clone = (repo: string) => { const to = join(dir, repo.split('/')[1]!); execFileSync('git', ['clone', '-q', gh.bare(repo), to]); return to; };
+const shop = clone('acme/shop'), docs = clone('acme/docs');
+
+// The ACP registry, as a small sample (the demo never reaches the internet).
+const REGISTRY = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
+const sample = (id: string, name: string, description: string) => ({ id, name, version: 'sample', description, distribution: { npx: { package: id } } });
+const registry = () => new Response(JSON.stringify({ agents: [
+  sample('claude-acp', 'Claude Code', 'Claude Code in ACP mode, signed in with your Claude plan.'),
+  sample('codex-acp', 'Codex', 'Codex CLI in ACP mode, signed in with your ChatGPT plan.'),
+  sample('copilot-acp', 'GitHub Copilot', 'Copilot CLI in ACP mode.'),
+  sample('gemini', 'Gemini CLI', 'Gemini CLI with ACP support.'),
+] }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+const origin = `http://localhost:${PORT}`;
+const app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: 'localhost' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase, githubWeb: GH_API }),
+  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => String(u) === REGISTRY ? registry() : (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
+await app.listen({ port: PORT, host: '127.0.0.1' });
+gh.connect(app);
+
+let cookie = '';
+async function api(method: string, url: string, body?: unknown, as?: { cookie: string }) {
+  const r = await app.inject({ method: method as 'GET', url, payload: body as object, headers: { 'x-hive': '1', origin, cookie: as?.cookie ?? cookie } });
+  const set = r.cookies.find((c) => c.name === 'hive');
+  if (set && !as) cookie = `hive=${set.value}`;
+  if (set && as) as.cookie = `hive=${set.value}`;
+  return r.json();
+}
+const until = async (fn: () => boolean | Promise<boolean>, ms = 60_000) => { const end = Date.now() + ms; while (!(await fn())) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 50)); } };
+const run = (id: string) => api('GET', `/api/runs/${id}`);
+const at = (id: string, stage: string, state?: string) => until(async () => { app.hive.engine.poll(); const r = (await run(id)).run; if (r.state === 'failed' || r.state === 'cancelled') throw new Error(`Run ${id} ${r.state} at ${r.stage}: ${r.note}`); return r.stage === stage && (!state || r.state === state); }).catch(async (e) => { const r = await run(id); throw new Error(`${e.message} · run is ${r.run?.state} at ${r.run?.stage}: ${r.run?.note ?? JSON.stringify(r).slice(0, 300)}`); });
+const ended = (id: string) => until(async () => { app.hive.engine.poll(); return ['done', 'failed', 'cancelled'].includes((await run(id)).run.state); });
+
+const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
+await api('POST', '/api/setup', { setupCode, username: 'owner', displayName: 'Asha Rao', password: PASSWORD, instanceName: 'Acme Hive' });
+const userId = (await api('GET', '/api/auth/me')).user.id;
+await api('POST', '/api/keyring', { provider: 'claude', plan: 'Max 5x' });
+await api('POST', '/api/keyring', { provider: 'codex', plan: 'Plus' });
+await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY });
+
+// The laptop: paired, two folders, two agents that passed the exam.
+const { code } = await api('POST', '/api/bridges/pair-code');
+const p = (await app.inject({ method: 'POST', url: '/api/bridge/pair', payload: { code, name: 'laptop', os: 'linux', version: '0.1.0', protocol: 1 } })).json();
+const cfg: Config = {
+  origin, bridgeId: p.bridgeId, token: p.token, serverKey: p.serverKey, name: 'laptop',
+  folders: [{ id: 'f_shop', label: 'shop', path: shop, commands: ['node', 'git'] }, { id: 'f_docs', label: 'docs', path: docs, commands: ['node', 'git'] }],
+  agents: { 'claude-acp': { cmd: process.execPath, args: [FAKE] }, 'codex-acp': { cmd: process.execPath, args: [FAKE] } }, enabled: [], consents: {},
+};
+const link = new Link(cfg, { registryAgents: [], onStatus: () => undefined });
+await link.start();
+await until(() => app.hive.bridges.isOnline(cfg.bridgeId));
+await api('POST', `/api/bridges/${cfg.bridgeId}/check`);
+for (const agentId of ['claude-acp', 'codex-acp']) app.hive.db.insert(examResults).values({ userId, bridgeId: cfg.bridgeId, agentId, version: '9.9.9', score: 1, passed: true, tasks: [], at: Date.now() }).run();
+const shopId = (await api('POST', '/api/projects', { name: 'Shop', repo: 'acme/shop', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_shop' })).id;
+const docsId = (await api('POST', '/api/projects', { name: 'Docs site', repo: 'acme/docs', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_docs' })).id;
+
+const body = (goal: string, over: Record<string, unknown> = {}) => ({ goal, acceptance: ['discount(10, "TEN") is 9'], risks: ['rounding'], master: null, workers: [], budget: { maxTurns: 30, maxMinutes: 60, maxPaidInr: 0 }, allowedProviders: ['claude', 'codex'], ...over });
+async function startRun(projectId: string, title: string, b: object) {
+  const wo = await api('POST', '/api/work-orders', { projectId, title, body: b });
+  const v = (await api('GET', `/api/work-orders/${wo.id}`)).versions[0];
+  await api('POST', `/api/work-orders/${wo.id}/sign`, { version: v.version, hash: v.hash });
+  const r = await api('POST', '/api/runs', { workOrderId: wo.id });
+  if (!r.id) throw new Error(`Couldn't start "${title}": ${JSON.stringify(r)}`);
+  return r.id as string;
+}
+
+// 1. Shipped: reviewed by the other family, merged from the Inbox card.
+const shipped = await startRun(shopId, 'Discount codes', body('Add discount codes to the cart total.'));
+await at(shipped, 'merge', 'paused');
+const card = (await run(shipped)).inbox.find((i: { topic: string }) => i.topic === 'merge');
+await api('POST', `/api/inbox/${card.id}/answer`, { optionId: 'merge' });
+await ended(shipped);
+// 2. Waiting for you at merge, with its Review Deck.
+const waiting = await startRun(shopId, 'Gift cards at checkout', body('Let shoppers pay part of an order with a gift card.'));
+await at(waiting, 'merge', 'paused');
+// 3. The agent asked a question: an Inbox card.
+const asks = await startRun(docsId, 'Document discount codes', body('Write a page about discount codes for the docs site. [fake:ask]'));
+await until(async () => (await api('GET', '/api/inbox')).items.some((i: { runId: string; topic: string }) => i.runId === asks && i.topic === 'permission'));
+// A Playbook, signed, on a schedule.
+const pb = await api('POST', '/api/playbooks', { projectId: shopId, name: 'Weekly dependency check', template: { title: 'Dependencies {{week}}', ...body('Update dependencies for week {{week}} and keep the tests green.') }, variables: [{ name: 'week', pattern: '[0-9]{1,2}' }], schedule: { every: 'week', at: '09:00', tz: 'Asia/Kolkata', day: 1 }, scheduleVars: { week: '51' } });
+if (pb.id) { const got = (await api('GET', `/api/playbooks/${pb.id}`)).playbook; await api('POST', `/api/playbooks/${pb.id}/sign`, { hash: got.hash }); }
+// A backup, restore-tested.
+const backup = await api('POST', '/api/admin/backups');
+if (backup.backup?.id) await api('POST', `/api/admin/backups/${backup.backup.id}/verify`); else console.warn('No backup:', JSON.stringify(backup));
+// People.
+for (const [role, username, displayName] of [['admin', 'dev', 'Dev Iyer'], ['member', 'meera', 'Meera Shah'], ['viewer', 'sam', 'Sam Paul']] as const) {
+  const inv = await api('POST', '/api/invites', { role });
+  const token = String(inv.url).split('/').pop();
+  await api('POST', `/api/invites/open/${token}/accept`, { username, displayName, password: PASSWORD }, { cookie: '' });
+}
+await api('POST', '/api/invites', { role: 'member', note: 'For the new designer' });
+console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question)`);

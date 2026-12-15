@@ -1021,3 +1021,7 @@ time[title]:hover { text-decoration-color: var(--text-3); }
 .release > p { margin: 2px 0 8px; font-size: 13px; }
 .release-more { margin: 20px 0 0; font-size: 13px; } .release-more a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .release ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 20px; }
+
+/* Static demo: the top-bar marker that says the data is sample data and leads to installing Hive. */
+.demo-pill { color: var(--text); box-shadow: 0 0 0 1px var(--honey-line); }
+.demo-pill:hover { background: var(--honey-soft); }

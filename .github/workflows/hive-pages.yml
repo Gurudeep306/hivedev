@@ -1,0 +1,42 @@
+name: hive-pages
+# Publishes the static demo (the web app with sample data recorded from a real Hive, no server) to GitHub Pages.
+# Free for public repositories. One-time setup: repository Settings → Pages → Source: "GitHub Actions".
+on:
+  push:
+    branches: [main, claude/youthful-darwin-wijb7u]
+    paths: ['hive/apps/web/**', 'hive/packages/tokens/**', '.github/workflows/hive-pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: hive-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: hive } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: hive/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: hive/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile --filter @hivedev/web... --filter @hivedev/tokens
+      - run: pnpm --filter @hivedev/tokens build
+      - run: pnpm --filter @hivedev/web build
+        env: { VITE_DEMO: '1' }
+      - run: touch apps/web/dist-demo/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: hive/apps/web/dist-demo }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

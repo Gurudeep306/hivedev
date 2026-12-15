@@ -35,6 +35,9 @@ server you own.
   pull token and other people's push subscriptions. Resume when it's safe.
 - **Install anywhere.** One-command installer for Ubuntu with HTTPS and self-update with rollback, Azure scripts, a
   Docker image and `docker-compose.yml`, and the Bridge as an npm package (`@hivedev/bridge`).
+- **User guide and a live demo.** A guide in `hive/docs`, and a demo that runs in the browser with sample data recorded
+  from a real Hive (GitHub Pages).
+- **What's new** at the bottom of the side menu.
 
 ### Security
 - Isolation tests on every route, a secret scan, and a written security review (`docs/hive/SECURITY-REVIEW.md`).

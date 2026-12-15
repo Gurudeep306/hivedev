@@ -1,12 +1,13 @@
 import { BeeDefs } from './ui/Bees';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Navigate, redirect, useLoaderData, useRouteError, type LoaderFunctionArgs } from 'react-router';
+import { createBrowserRouter, createHashRouter, Navigate, redirect, useLoaderData, useRouteError, type LoaderFunctionArgs } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import '@hivedev/tokens/tokens.css';
 import './styles/hive.css';
 import './styles/app.css';
 import { ApiError, get, type Me } from './api';
+import { DEMO } from './demo/flag';
 import { setTheme } from './theme';
 import { Toasts } from './ui/kit';
 import { Shell } from './ui/Shell';
@@ -81,7 +82,8 @@ function Failure() {
   );
 }
 
-const router = createBrowserRouter([
+// The static demo lives under a sub-path on GitHub Pages with no server to send every address to index.html.
+const router = (DEMO ? createHashRouter : createBrowserRouter)([
   { path: '/setup', loader: setupLoader, element: <Setup />, errorElement: <Failure /> },
   { path: '/sign-in', loader: publicLoader, element: <SignIn />, errorElement: <Failure /> },
   { path: '/recover', loader: publicLoader, element: <Recover />, errorElement: <Failure /> },
@@ -153,6 +155,6 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(pr
 }
 
 // The app shell and push notifications. Only in a real build: the dev server changes files all the time.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && !DEMO && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined); });
 }

@@ -8,6 +8,8 @@ let stepUpHandler: StepUpHandler | null = null;
 export const onStepUp = (h: StepUpHandler | null) => { stepUpHandler = h; };
 
 export async function api<T = any>(method: string, url: string, body?: unknown, retry = true): Promise<T> {
+  // The static demo answers from recorded data. Written inline so normal builds drop it and its data entirely.
+  if (import.meta.env.VITE_DEMO === '1') return (await import('./demo/replay')).replay<T>(method, url);
   const res = await fetch(url, {
     method, credentials: 'same-origin',
     headers: { 'x-hive': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },

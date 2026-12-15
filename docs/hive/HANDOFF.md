@@ -48,12 +48,16 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
   - A missing run now shows a proper page with an h1, which clears the last 2 UI-audit warnings.
   - Links to GitHub files use the branch `claude/youthful-darwin-wijb7u`, because `main` has no `hive/` yet. Move them to `main` after a merge (grep for `youthful-darwin`).
 
+- B4: done.
+  - **User guide** in `hive/docs/`: install, first steps, work, keys and cost, and running your Hive.
+  - **Static demo:** `VITE_DEMO=1 pnpm --filter @hivedev/web build` → `apps/web/dist-demo`. It uses a hash router and relative paths, no live stream and no service worker, and shows a "Demo · sample data" pill.
+    - `api()` answers from `src/demo/fixtures.json`. Changes are refused with a toast. Normal builds drop the replay code and its data entirely.
+    - The fixtures are recorded from a real Hive. `apps/bridge/scripts/demo-seed.ts` starts the real server, the real Bridge, the fake agents, a fake GitHub and a fake model (no internet), with 3 runs (merged, waiting at merge, asking a question), a Playbook, a tested backup and 4 people. `apps/web/scripts/demo-record.mjs` then crawls every page and saves the GET answers, and refuses to write anything that looks like a secret.
+    - A crawl of every page and detail page, served under `/hivedev/`, had 0 JavaScript errors and 0 failed requests, on desktop and phone.
+  - `.github/workflows/hive-pages.yml` publishes the demo to GitHub Pages. hive-ci also builds the demo.
+
 ## Next, in order
-1. **B4: docs and demo.**
-   - User docs.
-   - A static demo build (`VITE_DEMO`).
-   - A GitHub Pages workflow.
-2. **Final check.**
+1. **Final check.**
    - All test suites, the UI audit and the crawl.
    - Confirm the live site: `/api/health` on hivedev.in should show the pushed commit about 5 minutes after the push.
    - Screenshots of every page, and a report to the user.
@@ -74,6 +78,7 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
 - UI audit: `HIVE_URL=http://localhost:4100 HIVE_USER=owner HIVE_PASS=… node apps/web/scripts/ui-audit.mjs`, run against a built server seeded with an owner account.
 
 ## For the user
+- Turn on GitHub Pages: Settings → Pages → Source "GitHub Actions". Then Settings → Environments → github-pages → allow the branch `claude/youthful-darwin-wijb7u` (by default only `main` may deploy). The demo then lives at https://gurudeep306.github.io/hivedev/.
 - Turn on private vulnerability reporting (repo Settings → Code security → Private vulnerability reporting). SECURITY.md and CODE_OF_CONDUCT.md send reports there.
 - Publish the Bridge (needs your free npm account, plus a free npm organisation called `hivedev` for the `@hivedev` scope, or rename the package):
   `cd hive/apps/bridge && npm login && npm publish`
