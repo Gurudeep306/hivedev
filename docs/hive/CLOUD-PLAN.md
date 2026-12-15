@@ -1,123 +1,132 @@
-# Plan: easy AI connections, cloud agents, living catalogs, admin area, extensions
+# Plan: Hive for everyone (connections, cloud agents, living catalogs, admin, extensions)
 
-Asked for (15 Dec 2026):
-1. Connecting any AI must be much easier. Grok (xAI) failed to connect.
-2. Memberships (Claude, ChatGPT/Codex, Copilot, Google) must work when the laptop is off.
-   Sign in from any device, in the browser, with no laptop and no AWS-style setup.
-3. Everything should update by itself: models, ways to connect, agents and extensions.
-   Nothing should be a fixed list.
-4. The admin panel should be its own area, not two panes inside Settings.
-5. Extensions: all open-source ones (MCP servers, like Graphify), kept up to date.
-6. Fix the UI issues across the app.
+Decided with the owner on 15 Dec 2026, through questions in chat. This file is the source of truth for this round; build it end to end, test every part, and push with screenshots after each part.
 
-Rules still apply:
-- ₹0 beyond existing subscriptions; the ₹0 guard stays on.
-- No personal details in the repo.
-- Tests never call real AIs or real sites.
-- Each person's membership login is used only by that person.
+## What the owner wants
 
-## Why Grok failed (found)
+- **Public sign-up.** Anyone can make an account and bring their own AIs: memberships (Claude, ChatGPT/Codex, Google AI/Antigravity, Copilot), API keys and free open-source options. They use them all in one place.
+- **Nothing heavy on the owner's server.** The Azure server hosts only the website, accounts and chat history. Agents run on the user's side.
+- **Very easy setup.** Few steps, each shown as an animated walkthrough. Hive ticks each step off itself when it can see it's done.
+- **Several accounts per company** (e.g. two Claude accounts), and teams.
+- **Everything updates itself:** providers, models, ways to connect, agents, extensions and skills. Nothing is a fixed list.
+- **A full admin panel,** seen only by admins. The owner or an admin makes someone an admin.
+- **Answers chosen:**
 
-- **Bad keys were saved.** xAI answers a wrong key with HTTP 400, not 401. Hive read 400 as "site down", saved the broken key and showed "answered 400, try again later".
-- **The real reason was hidden.** Hive never showed the provider's own message, such as "no credits" or "incorrect API key".
-- **Grok was hard to find.** It was listed only as "xAI", inside the paid group.
-- **xAI needs credits.** A key works only once the xAI team has credits, so it is a paid source and starts behind the ₹0 guard.
+  | Question | Answer |
+  |---|---|
+  | Order | all of it, systematically, tested end to end |
+  | First run | chat works at once |
+  | Admins see | usage, not content |
+  | Main menu | short, 5–6 items |
+  | Updates | safe ones install themselves |
+  | Who installs extensions | everyone, for themselves |
+  | Study mode | finish now |
+  | Screenshots | after each part |
 
-Fix: show the provider's own message, with any echo of the key removed. Treat 400 errors about keys and 402 or "credits" errors as key problems. Name the source "xAI · Grok", add search names ("grok", "gpt", "qwen" …) and a "Get a key" link.
+## Terms (agreed)
 
-## Part A: connecting AIs is easy
+Each company's personal plan is for one person.
+- Hive **never** shares one person's plan login with others.
+- Hive **never** switches between someone's personal accounts to get around limits.
 
-**Paste any key.** One box. Hive works out whose key it is from its shape:
+Allowed instead, and built:
+- **Team pool:** shared API keys and free sources, with automatic fallback between them.
+- **Team plans:** Claude Team and ChatGPT Business seats, each member on their own seat.
+- **Your own several accounts:** each one labelled and picked by hand.
 
-| Key starts with | Provider |
-|---|---|
-| `gsk_` | Groq |
-| `xai-` | xAI |
-| `sk-or-` | OpenRouter |
-| `AIza` | Gemini |
-| `sk-ant-` | Anthropic |
-| `csk-` | Cerebras |
-| `nvapi-` | NVIDIA |
-| `tvly-` | Tavily |
-| `sk-proj-` / `sk-` | OpenAI |
+## Part 0: study mode (finish first; small)
 
-If the shape doesn't settle it, Hive tries the likely providers' free check endpoints. It shows who the key belongs to, whether it works, and the free models it unlocks.
+- The Study switch in chat.
+- The progress strip and quick replies (hint, explain another way, next step).
+- Link chips on answers.
+- A `/study` page.
+- PDF upload through pdf.js, which loads only when you attach a PDF.
+- Demo data, audit, screenshots.
 
-**Add source window:**
-- search ("grok" finds xAI);
-- filters: Free, Memberships, Pay as you go, Search;
-- a card per source with its cost, a "Get a key" button and 2–3 short steps;
-- paid sources are shown, not hidden, with the exact steps to use them.
+## Part A: connecting is easy
 
-**Fixing a key:** the error states what to do next, for example "Add credits at console.x.ai, then press Check again".
+Done already:
+- the provider's own error messages;
+- paste any key (whose it is, worked out from its shape);
+- search names (grok → xAI);
+- Add source search and filters, with key steps.
 
-## Part B: living catalogs (nothing fixed)
+Next:
+- **Free first.** A "Start free" card offers Groq, Gemini, OpenRouter (sign in, no key) and Cerebras, each a 3-step animated walkthrough.
+- **More providers.** Every OpenAI-compatible provider from models.dev can be added. They are listed when you search, or under "More providers".
+- **Several accounts per source,** each with a label. You pick which one a chat or job uses.
+- **Team pool.**
+  - A key can be shared with a team.
+  - Members see "Shared by …" sources.
+  - Auto falls back across the pool.
+  - The ₹0 guard and caps apply to the person who shared the key.
+- **Reminders** when a key, sign-in or free allowance is about to run out (Inbox).
+- **Short menu:** Chat, Library, Build, AIs (keys, plans, agents, usage, extensions), Settings, and Admin for admins.
 
-A daily sync job in the server, which an admin can also start with "Check now". Each source is cached in the database with its "last checked" time and "new" badges. If a source is unreachable, Hive keeps the last copy, or the built-in list on first run.
+## Part B: living catalogs
 
-| What | Where it comes from (free, public, no key) |
-|---|---|
-| AI providers: base URLs, docs, key pages, models, prices, context | models.dev (open source community catalog, `https://models.dev/api.json`) |
-| Free models that appear or disappear | OpenRouter's public model list |
-| Your own models per key | each provider's `/models`, re-read daily |
-| Agents you can run with a membership | the ACP agent registry |
-| Extensions (MCP servers) | the official MCP Registry (`registry.modelcontextprotocol.io`) |
-| Hive's own notes: login guides, key shapes, terms | `hive/catalog/*.json` in this repo, fetched from GitHub daily |
+Server done: a daily sync of models.dev, OpenRouter free models, the ACP registry, the MCP Registry and Hive's feed (`hive/catalog/hive.json`). See `apps/server/src/catalog/sync.ts`.
 
-- Any OpenAI-compatible provider found in models.dev can be added. Providers with no built-in entry use their catalog data and show "From the community catalog".
-- Hive stays honest: catalog prices and free flags are shown as "~" and dated.
+Next:
+- **Skills catalog:** agent skills (`SKILL.md` packs) from open GitHub sources.
+- **Show what's new:** "New" badges and a weekly "new free models" note.
+- **Admin → Catalogs:** freshness, "Check now" and what's new.
 
-## Part C: cloud agents (memberships without the laptop)
+## Part C: laptop-off agents (no load on the owner's server)
 
-**Cloud Bridge.** The Bridge runs on Hive's own server, beside Hive. There's no extra machine and no AWS, so it costs ₹0.
-- The server installer adds the Cloud Bridge as its own system user, `hive-agents`.
-- That user cannot read Hive's data and has its own workspace folder.
-- The installer adds swap, because the server is small.
+Three ways, easiest first. Each has an animated walkthrough.
 
-**Sign in from the browser.** Each person's sign-in is stored sealed in Hive's vault and used only in their own sessions.
+1. **Companies' own clouds.** No machine needed. Connect GitHub once, then:
 
-| Membership | How you sign in |
-|---|---|
-| ChatGPT · Codex | Codex's device code. Hive shows a link and a code; you open the link on any phone or computer and approve. You may first need to turn on "device code login" in ChatGPT's security settings. |
-| Claude | Claude Code's `setup-token` sign-in. Hive shows the link; you approve and paste back the code it gives. Some versions have had token bugs: Hive tests the token right away and says so plainly if it fails. |
-| GitHub Copilot | Copilot CLI's device flow. Link and code, as for Codex. |
-| Google (Gemini / Antigravity) | Google's sign-in for subscriptions has changed in 2026 (to be verified at build time). Hive offers what works then; otherwise a free Gemini API key. |
+   | Agent | How Hive starts it |
+   |---|---|
+   | GitHub Copilot coding agent | assign a task on GitHub |
+   | OpenAI Codex cloud | `@codex` on an issue or PR |
+   | Claude Code | GitHub Actions, using the user's own Claude sign-in token stored as a repository secret |
+   | Google Jules | its API key |
 
-**What it can and can't do:**
-- The server is small (~1 GB memory), so one agent works at a time and big jobs queue.
-- The laptop Bridge still works and is used first when it's on.
-- For a bigger free machine later, the same one-line Bridge install works on any server, such as Oracle Cloud's Always Free tier. That needs the user's own sign-up.
+   Hive shows the progress as a chat thread and brings the pull request back into Hive's review.
 
-## Part D: admin area
+2. **GitHub Codespaces box.** One click makes a box from a Hive template with the Bridge installed. It pairs itself through a short code.
+   - ~60 h a month free on a 2-core box. It sleeps when idle.
+   - Hive wakes it through the GitHub API when a job or a plan chat comes in.
+   - It runs any agent, including open-source ones (OpenCode, Goose, Qwen Code, Aider …) and small Ollama models.
+   - Sign-ins happen in the browser through Hive, using device codes or Claude's setup-token. Several accounts per agent are kept in separate config folders.
 
-- `/admin` is its own area: a header and one row of tabs (Overview, People, AI & spending, Extensions, Catalogs, GitHub, Backups, Audit log, Server, Terms).
-- Settings keeps only your own things.
-- Old addresses redirect.
-- The Overview shows:
-  - health;
-  - "needs your attention" items (failing keys, disk, backups, updates);
-  - catalog freshness;
-  - quick actions.
-- Only owners and admins can open it; the server already checks this.
+3. **Own computer or any server.** A one-line install (exists; to be simplified).
 
-## Part E: extensions
+**Plan chat:**
+- With the user's agent online, "Claude (your plan)" in the chat picker streams answers through their own official agent.
+- With it offline, Hive wakes the Codespace or answers with a free AI and says so.
 
-- An Extensions tab lists MCP Registry servers, with:
-  - search and categories;
-  - installed and update badges;
-  - an open-source repository link;
-  - what each needs (keys are stored sealed).
-- Installed extensions are given to the Bridge agents (local and cloud) through ACP `session/new` `mcpServers`.
-- Remote servers use their URL; package servers run on the Bridge machine.
-- An update is offered when the registry has a newer version.
-- Extensions only reach chat (Scout) later, because that needs tool calling. Build runs get them first.
+## Part D: admin panel (`/admin`, its own area)
 
-## Part F: UI sweep and study mode
+- Tabs: Overview, People, AI & spending, Extensions, Catalogs, Sign-ups & safety, GitHub, Backups, Audit log, Server, Terms.
+- Visible only to admins; the server checks this too.
+- **People:**
+  - search, roles (owner/admin/member/viewer), invite links, approve or ban;
+  - last seen, connected AIs, requests and spend, errors;
+  - never chats, files or keys.
+- **Charts:** requests per day, per AI and per person, over 30 days.
+- **Overview:** health, things needing attention, spending, catalog freshness, quick actions.
 
-- Screenshot every page in dark, light and phone, and fix what's off.
-- Run the UI audit until it shows 0 blocking.
-- Then finish study mode in the chat: the Study switch, the progress strip, the `/study` page and PDF upload.
+## Part E: extensions (dynamic)
 
-## Order (push after each)
+- **Kinds:**
+  - AI tools (MCP servers, from the official registry);
+  - agent skills;
+  - Hive add-ons;
+  - a Chrome / VS Code extension for Hive (later).
+- **Ordering:** open source first, with a filter. Tools that save AI limits (code graphs such as Graphify, search, file tools) are highlighted.
+- **Installing:** everyone installs for themselves. Admins can block extensions or install for everyone.
+- **Keys** an extension needs are sealed in the vault.
+- **Updates:** safe ones install themselves. Updates asking for new permissions or keys wait for a click, with a "What changed" note.
+- **Where they run:** installed extensions go to the user's agents (ACP `session/new` `mcpServers`). Chat use comes later (tool calling).
 
-A → B → C → D (with the Extensions tab) → E → F
+## Part F: public sign-up, safety, polish
+
+- Sign-in with GitHub and Google, alongside password and passkey.
+- A free bot check on sign-up (Cloudflare Turnstile).
+- Small daily limits on the free no-key AI for new accounts.
+- Admin approve and ban.
+- Then a full UI sweep in dark, light and phone, the UI audit at 0 blocking, and the final check.
