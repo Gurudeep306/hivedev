@@ -119,7 +119,7 @@ for (const [role, username, displayName] of [['admin', 'dev', 'Dev Iyer'], ['mem
 await api('POST', '/api/invites', { role: 'member', note: 'For the new designer' });
 // Chats: one with slides, one with a chart.
 const chatIds: string[] = [];
-for (const [text, extra] of [['I’m Asha, final-year computer science at IIT. I like short answers with examples.', {}], ['How do honeybees tell each other where food is?', { web: true }], ['Make 8 slides on how honeybees talk to each other', {}], ['Chart India’s population from 1960 to 2020, every 10 years', {}]] as const) {
+for (const [text, extra] of [['I’m Asha, final-year computer science at IIT. I like short answers with examples.', {}], ['How do honeybees tell each other where food is?', { web: true }], ['Make 8 slides on how honeybees talk to each other', {}], ['Chart India’s population from 1960 to 2020, every 10 years', {}], ['What’s the best way to revise for a DBMS exam in one week?', { mode: 'all' }], ['Who discovered what the waggle dance means, and when?', {}], ['Write a complete study plan for my final-year DBMS, OS and networks exams', {}]] as const) {
   const c = (await api('POST', '/api/chats')).chat;
   chatIds.push(c.id);
   await app.inject({ method: 'POST', url: `/api/chats/${c.id}/send`, payload: { text, ...extra }, headers: { 'x-hive': '1', origin, cookie } });

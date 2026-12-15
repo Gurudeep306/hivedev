@@ -165,3 +165,68 @@ describe('Chat, slice 2', () => {
     expect((await anon.get(`/api/shared/${url.split('/').pop()}`)).status).toBe(404);
   });
 });
+
+describe('Chat tricks', () => {
+  const sys = (b: any) => String(b?.messages?.[0]?.content ?? '');
+  it('asks every AI at once as vote cards, and the one you pick becomes the answer', async () => {
+    const { c } = await start();
+    await addKey(c, 'groq', 'g-chat');
+    await addKey(c, 'gemini', 'gm-flash');
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'Name a good first pet', mode: 'all' }));
+    expect(ev.find((e) => e.t === 'cands').list.map((x: any) => x.source.split(' ')[0])).toEqual(['Groq', 'Gemini', 'Hive']);
+    expect(ev.filter((e) => e.t === 'cdone')).toHaveLength(3);
+    const done = ev.at(-1);
+    expect(done.message.meta.mode).toBe('all');
+    expect(done.message.meta.candidates.map((x: any) => x.text)).toEqual(['Hello from g-chat', 'Hello from gm-flash', 'Hello from house']);
+    expect(done.message.text).toBe('Hello from g-chat');
+    const p = await c.post(`/api/chats/${chat.id}/messages/${done.message.id}/pick`, { index: 1 });
+    expect(p.json.message).toMatchObject({ text: 'Hello from gm-flash', meta: { picked: 1, source: expect.stringMatching(/^Gemini/) } });
+    expect((await c.post(`/api/chats/${chat.id}/messages/${done.message.id}/pick`, { index: 7 })).status).toBe(404);
+  });
+
+  it('gets a second opinion for facts, code and maths, and shows a disagreement', async () => {
+    const { c } = await start({ respond: (b) => sys(b).startsWith('You check') ? 'DISAGREE\nIt is 1947, not 1950.' : undefined });
+    await addKey(c, 'groq', 'g-chat');
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'What year did India become independent?' }));
+    expect(ev.find((e) => e.t === 'checking').source).toBe('Hive free');
+    expect(ev.at(-1).message.meta.check).toEqual({ source: 'Hive free', agree: false, note: 'It is 1947, not 1950.' });
+    // Small talk isn't checked.
+    const ev2 = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'Thanks, that was lovely!' }));
+    expect(ev2.some((e) => e.t === 'checking')).toBe(false);
+  });
+
+  it('sends a big job to the swarm: parts written at once by different AIs, then put together', async () => {
+    const { c } = await start({ respond: (b) => {
+      const s = sys(b);
+      if (s.startsWith('Split')) return '{"parts":["Market and customers","Costs and pricing","Launch steps"]}';
+      if (s.startsWith('You are one bee')) return `Part about ${String(b.messages[1].content).split('Your part: ')[1]}`;
+      if (String(b.messages.at(-1).content).includes('Your bees already wrote')) return '# Bakery plan\nAll parts together.';
+      return undefined;
+    } });
+    await addKey(c, 'groq', 'g-chat');
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'Write a complete business plan for a small bakery in Pune' }));
+    const last = ev.filter((e) => e.t === 'swarm').at(-1);
+    expect(last.tasks.map((x: any) => x.state)).toEqual(['done', 'done', 'done']);
+    expect(new Set(last.tasks.map((x: any) => x.source.split(' ')[0]))).toEqual(new Set(['Groq', 'Hive']));
+    const done = ev.at(-1);
+    expect(done.message.text).toBe('# Bakery plan\nAll parts together.');
+    expect(done.message.meta).toMatchObject({ mode: 'swarm', swarm: [{ title: 'Market and customers', state: 'done' }, { state: 'done' }, { state: 'done' }] });
+    const merge = fake.calls.filter((x) => x.body?.stream && String(x.body.messages.at(-1).content).includes('Your bees already wrote')).at(-1)!;
+    expect(merge.body.messages.at(-1).content).toContain('Part about Costs and pricing');
+  });
+
+  it('the radar lists every AI in Auto order with what is left', async () => {
+    const { c } = await start();
+    const g = await addKey(c, 'groq', 'g-chat');
+    await c.post(`/api/keyring/${g.id}/try`, { model: 'g-chat', prompt: 'ok' });
+    const r = (await c.get('/api/chat/radar')).json;
+    expect(r.sources.map((s: any) => s.name.split(' ')[0])).toEqual(['Groq', 'Hive']);
+    expect(r.sources[0]).toMatchObject({ free: true, today: { requests: expect.any(Number) } });
+    expect(r.sources[0].left).toBeGreaterThan(90);
+    expect(r.sources[1]).toMatchObject({ house: true, left: null });
+    expect(r.next).toBe(g.id);
+  });
+});

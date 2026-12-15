@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { const { execSync } = await import('node:child_process'); pw = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
 const BASE = process.env.HIVE_URL ?? 'http://localhost:4500';
 const USER = process.env.HIVE_USER ?? 'owner', PASS = process.env.HIVE_PASS ?? 'demo-password-123';
-const PAGES = ['/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/fuel',
+const PAGES = ['/radar', '/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/fuel',
   '/settings', '/settings/scout', '/settings/notifications', '/settings/activity', '/settings/advanced', '/settings/admin', '/settings/members',
   '/settings/github', '/settings/backups', '/settings/audit', '/settings/terms', '/settings/instance'];
 // Never put these in a public file, even from a sample Hive. (serverKey is the server’s public key: fine.)

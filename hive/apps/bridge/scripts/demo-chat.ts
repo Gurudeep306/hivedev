@@ -138,8 +138,65 @@ const ME = `Nice to meet you, Asha! Final-year computer science at IIT is a busy
 What are you working on right now: a project, interviews, or exams?
 <remember>Asha is a final-year computer science student at IIT and prefers short, practical answers with examples.</remember>`;
 
-export function demoAnswer(last: string, system = ''): string {
+const REVISE_A = `**One week, three passes:**
+
+1. **Days 1–3: learn.** One unit a day: ER models and normalisation, SQL and transactions, indexing and recovery. Make one page of notes per unit.
+2. **Days 4–5: practise.** Write 20 SQL queries a day on a sample schema; solve two past papers on normal forms.
+3. **Days 6–7: recall.** Close the book and explain each unit out loud; redo only what you got wrong.
+
+Tip: normalisation and SQL usually carry the most marks, so give them extra time.`;
+const REVISE_B = `Here's a plan that leans on past papers:
+
+- **Day 1:** Collect the last 5 years of papers and mark which topics repeat.
+- **Days 2–4:** Study the repeating topics first (usually normal forms, SQL joins, transactions and ACID, B+ trees).
+- **Days 5–6:** Timed papers, 3 hours each, then check against the answer key.
+- **Day 7:** Light revision and sleep early.
+
+Short on time? Skip the rare topics and master the frequent ones.`;
+const FRISCH = `**Karl von Frisch**, an Austrian biologist, worked out the meaning of the waggle dance in the 1940s, after studying bees for decades. He shared the **1973 Nobel Prize** in Physiology or Medicine with Konrad Lorenz and Nikolaas Tinbergen for discoveries about animal behaviour.`;
+const PLAN_PARTS = '{"parts":["DBMS: units, priorities and practice","Operating systems: units, priorities and practice","Computer networks: units, priorities and practice","Weekly timetable and mock tests"]}';
+const BEE = (part: string) => `**${part.split(':')[0]}** — focus on the topics that repeat in past papers, one unit every two days, with 30 minutes of practice questions after each study block.`;
+const STUDY = `Here's your plan.
+
+\`\`\`doc
+# Final-year study plan: DBMS, OS and networks
+Four weeks, about 3 hours a day, built around past papers.
+
+## DBMS
+- **Week 1:** ER models, relational algebra, normal forms (1NF to BCNF)
+- **Week 2:** SQL joins and subqueries, transactions and ACID, concurrency control
+- Practice: 20 SQL queries every other day; two past papers on normalisation
+
+## Operating systems
+- **Week 1:** Processes, threads, CPU scheduling (draw the Gantt charts)
+- **Week 2:** Deadlocks (banker's algorithm), memory management, paging
+- Practice: one scheduling and one paging problem a day
+
+## Computer networks
+- **Week 3:** OSI and TCP/IP layers, IP addressing and subnetting
+- **Week 3:** TCP vs UDP, congestion control, routing algorithms
+- Practice: ten subnetting problems a day until they take under two minutes
+
+## Timetable and mock tests
+| Day | Morning (1.5 h) | Evening (1.5 h) |
+|---|---|---|
+| Mon–Fri | New topic | Practice questions |
+| Sat | Timed past paper | Fix mistakes |
+| Sun | Light review | Rest |
+
+**Week 4:** one full mock exam per subject, then revise only what you got wrong.
+\`\`\`
+
+Want it as slides for your study group, or a printable one-page version?`;
+
+export function demoAnswer(last: string, system = '', model = ''): string {
   const t = last.toLowerCase();
+  if (system.startsWith('You check')) return 'AGREE';
+  if (system.startsWith('Split')) return PLAN_PARTS;
+  if (system.startsWith('You are one bee')) return BEE(last.split('Your part: ')[1] ?? 'This part');
+  if (last.includes('Your bees already wrote')) return STUDY;
+  if (/revise|revision/.test(t)) return model === 'openai' ? REVISE_B : REVISE_A;
+  if (/waggle dance means|von frisch/.test(t)) return FRISCH;
   if (system.includes('Web results (searched')) return WEB;
   if (/i['’]m |i am |my name/.test(t)) return ME;
   if (/slide|deck|present/.test(t)) return SLIDES;
@@ -151,16 +208,18 @@ export function demoAnswer(last: string, system = ''): string {
 }
 
 /** Streams a canned answer like an OpenAI-compatible server would. */
-export function demoStream(body: { messages?: { role: string; content: string }[] }): Response {
+export function demoStream(body: { model?: string; messages?: { role: string; content: string }[] }): Response {
   const last = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user')?.content ?? '';
-  const text = demoAnswer(last, body.messages?.find((m) => m.role === 'system')?.content ?? '');
+  const text = demoAnswer(last, body.messages?.find((m) => m.role === 'system')?.content ?? '', body.model ?? '');
   const parts = text.match(/[\s\S]{1,24}/g) ?? [];
+  // Swarm bees write slowly enough to watch the comb fill.
+  const pause = (body.messages?.[0]?.content ?? '').startsWith('You are one bee') ? 450 + Math.random() * 300 : 12;
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(c) {
       for (const p of parts) {
         c.enqueue(enc.encode(`data: ${JSON.stringify({ model: 'demo', choices: [{ delta: { content: p } }] })}\n\n`));
-        await new Promise((r) => setTimeout(r, 12));
+        await new Promise((r) => setTimeout(r, pause));
       }
       c.enqueue(enc.encode('data: [DONE]\n\n'));
       c.close();

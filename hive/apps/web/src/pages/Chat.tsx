@@ -9,12 +9,21 @@ import { BusyBees, RestingBee } from '../ui/Bees';
 import { Icon } from '../ui/icons';
 import { Dialog, useToast } from '../ui/kit';
 import { useCrumb } from '../ui/crumb';
+import { CheckNote, RadarMeter, SwarmHive, useRadar, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
 
 type Src = { title: string; url: string };
-type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[] } | null;
+type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm'; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; meta: Meta; at: number };
 type Source = { id: string; name: string; model: string; free: boolean; house: boolean };
-type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string };
+type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string }
+  | { t: 'cands'; list: { i: number; source: string; model: string }[] } | { t: 'cdelta'; i: number; d: string } | { t: 'cdone'; i: number; ok: boolean; text: string; note?: string }
+  | { t: 'checking'; source: string } | { t: 'check'; check: Check | null } | { t: 'swarm'; tasks: Task[] };
+type Mode = 'all' | 'swarm';
+const MODES: Record<Mode, { icon: string; label: string; hint: string }> = {
+  all: { icon: 'cards', label: 'Ask every AI', hint: 'Each AI answers; you pick the best' },
+  swarm: { icon: 'hex', label: 'Swarm', hint: 'Bees split a big job and write it together' },
+};
+const TURN: { id: Kind; label: string }[] = [{ id: 'slides', label: 'Slides' }, { id: 'doc', label: 'A document' }, { id: 'chart', label: 'A chart' }, { id: 'html', label: 'A web page' }, { id: 'image', label: 'A picture' }];
 
 const TOOLS: { id: Kind; icon: string; label: string; ask: string }[] = [
   { id: 'slides', icon: 'slides', label: 'Slides', ask: 'Make slides about ' },
@@ -46,7 +55,10 @@ export function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!id);
-  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; sources?: Src[]; searchNote?: string } | null>(null);
+  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; sources?: Src[]; searchNote?: string; cands?: Cand[]; checking?: string; check?: Check | null; swarm?: Task[] } | null>(null);
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [answered, setAnswered] = useState(0);
+  const radar = useRadar(answered);
   const [web, setWeb] = useState(() => localStorage.getItem('hive.chat.web') === '1');
   const [shared, setShared] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -107,9 +119,10 @@ export function Chat() {
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [msgs, live?.text]);
 
-  const send = useCallback(async (opts: { text?: string; tool?: Kind | null; retry?: boolean } = {}) => {
+  const send = useCallback(async (opts: { text?: string; tool?: Kind | null; retry?: boolean; mode?: Mode | null } = {}) => {
     const body = (opts.text ?? text).trim();
     const t = opts.tool !== undefined ? opts.tool : tool;
+    const md = opts.mode !== undefined ? opts.mode : opts.retry ? null : mode;
     if (!opts.retry && !body && !files.length) return;
     if (live) return;
     let chatId = id;
@@ -121,7 +134,7 @@ export function Chat() {
       } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); return; }
     }
     if (import.meta.env.VITE_DEMO === '1') { toast({ kind: 'need', title: 'This is a demo with sample data', body: 'Install Hive to chat for real.' }); return; }
-    if (!opts.retry) { setText(''); setTool(null); setFiles([]); }
+    if (!opts.retry) { setText(''); setTool(null); setFiles([]); setMode(null); }
     stick.current = true;
     setLive({ text: '', notes: [] });
     const ctl = new AbortController(); stop.current = ctl;
@@ -129,7 +142,7 @@ export function Chat() {
       const res = await fetch(`/api/chats/${chatId}/send`, {
         method: 'POST', credentials: 'same-origin', signal: ctl.signal,
         headers: { 'x-hive': '1', 'content-type': 'application/json' },
-        body: JSON.stringify({ text: body, source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry ? undefined : files, retry: opts.retry || undefined }),
+        body: JSON.stringify({ text: body, source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry ? undefined : files, retry: opts.retry || undefined, mode: md ?? undefined }),
       });
       if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); throw new Error(j.message ?? 'Couldn’t send. Try again.'); }
       if (opts.retry) setMsgs((m) => (m.at(-1)?.role === 'assistant' ? m.slice(0, -1) : m));
@@ -147,6 +160,12 @@ export function Chat() {
           else if (e.t === 'sources') setLive((x) => (x ? { ...x, searching: false, sources: e.hits, searchNote: e.note } : x));
           else if (e.t === 'source') setLive((x) => ({ ...x, text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model }));
           else if (e.t === 'delta') setLive((x) => (x ? { ...x, text: x.text + e.d } : x));
+          else if (e.t === 'cands') setLive((x) => (x ? { ...x, cands: e.list.map((c) => ({ source: c.source, model: c.model, text: '', ok: false })) } : x));
+          else if (e.t === 'cdelta') setLive((x) => (x?.cands ? { ...x, cands: x.cands.map((c, i) => (i === e.i ? { ...c, text: c.text + e.d } : c)) } : x));
+          else if (e.t === 'cdone') setLive((x) => (x?.cands ? { ...x, cands: x.cands.map((c, i) => (i === e.i ? { ...c, text: e.ok ? e.text : '', ok: e.ok, done: true, note: e.note } : c)) } : x));
+          else if (e.t === 'checking') setLive((x) => (x ? { ...x, checking: e.source } : x));
+          else if (e.t === 'check') setLive((x) => (x ? { ...x, check: e.check } : x));
+          else if (e.t === 'swarm') setLive((x) => (x ? { ...x, swarm: e.tasks } : x));
           else if (e.t === 'done') {
             setMsgs((m) => [...m, e.message]); setTitle(e.chat.title); chatsChanged();
             const made = split(e.message.text, e.message.id).find((s) => s.type === 'art');
@@ -159,10 +178,10 @@ export function Chat() {
       // Stopped: the server keeps what arrived so far.
       else setTimeout(() => get<{ messages: Msg[] }>(`/api/chats/${chatId}`).then((r) => setMsgs(r.messages), () => undefined), 400);
     } finally {
-      setLive(null); stop.current = null; justMade.current = null; chatsChanged();
+      setLive(null); stop.current = null; justMade.current = null; chatsChanged(); setAnswered((n) => n + 1);
       setTimeout(() => box.current?.focus(), 0);
     }
-  }, [text, tool, files, live, id, nav, source, toast, web]);
+  }, [text, tool, files, live, id, nav, source, toast, web, mode]);
 
   const addFiles = async (list: FileList | null) => {
     if (!list) return;
@@ -195,9 +214,10 @@ export function Chat() {
 
   const composer = (
     <form className={`composer${empty ? ' big' : ''}`} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      {(tool || files.length > 0) && (
+      {(tool || mode || files.length > 0) && (
         <div className="cp-chips">
           {tool && <span className="cp-chip honey"><Icon name={TOOLS.find((x) => x.id === tool)!.icon} size={14} />{KIND_LABEL[tool]}<button type="button" aria-label={`Remove ${KIND_LABEL[tool]}`} onClick={() => setTool(null)}><Icon name="x" size={12} /></button></span>}
+          {mode && <span className="cp-chip honey" title={MODES[mode].hint}><Icon name={MODES[mode].icon} size={14} />{MODES[mode].label}<button type="button" aria-label={`Remove ${MODES[mode].label}`} onClick={() => setMode(null)}><Icon name="x" size={12} /></button></span>}
           {files.map((f, i) => <span key={i} className="cp-chip"><Icon name="doc" size={14} /><span className="cp-fname" title={f.name}>{f.name}</span><button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></span>)}
         </div>
       )}
@@ -216,6 +236,8 @@ export function Chat() {
                 <button role="menuitem" type="button" onClick={() => { setPlus(false); fileIn.current?.click(); }}><Icon name="clip" />Add a file<small>Text, CSV, code</small></button>
                 <div className="cp-sep" />
                 {TOOLS.map((t) => <button key={t.id} role="menuitem" type="button" onClick={() => { setTool(t.id); setPlus(false); box.current?.focus(); }}><Icon name={t.icon} />{t.label}</button>)}
+                <div className="cp-sep" />
+                {(Object.keys(MODES) as Mode[]).map((k) => <button key={k} role="menuitem" type="button" title={MODES[k].hint} onClick={() => { setMode(k); setPlus(false); box.current?.focus(); }}><Icon name={MODES[k].icon} />{MODES[k].label}</button>)}
               </div>
             </>
           )}
@@ -229,6 +251,7 @@ export function Chat() {
           </select>
           <Icon name="down" size={14} />
         </label>
+        <RadarMeter radar={radar} source={source} />
         <button type="button" className={`cp-toggle${web ? ' on' : ''}`} aria-pressed={web} onClick={() => setWeb((x) => !x)} title="Search the web and show sources"><Icon name="globe" size={16} /><span>Search</span></button>
         <span className="grow" />
         {SR && <button type="button" className={`btn quiet icon-only${listening ? ' rec' : ''}`} aria-label={listening ? 'Stop listening' : 'Speak your message'} aria-pressed={listening} onClick={mic}><Icon name="mic" size={18} /></button>}
@@ -264,15 +287,18 @@ export function Chat() {
               )}
               <div className="chat-log" aria-live="polite" aria-busy={!!live}>
                 {loading && <div className="cl-loading" aria-label="Loading the chat"><i /><i /><i /></div>}
-                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true }); }} onFollow={(t) => void send({ text: t, tool: null })} sources={sources} />)}
+                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true }); }} onFollow={(t, k) => void send({ text: t, tool: k ?? null, mode: null })} sources={sources} onPicked={(nm) => setMsgs((all) => all.map((x) => (x.id === nm.id ? nm : x)))} chatId={id} />)}
                 {live && (
                   <div className="msg bot">
                     {live.sources && <Sources list={live.sources} />}
                     {live.searchNote && <p className="msg-note">{live.searchNote}</p>}
+                    {live.swarm && <SwarmHive tasks={live.swarm} />}
+                    {live.cands && <VoteCards cands={live.cands} live />}
                     {live.text ? <Body text={live.text} id="live" open={open} onOpen={setOpen} streaming sources={live.sources} /> : null}
+                    {(live.checking || live.check) && <CheckNote check={live.check} checking={live.checking} />}
                     <div className="working" role="status">
                       <BusyBees size={20} />
-                      <span>{live.searching ? 'Searching the web…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
+                      <span>{live.searching ? 'Searching the web…' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
                       {live.source && <span className="faint">· {live.source}</span>}
                     </div>
                     {live.notes.length > 0 && <p className="msg-note">{live.notes.at(-1)}, so trying the next one.</p>}
@@ -329,9 +355,12 @@ export function Body({ text, id, open, onOpen, streaming, sources }: { text: str
   );
 }
 
-function Message({ m, last, open, onOpen, onRetry, onFollow, sources }: { m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string) => void; sources: Source[] }) {
+function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId }: { m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Kind) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string }) {
   const [copied, setCopied] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [turning, setTurning] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const toast = useToast();
   if (m.role === 'user') {
     const shown = m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '');
     return (
@@ -348,7 +377,25 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources }: { m: Msg
       {m.meta?.note && <p className="msg-note">{m.meta.note}</p>}
       {m.meta?.sources && <Sources list={m.meta.sources} />}
       {m.meta?.searchNote && <p className="msg-note">{m.meta.searchNote}</p>}
-      <Body text={m.text} id={m.id} open={open} onOpen={onOpen} sources={m.meta?.sources} />
+      {m.meta?.candidates && m.meta.picked == null ? (
+        <>
+          <p className="vote-ask">{m.meta.candidates.filter((c) => c.ok).length} AIs answered. Pick the best one; the chat goes on from it.</p>
+          <VoteCards cands={m.meta.candidates} onPick={async (i) => { try { const r = await post<{ message: Msg }>(`/api/chats/${chatId}/messages/${m.id}/pick`, { index: i }); onPicked(r.message); } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); } }} />
+        </>
+      ) : <Body text={m.text} id={m.id} open={open} onOpen={onOpen} sources={m.meta?.sources} />}
+      {m.meta?.candidates && m.meta.picked != null && (
+        <div className="trick-more">
+          <button className="btn quiet sm" aria-expanded={showAll} onClick={() => setShowAll((x) => !x)}><Icon name="cards" size={14} />Picked from {m.meta.candidates.length} answers<Icon name="down" size={12} /></button>
+          {showAll && <VoteCards cands={m.meta.candidates} picked={m.meta.picked} />}
+        </div>
+      )}
+      {m.meta?.swarm && (
+        <div className="trick-more">
+          <button className="btn quiet sm" aria-expanded={showAll} onClick={() => setShowAll((x) => !x)}><Icon name="hex" size={14} />Written by a swarm of {m.meta.swarm.length} bees<Icon name="down" size={12} /></button>
+          {showAll && <SwarmHive tasks={m.meta.swarm} done />}
+        </div>
+      )}
+      {m.meta?.check && <CheckNote check={m.meta.check} />}
       {m.meta?.memory && <Link className="mem-note" to="/settings/memory"><Icon name="check" size={12} />Memory updated: {m.meta.memory.join('; ')}</Link>}
       {!m.id.startsWith('err-') && (
         <div className="msg-acts">
@@ -360,7 +407,13 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources }: { m: Msg
               {switching && <span className="cp-menu up" role="menu">{sources.map((s) => <button key={s.id} role="menuitem" onClick={() => { setSwitching(false); onRetry(s.id); }}>{s.name}</button>)}</span>}
             </span>
           )}
-          {m.meta?.source && <span className="msg-by" title={m.meta.model}>{m.meta.source}</span>}
+          {!m.meta?.error && !(m.meta?.candidates && m.meta.picked == null) && (
+            <span className="msg-switch">
+              <button className="btn quiet sm" aria-expanded={turning} onClick={() => setTurning((x) => !x)}><Icon name="wand" size={14} />Turn into<Icon name="down" size={12} /></button>
+              {turning && <span className="cp-menu up end" role="menu">{TURN.filter((k) => k.id !== made?.art.kind || made?.type !== 'art').map((k) => <button key={k.id} role="menuitem" onClick={() => { setTurning(false); onFollow(`Turn ${made?.type === 'art' ? `the ${KIND_LABEL[made.art.kind].toLowerCase()} “${made.art.title}”` : 'your answer above'} into ${k.label.toLowerCase()}.`, k.id); }}>{k.label}</button>)}</span>}
+            </span>
+          )}
+          {m.meta?.source && !(m.meta.candidates && m.meta.picked == null) && <span className="msg-by" title={m.meta.model}>{m.meta.source}</span>}
         </div>
       )}
       {last && made?.type === 'art' && !m.meta?.error && (

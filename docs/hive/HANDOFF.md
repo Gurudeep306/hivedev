@@ -113,14 +113,22 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
   - Web: Search toggle and source cards in the chat, a "Memory updated" note, the Share dialog, `pages/Library.tsx` (`/library`), `pages/Memory.tsx` (`/settings/memory`), `pages/Shared.tsx` (`/s/:token`, public), folders and search in the sidebar, and a Web search group in Keyring.
   - Demo: canned search and memory answers in `bridge/scripts/demo-chat.ts`.
 
+- **Slice 2 audited** (ba7e8f7): Library and Memory are in the UI audit. Fixes: the Share button no longer covers the text, Library tabs scroll on phones, and the chat's source cards are `.cites` (they used to clash with Fuel's `.sources`). The demo was re-recorded.
+- **Slice 3: unique tricks** (built, tested, audited with 0 blocking and 0 warnings):
+  - Server (`src/chat/chat.ts`, `src/routes/chats.ts`, 4 new tests in `test/chat.test.ts`, 142 server tests pass):
+    - `mode: 'all'` asks up to 4 AIs at once. It streams `cands`/`cdelta`/`cdone` and saves `meta.candidates`. `POST /api/chats/:id/messages/:mid/pick {index}` makes the chosen answer the reply.
+    - Automatic second opinion: `needsCheck()` decides whether a question is about facts, code or maths, and another AI checks the answer (events `checking`/`check`, saved as `meta.check`). It is skipped when the user asked for something to be made, and turned off with `check: false`.
+    - Swarm: automatic when `isBigJob()` (words like "complete" or "detailed" plus "plan", "report" or "guide"), or forced with `mode: 'swarm'`. A planner splits the job into 3–6 parts, the bees write them in parallel round-robin across AIs (`swarm` events), then one AI merges them, streamed. Saved as `meta.swarm`.
+    - Radar: `GET /api/chat/radar` lists every source in Auto order, with the % left on its tightest meter, the refill time, today's requests and `next`.
+  - Web: `chat/Tricks.tsx` (VoteCards, CheckNote, SwarmHive with a live comb and real bees, RadarMeter, useRadar), `pages/Radar.tsx` (`/radar`, "Free limits" in the sidebar, shortcut G M). The + menu gains "Ask every AI" and "Swarm" chips. Each answer has a "Turn into" menu (slides, document, chart, web page, picture).
+  - The demo has canned vote, second-opinion and swarm chats (`bridge/scripts/demo-chat.ts`; the bees write slowly enough to watch).
+  - Not done yet: the "ask me before switching AI" remembered choice from Round 9 (Auto still switches and says so), and the "merged best answer" from Round 7.
+
 ## Next session: do this first
-1. Restart the demo (`cd hive/apps/bridge && npx tsx scripts/demo-seed.ts`), then take screenshots of `/library`, `/settings/memory`, a web-search chat, Share and `/s/<token>` in dark, light and phone.
-2. Add `['library','/library']` and `['memory','/settings/memory']` to the `APP` routes in `web/scripts/ui-audit.mjs`. Run the audit (`HIVE_CHAT=<id> HIVE_RUN=<id> HIVE_URL=http://localhost:4500 HIVE_USER=owner HIVE_PASS=demo-password-123 node scripts/ui-audit.mjs`) and fix everything until it shows 0 blocking.
-3. Re-record the static demo: `node scripts/demo-record.mjs` (from apps/web, with the demo running). Commit `src/demo/fixtures.json`.
-4. Push, then check that `curl https://hivedev.in/api/health` shows the new commit.
-5. Then build slice 3 from `CHAT-PLAN.md`:
-   - ask all the AIs at once, as vote cards;
-   - an automatic debate for facts, code and maths;
-   - swarm, with the live hive animation;
-   - the free-limit radar, both the meter by the picker and the page;
-   - "turn anything into anything".
+1. Check that `curl https://hivedev.in/api/health` shows the latest commit.
+2. Slice 4 from `CHAT-PLAN.md`:
+   - a canvas in the side panel (mind maps, planning, mood boards, comparing answers side by side, which can reuse the vote cards);
+   - study mode (step-by-step explaining that asks you questions, summaries, progress tracking);
+   - custom bees (name, instructions, AI and files) with a public gallery.
+3. Then slices 5–7: voice, daily tasks set up from chat and delivery, the team office, then the landing page and sign-up.
+4. For every new page: add it to `APP` in `web/scripts/ui-audit.mjs` and to the `PAGES` list in `demo-record.mjs`, run the audit until it shows 0 blocking, re-record the demo, push, then send screenshots in dark, light and phone.

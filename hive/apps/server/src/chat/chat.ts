@@ -61,7 +61,13 @@ export type Event =
   | { t: 'searching' }
   | { t: 'sources'; hits: Hit[]; via: string; note?: string }
   | { t: 'done'; message: typeof chatMessages.$inferSelect; chat: typeof chats.$inferSelect }
-  | { t: 'error'; message: string };
+  | { t: 'error'; message: string }
+  | { t: 'cands'; list: { i: number; source: string; model: string }[] }
+  | { t: 'cdelta'; i: number; d: string }
+  | { t: 'cdone'; i: number; ok: boolean; text: string; note?: string }
+  | { t: 'checking'; source: string }
+  | { t: 'check'; check: ChatMeta['check'] | null }
+  | { t: 'swarm'; tasks: { title: string; source?: string; state: 'wait' | 'work' | 'done' | 'fail' }[] };
 
 const modelCache = new Map<string, { model: string; at: number }>();
 const SKIP = /embed|whisper|tts|guard|moderation|rerank|image|vision-only|audio|transcri|dall|imagen|veo|sora|search|realtime|computer|codex/i;
@@ -181,7 +187,7 @@ export class ChatService {
   }
 
   /** Your message, then the answer, streamed through `emit`. With retry, the last answer is replaced. */
-  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; retry?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
+  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; retry?: boolean; mode?: 'single' | 'all' | 'swarm'; check?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
     const db = this.hive.db;
     let chat = this.get(userId, chatId)!;
     let history = this.messages(chatId);
@@ -231,37 +237,181 @@ export class ChatService {
       emit({ t: 'error', message: req.source && req.source !== 'auto' ? 'That AI can’t answer right now. Pick another or use Auto.' : 'No AI is connected yet. Add a free key in Keyring (Groq or Gemini take a minute).' });
       return;
     }
+    const ask = lastUser?.text.replace(/\n\n<file[\s\S]*$/, '') ?? req.text;
+    const base: ChatMeta = { sources: hits.length ? hits.map((h) => ({ title: h.title, url: h.url })) : undefined, searchNote };
+
+    // Ask every AI at once: one vote card each, you pick the winner.
+    if (req.mode === 'all') {
+      const list = all.slice(0, 4);
+      emit({ t: 'cands', list: list.map((s, i) => ({ i, source: s.name, model: s.model })) });
+      const outs = await Promise.all(list.map(async (s, i) => {
+        const r = await this.call(s, msgs, (d) => emit({ t: 'cdelta', i, d }), req.sessionId, req.signal);
+        const text = r.ok ? takeMemories(r.res!.text).text : '';
+        const ok = !!r.ok && !!text;
+        const note = r.blocked ?? (ok ? undefined : `${s.name} ${r.res ? why(r.res) : 'didn’t answer'}`);
+        emit({ t: 'cdone', i, ok, text, note });
+        return { source: s.name, model: r.res?.model || s.model, text: ok ? text : `_${note}_`, ok };
+      }));
+      const first = outs.findIndex((o) => o.ok);
+      if (first < 0) { emit({ t: 'error', message: 'None of your AIs answered this time. Try again in a minute.' }); return; }
+      this.finish(userId, chatId, outs[first]!.text, { ...base, mode: 'all', candidates: outs, source: outs[first]!.source, model: outs[first]!.model }, emit);
+      return;
+    }
+
+    // Swarm: a big job is split into parts, written at the same time by different AIs, then put together.
+    if (req.mode === 'swarm' || (req.mode !== 'single' && !req.retry && isBigJob(ask, tool))) {
+      const done = await this.swarm(all, ask, msgs, system, base, userId, chatId, req, emit);
+      if (done) return;
+    }
+
     const notes: string[] = [];
     for (const s of picked) {
-      let url: string, headers: Record<string, string>;
-      if (s.kind === 'entry') {
-        const blocked = blockReason(this.hive, s.entry, s.model);
-        if (blocked) { notes.push(`${s.name}: ${blocked}`); continue; }
-        const t = targetFor(this.hive, s.entry, req.sessionId);
-        url = `${t.baseUrl}/chat/completions`; headers = { Authorization: `Bearer ${t.secret}` };
-      } else { url = HOUSE.baseUrl; headers = {}; }
       emit({ t: 'source', source: s.name, model: s.model, note: notes.at(-1) });
-      const r = await stream(this.hive, url, headers, s.model, msgs, (d) => emit({ t: 'delta', d }), req.signal);
-      if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', r);
-      if (!r.ok && retryable(r) && !req.signal?.aborted) { notes.push(`${s.name} ${why(r)}`); continue; }
-      const kept = takeMemories(r.text);
-      let memory: string[] | undefined;
-      if (kept.facts.length && mem.on) {
-        const fresh = memoryOf(this.hive, userId);
-        const have = new Set(fresh.items.map((i) => i.text.toLowerCase()));
-        const add = kept.facts.filter((f) => !have.has(f.toLowerCase()));
-        if (add.length) { saveMemory(this.hive, userId, { ...fresh, items: [...fresh.items, ...add.map((text) => ({ id: newId('mem_'), text, at: Date.now() }))] }); memory = add; }
+      const r = await this.call(s, msgs, (d) => emit({ t: 'delta', d }), req.sessionId, req.signal);
+      if (r.blocked) { notes.push(`${s.name}: ${r.blocked}`); continue; }
+      const res = r.res!;
+      if (!res.ok && retryable(res) && !req.signal?.aborted) { notes.push(`${s.name} ${why(res)}`); continue; }
+      const kept = takeMemories(res.text);
+      const memory = this.remember(userId, mem, kept.facts);
+      const text = kept.text || (res.error ? `_${res.error}_` : '_No answer came back._');
+      const meta: ChatMeta = { ...base, source: s.name, model: res.model || s.model, entryId: s.kind === 'entry' ? s.entry.id : null, note: notes.length ? `${notes.join('; ')}, so ${s.name} answered.` : undefined, error: !res.ok || undefined, memory };
+      // Second opinion: for facts, code and maths, another AI checks the answer.
+      if (res.ok && !tool && req.check !== false && needsCheck(ask, text)) {
+        const checker = all.find((x) => sourceId(x) !== sourceId(s));
+        if (checker) meta.check = await this.secondOpinion(checker, ask, text, req.sessionId, emit, req.signal);
       }
-      const meta: ChatMeta = {
-        source: s.name, model: r.model || s.model, entryId: s.kind === 'entry' ? s.entry.id : null, note: notes.length ? `${notes.join('; ')}, so ${s.name} answered.` : undefined, error: !r.ok || undefined,
-        sources: hits.length ? hits.map((h) => ({ title: h.title, url: h.url })) : undefined, searchNote, memory,
-      };
-      const text = kept.text || (r.error ? `_${r.error}_` : '_No answer came back._');
-      const m = this.hive.db.insert(chatMessages).values({ id: newId('cm_'), chatId, role: 'assistant', text, meta, at: Date.now() }).returning().get();
-      chat = this.hive.db.update(chats).set({ updatedAt: Date.now() }).where(eq(chats.id, chatId)).returning().get();
-      emit({ t: 'done', message: m, chat });
+      this.finish(userId, chatId, text, meta, emit);
       return;
     }
     emit({ t: 'error', message: `Every AI is busy or out right now (${notes.join('; ')}). Try again in a minute, or add another free key in Keyring.` });
   }
+
+  /** One request to one source, recorded in the ledger. `blocked` when the ₹0 guard stops it first. */
+  private async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
+    let url: string, headers: Record<string, string>;
+    if (s.kind === 'entry') {
+      const blocked = blockReason(this.hive, s.entry, s.model);
+      if (blocked) return { ok: false, blocked };
+      const t = targetFor(this.hive, s.entry, sessionId);
+      url = `${t.baseUrl}/chat/completions`; headers = { Authorization: `Bearer ${t.secret}` };
+    } else { url = HOUSE.baseUrl; headers = {}; }
+    const res = await stream(this.hive, url, headers, s.model, msgs, onDelta, signal);
+    if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', res);
+    return { ok: res.ok && !!res.text, res };
+  }
+
+  /** The first source in `list` (from `from`) that answers; quiet, for helpers like the checker and swarm bees. */
+  private async firstAnswer(list: Source[], msgs: Msg[], from: number, sessionId?: string, signal?: AbortSignal) {
+    for (let k = 0; k < list.length; k++) {
+      const s = list[(from + k) % list.length]!;
+      const r = await this.call(s, msgs, () => undefined, sessionId, signal);
+      if (r.ok) return { s, text: r.res!.text };
+      if (signal?.aborted) break;
+    }
+    return null;
+  }
+
+  private remember(userId: string, mem: Memory, facts: string[]) {
+    if (!facts.length || !mem.on) return undefined;
+    const fresh = memoryOf(this.hive, userId);
+    const have = new Set(fresh.items.map((i) => i.text.toLowerCase()));
+    const add = facts.filter((f) => !have.has(f.toLowerCase()));
+    if (!add.length) return undefined;
+    saveMemory(this.hive, userId, { ...fresh, items: [...fresh.items, ...add.map((text) => ({ id: newId('mem_'), text, at: Date.now() }))] });
+    return add;
+  }
+
+  private finish(userId: string, chatId: string, text: string, meta: ChatMeta, emit: (e: Event) => void) {
+    const m = this.hive.db.insert(chatMessages).values({ id: newId('cm_'), chatId, role: 'assistant', text, meta, at: Date.now() }).returning().get();
+    const chat = this.hive.db.update(chats).set({ updatedAt: Date.now() }).where(eq(chats.id, chatId)).returning().get();
+    emit({ t: 'done', message: m, chat });
+  }
+
+  private async secondOpinion(s: Source, ask: string, answer: string, sessionId: string | undefined, emit: (e: Event) => void, signal?: AbortSignal): Promise<ChatMeta['check']> {
+    emit({ t: 'checking', source: s.name });
+    const r = await this.call(s, [
+      { role: 'system', content: CHECK_PROMPT },
+      { role: 'user', content: `Question:\n${ask.slice(0, 6000)}\n\nAnswer to check:\n${answer.slice(0, 12_000)}` },
+    ], () => undefined, sessionId, signal);
+    if (!r.ok) { emit({ t: 'check', check: null }); return undefined; }
+    const check = readCheck(s.name, r.res!.text);
+    emit({ t: 'check', check: check ?? null });
+    return check;
+  }
+
+  private async swarm(all: Source[], ask: string, msgs: Msg[], system: string, base: ChatMeta, userId: string, chatId: string, req: { tool?: Tool; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
+    // 1. A planner splits the job.
+    const plan = await this.firstAnswer(all, [{ role: 'system', content: PLAN_PROMPT }, { role: 'user', content: ask.slice(0, 8000) }], 0, req.sessionId, req.signal);
+    const parts = plan ? readParts(plan.text) : [];
+    if (parts.length < 2) return false;
+    const tasks: { title: string; source?: string; state: 'wait' | 'work' | 'done' | 'fail'; text?: string }[] = parts.map((title) => ({ title, state: 'wait' }));
+    const show = () => emit({ t: 'swarm', tasks: tasks.map(({ title, source, state }) => ({ title, source, state })) });
+    show();
+    // 2. The bees write their parts at the same time, each on a different AI where there are several.
+    await Promise.all(tasks.map(async (task, i) => {
+      task.state = 'work'; task.source = all[i % all.length]!.name; show();
+      const got = await this.firstAnswer(all, [
+        { role: 'system', content: BEE_PROMPT },
+        { role: 'user', content: `The whole job:\n${ask.slice(0, 8000)}\n\nYour part: ${task.title}` },
+      ], i, req.sessionId, req.signal);
+      task.state = got ? 'done' : 'fail'; task.source = got?.s.name ?? task.source; task.text = got?.text; show();
+    }));
+    const written = tasks.filter((x) => x.state === 'done');
+    if (!written.length) return false;
+    // 3. One AI puts the parts together in the format you asked for, streamed like a normal answer.
+    const merge: Msg[] = [{ role: 'system', content: system }, ...msgs.slice(1, -1), {
+      role: 'user',
+      content: `${msgs.at(-1)!.content}\n\nYour bees already wrote these parts. Combine them into one polished answer in the format asked for; keep the facts, remove repeats, add a short intro if it helps.\n\n${written.map((x, i) => `### Part ${i + 1}: ${x.title}\n${x.text!.slice(0, 8000)}`).join('\n\n')}`,
+    }];
+    const notes: string[] = [];
+    for (const s of all) {
+      emit({ t: 'source', source: s.name, model: s.model, note: notes.at(-1) });
+      const r = await this.call(s, merge, (d) => emit({ t: 'delta', d }), req.sessionId, req.signal);
+      if (!r.ok) { notes.push(`${s.name} ${r.blocked ?? (r.res ? why(r.res) : 'didn’t answer')}`); if (req.signal?.aborted) return true; continue; }
+      const kept = takeMemories(r.res!.text);
+      this.finish(userId, chatId, kept.text, { ...base, mode: 'swarm', source: s.name, model: r.res!.model || s.model, swarm: tasks.map(({ title, source, state }) => ({ title, source, state: state === 'done' ? 'done' : 'fail' })), note: notes.length ? `${notes.join('; ')}, so ${s.name} put it together.` : undefined }, emit);
+      return true;
+    }
+    return false;
+  }
+}
+
+const CHECK_PROMPT = `You check another AI's answer for mistakes in facts, code or maths. Be strict but fair: style and wording don't matter.
+Reply with AGREE on the first line if it is correct. Otherwise reply DISAGREE on the first line, then the correction in at most three short sentences.`;
+const PLAN_PROMPT = `Split the user's job into 3 to 6 parts that different writers can do at the same time without seeing each other's work.
+Reply with JSON only, like {"parts":["Market: who buys and why","Costs: start-up and monthly"]}. If the job is small, reply {"parts":[]}.`;
+const BEE_PROMPT = `You are one bee in a swarm, writing ONE part of a bigger answer. Write only your part, in Markdown, with real detail and numbers where they help.
+No intro, no conclusion, no notes about the other parts.`;
+
+/** Facts, code and maths get a second opinion. Small talk and things you asked Scout to make don't. */
+export function needsCheck(ask: string, answer: string) {
+  if (ask.length < 12) return false;
+  const maths = /\d\s*[-+*/^×÷=]\s*\d|\b(calculate|solve|equation|integral|derivative|probability|percentage|how many|how much|convert)\b/i;
+  const code = /```(?!slides|doc|chart|image|html)|\b(code|function|bug|error|regex|sql|python|javascript|typescript|java|c\+\+|compile|algorithm)\b/i;
+  const facts = /\b(when (did|was|is|were)|who (is|was|were|invented|discovered|founded|wrote)|what year|is it true|population|capital of|how (tall|far|old|big|long|fast)|history of|fact)\b/i;
+  return maths.test(ask) || code.test(ask) || code.test(answer) || facts.test(ask);
+}
+
+/** Big, many-part jobs go to the swarm. */
+export function isBigJob(ask: string, tool?: Tool) {
+  if (tool === 'image' || tool === 'chart') return false;
+  return /\b(full|complete|detailed|comprehensive|in-depth|in depth|thorough|entire|whole)\b/i.test(ask)
+    && /\b(report|plan|guide|course|curriculum|research|analysis|handbook|itinerary|syllabus|proposal|ebook|book|study plan|business plan)\b/i.test(ask);
+}
+
+export function readCheck(source: string, text: string): ChatMeta['check'] {
+  const t = text.trim();
+  const first = t.split('\n')[0]!.toUpperCase();
+  if (first.includes('DISAGREE')) return { source, agree: false, note: t.split('\n').slice(1).join(' ').trim().slice(0, 600) || undefined };
+  if (first.includes('AGREE')) return { source, agree: true };
+  return undefined;
+}
+
+export function readParts(text: string): string[] {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return [];
+  try {
+    const parts = (JSON.parse(m[0]) as { parts?: unknown }).parts;
+    return Array.isArray(parts) ? parts.filter((p): p is string => typeof p === 'string' && p.trim().length > 2).map((p) => p.trim().slice(0, 140)).slice(0, 6) : [];
+  } catch { return []; }
 }

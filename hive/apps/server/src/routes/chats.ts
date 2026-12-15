@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { PassThrough } from 'node:stream';
-import { and, desc, eq, like, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/session.js';
-import { chatMessages, chats } from '../db/schema.js';
+import { chatMessages, chats, ledger } from '../db/schema.js';
+import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
-import { notFound } from '../lib/errors.js';
+import { badRequest, notFound } from '../lib/errors.js';
 import { memoryOf, saveMemory, sourceId, sourcesFor, TOOLS } from '../chat/chat.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
@@ -135,6 +136,42 @@ export async function chatRoutes(app: FastifyInstance) {
     return reply.type('text/html; charset=utf-8').send(p.html);
   });
 
+  // Ask-all: you pick the winning vote card; its answer becomes the reply the chat continues from.
+  app.post<{ Params: { id: string; mid: string } }>('/api/chats/:id/messages/:mid/pick', async (req) => {
+    const c = own(requireUser(req).id, req.params.id);
+    const { index } = z.object({ index: z.number().int().min(0).max(9) }).parse(req.body);
+    const m = hive.db.select().from(chatMessages).where(and(eq(chatMessages.id, req.params.mid), eq(chatMessages.chatId, c.id))).get();
+    const cand = m?.meta?.candidates?.[index];
+    if (!m || !cand) throw notFound('That answer isn’t there any more.');
+    if (!cand.ok) throw badRequest('no_answer', 'That AI didn’t answer, so it can’t win.');
+    const message = hive.db.update(chatMessages).set({ text: cand.text, meta: { ...m.meta, picked: index, source: cand.source, model: cand.model } }).where(eq(chatMessages.id, m.id)).returning().get();
+    return { message };
+  });
+
+  // Free-limit radar: every AI Auto can use, in the order it tries them, with how much is left and when it refills.
+  app.get('/api/chat/radar', async (req) => {
+    const u = requireUser(req);
+    const all = await sourcesFor(hive, u.id, req.session?.id);
+    const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+    const today = new Map(hive.db.select({ entryId: ledger.entryId, n: sql<number>`count(*)`, bad: sql<number>`sum(case when ${ledger.status} = 'ok' then 0 else 1 end)` })
+      .from(ledger).where(and(eq(ledger.userId, u.id), gte(ledger.at, dayStart.getTime()))).groupBy(ledger.entryId).all().map((r) => [r.entryId, r]));
+    const list = all.map((s, order) => {
+      if (s.kind === 'house') return { id: 'house', name: s.name, model: s.model, free: true, house: true, order, left: null, meter: null, today: null };
+      const ms = meters(hive, s.entry.id).filter((m) => m.pct != null);
+      const tight = ms.sort((a, b) => b.pct! - a.pct!)[0];
+      const t = today.get(s.entry.id);
+      return {
+        id: s.entry.id, name: s.name, model: s.model, free: s.free, house: false, order,
+        left: tight ? Math.max(0, Math.round(100 - tight.pct!)) : null,
+        meter: tight ? { label: tight.label, used: tight.used, limit: tight.limit, unit: tight.unit, resetsAt: tight.resetsAt, exact: tight.exact, runsOutAt: tight.runsOutAt } : null,
+        today: t ? { requests: t.n, failed: t.bad } : { requests: 0, failed: 0 },
+      };
+    });
+    // The one Auto uses next: the first with something left.
+    const next = list.find((x) => x.left === null || x.left > 0);
+    return { sources: list, next: next?.id ?? null };
+  });
+
   app.get('/api/chat/sources', async (req) => {
     const u = requireUser(req);
     const all = await sourcesFor(hive, u.id, req.session?.id);
@@ -151,6 +188,8 @@ export async function chatRoutes(app: FastifyInstance) {
       files: z.array(z.object({ name: z.string().max(200), text: z.string().max(200_000) })).max(5).optional(),
       retry: z.boolean().optional(),
       web: z.boolean().optional(),
+      mode: z.enum(['single', 'all', 'swarm']).optional(),
+      check: z.boolean().optional(),
     }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0, 'Write a message.').parse(req.body);
     const out = new PassThrough();
     const stop = new AbortController();

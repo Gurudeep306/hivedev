@@ -510,4 +510,10 @@ export const chatMessages = sqliteTable('chat_messages', {
   meta: text('meta', { mode: 'json' }).$type<ChatMeta>(),
   at: integer('at').notNull(),
 }, (t) => [index('chat_messages_chat_at').on(t.chatId, t.at)]);
-export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[] };
+export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[];
+  /** Ask-all: every AI's answer as a vote card; `picked` is the winner you chose. */
+  mode?: 'all' | 'swarm'; candidates?: { source: string; model: string; text: string; ok: boolean }[]; picked?: number;
+  /** Second opinion: another AI checked a fact, code or maths answer. */
+  check?: { source: string; agree: boolean; note?: string };
+  /** Swarm: the parts the bees wrote, and who wrote each. */
+  swarm?: { title: string; source?: string; state: 'done' | 'fail' }[]; };

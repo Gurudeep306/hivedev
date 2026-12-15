@@ -29,7 +29,7 @@ const only = args.only?.split(',');
 /** Public pages first, then pages behind sign-in. Keep this list in step with main.tsx. */
 export const PUBLIC = [['welcome', '/'], ['sign-in', '/sign-in'], ['sign-up', '/sign-up'], ['recover', '/recover']];
 export const APP = [
-  ['chat-new', '/'], ['chat', '/c/' + (process.env.HIVE_CHAT ?? 'none')], ['library', '/library'], ['memory', '/settings/memory'], ['build', '/build'], ['inbox', '/inbox'], ['runs', '/runs'], ['run', '/runs/' + (process.env.HIVE_RUN ?? 'r1')],
+  ['chat-new', '/'], ['chat', '/c/' + (process.env.HIVE_CHAT ?? 'none')], ['library', '/library'], ['radar', '/radar'], ['memory', '/settings/memory'], ['build', '/build'], ['inbox', '/inbox'], ['runs', '/runs'], ['run', '/runs/' + (process.env.HIVE_RUN ?? 'r1')],
   ['projects', '/projects'], ['work', '/work'], ['work-new', '/work/new'], ['playbooks', '/playbooks'], ['playbook-new', '/playbooks/new'],
   ['bridges', '/bridges'], ['agents', '/agents'], ['keyring', '/keyring'], ['fuel', '/fuel'],
   ['settings', '/settings'], ['scout', '/settings/scout'], ['notifications', '/settings/notifications'], ['activity', '/settings/activity'],
