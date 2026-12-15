@@ -62,7 +62,7 @@ type Theme = (typeof THEMES)[number][0];
 
 function SlideCard({ s, i, theme }: { s: Slide; i: number; theme: Theme }) {
   return (
-    <div className={`slide th-${theme}${i === 0 ? ' title' : ''}`}>
+    <div className={`slide th-${theme}${i === 0 ? ' title' : ''}`} data-artifact>
       <div className="slide-in">
         {s.title && <h2>{s.title}</h2>}
         {s.body && <Markdown text={s.body} className="slide-md" />}
@@ -142,10 +142,10 @@ function SlidesView({ art }: { art: Artifact }) {
           <button className="btn quiet icon-only" aria-label="Next slide" disabled={cur === slides.length - 1} onClick={(e) => { e.stopPropagation(); setAt(cur + 1); }}><Icon name="right" /></button>
         </div>
       </div>
-      <div className="sv-strip" role="list" aria-label="All slides">
+      <div className="sv-strip" role="group" aria-label="All slides">
         {slides.map((s, i) => (
-          <button key={i} role="listitem" className={`sv-thumb${i === cur ? ' on' : ''}`} aria-label={`Slide ${i + 1}: ${s.title}`} aria-current={i === cur || undefined} onClick={() => setAt(i)}>
-            <SlideCard s={s} i={i} theme={theme} />
+          <button key={i} className={`sv-thumb${i === cur ? ' on' : ''}`} aria-label={`Slide ${i + 1}: ${s.title}`} aria-current={i === cur || undefined} onClick={() => setAt(i)}>
+            <span aria-hidden="true"><SlideCard s={s} i={i} theme={theme} /></span>
           </button>
         ))}
       </div>
@@ -170,7 +170,7 @@ function DocView({ art }: { art: Artifact }) {
           <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.md`, text, 'text/markdown')}><Icon name="download" />Markdown</button>
         </div>
       )}
-      {edit ? <textarea className="doc-edit" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the document" spellCheck /> : <div className="doc-paper"><Markdown text={text} className="md doc-md" />{!art.done && <Writing what="document" />}</div>}
+      {edit ? <textarea className="doc-edit" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the document" spellCheck /> : <div className="doc-paper" data-artifact><Markdown text={text} className="md doc-md" />{!art.done && <Writing what="document" />}</div>}
     </div>
   );
 }

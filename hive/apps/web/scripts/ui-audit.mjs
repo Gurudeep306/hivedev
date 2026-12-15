@@ -74,6 +74,8 @@ function pageChecks(phone) {
     if (!t || !el || !visible(el) || el.closest('svg, script, style, code, pre, .mono, kbd, textarea')) continue;
     const s = getComputedStyle(el); const fs = Math.round(parseFloat(s.fontSize) * 2) / 2;
     sizes.set(fs, (sizes.get(fs) ?? 0) + 1); weights.set(s.fontWeight, (weights.get(s.fontWeight) ?? 0) + 1);
+    // What Scout made (a slide, a document) scales with its own frame: its text sizes aren't UI type.
+    if (el.closest('[data-artifact]')) continue;
     if (fs < 11) add('min-text-11px', 'error', el, `${fs}px`);
     else if (fs < 40 && ![11, 12, 13, 14, 15, 16, 18, 20, 24, 26, 28, 30, 32, 34, 36, 38].includes(fs)) add('type-scale', 'warn', el, `${fs}px is off the type scale`);
     if (/\.\.\./.test(t)) add('ellipsis-char', 'warn', el, 'use “…” not "..."');

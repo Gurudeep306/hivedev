@@ -13,7 +13,7 @@ Note: Open with the idea that the hive thinks together.
 ---
 ## The waggle dance
 - A forager runs a figure-eight on the comb
-- The straight "waggle" run points to the food, relative to the sun
+- The straight “waggle” run points to the food, relative to the sun
 - Longer waggle = farther away (~1 s ≈ ~1 km)
 ---
 ## The round dance

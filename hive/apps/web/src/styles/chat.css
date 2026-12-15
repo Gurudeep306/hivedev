@@ -256,6 +256,12 @@
   .scroll.chat-host { padding-bottom: 64px; }
   .ap-tools .btn.sm { height: 34px; }
 }
+@media (pointer: coarse) {
+  .cp-model select { height: 40px; font-size: 16px; }
+  .ce-start.sm { min-height: 40px; }
+  .composer textarea { min-height: 40px; padding: 8px 0; }
+  .msg-acts .btn.sm { height: 40px; min-width: 40px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ce-bee, .sb-cell, .art-panel, .cp-menu { animation: none; }
 }
