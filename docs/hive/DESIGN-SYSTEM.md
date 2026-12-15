@@ -98,6 +98,14 @@ Spacing: 4 px grid. Page gutter 32 px desktop, 16 px phone. Section gap 16 px in
 - Page enter: 320 ms rise of 6 px. Section reveal on the front page: once, 700 ms. Wingbeat: 45 ms.
 - Never animate layout on frequent actions (typing, row hover, tab switch).
 
+### Motion and light (pass 4)
+
+- Cards carry a soft honey light that follows a mouse pointer (`main.tsx` sets `--mx/--my`); none on touch.
+- Lists ease in a row at a time (≤ 210 ms total stagger). The run track fills once on arrival; the current
+  stage breathes. Dialogs rise 8 px. Primary buttons catch a light sweep on hover and press in slightly.
+- Numbers on Home count up once (`CountUp`). The front page hero light breathes slowly (9 s).
+- Everything above stops under `prefers-reduced-motion`.
+
 ## 6. Writing
 
 Plain words, short sentences, no jargon the owner wouldn't use, no puns. Numbers are real or marked `~`.

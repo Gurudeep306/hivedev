@@ -130,6 +130,20 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
+// A soft light that follows the pointer across cards. Mouse only, and never with reduced motion.
+if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let lit: HTMLElement | null = null;
+  document.addEventListener('pointermove', (e) => {
+    const c = (e.target as Element | null)?.closest?.<HTMLElement>('.card');
+    if (lit && lit !== c) { lit.style.removeProperty('--mx'); lit.style.removeProperty('--my'); }
+    lit = c ?? null;
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', `${Math.round(e.clientX - r.left)}px`);
+    c.style.setProperty('--my', `${Math.round(e.clientY - r.top)}px`);
+  }, { passive: true });
+}
+
 // The app shell and push notifications. Only in a real build: the dev server changes files all the time.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined); });

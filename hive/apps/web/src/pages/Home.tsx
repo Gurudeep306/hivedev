@@ -4,7 +4,7 @@ import { Link, useOutletContext } from 'react-router';
 import type { Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, HexLoad } from '../ui/kit';
+import { ago, HexLoad, CountUp } from '../ui/kit';
 import { ScoutBox } from '../ui/Scout';
 import { AdminCard, GetStarted, type SetupState } from '../ui/GetStarted';
 import { InboxCard, type InboxItem } from './Inbox';
@@ -47,9 +47,9 @@ export function Home() {
         </div>
         {data && (
           <div className="hh-stats">
-            <Link to="/inbox" className={data.needs.length ? 'need' : undefined}><b>{data.needs.length}</b><span>Need you</span></Link>
-            <Link to="/runs" className={data.live.length ? 'live' : undefined}><b>{data.live.length ? <>{data.live.length}<BusyBees size={20} /></> : 0}</b><span>In progress</span></Link>
-            <Link to="/runs"><b>{merged.length}</b><span>Finished today</span></Link>
+            <Link to="/inbox" className={data.needs.length ? 'need' : undefined}><b><CountUp value={data.needs.length} /></b><span>Need you</span></Link>
+            <Link to="/runs" className={data.live.length ? 'live' : undefined}><b>{data.live.length ? <><CountUp value={data.live.length} /><BusyBees size={20} /></> : 0}</b><span>In progress</span></Link>
+            <Link to="/runs"><b><CountUp value={merged.length} /></b><span>Finished today</span></Link>
             <Link to="/bridges" className={data.setup.bridgeOnline ? 'ok' : undefined}><b><i className={`hh-dot${data.setup.bridgeOnline ? ' on' : ''}`} />{data.setup.bridgeOnline ? 'Online' : data.setup.bridge ? 'Offline' : 'Not paired'}</b><span>Your laptop</span></Link>
           </div>
         )}
