@@ -33,6 +33,7 @@ export function runSpentInr(hive: Hive, runId: string) {
 export function apiNotAllowed(hive: Hive, e: Entry, role: 'lead' | 'review', maxPaidInr: number): string | null {
   const def = provider(e.provider);
   if (!def || def.auth === 'bridge') return 'Not an API source.';
+  if (def.group === 'search') return 'A web search source, not a model.';
   if (!e.enabled) return 'Turned off.';
   if (!e.model) return 'No model chosen for runs (Keyring → this source → Model).';
   if (isLocked(hive, e)) return 'Locked with your passkey: unattended runs can’t open it.';

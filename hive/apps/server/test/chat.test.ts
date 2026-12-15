@@ -91,3 +91,77 @@ describe('Previews', () => {
     expect((await m.get(url)).status).toBe(404);
   });
 });
+
+describe('Chat, slice 2', () => {
+  it('searches the web with your search key first and keeps the sources', async () => {
+    const { c } = await start();
+    const real = fake.fetch;
+    const seen: string[] = [];
+    t.app.hive.fetch = (async (u: any, i: any) => {
+      const url = String(u); seen.push(url);
+      if (url === 'https://api.tavily.com/search') return new Response(JSON.stringify({ results: [{ title: 'Waggle dance', url: 'https://example.org/waggle', content: 'Bees dance to share where food is.' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return real(u, i);
+    }) as typeof fetch;
+    await c.post('/api/keyring', { provider: 'tavily', secret: GOOD });
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'How do bees share food spots?', web: true }));
+    expect(ev.find((e) => e.t === 'sources').hits[0].url).toBe('https://example.org/waggle');
+    expect(ev.at(-1).message.meta.sources[0].title).toBe('Waggle dance');
+    const call = fake.calls.find((x) => x.url.includes('pollinations'))!;
+    expect(call.body.messages[0].content).toContain('[1] Waggle dance');
+    expect(seen.some((u) => u.includes('duckduckgo'))).toBe(false);
+  });
+
+  it('says so when no search works, and the answer still comes', async () => {
+    const { c } = await start();
+    const real = fake.fetch;
+    t.app.hive.fetch = (async (u: any, i: any) => /duckduckgo|wikipedia/.test(String(u)) ? new Response('busy', { status: 429 }) : real(u, i)) as typeof fetch;
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'news today', web: true }));
+    expect(ev.find((e) => e.t === 'sources').note).toMatch(/Couldn’t search/);
+    expect(ev.at(-1).t).toBe('done');
+  });
+
+  it('remembers facts the AI marks, hides the tag, and you can delete them', async () => {
+    const { c } = await start({ reply: '\n<remember>Studies at IIT</remember>' });
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'I study at IIT' }));
+    const done = ev.at(-1);
+    expect(done.message.text).toBe('Hello from house');
+    expect(done.message.meta.memory).toEqual(['Studies at IIT']);
+    const mem = (await c.get('/api/memory')).json;
+    expect(mem.items.map((i: any) => i.text)).toEqual(['Studies at IIT']);
+    // The next chat sees it.
+    const chat2 = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${chat2.id}/send`, { text: 'hi' });
+    expect(fake.calls.filter((x) => x.url.includes('pollinations')).at(-1)!.body.messages[0].content).toContain('- Studies at IIT');
+    expect((await c.del(`/api/memory/${mem.items[0].id}`)).json.items).toHaveLength(0);
+    expect((await c.patch('/api/memory', { on: false })).json.on).toBe(false);
+  });
+
+  it('finds chats by what was said, files them in folders, and lists what was made', async () => {
+    const { c } = await start({ reply: '\n```chart\n{"type":"bar","title":"T","labels":["a"],"series":[{"name":"x","data":[1]}]}\n```' });
+    const chat = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'Tell me about pollination' });
+    expect((await c.get('/api/chats?q=from%20house')).json.chats[0].snippet).toContain('from house');
+    expect((await c.get('/api/chats?q=zzzz')).json.chats).toHaveLength(0);
+    expect((await c.patch(`/api/chats/${chat.id}`, { folder: 'School' })).json.chat.folder).toBe('School');
+    const lib = (await c.get('/api/library')).json.items;
+    expect(lib).toHaveLength(1);
+    expect(lib[0]).toMatchObject({ kind: 'chart', chatId: chat.id });
+  });
+
+  it('shares a chat read-only until you stop', async () => {
+    const { c } = await start();
+    const chat = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'hello', files: [{ name: 'secret.txt', text: 'private stuff' }] });
+    const url = (await c.post(`/api/chats/${chat.id}/share`)).json.chat.shareUrl;
+    const anon = new (await import('./helpers.js')).Client(t.app);
+    const got = await anon.get(`/api/shared/${url.split('/').pop()}`);
+    expect(got.status).toBe(200);
+    expect(JSON.stringify(got.json)).not.toContain('private stuff');
+    expect(got.json.messages[0].meta.files).toEqual(['secret.txt']);
+    await c.del(`/api/chats/${chat.id}/share`);
+    expect((await anon.get(`/api/shared/${url.split('/').pop()}`)).status).toBe(404);
+  });
+});

@@ -60,7 +60,7 @@ function printHtml(title: string, body: string, slides = false) {
 const THEMES = [['hive', 'Hive'], ['paper', 'Paper'], ['ink', 'Ink']] as const;
 type Theme = (typeof THEMES)[number][0];
 
-function SlideCard({ s, i, theme }: { s: Slide; i: number; theme: Theme }) {
+export function SlideCard({ s, i, theme }: { s: Slide; i: number; theme: Theme }) {
   return (
     <div className={`slide th-${theme}${i === 0 ? ' title' : ''}`} data-artifact>
       <div className="slide-in">
@@ -334,7 +334,7 @@ function HtmlView({ art }: { art: Artifact }) {
         <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.html`, art.body, 'text/html')}><Icon name="download" />HTML</button>
       </div>
       {code ? <pre className="html-code" tabIndex={0}>{art.body}</pre>
-        : err ? <p className="ap-empty">{err}</p>
+        : err ? <><p className="ap-empty">The live preview isn’t available here. Download the HTML to open it, or read the code.</p><pre className="html-code" tabIndex={0}>{art.body}</pre></>
         : src ? <iframe className="html-frame" src={src} title={art.title} sandbox="allow-scripts allow-forms allow-modals allow-popups" /> : <Writing what="preview" />}
     </div>
   );

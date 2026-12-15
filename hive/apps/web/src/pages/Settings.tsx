@@ -22,6 +22,7 @@ export function SettingsLayout() {
         <nav className="set-nav" aria-label="Settings sections">
           <div className="set-label">You</div>
           {link('/settings', 'passkey', 'Account & security', true)}
+          {link('/settings/memory', 'brain', 'Memory')}
           {link('/settings/scout', 'agents', 'Scout')}
           {link('/settings/notifications', 'inbox', 'Notifications')}
           {link('/settings/activity', 'runs', 'Your activity')}

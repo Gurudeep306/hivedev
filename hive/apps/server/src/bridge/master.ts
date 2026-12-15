@@ -99,7 +99,7 @@ export function pickMaster(hive: Hive, userId: string, now = Date.now(), allowed
   considered.push({ label: 'Copilot cloud agent', ok: false, reason: !copilot ? 'No Copilot membership in your Keyring.' : !app ? 'The GitHub App isn’t connected.' : !account ? 'Connect your GitHub account (Settings → GitHub account).' : 'Handed off from.' });
 
   // 3. An API source with a model for runs: coding plans first (already paid for), then paid sources you allowed. Free tiers never lead.
-  const apis = entries.filter((e) => { const d = provider(e.provider); return d && d.auth !== 'bridge'; })
+  const apis = entries.filter((e) => { const d = provider(e.provider); return d && d.auth !== 'bridge' && d.group !== 'search'; })
     .sort((a, b) => Number(provider(a.provider)!.cost !== 'subscription') - Number(provider(b.provider)!.cost !== 'subscription') || a.position - b.position);
   for (const e of apis) {
     const def = provider(e.provider)!;

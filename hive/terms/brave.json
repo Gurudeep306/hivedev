@@ -1,0 +1,13 @@
+{
+  "id": "brave",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Web search for Scout's answers with sources. Has a free monthly allowance; Hive counts searches (~). Limits and privacy terms not checked yet.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Plans and limits",
+      "url": "https://api-dashboard.search.brave.com/app/plans"
+    }
+  ]
+}

@@ -121,8 +121,27 @@ const HELLO = `Hi! I'm **Scout**. I can chat about anything, and I can also *mak
 
 Try *"Make 6 slides about solar energy"* or attach a CSV and ask for a chart.`;
 
-export function demoAnswer(last: string): string {
+const WEB = `Here's what the sources say.
+
+**Honeybees share food spots by dancing.** A forager that found good flowers does a *waggle dance* on the comb: the angle of the straight run shows the direction relative to the sun, and how long it waggles shows the distance [1]. For food close to the hive, bees do a simpler *round dance* that just says "search nearby" [2].
+
+Scent matters too: the dancer carries the smell of the flowers, so others know what to look for [3].
+
+| Signal | What it tells | Range |
+|---|---|---|
+| Waggle dance | Direction and distance | ~100 m to several km |
+| Round dance | "Food is close" | under ~100 m |
+| Scent | Which flower | any |`;
+
+const ME = `Nice to meet you, Asha! Final-year computer science at IIT is a busy year. I'll keep answers short and practical, with examples, like you asked.
+
+What are you working on right now: a project, interviews, or exams?
+<remember>Asha is a final-year computer science student at IIT and prefers short, practical answers with examples.</remember>`;
+
+export function demoAnswer(last: string, system = ''): string {
   const t = last.toLowerCase();
+  if (system.includes('Web results (searched')) return WEB;
+  if (/i['’]m |i am |my name/.test(t)) return ME;
   if (/slide|deck|present/.test(t)) return SLIDES;
   if (/chart|graph|plot|population/.test(t)) return CHART;
   if (/web page|website|app|timer|pomodoro|html/.test(t)) return HTML;
@@ -134,7 +153,7 @@ export function demoAnswer(last: string): string {
 /** Streams a canned answer like an OpenAI-compatible server would. */
 export function demoStream(body: { messages?: { role: string; content: string }[] }): Response {
   const last = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user')?.content ?? '';
-  const text = demoAnswer(last);
+  const text = demoAnswer(last, body.messages?.find((m) => m.role === 'system')?.content ?? '');
   const parts = text.match(/[\s\S]{1,24}/g) ?? [];
   const enc = new TextEncoder();
   const stream = new ReadableStream({
@@ -148,4 +167,11 @@ export function demoStream(body: { messages?: { role: string; content: string }[
     },
   });
   return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+
+/** DuckDuckGo's lite page, as the demo answers it. */
+export function demoSearch(): Response {
+  const r = (url: string, title: string, snip: string) => `<tr><td><a rel="nofollow" href="${url}" class='result-link'>${title}</a></td></tr><tr><td class='result-snippet'>${snip}</td></tr>`;
+  const html = `<table>${r('https://en.wikipedia.org/wiki/Waggle_dance', 'Waggle dance - Wikipedia', 'The waggle dance is a figure-eight dance of the honey bee that shares the direction and distance of flowers.')}${r('https://www.britannica.com/animal/honeybee', 'Honeybee | Britannica', 'Round dances signal food near the hive; waggle dances signal food farther away.')}${r('https://www.nature.com/scitable/honeybee-communication', 'How honeybees communicate | Nature Education', 'Foragers carry floral scent that recruits use to find the same flowers.')}</table>`;
+  return new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
 }

@@ -21,6 +21,7 @@ async function call(hive: Hive, url: string, init: RequestInit) {
 
 /** Checks a key without spending anything: list models, or OpenRouter's key endpoint. */
 export async function checkKey(hive: Hive, t: Target): Promise<CheckResult> {
+  if (t.def.check === 'search') return (await import('../chat/search.js')).checkSearchKey(hive, t);
   const url = t.def.check === 'openrouter' ? `${t.baseUrl}/key` : `${t.baseUrl}/models`;
   try {
     const r = await call(hive, url, { headers: auth(t) });

@@ -9,8 +9,8 @@ const KB = 1024;
 // Measured on 15 Dec 2026: web JS 172.5 KB gz (one chunk), CSS 22.9 KB gz, Bridge 937 KB. Limits leave ~15% room.
 // Chat (15 Dec 2026): the Build pages and PowerPoint export now load on demand. What the first page load downloads
 // keeps the old 200 KB limit; everything, on-demand chunks included, may reach 400 KB (pptxgenjs alone is ~120 KB gz,
-// and it loads only when someone downloads a deck).
-const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 400 * KB, webCssGz: 27 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+// and it loads only when someone downloads a deck). CSS goes to 30 KB for the chat, panel and library styles.
+const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 400 * KB, webCssGz: 30 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {

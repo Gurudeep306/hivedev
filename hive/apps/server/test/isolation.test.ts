@@ -24,6 +24,7 @@ const MARK = 'zqxOWNERONLYzqx';
 
 /** Public routes: they may answer signed out (with what's public, or a refusal of their own). */
 const PUBLIC = new Set([
+  'GET /api/shared/:token', // a chat someone chose to share: the token is the permission
   'GET /api/health', 'GET /api/setup', 'POST /api/setup', 'GET /api/instance',
   'POST /api/auth/login', 'POST /api/auth/recovery', 'POST /api/passkeys/login/options', 'POST /api/passkeys/login/verify',
   'GET /api/invites/open/:token', 'POST /api/invites/open/:token/accept',

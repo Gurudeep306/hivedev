@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router';
-import { get, post, type Me } from '../api';
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { del, get, post, type Me } from '../api';
 import { KIND_LABEL, split, type Artifact, type Kind } from '../chat/artifacts';
 import { chatsChanged } from '../chat/ChatList';
 import { Markdown } from '../chat/Markdown';
 import { Panel } from '../chat/Panel';
 import { BusyBees, RestingBee } from '../ui/Bees';
 import { Icon } from '../ui/icons';
-import { useToast } from '../ui/kit';
+import { Dialog, useToast } from '../ui/kit';
 import { useCrumb } from '../ui/crumb';
 
-type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[] } | null;
+type Src = { title: string; url: string };
+type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[] } | null;
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; meta: Meta; at: number };
 type Source = { id: string; name: string; model: string; free: boolean; house: boolean };
-type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string };
+type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string };
 
 const TOOLS: { id: Kind; icon: string; label: string; ask: string }[] = [
   { id: 'slides', icon: 'slides', label: 'Slides', ask: 'Make slides about ' },
@@ -45,7 +46,11 @@ export function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!id);
-  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[] } | null>(null);
+  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; sources?: Src[]; searchNote?: string } | null>(null);
+  const [web, setWeb] = useState(() => localStorage.getItem('hive.chat.web') === '1');
+  const [shared, setShared] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [params, setParams] = useSearchParams();
   const [text, setText] = useState('');
   const [tool, setTool] = useState<Kind | null>(null);
   const [files, setFiles] = useState<{ name: string; text: string }[]>([]);
@@ -65,14 +70,17 @@ export function Chat() {
 
   useEffect(() => { get<{ sources: Source[] }>('/api/chat/sources').then((r) => setSources(r.sources), () => undefined); }, []);
   useEffect(() => { localStorage.setItem('hive.chat.source', source); }, [source]);
+  useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
   useEffect(() => {
     setOpen(null); setFull(false);
-    if (!id) { setMsgs([]); setTitle(null); setLoading(false); setTimeout(() => box.current?.focus(), 0); return; }
+    if (!id) { setMsgs([]); setTitle(null); setShared(null); setLoading(false); setTimeout(() => box.current?.focus(), 0); return; }
     if (justMade.current === id) return; // we just made it and are already streaming into it
     setLoading(true);
-    get<{ chat: { title: string }; messages: Msg[] }>(`/api/chats/${id}`).then((r) => {
-      setMsgs(r.messages); setTitle(r.chat.title);
-      // On a wide screen, open the last thing made in this chat.
+    get<{ chat: { title: string; shareUrl: string | null }; messages: Msg[] }>(`/api/chats/${id}`).then((r) => {
+      setMsgs(r.messages); setTitle(r.chat.title); setShared(r.chat.shareUrl);
+      // Opened from the Library: show that thing. On a wide screen, otherwise the last thing made here.
+      const want = params.get('open');
+      if (want) { setOpen(want); setParams({}, { replace: true }); return; }
       if (matchMedia('(min-width: 1101px)').matches) {
         const last = r.messages.flatMap((m) => (m.role === 'assistant' ? split(m.text, m.id) : [])).filter((s) => s.type === 'art').at(-1);
         if (last?.type === 'art') setOpen(last.art.key);
@@ -121,7 +129,7 @@ export function Chat() {
       const res = await fetch(`/api/chats/${chatId}/send`, {
         method: 'POST', credentials: 'same-origin', signal: ctl.signal,
         headers: { 'x-hive': '1', 'content-type': 'application/json' },
-        body: JSON.stringify({ text: body, source, tool: t ?? undefined, files: opts.retry ? undefined : files, retry: opts.retry || undefined }),
+        body: JSON.stringify({ text: body, source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry ? undefined : files, retry: opts.retry || undefined }),
       });
       if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); throw new Error(j.message ?? 'Couldn’t send. Try again.'); }
       if (opts.retry) setMsgs((m) => (m.at(-1)?.role === 'assistant' ? m.slice(0, -1) : m));
@@ -135,7 +143,9 @@ export function Chat() {
           if (!l.trim()) continue;
           const e = JSON.parse(l) as Ev;
           if (e.t === 'user') setMsgs((m) => [...m, e.message]);
-          else if (e.t === 'source') setLive((x) => ({ text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model }));
+          else if (e.t === 'searching') setLive((x) => (x ? { ...x, searching: true } : x));
+          else if (e.t === 'sources') setLive((x) => (x ? { ...x, searching: false, sources: e.hits, searchNote: e.note } : x));
+          else if (e.t === 'source') setLive((x) => ({ ...x, text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model }));
           else if (e.t === 'delta') setLive((x) => (x ? { ...x, text: x.text + e.d } : x));
           else if (e.t === 'done') {
             setMsgs((m) => [...m, e.message]); setTitle(e.chat.title); chatsChanged();
@@ -152,7 +162,7 @@ export function Chat() {
       setLive(null); stop.current = null; justMade.current = null; chatsChanged();
       setTimeout(() => box.current?.focus(), 0);
     }
-  }, [text, tool, files, live, id, nav, source, toast]);
+  }, [text, tool, files, live, id, nav, source, toast, web]);
 
   const addFiles = async (list: FileList | null) => {
     if (!list) return;
@@ -219,6 +229,7 @@ export function Chat() {
           </select>
           <Icon name="down" size={14} />
         </label>
+        <button type="button" className={`cp-toggle${web ? ' on' : ''}`} aria-pressed={web} onClick={() => setWeb((x) => !x)} title="Search the web and show sources"><Icon name="globe" size={16} /><span>Search</span></button>
         <span className="grow" />
         {SR && <button type="button" className={`btn quiet icon-only${listening ? ' rec' : ''}`} aria-label={listening ? 'Stop listening' : 'Speak your message'} aria-pressed={listening} onClick={mic}><Icon name="mic" size={18} /></button>}
         {live
@@ -246,15 +257,22 @@ export function Chat() {
           <>
             <div className="chat-scroll" ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
               <h1 className="sr-only">{title ?? 'Chat'}</h1>
+              {id && msgs.length > 0 && (
+                <div className="chat-top">
+                  <button className="btn ghost sm" onClick={() => setSharing(true)}><Icon name={shared ? 'globe' : 'share'} size={14} />{shared ? 'Shared' : 'Share'}</button>
+                </div>
+              )}
               <div className="chat-log" aria-live="polite" aria-busy={!!live}>
                 {loading && <div className="cl-loading" aria-label="Loading the chat"><i /><i /><i /></div>}
                 {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true }); }} onFollow={(t) => void send({ text: t, tool: null })} sources={sources} />)}
                 {live && (
                   <div className="msg bot">
-                    {live.text ? <Body text={live.text} id="live" open={open} onOpen={setOpen} streaming /> : null}
+                    {live.sources && <Sources list={live.sources} />}
+                    {live.searchNote && <p className="msg-note">{live.searchNote}</p>}
+                    {live.text ? <Body text={live.text} id="live" open={open} onOpen={setOpen} streaming sources={live.sources} /> : null}
                     <div className="working" role="status">
                       <BusyBees size={20} />
-                      <span>{!live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
+                      <span>{live.searching ? 'Searching the web…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
                       {live.source && <span className="faint">· {live.source}</span>}
                     </div>
                     {live.notes.length > 0 && <p className="msg-note">{live.notes.at(-1)}, so trying the next one.</p>}
@@ -266,17 +284,40 @@ export function Chat() {
           </>
         )}
       </div>
+      <Dialog open={sharing} title="Share this chat" onClose={() => setSharing(false)} footer={shared
+        ? <><button className="btn ghost" onClick={async () => { await del(`/api/chats/${id}/share`); setShared(null); setSharing(false); toast({ kind: 'done', title: 'Link turned off' }); }}>Stop sharing</button><button className="btn primary" onClick={() => { void navigator.clipboard.writeText(location.origin + shared); toast({ kind: 'done', title: 'Link copied' }); }}><Icon name="copy" />Copy link</button></>
+        : <><button className="btn ghost" onClick={() => setSharing(false)}>Cancel</button><button className="btn primary" onClick={async () => { const r = await post<{ chat: { shareUrl: string } }>(`/api/chats/${id}/share`); setShared(r.chat.shareUrl); void navigator.clipboard.writeText(location.origin + r.chat.shareUrl).catch(() => undefined); toast({ kind: 'done', title: 'Link made and copied' }); }}>Make a link</button></>}>
+        {shared
+          ? <><p>Anyone with this link can read the chat and see what Scout made. Files you added stay private.</p><input className="input" readOnly value={location.origin + shared} onFocus={(e) => e.target.select()} aria-label="Share link" /></>
+          : <p>Make a read-only link to this chat. Anyone with it can read the chat and see what Scout made, until you stop sharing. Files you added stay private.</p>}
+      </Dialog>
       {current && <Panel versions={versions} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull} />}
     </div>
   );
 }
 
-function Body({ text, id, open, onOpen, streaming }: { text: string; id: string; open: string | null; onOpen: (k: string) => void; streaming?: boolean }) {
-  const segs = useMemo(() => split(text, id), [text, id]);
+/** Hides <remember> lines and turns [1] into a link to that source. */
+export const tidy = (md: string, sources?: Src[]) => {
+  let t = md.replace(/<remember>[\s\S]*?(<\/remember>|$)/gi, '');
+  if (sources?.length) t = t.replace(/\[(\d{1,2})\](?!\()/g, (m, n) => { const s = sources[Number(n) - 1]; return s ? `[[${n}]](${s.url})` : m; });
+  return t;
+};
+export function Sources({ list }: { list: Src[] }) {
+  return (
+    <ol className="sources" aria-label="Sources">
+      {list.map((s, i) => { let host = s.url; try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch { /* keep it */ } return (
+        <li key={i}><a href={s.url} target="_blank" rel="noopener noreferrer" title={s.title}><span className="src-n">{i + 1}</span><span className="src-t">{s.title}</span><span className="src-h">{host}</span></a></li>
+      ); })}
+    </ol>
+  );
+}
+
+export function Body({ text, id, open, onOpen, streaming, sources }: { text: string; id: string; open: string | null; onOpen: (k: string) => void; streaming?: boolean; sources?: Src[] }) {
+  const segs = useMemo(() => split(tidy(text, sources), id), [text, id, sources]);
   return (
     <>
       {segs.map((s, i) => s.type === 'md'
-        ? <Markdown key={i} text={s.text} />
+        ? (s.text.trim() ? <Markdown key={i} text={s.text} /> : null)
         : (
           <button key={i} className={`art-chip${open === s.art.key ? ' on' : ''}`} onClick={() => onOpen(s.art.key)} aria-label={`Open ${KIND_LABEL[s.art.kind]}: ${s.art.title}`}>
             <span className="ac-ico"><Icon name={({ slides: 'slides', doc: 'doc', chart: 'chart', image: 'image', html: 'globe' } as const)[s.art.kind]} size={18} /></span>
@@ -305,7 +346,10 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources }: { m: Msg
   return (
     <div className={`msg bot${m.meta?.error ? ' err' : ''}`}>
       {m.meta?.note && <p className="msg-note">{m.meta.note}</p>}
-      <Body text={m.text} id={m.id} open={open} onOpen={onOpen} />
+      {m.meta?.sources && <Sources list={m.meta.sources} />}
+      {m.meta?.searchNote && <p className="msg-note">{m.meta.searchNote}</p>}
+      <Body text={m.text} id={m.id} open={open} onOpen={onOpen} sources={m.meta?.sources} />
+      {m.meta?.memory && <Link className="mem-note" to="/settings/memory"><Icon name="check" size={12} />Memory updated: {m.meta.memory.join('; ')}</Link>}
       {!m.id.startsWith('err-') && (
         <div className="msg-acts">
           <button className="btn quiet sm" onClick={() => { void navigator.clipboard.writeText(m.text); setCopied(true); setTimeout(() => setCopied(false), 1400); }} aria-label="Copy answer"><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? 'Copied' : ''}</button>

@@ -5,7 +5,8 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Hive } from '../app.js';
 import { chatMessages, chats, type ChatMeta } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
-import { getSetting } from '../lib/settings.js';
+import { getSetting, setSetting } from '../lib/settings.js';
+import { sourcesPrompt, webSearch, type Hit } from './search.js';
 import { canOpen } from '../lib/lock.js';
 import { vaultItems } from '../db/schema.js';
 import { provider } from '../providers/catalog.js';
@@ -17,6 +18,20 @@ import { targetFor, type Entry } from '../providers/target.js';
 /** The free no-key fallback. The owner can turn it off (setting chat.house = false) or point it elsewhere. */
 export const HOUSE = { name: 'Hive free', baseUrl: 'https://text.pollinations.ai/openai', model: 'openai' };
 export const houseOn = (hive: Hive) => getSetting<boolean>(hive.db, 'chat.house') !== false;
+
+// Memory: short facts about you that Scout keeps between chats. You see and delete them in Settings → Memory.
+export type MemoryItem = { id: string; text: string; at: number };
+export type Memory = { on: boolean; items: MemoryItem[] };
+export const memoryOf = (hive: Hive, userId: string): Memory => ({ on: true, items: [], ...(getSetting<Partial<Memory>>(hive.db, `memory.${userId}`) ?? {}) });
+export const saveMemory = (hive: Hive, userId: string, m: Memory) => setSetting(hive.db, `memory.${userId}`, { on: m.on, items: m.items.slice(-200) });
+const REMEMBER = /<remember>([\s\S]*?)(?:<\/remember>|$)/gi;
+/** Pulls <remember> lines out of an answer: the text to keep, and the new facts. */
+export function takeMemories(text: string) {
+  const facts = [...text.matchAll(REMEMBER)].map((m) => m[1]!.replace(/\s+/g, ' ').trim()).filter((f) => f.length > 2 && f.length < 300).slice(0, 3);
+  return { text: text.replace(REMEMBER, '').replace(/\s+$/, ''), facts };
+}
+const memoryPrompt = (m: Memory) => !m.on ? '' : `${m.items.length ? `\n\nWhat you remember about the user from earlier chats (use it when it helps, don't recite it):\n${m.items.map((i) => `- ${i.text}`).join('\n')}` : ''}
+When the user tells you a lasting fact or preference about themselves (their name, work, studies, city, tastes, how they like answers), add one last line: <remember>the fact, short, in third person</remember>. Only lasting facts, at most one per reply, and never secrets such as passwords.`;
 
 export const TOOLS = ['slides', 'doc', 'chart', 'image', 'html'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -43,6 +58,8 @@ export type Event =
   | { t: 'user'; message: typeof chatMessages.$inferSelect }
   | { t: 'source'; source: string; model: string; note?: string }
   | { t: 'delta'; d: string }
+  | { t: 'searching' }
+  | { t: 'sources'; hits: Hit[]; via: string; note?: string }
   | { t: 'done'; message: typeof chatMessages.$inferSelect; chat: typeof chats.$inferSelect }
   | { t: 'error'; message: string };
 
@@ -66,7 +83,7 @@ async function chatModel(hive: Hive, e: Entry, t: () => Target): Promise<string 
 
 const usable = (hive: Hive, e: Entry, sessionId?: string) => {
   const def = provider(e.provider);
-  if (!def || def.auth === 'bridge' || def.check === 'anthropic' || !e.enabled || !e.vaultItemId) return false;
+  if (!def || def.auth === 'bridge' || def.check === 'anthropic' || def.group === 'search' || !e.enabled || !e.vaultItemId) return false;
   const item = hive.db.select().from(vaultItems).where(eq(vaultItems.id, e.vaultItemId)).get();
   return canOpen(hive, item, sessionId);
 };
@@ -164,7 +181,7 @@ export class ChatService {
   }
 
   /** Your message, then the answer, streamed through `emit`. With retry, the last answer is replaced. */
-  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; files?: { name: string; text: string }[]; retry?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
+  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; retry?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
     const db = this.hive.db;
     let chat = this.get(userId, chatId)!;
     let history = this.messages(chatId);
@@ -174,7 +191,7 @@ export class ChatService {
     } else {
       const files = (req.files ?? []).slice(0, 5);
       const body = req.text + files.map((f) => `\n\n<file name="${f.name.replace(/"/g, '')}">\n${f.text.slice(0, 60_000)}\n</file>`).join('');
-      const meta: ChatMeta | null = req.tool || files.length ? { tool: req.tool, files: files.map((f) => f.name) } : null;
+      const meta: ChatMeta | null = req.tool || files.length || req.web ? { tool: req.tool, files: files.map((f) => f.name), web: req.web || undefined } : null;
       const m = db.insert(chatMessages).values({ id: newId('cm_'), chatId, role: 'user', text: body.slice(0, 200_000), meta, at: Date.now() }).returning().get();
       history.push(m);
       emit({ t: 'user', message: m });
@@ -195,7 +212,18 @@ export class ChatService {
       budget -= c.length;
     }
     if (tool && msgs.length) msgs[msgs.length - 1] = { ...msgs[msgs.length - 1]!, content: `${msgs[msgs.length - 1]!.content}\n\n(${TOOL_HINT[tool]})` };
-    msgs.unshift({ role: 'system', content: SYSTEM });
+    const mem = memoryOf(this.hive, userId);
+    let system = SYSTEM + memoryPrompt(mem);
+    let hits: Hit[] = [], searchNote: string | undefined;
+    if (req.web ?? lastUser?.meta?.web) {
+      emit({ t: 'searching' });
+      const r = await webSearch(this.hive, userId, lastUser?.text.replace(/\n\n<file[\s\S]*$/, '') ?? req.text, req.sessionId);
+      hits = r.hits;
+      searchNote = r.hits.length ? undefined : 'Couldn’t search the web this time.';
+      emit({ t: 'sources', hits: r.hits, via: r.via, note: searchNote });
+      system += `\n\n${sourcesPrompt(r)}`;
+    }
+    msgs.unshift({ role: 'system', content: system });
 
     const all = await sourcesFor(this.hive, userId, req.sessionId);
     const picked = req.source && req.source !== 'auto' ? all.filter((s) => sourceId(s) === req.source) : all;
@@ -216,8 +244,19 @@ export class ChatService {
       const r = await stream(this.hive, url, headers, s.model, msgs, (d) => emit({ t: 'delta', d }), req.signal);
       if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', r);
       if (!r.ok && retryable(r) && !req.signal?.aborted) { notes.push(`${s.name} ${why(r)}`); continue; }
-      const meta: ChatMeta = { source: s.name, model: r.model || s.model, entryId: s.kind === 'entry' ? s.entry.id : null, note: notes.length ? `${notes.join('; ')}, so ${s.name} answered.` : undefined, error: !r.ok || undefined };
-      const text = r.text || (r.error ? `_${r.error}_` : '_No answer came back._');
+      const kept = takeMemories(r.text);
+      let memory: string[] | undefined;
+      if (kept.facts.length && mem.on) {
+        const fresh = memoryOf(this.hive, userId);
+        const have = new Set(fresh.items.map((i) => i.text.toLowerCase()));
+        const add = kept.facts.filter((f) => !have.has(f.toLowerCase()));
+        if (add.length) { saveMemory(this.hive, userId, { ...fresh, items: [...fresh.items, ...add.map((text) => ({ id: newId('mem_'), text, at: Date.now() }))] }); memory = add; }
+      }
+      const meta: ChatMeta = {
+        source: s.name, model: r.model || s.model, entryId: s.kind === 'entry' ? s.entry.id : null, note: notes.length ? `${notes.join('; ')}, so ${s.name} answered.` : undefined, error: !r.ok || undefined,
+        sources: hits.length ? hits.map((h) => ({ title: h.title, url: h.url })) : undefined, searchNote, memory,
+      };
+      const text = kept.text || (r.error ? `_${r.error}_` : '_No answer came back._');
       const m = this.hive.db.insert(chatMessages).values({ id: newId('cm_'), chatId, role: 'assistant', text, meta, at: Date.now() }).returning().get();
       chat = this.hive.db.update(chats).set({ updatedAt: Date.now() }).where(eq(chats.id, chatId)).returning().get();
       emit({ t: 'done', message: m, chat });

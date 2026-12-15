@@ -24,6 +24,7 @@ const GROUPS: [string, string, string][] = [
   ['coding-plan', 'Coding plans', 'Subscription plans with an API key. Check each plan’s tool rules.'],
   ['paid', 'Paid APIs', 'Cost money per request. They start turned off.'],
   ['custom', 'Other', 'Any OpenAI-compatible server.'],
+  ['search', 'Web search', 'Lets Scout look things up and show sources. Free monthly allowances; without one, Hive tries free searches that need no key.'],
 ];
 const STATUS: Record<Entry['status'], { st: 'done' | 'fail' | 'warn' | 'need'; text: string }> = {
   ok: { st: 'done', text: 'Working' }, failing: { st: 'fail', text: 'Failing' }, unknown: { st: 'warn', text: 'Not checked' }, waiting: { st: 'need', text: 'Waiting for Bridge' },

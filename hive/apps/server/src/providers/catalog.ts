@@ -3,7 +3,7 @@
  * Terms, costs and privacy facts live in the terms cards (hive/terms/*.json), which carry their own check dates.
  */
 export type Cost = 'subscription' | 'free-tier' | 'trial' | 'credits' | 'pay-per-use';
-export type Group = 'membership' | 'openrouter' | 'free' | 'coding-plan' | 'paid' | 'custom';
+export type Group = 'membership' | 'openrouter' | 'free' | 'coding-plan' | 'paid' | 'custom' | 'search';
 /** yes = the provider may use prompts to improve its products; no = it says it doesn't by default; varies = depends on the model or setting; see-terms = not checked yet. */
 export type Training = 'yes' | 'no' | 'varies' | 'see-terms';
 
@@ -12,7 +12,7 @@ export type ProviderDef = {
   auth: 'bridge' | 'api-key' | 'oauth';
   baseUrl?: string;
   /** How Hive checks a key: list models, OpenRouter's key endpoint, or Anthropic's models endpoint. */
-  check?: 'models' | 'openrouter' | 'anthropic';
+  check?: 'models' | 'openrouter' | 'anthropic' | 'search';
   /** How Fuel is read: exact from an API, from response headers, counted by Hive, spend against a cap, or from the Bridge. */
   fuel: 'openrouter' | 'groq-headers' | 'count' | 'spend' | 'bridge';
   training: Training;
@@ -43,6 +43,10 @@ export const CATALOG: ProviderDef[] = [
   P({ id: 'alibaba', name: 'Alibaba Model Studio', mono: 'Al', group: 'coding-plan', cost: 'subscription', auth: 'api-key', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', check: 'models', fuel: 'count', training: 'see-terms' }),
   P({ id: 'ollama', name: 'Ollama Cloud', mono: 'Ol', group: 'coding-plan', cost: 'subscription', auth: 'api-key', baseUrl: 'https://ollama.com/v1', check: 'models', fuel: 'count', training: 'see-terms' }),
   P({ id: 'opencode-go', name: 'OpenCode Go', mono: 'OC', group: 'coding-plan', cost: 'subscription', auth: 'api-key', baseUrl: 'https://opencode.ai/zen/go/v1', check: 'models', fuel: 'count', training: 'see-terms' }),
+
+  // Web search: lets Scout look things up and cite sources. Not chat models.
+  P({ id: 'tavily', name: 'Tavily', mono: 'Tv', group: 'search', cost: 'free-tier', auth: 'api-key', baseUrl: 'https://api.tavily.com', check: 'search', fuel: 'count', training: 'see-terms', keyUrl: 'https://app.tavily.com', note: 'Web search with page extracts. Free monthly allowance.' }),
+  P({ id: 'brave', name: 'Brave Search API', mono: 'Br', group: 'search', cost: 'free-tier', auth: 'api-key', baseUrl: 'https://api.search.brave.com/res/v1', check: 'search', fuel: 'count', training: 'see-terms', keyUrl: 'https://api-dashboard.search.brave.com', note: 'Independent web index. Free monthly allowance.' }),
 
   // Paid APIs cost money per request. Hive keeps them off until the owner allows paid sources and you set a cap.
   P({ id: 'openai', name: 'OpenAI API', mono: 'OA', group: 'paid', cost: 'pay-per-use', auth: 'api-key', baseUrl: 'https://api.openai.com/v1', check: 'models', fuel: 'spend', training: 'see-terms', keyUrl: 'https://platform.openai.com/api-keys' }),

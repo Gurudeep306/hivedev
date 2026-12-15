@@ -100,3 +100,27 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
   - Server: `src/chat/chat.ts` (Auto routing, streaming, the `HOUSE` free no-key model, which the setting `chat.house=false` turns off) and `src/routes/chats.ts` (`/api/chats…`, `/api/chat/sources`, `/api/previews` and the sandboxed `/preview/:token`). Migration `0008_chat`. Tests are in `test/chat.test.ts`.
   - Web: `pages/Chat.tsx` (`/` and `/c/:id`), plus `chat/` (artifacts parser, Markdown, Panel, ChatList) and `styles/chat.css`. The old Home moved to `/build`.
   - Demo: `bridge/scripts/demo-chat.ts` streams canned answers, so the demo never reaches the internet.
+- **Slice 1** is pushed and live on hivedev.in (355b960). The UI audit showed 0 blocking and 0 warnings.
+- **Slice 2** (pushed as work in progress, audit **not run yet**):
+  - Server, all tested (138 server tests pass):
+    - web search with sources (`src/chat/search.ts`): your own Tavily or Brave key, then DuckDuckGo lite, then Wikipedia;
+    - memory: `<remember>` tags, the setting `memory.<uid>`, and `/api/memory`;
+    - full-text chat search: `/api/chats?q=`;
+    - folders: `chats.folder`;
+    - share links: `/api/chats/:id/share` and the public `/api/shared/:token`;
+    - library: `/api/library`;
+    - migration `0009_chat_share`.
+  - Web: Search toggle and source cards in the chat, a "Memory updated" note, the Share dialog, `pages/Library.tsx` (`/library`), `pages/Memory.tsx` (`/settings/memory`), `pages/Shared.tsx` (`/s/:token`, public), folders and search in the sidebar, and a Web search group in Keyring.
+  - Demo: canned search and memory answers in `bridge/scripts/demo-chat.ts`.
+
+## Next session: do this first
+1. Restart the demo (`cd hive/apps/bridge && npx tsx scripts/demo-seed.ts`), then take screenshots of `/library`, `/settings/memory`, a web-search chat, Share and `/s/<token>` in dark, light and phone.
+2. Add `['library','/library']` and `['memory','/settings/memory']` to the `APP` routes in `web/scripts/ui-audit.mjs`. Run the audit (`HIVE_CHAT=<id> HIVE_RUN=<id> HIVE_URL=http://localhost:4500 HIVE_USER=owner HIVE_PASS=demo-password-123 node scripts/ui-audit.mjs`) and fix everything until it shows 0 blocking.
+3. Re-record the static demo: `node scripts/demo-record.mjs` (from apps/web, with the demo running). Commit `src/demo/fixtures.json`.
+4. Push, then check that `curl https://hivedev.in/api/health` shows the new commit.
+5. Then build slice 3 from `CHAT-PLAN.md`:
+   - ask all the AIs at once, as vote cards;
+   - an automatic debate for facts, code and maths;
+   - swarm, with the live hive animation;
+   - the free-limit radar, both the meter by the picker and the page;
+   - "turn anything into anything".

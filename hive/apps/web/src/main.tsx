@@ -74,16 +74,19 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
   { path: '/sign-in', loader: publicLoader, element: <SignIn />, errorElement: <Failure /> },
   { path: '/recover', loader: publicLoader, element: <Recover />, errorElement: <Failure /> },
   { path: '/sign-up', loader: publicLoader, element: <SignUp />, errorElement: <Failure /> },
+  { path: '/s/:token', lazy: () => import('./pages/Shared').then((m) => ({ Component: m.Shared })), errorElement: <Failure /> },
   { path: '/invite/:token', element: <Invite />, errorElement: <Failure /> },
   {
     id: 'app', path: '/', loader: appLoader, element: <AppRoot />, errorElement: <Failure />, shouldRevalidate: () => true,
     children: [
       { index: true, element: <Chat /> },
       { path: 'c/:id', element: <Chat /> },
+      { path: 'library', lazy: () => import('./pages/Library').then((m) => ({ Component: m.Library })) },
       { path: 'build', lazy: () => import('./pages/Home').then((m) => ({ Component: m.Home })) },
       { path: 'settings', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.SettingsLayout })), children: [
         { index: true, lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Account })) },
         { path: 'keys', element: <Navigate to="/keyring" replace /> },
+        { path: 'memory', lazy: () => import('./pages/Memory').then((m) => ({ Component: m.Memory })) },
         { path: 'activity', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Activity })) },
         { path: 'notifications', lazy: () => import('./pages/Notifications').then((m) => ({ Component: m.Notifications })) },
         { path: 'admin', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Overview })) },

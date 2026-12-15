@@ -146,6 +146,7 @@ export async function adminUserRoutes(app: FastifyInstance) {
       n('update invites set created_by = ? where created_by = ?', handTo, id);
       n('delete from challenges where user_id = ?', id);
       n('delete from settings where key = ?', `scout.${id}`);
+      n('delete from settings where key = ?', `memory.${id}`);
       n('delete from users where id = ?', id);
       return out;
     })();

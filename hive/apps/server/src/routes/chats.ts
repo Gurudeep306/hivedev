@@ -1,35 +1,114 @@
 import { randomBytes } from 'node:crypto';
 import { PassThrough } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/session.js';
-import { chats } from '../db/schema.js';
+import { chatMessages, chats } from '../db/schema.js';
+import { newId } from '../lib/ids.js';
 import { notFound } from '../lib/errors.js';
-import { sourceId, sourcesFor, TOOLS } from '../chat/chat.js';
+import { memoryOf, saveMemory, sourceId, sourcesFor, TOOLS } from '../chat/chat.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
 export async function chatRoutes(app: FastifyInstance) {
   const hive = app.hive;
   const own = (userId: string, id: string) => { const c = hive.chat.get(userId, id); if (!c) throw notFound('This chat doesn’t exist.'); return c; };
 
-  app.get('/api/chats', async (req) => ({ chats: hive.chat.list(requireUser(req).id) }));
+  const pub = (c: typeof chats.$inferSelect) => ({ ...c, shareToken: undefined, shared: !!c.shareToken, shareUrl: c.shareToken ? `/s/${c.shareToken}` : null });
+
+  app.get<{ Querystring: { q?: string } }>('/api/chats', async (req) => {
+    const u = requireUser(req);
+    const q = (req.query.q ?? '').trim().slice(0, 100);
+    if (q.length < 2) return { chats: hive.chat.list(u.id).map(pub) };
+    // Titles and every message: newest first, with a short snippet around the match.
+    const pat = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+    const rows = hive.db.select({ c: chats, text: chatMessages.text }).from(chats).leftJoin(chatMessages, eq(chatMessages.chatId, chats.id))
+      .where(and(eq(chats.userId, u.id), or(sql`${chats.title} like ${pat} escape '\\'`, sql`${chatMessages.text} like ${pat} escape '\\'`)))
+      .orderBy(desc(chats.updatedAt)).limit(400).all();
+    const seen = new Map<string, ReturnType<typeof pub> & { snippet: string | null }>();
+    for (const r of rows) {
+      if (seen.has(r.c.id)) continue;
+      const i = r.text ? r.text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+      seen.set(r.c.id, { ...pub(r.c), snippet: i >= 0 ? `${i > 40 ? '…' : ''}${r.text!.slice(Math.max(0, i - 40), i + q.length + 60).replace(/\s+/g, ' ')}…` : null });
+    }
+    return { chats: [...seen.values()].slice(0, 50) };
+  });
 
   app.post('/api/chats', async (req) => {
     const u = requireUser(req);
     const b = z.object({ title: z.string().trim().max(120).optional() }).parse(req.body ?? {});
-    return { chat: hive.chat.create(u.id, b.title || undefined) };
+    return { chat: pub(hive.chat.create(u.id, b.title || undefined)) };
   });
 
   app.get<{ Params: { id: string } }>('/api/chats/:id', async (req) => {
     const c = own(requireUser(req).id, req.params.id);
-    return { chat: c, messages: hive.chat.messages(c.id) };
+    return { chat: pub(c), messages: hive.chat.messages(c.id) };
   });
 
   app.patch<{ Params: { id: string } }>('/api/chats/:id', async (req) => {
     const c = own(requireUser(req).id, req.params.id);
-    const b = z.object({ title: z.string().trim().min(1).max(120).optional(), pinned: z.boolean().optional() }).parse(req.body);
-    return { chat: hive.db.update(chats).set(b).where(eq(chats.id, c.id)).returning().get() };
+    const b = z.object({ title: z.string().trim().min(1).max(120).optional(), pinned: z.boolean().optional(), folder: z.string().trim().max(60).nullable().optional() }).parse(req.body);
+    if (b.folder === '') b.folder = null;
+    return { chat: pub(hive.db.update(chats).set(b).where(eq(chats.id, c.id)).returning().get()) };
+  });
+
+  // Share links: read-only, anyone with the link, until you stop sharing.
+  app.post<{ Params: { id: string } }>('/api/chats/:id/share', async (req) => {
+    const c = own(requireUser(req).id, req.params.id);
+    const token = c.shareToken ?? randomBytes(15).toString('base64url');
+    return { chat: pub(hive.db.update(chats).set({ shareToken: token }).where(eq(chats.id, c.id)).returning().get()) };
+  });
+  app.delete<{ Params: { id: string } }>('/api/chats/:id/share', async (req) => {
+    const c = own(requireUser(req).id, req.params.id);
+    return { chat: pub(hive.db.update(chats).set({ shareToken: null }).where(eq(chats.id, c.id)).returning().get()) };
+  });
+  app.get<{ Params: { token: string } }>('/api/shared/:token', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
+    const c = /^[\w-]{10,40}$/.test(req.params.token) ? hive.db.select().from(chats).where(eq(chats.shareToken, req.params.token)).get() : undefined;
+    if (!c) throw notFound('This link was turned off, or it never existed.');
+    const msgs = hive.chat.messages(c.id).map((m) => ({ id: m.id, role: m.role, at: m.at, text: m.role === 'user' ? m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '') : m.text, meta: m.role === 'assistant' ? { source: m.meta?.source, sources: m.meta?.sources } : { files: m.meta?.files, tool: m.meta?.tool } }));
+    return { chat: { title: c.title, updatedAt: c.updatedAt }, messages: msgs };
+  });
+
+  // Library: everything Scout made, across your chats, newest first.
+  app.get('/api/library', async (req) => {
+    const u = requireUser(req);
+    const rows = hive.db.select({ m: chatMessages, title: chats.title }).from(chatMessages).innerJoin(chats, eq(chats.id, chatMessages.chatId))
+      .where(and(eq(chats.userId, u.id), eq(chatMessages.role, 'assistant'), like(chatMessages.text, '%```%'))).orderBy(desc(chatMessages.at)).limit(500).all();
+    const items: { key: string; chatId: string; chatTitle: string; messageId: string; index: number; kind: string; body: string; at: number }[] = [];
+    for (const r of rows) {
+      let i = 0;
+      for (const m of r.m.text.matchAll(/^```(slides|doc|chart|image|html)[^\n]*\n([\s\S]*?)^```\s*$/gm)) {
+        items.push({ key: `${r.m.id}:${i}`, chatId: r.m.chatId, chatTitle: r.title, messageId: r.m.id, index: i, kind: m[1]!, body: m[2]!.slice(0, m[1] === 'html' ? 200_000 : 20_000), at: r.m.at });
+        i++;
+      }
+    }
+    return { items };
+  });
+
+  // Memory: see, add, delete, or switch off what Scout remembers about you.
+  app.get('/api/memory', async (req) => memoryOf(hive, requireUser(req).id));
+  app.patch('/api/memory', async (req) => {
+    const u = requireUser(req);
+    const b = z.object({ on: z.boolean() }).parse(req.body);
+    const m = { ...memoryOf(hive, u.id), on: b.on };
+    saveMemory(hive, u.id, m);
+    return m;
+  });
+  app.post('/api/memory', async (req) => {
+    const u = requireUser(req);
+    const b = z.object({ text: z.string().trim().min(2).max(300) }).parse(req.body);
+    const m = memoryOf(hive, u.id);
+    m.items.push({ id: newId('mem_'), text: b.text, at: Date.now() });
+    saveMemory(hive, u.id, m);
+    return m;
+  });
+  app.delete<{ Params: { id: string } }>('/api/memory/:id', async (req) => {
+    const u = requireUser(req);
+    const m = memoryOf(hive, u.id);
+    if (req.params.id !== 'all' && !m.items.some((i) => i.id === req.params.id)) throw notFound('That memory is already gone.');
+    const next = { ...m, items: req.params.id === 'all' ? [] : m.items.filter((i) => i.id !== req.params.id) };
+    saveMemory(hive, u.id, next);
+    return next;
   });
 
   app.delete<{ Params: { id: string } }>('/api/chats/:id', async (req) => {
@@ -71,6 +150,7 @@ export async function chatRoutes(app: FastifyInstance) {
       tool: z.enum(TOOLS).optional(),
       files: z.array(z.object({ name: z.string().max(200), text: z.string().max(200_000) })).max(5).optional(),
       retry: z.boolean().optional(),
+      web: z.boolean().optional(),
     }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0, 'Write a message.').parse(req.body);
     const out = new PassThrough();
     const stop = new AbortController();
