@@ -60,7 +60,7 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
   - Run the audit with data: start `apps/bridge/scripts/demo-seed.ts`, then `HIVE_RUN=<a run id> HIVE_URL=http://localhost:4500 HIVE_USER=owner HIVE_PASS=demo-password-123 node scripts/ui-audit.mjs`.
 
 - Run page fixes: the steps list no longer overflows its card (it shared `.timeline` with the fuel chart, so it is now `.steps-tl`), and the event stream scrolls itself instead of the page.
-- **Vision Q&A done.** The owner answered ~125 questions (`VISION-QA.md`). The plan built from them is in `VISION-PLAN.md`: 8 vertical-slice phases, with phase 1 being the beginner path with Queen. The owner asked for **plan only for now**; don't build until they approve. Each UI part needs their sign-off (layout, then screenshots).
+- **Vision Q&A done.** The owner answered ~125 questions (`VISION-QA.md`). The plan built from them is in `VISION-PLAN.md`: 8 vertical-slice phases, with phase 1 being the beginner path with Scout. The owner asked for **plan only for now**; don't build until they approve. Each UI part needs their sign-off (layout, then screenshots).
 
 ## Next, in order
 0. Wait for the owner to approve `VISION-PLAN.md`, then start phase 1.

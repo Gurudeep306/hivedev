@@ -28,7 +28,7 @@ The owner's answers to the vision questions. Each round adds to this file, and t
 
 ## Round 5: helper AI and automation
 - Ask Hive runs on the user's own subscription through the Bridge (₹0 to the instance).
-- The bee guide is named **Queen**: confident and in charge, she leads the hive.
+- The bee guide was first named Queen (confident and in charge). **Changed by the owner: keep the existing name Scout.** Scout is drawn as a realistic honeybee.
 - Automatic work: fix failing CI, answer review comments, dependency updates, and issue → PR.
 - Also: scheduled tasks, a nightly health report, auto-triage of new issues and a visual recipes/workflow builder.
 
@@ -38,9 +38,9 @@ The owner's answers to the vision questions. Each round adds to this file, and t
 - Agent questions: wait for me, pausing only that run.
 - Teamwork: visible roles (planner, coder, tester, reviewer) with hand-offs, and the AI provider can be mixed per role.
 
-## Round 7: Queen, languages, teams
-- Queen talks like a calm commander: "Three bees are on it. I'll call you when the PR is ready."
-- Queen is both the planner and the guide. You talk to her, and she splits the work and directs the worker bees.
+## Round 7: Scout, languages, teams
+- Scout talks like a calm commander: "Three bees are on it. I'll call you when the PR is ready."
+- Scout is both the planner and the guide. You talk to Scout, and Scout splits the work and directs the worker bees.
 - Languages: English first (prompts accepted in any language), then Hindi, then other Indian languages.
 - Teams: shared projects and roles, comments on runs, assigning work to people or bees, and an activity feed.
 
@@ -69,14 +69,14 @@ The owner's answers to the vision questions. Each round adds to this file, and t
 
 ## Round 12: unlocks, guardrails, proof, run view
 - Features unlock gradually for beginners; experts start fully unlocked.
-- Guardrails: never touch secrets, an undo button for any run, protected files, and Queen explaining risks before a merge.
+- Guardrails: never touch secrets, an undo button for any run, protected files, and Scout explaining risks before a merge.
 - Proof: tests for every change, a browser bee that clicks through the app, a security scan and a second-AI review.
 - Run page: an animated hive with bees per role, the plain step list, a live terminal/log for experts and a live preview.
 
 ## Round 13: Bridge, no-AI users, memory, stats
 - Bridge setup: all three (desktop app, one command, a cloud Bridge), with the guide picking the easiest.
 - No AI subscription: first a small shared free quota on hosted Hive, then help connecting a free option (Gemini free tier, Ollama, a Kimi-style free API).
-- Memory: project notes Queen writes, learning from reviews, Playbooks and a code map.
+- Memory: project notes Scout writes, learning from reviews, Playbooks and a code map.
 - Stats: work done (time saved marked ~), subscription usage, quality, and per-bee/provider results.
 
 ## Round 14: tokens, starters, editor, speed
@@ -93,15 +93,15 @@ The owner's answers to the vision questions. Each round adds to this file, and t
 
 ## Round 16: voice, images, speed
 - Voice input: both browser speech (the default) and local Whisper through the Bridge.
-- Queen can read short updates aloud. This is optional and off by default.
+- Scout can read short updates aloud. This is optional and off by default.
 - Images: build a matching UI from a sketch or screenshot, report a bug with a screenshot, and get design feedback.
 - Performance: fast first, delight second. Pages are usable in under 1s, and animations are light and pause off-screen.
 
 ## Round 17: onboarding and help
-- First screen after sign-up: Queen greets you and asks your level.
+- First screen after sign-up: Scout greets you and asks your level.
 - The tour is skippable and can be replayed from Help.
-- Errors: a one-click fix when the cause is known; otherwise Queen investigates and offers to fix it.
-- Glossary: hover/tap tooltips, a glossary page, Ask Queen, and plain words instead of jargon in beginner mode ("change request" for PR).
+- Errors: a one-click fix when the cause is known; otherwise Scout investigates and offers to fix it.
+- Glossary: hover/tap tooltips, a glossary page, Ask Scout, and plain words instead of jargon in beginner mode ("change request" for PR).
 
 ## Round 18: privacy and priority
 - Privacy: no training on your code, self-serve export and delete, no third-party trackers, and opt-in anonymous usage counts.
@@ -110,44 +110,44 @@ The owner's answers to the vision questions. Each round adds to this file, and t
 - Priority: all four equally (beginner ease, power and automation, look and delight, trust and safety).
 
 ## Round 19: how to build
-- Sequence: vertical slices. The beginner flow end-to-end first (Queen, level pick, chat box, first PR), then automation, then the extras.
+- Sequence: vertical slices. The beginner flow end-to-end first (Scout, level pick, chat box, first PR), then automation, then the extras.
 - **Workflow for now: plan only.** Write the plan; no building yet.
 - Art: hand-built SVG + CSS bees in a realistic style.
 - Avoid: cartoonish or childish looks, clutter, a chatbot-only product, and lock-in to one AI vendor.
 
 ## Round 20: layout
 - Desktop nav: a collapsible sidebar with icons.
-- Phone nav: a bottom tab bar (Home, Board, Inbox, Queen, Me).
-- Ask Queen: a floating bee button at the bottom right that opens a side-panel chat.
+- Phone nav: a bottom tab bar (Home, Board, Inbox, Scout, Me).
+- Ask Scout: a floating bee button at the bottom right that opens a side-panel chat.
 - Density follows the level, and can be changed in settings.
 
 ## Round 21: starting a goal
-- After you type a goal, Queen shows a plan to approve (bees, time ~ and risk), and you click Start or edit it.
-- Queen asks at most 3 quick multiple-choice questions for vague goals.
+- After you type a goal, Scout shows a plan to approve (bees, time ~ and risk), and you click Start or edit it.
+- Scout asks at most 3 quick multiple-choice questions for vague goals.
 - Estimates are shown and marked ~ ("~10 min, ~5% of your Claude limit").
 - Several goals can run at once, with a queue and a parallel limit (e.g. 3).
 
 ## Round 22: small touches
-- Empty states: Queen, one sentence and one clear action.
+- Empty states: Scout, one sentence and one clear action.
 - Sound is off by default; an optional soft buzz plays when a PR is ready.
 - Merge celebration: a subtle honey-fill animation in a hex cell.
 - A single honey accent; projects get a small hex icon.
 
 ## Round 23: admin, docs, community
 - Admin: an approved-AI-providers list, the existing one-click updates, and backups to the user's own free cloud (Drive/Dropbox/S3).
-- Docs: a Help center inside the app with search and Queen, mirrored on the landing site.
+- Docs: a Help center inside the app with search and Scout, mirrored on the landing site.
 - Community: GitHub Discussions, a Discord server, and an in-app feedback button with a screenshot.
-- Announcements: the What's new panel, plus Queen mentions each new feature once.
+- Announcements: the What's new panel, plus Scout mentions each new feature once.
 
 ## Round 24: bees and inspiration
 - Bee states: flying means working, resting means waiting and circling means it needs you. Each state also has a text label (honey is the only colour).
 - A honeycomb hex cell is one task, and it fills with honey as the task moves to Done.
-- Queen is a realistic queen bee (longer abdomen, honey highlights, no crown, no cartoon face).
+- Scout is a realistic honeybee (honey highlights, no crown, no cartoon face).
 - Inspiration: Linear's speed and keyboard use (so ⌘K and shortcuts after all), Vercel's preview links, Notion's simplicity and Duolingo-style guidance.
 
 ## Round 25: learning
 - Guidance: both short quests while building and a separate Learn section.
-- Pair mode: the user writes code in Monaco while Queen hints and reviews.
+- Pair mode: the user writes code in Monaco while Scout hints and reviews.
 - "Explain this" on any file or diff, using the user's own AI.
 - Audience: 13+, with a student-friendly tone.
 
@@ -166,17 +166,17 @@ The owner's answers to the vision questions. Each round adds to this file, and t
 - Home: **B**, a build box on top, the live hive on the left and "Needs you" on the right, with recent work below.
 - Plan approval: **A**, a plan card with a bee per step, ~time, risk, files, ~% of limit, where it lands, and Edit/Start.
 - Run page: **story feed for beginners, hive scene + steps + live preview (tabs Preview·Changes·Log) for experts**.
-- Result: **A**, a before/after slider, Queen's plain summary, risk, and Open preview/Changes/Undo/Merge.
+- Result: **A**, a before/after slider, Scout's plain summary, risk, and Open preview/Changes/Undo/Merge.
 - Board: **A**, a hex grid grouped by stage (Idea → Planned → Working → Review → Done) that toggles with Kanban.
-- Queen: **both**, the bee button opens a context-aware side panel with suggested questions, and ⌘K opens a spotlight.
+- Scout: **both**, the bee button opens a context-aware side panel with suggested questions, and ⌘K opens a spotlight.
 - Onboarding: **a full-screen greeting with the level choice, then a setup checklist card on Home**.
 - AI connections: **A**, provider cards with fuel gauges, reset time, roles and the Bridge status.
 - Phone: **A**, inbox-first with swipeable approval cards and the bottom tab bar.
-- Help: **A**, search, topic cards with 30-second clips, glossary, replay tour, feedback, Discord and Ask Queen.
+- Help: **A**, search, topic cards with 30-second clips, glossary, replay tour, feedback, Discord and Ask Scout.
 - Automations: **a sentence builder for beginners and a node graph for experts**.
 - Projects: **A**, cards with a health hex, host, preview link, tasks, bees, CI rate and merge rule.
 - Landing hero: **A**, realistic bees build honeycomb cells that morph into the app UI, with the tagline, Try demo / Self-host and a video.
-- Settings: keep the left nav, and add Level, Queen, Notifications and Guardrails.
+- Settings: keep the left nav, and add Level, Scout, Notifications and Guardrails.
 - Premium feel: motion and micro-interactions, typography and spacing, speed, and depth and materials. All four.
 
 ## Round 33: clever automation
