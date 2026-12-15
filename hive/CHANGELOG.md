@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Privacy policy and terms.** Plain-language pages at /privacy and /terms, linked from the front page: what
+  Hive keeps, what it sends to the AI you pick, and that it has no ads, trackers or analytics.
 - **Better slides, documents, charts and web pages.** Slides pick a layout from what each slide holds: a section
   break, two columns (split by a line with `|||`), a quote with who said it, or one big number. PowerPoint and PDF keep
   those layouts, and Present shows a clock and the next slide's title. Documents download as real Word files

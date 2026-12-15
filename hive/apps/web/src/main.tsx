@@ -78,6 +78,8 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
   { path: '/sign-in', loader: publicLoader, lazy: () => import('./pages/SignIn').then((m) => ({ Component: m.SignIn })), errorElement: <Failure /> },
   { path: '/recover', loader: publicLoader, lazy: () => import('./pages/Recover').then((m) => ({ Component: m.Recover })), errorElement: <Failure /> },
   { path: '/sign-up', loader: publicLoader, lazy: () => import('./pages/SignUp').then((m) => ({ Component: m.SignUp })), errorElement: <Failure /> },
+  { path: '/privacy', lazy: () => import('./pages/Legal').then((m) => ({ Component: m.Privacy })), errorElement: <Failure /> },
+  { path: '/terms', lazy: () => import('./pages/Legal').then((m) => ({ Component: m.Terms })), errorElement: <Failure /> },
   { path: '/s/:token', lazy: () => import('./pages/Shared').then((m) => ({ Component: m.Shared })), errorElement: <Failure /> },
   { path: '/invite/:token', lazy: () => import('./pages/Invite').then((m) => ({ Component: m.Invite })), errorElement: <Failure /> },
   {

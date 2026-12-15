@@ -27,7 +27,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/
 const only = args.only?.split(',');
 
 /** Public pages first, then pages behind sign-in. Keep this list in step with main.tsx. */
-export const PUBLIC = [['welcome', '/'], ['sign-in', '/sign-in'], ['sign-in-team', '/sign-in?team=acme'], ['sign-up', '/sign-up'], ['recover', '/recover']];
+export const PUBLIC = [['welcome', '/'], ['sign-in', '/sign-in'], ['sign-in-team', '/sign-in?team=acme'], ['sign-up', '/sign-up'], ['recover', '/recover'], ['privacy', '/privacy'], ['terms', '/terms']];
 export const APP = [
   ['chat-new', '/'], ['chat', '/c/' + (process.env.HIVE_CHAT ?? 'none')], ['library', '/library'], ['study', '/study'], ['extensions', '/extensions'], ['extensions-skills', '/extensions?kind=skill'], ['extensions-plugins', '/extensions?kind=plugin'], ['chat-study', '/c/' + (process.env.HIVE_STUDY ?? 'none')], ['chat-pic', '/c/' + (process.env.HIVE_PIC ?? 'none')], ['radar', '/radar'], ['memory', '/settings/memory'], ['build', '/build'], ['inbox', '/inbox'], ['runs', '/runs'], ['run', '/runs/' + (process.env.HIVE_RUN ?? 'r1')],
   ['projects', '/projects'], ['work', '/work'], ['work-new', '/work/new'], ['playbooks', '/playbooks'], ['playbook-new', '/playbooks/new'],
