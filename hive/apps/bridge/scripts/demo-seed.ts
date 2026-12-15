@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from '../../server/src/app.js';
 import { loadConfig } from '../../server/src/config.js';
-import { examResults } from '../../server/src/db/schema.js';
+import { examResults, ledger, users } from '../../server/src/db/schema.js';
 import { BOX_CLIENT, BOX_SECRET_VALUE, FakeGitHub, GH_API } from '../../server/test/fake-github.js';
 import { connectBoxGithub, createBox, saveBoxApp } from '../../server/src/box/box.js';
 import { fakeModel } from '../test/fake-model.js';
@@ -191,6 +191,26 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
   const { readFileSync } = await import('node:fs');
   const pic = readFileSync(new URL('./demo-comb.jpg', import.meta.url)).toString('base64');
   await say(c.id, { text: 'What is in this picture?', images: [{ name: 'comb.jpg', mime: 'image/jpeg', data: pic }] });
+}
+// 30 days of usage for Admin → Usage (counts only; a fixed pattern so screenshots don't change).
+{
+  const ids = Object.fromEntries(app.hive.db.select({ id: users.id, u: users.username }).from(users).all().map((r) => [r.u, r.id]));
+  const rows: (typeof ledger.$inferInsert)[] = [];
+  const day = 864e5, today = Math.floor(Date.now() / day) * day;
+  const who = [['owner', 9], ['dev', 6], ['meera', 4], ['sam', 1]] as const;
+  const ais = ['openrouter', 'groq', 'gemini', 'cerebras'];
+  for (let d = 29; d >= 0; d--) {
+    const weekend = new Date(today - d * day).getUTCDay() % 6 === 0;
+    for (const [u, base] of who) {
+      const count = Math.max(0, Math.round(base * (weekend ? 0.4 : 1) * (1 + 0.5 * Math.sin((d + base) * 1.7))));
+      for (let i = 0; i < count; i++) {
+        const provider = ais[(d + i + base) % (u === 'meera' ? 2 : 4)]!;
+        const failed = u === 'meera' && d < 4 ? i % 2 === 0 : (d * 7 + i) % 23 === 0;
+        rows.push({ at: today - d * day + ((i * 53 + base * 3600) % 80000) * 1000, userId: ids[u]!, provider, model: 'demo', purpose: 'chat', status: failed ? 'error' : 'ok', costUsd: 0 });
+      }
+    }
+  }
+  if (rows.length) app.hive.db.insert(ledger).values(rows).run();
 }
 await api('PATCH', `/api/chats/${chatIds[2]}`, { folder: 'Biology class' });
 await api('PATCH', `/api/chats/${chatIds[1]}`, { folder: 'Biology class' });

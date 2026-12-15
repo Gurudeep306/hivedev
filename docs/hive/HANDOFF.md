@@ -235,3 +235,16 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Web: `pages/Extensions.tsx` + `styles/extensions.css` (`CombPrint` fingerprint), nav item under AI, G E, palette.
   Demo: `demo-catalogs.ts` answers the plugin marketplace and plugin files; the seed installs and blocks a few.
 - Tests: `server/test/extensions.test.ts`, `bridge/test/mcp.test.ts`, plugins in `catalogs.test.ts`.
+
+## Build-all, part 5: people and usage (16 Dec 2026)
+- `GET /api/admin/usage?days=7..90` (`routes/usage.ts`, admin only). From `ledger`, grouped by whole UTC days and by
+  `coalesce(by_user_id, user_id)` (who asked). Returns `perDay`, `byAi`, `byPerson`, `people` (last seen = latest
+  session or request, AIs = keyring entries, Bridges not revoked) and `attention` (high/mid/low with the section to
+  open). Counts only: no prompt, note or model text leaves this route (the test checks it).
+- Attention rules: a person with 5+ requests this week and 25%+ failed; an AI with 10+ requests and 20%+ failed; no
+  backup in 2 days or none restore-tested; a catalog with an error; keys ending within 7 days; accounts unused 60 days.
+- Web: `pages/AdminUsage.tsx` (`UsageSection`, `Attention`), styles at the end of `styles/admin.css` (`.us-*`).
+  Section `usage` in `Admin.tsx`; `Attention` sits under the status strip and hides when empty. The daily chart is
+  HTML columns (honey worked, copper failed, 2 px gap) with a tooltip, keyboard focus and a Table view.
+- Demo seed adds 30 days of ledger rows for owner, dev, meera (failing lately) and sam.
+- Test: `server/test/usage.test.ts`.

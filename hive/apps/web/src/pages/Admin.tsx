@@ -6,6 +6,7 @@ import { bytes, HexLoad } from '../ui/kit';
 import { Audit, Backups, GitHub, Instance, Members, Overview, Terms } from './Control';
 import { SignInSettings } from './SignInSettings';
 import { Catalogs } from './AdminCatalogs';
+import { Attention, UsageSection } from './AdminUsage';
 import { useLoad } from './Settings';
 import '../styles/admin.css';
 
@@ -19,6 +20,7 @@ type Sec = { id: string; title: string; icon: string; blurb: string; words: stri
 const SECTIONS: Sec[] = [
   { id: 'overview', title: 'Server health', icon: 'radar', blurb: 'CPU, memory, disk, the ₹0 guard, hosting and the running version.', words: 'cpu memory ram disk storage cost rupees guard hosting version update uptime database', body: () => <Overview /> },
   { id: 'people', title: 'People & invites', icon: 'agents', blurb: 'Who is on this Hive, their roles, invite links and open sign-up.', words: 'members users roles invite link signup sign-up disable passkeys admin viewer', body: () => <Members /> },
+  { id: 'usage', title: 'Usage', icon: 'chart', blurb: 'Requests and failures over 30 days, by AI and by person. Counts only, never what anyone asked.', words: 'usage requests errors failed activity last seen active people chart stats analytics ais bridges', body: () => <UsageSection /> },
   { id: 'teams', title: 'Teams', icon: 'team', blurb: 'Groups with their own sign-in address, join code and Google domain.', words: 'team group join code domain workspace', body: () => <TeamsBrief /> },
   { id: 'signin', title: 'Sign-in', icon: 'passkey', blurb: 'Continue with Google: your own free Google client and who it lets in.', words: 'google oauth login client id secret redirect sso', body: () => <SignInSettings /> },
   { id: 'github', title: 'GitHub', icon: 'github', blurb: 'The Hive GitHub App, the repositories it can reach and the cloud box.', words: 'github app repository repo install codespace cloud box copilot', body: () => <GitHub /> },
@@ -128,6 +130,7 @@ export function Admin() {
       </header>
 
       <Status go={go} />
+      <Attention go={go} />
 
       <div className="adm-bar" role="navigation" aria-label="Admin sections">
         <label className="adm-find">

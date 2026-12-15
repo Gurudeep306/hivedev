@@ -33,7 +33,7 @@ export const APP = [
   ['projects', '/projects'], ['work', '/work'], ['work-new', '/work/new'], ['playbooks', '/playbooks'], ['playbook-new', '/playbooks/new'],
   ['bridges', '/bridges'], ['agents', '/agents'], ['keyring', '/keyring'], ['fuel', '/fuel'],
   ['teams', '/teams'], ['team', '/teams/acme'], ['settings', '/settings'], ['scout', '/settings/scout'], ['notifications', '/settings/notifications'], ['activity', '/settings/activity'],
-  ['advanced', '/settings/advanced'], ['admin', '/admin'], ['admin-people', '/admin#people'], ['admin-signin', '/admin#signin'], ['admin-github', '/admin#github'], ['admin-catalogs', '/admin#catalogs'],
+  ['advanced', '/settings/advanced'], ['admin', '/admin'], ['admin-people', '/admin#people'], ['admin-usage', '/admin#usage'], ['admin-signin', '/admin#signin'], ['admin-github', '/admin#github'], ['admin-catalogs', '/admin#catalogs'],
   ['admin-backups', '/admin#backups'], ['admin-audit', '/admin#audit'], ['admin-terms', '/admin#terms'], ['admin-server', '/admin#server'], ['not-found', '/no-such-page'],
 ];
 

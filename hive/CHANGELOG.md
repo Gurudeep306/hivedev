@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **People & usage.** Admin panel → Usage shows requests per day for the last 30 days (worked and failed), which
+  AIs and which people use Hive most, and everyone's last visit, connected AIs and Bridges. It shows counts only,
+  never what anyone asked. A **Needs attention** list under the status strip points to what to fix: someone whose
+  requests keep failing, an AI that fails often, a missing or untested backup, a catalog that couldn't be read,
+  keys about to end and accounts nobody has used for 60 days.
 - **Extensions.** A new Extensions page (G E) for tools, skills and plugins, open source first. Tools are MCP servers
   from the official MCP Registry; skills are `SKILL.md` packs; plugins come from open plugin marketplaces, and Hive
   installs the tools and skills inside them (and lists the parts it leaves out). Every card says in a plain sentence
