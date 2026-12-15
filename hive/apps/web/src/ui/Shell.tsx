@@ -111,7 +111,7 @@ export function Shell({ me }: { me: Me }) {
           <div className="crumbs">{location.host}<span>/</span><b>{TITLES[section] ?? section}</b></div>
           <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</NavLink>}</div>
         </header>
-        <div className="scroll"><main className="page" id="main"><Outlet context={me} /></main></div>
+        <div className="scroll"><main className="page" id="main" key={section}><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">
           {([['/', 'home', 'Home'], ['/inbox', 'inbox', 'Inbox'], ['/runs', 'runs', 'Runs'], ['/projects', 'folder', 'Projects']] as const).map(([to, icon, label]) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)}>

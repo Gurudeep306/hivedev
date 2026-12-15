@@ -88,6 +88,15 @@ export function Welcome() {
   const [open, setOpen] = useState(false);
   useEffect(() => { get<{ open: boolean }>('/api/signup').then((r) => setOpen(r.open), () => undefined); }, []);
   const join = open ? 'Sign up free' : 'Join with an invite';
+  // sections rise gently into view the first time they scroll in
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver !== 'function') return;
+    const els = [...document.querySelectorAll<HTMLElement>('.welcome .wl-sec')];
+    els.forEach((e) => e.classList.add('rise'));
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, []);
   return (
     <div className="welcome">
       <header className="wl-bar">
@@ -138,6 +147,7 @@ export function Welcome() {
       </section>
 
       <section className="wl-sec wl-end">
+        <LiveHive className="wl-end-comb" wide W={900} H={300} r={18} bees={4} beeSize={1.5} />
         <Mark size={44} build />
         <h2>Let the bees build.</h2>
         <p>{open ? 'Make a free account and connect the AIs you already have.' : 'This Hive is invite only. Ask the owner for an invite link, or sign in.'}</p>

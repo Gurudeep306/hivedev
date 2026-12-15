@@ -180,13 +180,13 @@ export function BusyBees({ size = 22 }: { size?: number }) {
 /** For empty pages: three comb cells, one with a drop of honey, and a bee hovering over them. Decorative. */
 export function RestingBee({ size = 120 }: { size?: number }) {
   return (
-    <svg className="resting-bee" viewBox="-48 -40 96 80" width={size} height={size * 0.83} aria-hidden="true">
+    <svg className="resting-bee" viewBox="-48 -50 96 90" width={size} height={size * 0.94} aria-hidden="true">
       <polygon className="rc" points={hexPts(-15, 14, 15)} />
       <polygon className="rc" points={hexPts(15, 14, 15)} />
       <polygon className="rc" points={hexPts(0, -12, 15)} />
       <polygon className="rc f" points={hexPts(15, 14, 9.5)} />
-      <ellipse className="rshadow" cx="-8" cy="34" rx="9" ry="2" />
-      <g className="hover"><g transform="translate(-12 -18) rotate(-8)"><BeeShape s={2} /></g></g>
+      <ellipse className="rshadow" cx="-14" cy="-1" rx="8" ry="1.6" />
+      <g className="hover"><g transform="translate(-16 -34) rotate(-10)"><BeeShape s={2} /></g></g>
     </svg>
   );
 }

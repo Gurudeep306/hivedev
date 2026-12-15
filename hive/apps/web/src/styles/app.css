@@ -561,3 +561,23 @@ dialog.palette[open] { display: flex; }
   .runs-tbl .stage-cell { flex-direction: row; align-items: center; gap: 8px; }
   .tbl.runs-tbl td:nth-child(4) { display: block !important; text-align: right; font-size: 13px; }
 }
+
+/* round 3: motion and light */
+.welcome .wl-sec.rise { opacity: 0; transform: translateY(24px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.welcome .wl-sec.rise.in { opacity: 1; transform: none; }
+.wl-see { position: relative; }
+.wl-see::before { content: ''; position: absolute; inset: 20% 10% -10%; z-index: -1; background: radial-gradient(closest-side, var(--honey-soft), transparent); filter: blur(30px); pointer-events: none; }
+.wl-end { position: relative; isolation: isolate; overflow: hidden; }
+.wl-end-comb { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .5; -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 30%, #000 60%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 30%, #000 60%, transparent 100%); }
+.wl-end-comb .cell { fill: none; stroke: var(--line); }
+.wl-end-comb .cell.f { fill: var(--honey); stroke: none; }
+.wl-safe .wl-safe-in.card { position: relative; overflow: hidden; }
+.wl-safe .wl-safe-in.card::after { content: ''; position: absolute; left: -80px; top: -80px; width: 320px; height: 320px; background: radial-gradient(closest-side, var(--honey-soft), transparent); pointer-events: none; }
+.wl-grid .card:hover { box-shadow: 0 0 0 1px var(--honey-line), 0 18px 40px -24px var(--honey); }
+.wl-grid .card:hover .wl-ico { background: var(--honey); color: oklch(0.2 0.03 60); }
+.wl-ico { transition: background .2s, color .2s; }
+/* app pages arrive with a soft rise */
+.page { animation: pagein .32s var(--ease) both; }
+@keyframes pagein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.card:not(.home-hero):hover { box-shadow: 0 0 0 1px var(--line-2); }
+@media (prefers-reduced-motion: reduce) { .page { animation: none; } .welcome .wl-sec.rise { opacity: 1; transform: none; } }
