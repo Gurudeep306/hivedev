@@ -193,13 +193,18 @@ export function Account() {
 
 type Entry = { id: number; at: number; action: string; target: string | null; ip: string | null; actor: string | null };
 export const actionText = (a: string) => a.replace(/[._]/g, ' ');
+/** An audit action as a small tag: the area in mono, then what happened. */
+export function ActionTag({ a }: { a: string }) {
+  const [area, ...rest] = a.split('.');
+  return <span className={`act a-${area}`}><i />{area}<span>{rest.join(' ').replace(/_/g, ' ') || ''}</span></span>;
+}
 export function Activity() {
   const { data } = useLoad<{ entries: Entry[] }>('/api/audit/me?limit=100');
   return (
     <section className="card">
       {!data ? <HexLoad label="Loading activity…" /> : (
         <table className="tbl"><thead><tr><th>When</th><th>What</th><th>From</th></tr></thead>
-          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint">{ago(e.at)}</td><td>{actionText(e.action)}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody></table>
+          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint">{ago(e.at)}</td><td><ActionTag a={e.action} /></td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody></table>
       )}
     </section>
   );

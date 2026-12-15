@@ -4,7 +4,7 @@ import { del, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
-import { actionText, useLoad } from './Settings';
+import { ActionTag, useLoad } from './Settings';
 
 const owner = (me: Me) => me.user.role === 'owner';
 
@@ -146,7 +146,7 @@ export function Audit() {
       {!data ? <HexLoad label="Loading audit log…" /> : data.entries.length === 0 ? <p className="empty pad">Nothing matches.</p> : (
         <table className="tbl">
           <thead><tr><th>When</th><th>Who</th><th>What</th><th>Target</th><th>From</th></tr></thead>
-          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}>{ago(e.at)}</td><td>{e.actor ?? <span className="faint">system</span>}</td><td>{actionText(e.action)}</td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
+          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}>{ago(e.at)}</td><td>{e.actor ?? <span className="faint">system</span>}</td><td><ActionTag a={e.action} /></td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
         </table>
       )}
     </section>

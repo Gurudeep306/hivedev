@@ -1,3 +1,4 @@
+import { RestingBee } from '../ui/Bees';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { message, post } from '../api';
@@ -98,7 +99,7 @@ export function ReviewDeck() {
     <>
       <div className="page-h">
         <div>
-          <p className="faint" style={{ margin: 0, fontSize: 12.5 }}><Link to={`/runs/${id}`}>← Run</Link>{r.prNumber != null && <> · pull request #{r.prNumber}</>}</p>
+          <p className="back"><Link to={`/runs/${id}`}>← Run</Link>{r.prNumber != null && <> · pull request #{r.prNumber}</>}</p>
           <h1>Review: {r.title}</h1>
           <p className="lede">{files.length} file{files.length === 1 ? '' : 's'} changed by {r.masterName ?? r.masterAgent ?? 'the Master'}{r.review?.reviewerName ? `, reviewed by ${r.review.reviewerName}` : ''}. <span className="faint">j / k to move between files.</span></p>
           {diff.data?.source === 'github' && <p className="faint" style={{ marginTop: 0 }}>Read from the pull request on GitHub: your Bridge is away.</p>}
@@ -107,9 +108,11 @@ export function ReviewDeck() {
       </div>
 
       <div className="review-grid">
+        {(diff.err || (diff.data && files.length === 0)) ? (
+          <section className="card pad empty-ring"><RestingBee /><b>Nothing to review yet</b><p className="faint">{diff.err ?? 'No files changed.'} The changed files and the reviewer’s notes show here once the Master pushes.</p></section>
+        ) : (
         <div className="deck">
           <nav className="files card pad" aria-label="Files">
-            {diff.err && <p className="faint">{diff.err}</p>}
             {!diff.data && !diff.err && <Spinner />}
             {files.map((f, i) => {
               const n = findings.filter((x) => x.file === f.path).length;
@@ -118,9 +121,10 @@ export function ReviewDeck() {
           </nav>
           <div className="vstack">
             {diff.data?.truncated && <Banner kind="info" title="Large change">Only part of the diff is shown.</Banner>}
-            {file ? <Patch file={file} findings={findings.filter((x) => x.file === file.path)} /> : diff.data && <p className="faint">No files changed.</p>}
+            {file && <Patch file={file} findings={findings.filter((x) => x.file === file.path)} />}
           </div>
         </div>
+        )}
 
         <aside className="vstack">
           <section className="card pad">

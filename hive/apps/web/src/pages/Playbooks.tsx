@@ -169,7 +169,7 @@ export function PlaybookPage() {
   return (
     <>
       <div className="page-h">
-        <div><p className="faint" style={{ margin: 0, fontSize: 12.5 }}><Link to="/playbooks">← Playbooks</Link></p><h1>{p.name}</h1>
+        <div><p className="back"><Link to="/playbooks">← Playbooks</Link></p><h1>{p.name}</h1>
           <p className="lede">{p.schedule ? when(p.schedule) : 'On demand'}{p.nextRunAt ? ` · next ${new Date(p.nextRunAt).toLocaleString()}` : ''}</p></div>
         {p.mine && <div className="row gap6"><button className="btn ghost" onClick={() => setEdit(true)}>Edit</button><button className="btn quiet danger" onClick={async () => { if (!confirm('Delete this Playbook?')) return; await del(`/api/playbooks/${p.id}`); nav('/playbooks'); }}>Delete</button></div>}
       </div>

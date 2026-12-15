@@ -108,15 +108,16 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
             ))}
             {!items.length && <li className="faint pal-empty">Nothing matches “{q.trim()}”.</li>}
           </ul>
-          {projects.length > 1 && (
-            <div className="pal-foot">
+          <div className="pal-foot">
+            {projects.length > 1 && <>
               <label htmlFor="pal-proj" className="faint">Ask about</label>
               <select id="pal-proj" className="input sm" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
                 {projects.map((p) => <option key={p.id} value={p.id}>{p.name}{p.myFolder ? '' : ' (no clone)'}</option>)}
               </select>
-              <span className="grow" /><span className="faint">↑↓ to move · ↵ to open</span>
-            </div>
-          )}
+            </>}
+            <span className="grow" />
+            <span className="pal-keys"><kbd>↑</kbd><kbd>↓</kbd> move</span><span className="pal-keys"><kbd>↵</kbd> open</span><span className="pal-keys"><kbd>Esc</kbd> close</span>
+          </div>
         </>
       )}
     </dialog>

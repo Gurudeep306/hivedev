@@ -53,8 +53,18 @@ export function Banner({ kind, title, children, action }: { kind: 'warn' | 'info
   return <div className={`banner ${kind}`}>{kind === 'warn' ? <St kind="warn" /> : <Icon name="info" />}<div><b>{title}</b>{children && <p>{children}</p>}</div>{action}</div>;
 }
 export function Spinner() { return <span className="spin" aria-hidden="true" />; }
-export function HexLoad({ label }: { label: string }) {
-  return <div className="loading" role="status"><span className="hexload">{Array.from({ length: 6 }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}</span><span className="faint">{label}</span></div>;
+/** Loading placeholder: quiet skeleton rows shaped like the content that is coming, with the label for screen readers. */
+export function HexLoad({ label, rows = 3 }: { label: string; rows?: number }) {
+  return (
+    <div className="skel" role="status" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skel-row" style={{ ['--d' as string]: `${i * 90}ms` }}>
+          <i className="skel-dot" /><i className="skel-bar" style={{ width: `${[58, 72, 44, 64][i % 4]}%` }} /><i className="skel-bar short" />
+        </div>
+      ))}
+    </div>
+  );
 }
 export function CopyBox({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);

@@ -770,3 +770,56 @@ body { background-attachment: fixed; }
   .pill-long { display: none; } .pill-short { display: inline; }
 }
 @media (max-width: 1100px) { .run-rail { order: 0; } }
+
+/* ============ PASS 3: details ============ */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Skeletons instead of spinners */
+.skel { display: grid; gap: 0; padding: 4px 0; }
+.skel-row { display: flex; align-items: center; gap: 12px; padding: 13px 4px; border-top: 1px solid var(--line); }
+.skel-row:first-child { border-top: 0; }
+.skel-dot, .skel-bar { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--hover) 0%, color-mix(in oklch, var(--text) 9%, transparent) 50%, var(--hover) 100%); background-size: 220% 100%; animation: skel 1.6s var(--ease) infinite; animation-delay: var(--d, 0ms); }
+.skel-dot { width: 18px; height: 18px; border-radius: 6px; flex: none; }
+.skel-bar { height: 10px; }
+.skel-bar.short { width: 64px !important; margin-left: auto; opacity: .7; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+.card > .skel, .card.pad .skel { padding: 4px 0; }
+section.card:not(.pad) > .skel { padding: 4px 18px; }
+@media (prefers-reduced-motion: reduce) { .skel-dot, .skel-bar { animation: none; } }
+
+/* Back links become the eyebrow on detail pages */
+.page-h .back { margin: 0 0 8px; font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.page-h .back a { color: var(--honey-text, var(--honey)); }
+.page-h .back a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.page-h div:has(> .back) h1::before { display: none; }
+
+/* Work Order page */
+.wo-goal { margin: 0; white-space: pre-wrap; font-size: 14.5px; line-height: 1.65; color: var(--text); }
+.check-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.check-list li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: start; }
+.check-list li:first-child { border-top: 0; padding-top: 0; }
+.check-list.risks .pl-mark { border-radius: 4px; transform: rotate(45deg) scale(.7); box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--honey) 60%, var(--line-2)); }
+.sig-ok { display: flex; gap: 12px; align-items: center; }
+.sig-ok > div { display: grid; gap: 2px; font-size: 13px; }
+.sig-ok .faint { font-size: 12.5px; }
+.sig-seal { width: 34px; height: 34px; flex: none; display: grid; place-items: center; color: oklch(0.2 0.03 70); background: radial-gradient(circle at 35% 30%, oklch(0.9 0.12 85), var(--honey) 60%, oklch(0.62 0.15 60)); clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); filter: drop-shadow(0 0 10px color-mix(in oklch, var(--honey) 45%, transparent)); }
+.btn.wide { width: 100%; justify-content: center; }
+
+/* Palette */
+.pal-foot { color: var(--text-3); }
+.pal-keys { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-size: 11.5px; color: var(--text-3); }
+.pal-keys kbd, .pal-list kbd, .pal-in kbd { font: 500 10.5px/1 var(--mono); min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 5px; color: var(--text-2); background: var(--hover); box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 0 var(--line-2); }
+.pal-list li.on { background: linear-gradient(90deg, var(--honey-soft), var(--hover) 70%); box-shadow: inset 0 0 0 1px var(--line-2), inset 2px 0 0 var(--honey); }
+.pal-list li.on .i { color: var(--honey); }
+@media (max-width: 900px) { .pal-keys { display: none; } }
+
+/* Provider and agent logo tiles: a minted coin, not a grey square */
+.logo-tile { background: linear-gradient(160deg, var(--raised), var(--sunken)); box-shadow: inset 0 1px 0 color-mix(in oklch, white 8%, transparent), inset 0 0 0 1px var(--line-2), 0 1px 2px oklch(0 0 0 / .3); color: var(--text); font-family: var(--mono); letter-spacing: -.02em; }
+.cat-item:hover .logo-tile, button:hover > .logo-tile { box-shadow: inset 0 1px 0 color-mix(in oklch, white 8%, transparent), inset 0 0 0 1px var(--honey-line), 0 0 14px -6px var(--honey); color: var(--honey); }
+/* Audit actions */
+.act { display: inline-flex; align-items: center; gap: 7px; font: 500 11.5px/1 var(--mono); color: var(--text-3); text-transform: lowercase; }
+.act i { width: 6px; height: 6px; border-radius: 2px; transform: rotate(45deg); background: var(--text-3); }
+.act span { font: 450 13px/1 var(--sans); color: var(--text); text-transform: none; }
+.act.a-auth i, .act.a-passkey i, .act.a-session i { background: var(--honey); }
+.act.a-run i, .act.a-work_order i, .act.a-playbook i { background: var(--teal); }
+.act.a-vault i, .act.a-keyring i, .act.a-backup i { background: var(--sage); }
+.act.a-admin i, .act.a-member i, .act.a-invite i { background: var(--copper); }

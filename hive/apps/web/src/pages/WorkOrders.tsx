@@ -256,36 +256,63 @@ export function WorkOrderPage() {
         <div><h1>{cur.title}</h1><p className="lede">{project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : '…'} · version {cur.version} · written {ago(cur.createdAt)}</p></div>
         {data.mine && me.user.role !== 'viewer' && <button className="btn ghost" onClick={() => setEditing(true)}>Edit</button>}
       </div>
-      <div className="vstack">
-        <section className="card pad">
-          <h3>Goal</h3><p style={{ whiteSpace: 'pre-wrap' }}>{b.goal}</p>
-          {b.acceptance.length > 0 && <><h3>Acceptance checks</h3><ul>{b.acceptance.map((x) => <li key={x}>{x}</li>)}{project?.rules.ciRequired && <li>CI passes</li>}</ul></>}
-          {b.risks.length > 0 && <><h3>Risks</h3><ul>{b.risks.map((x) => <li key={x}>{x}</li>)}</ul></>}
-          <dl className="kv" style={{ gridTemplateColumns: '140px 1fr' }}>
-            <dt>Master</dt><dd>{b.master ? cur.masterName ?? b.master.agentId : 'Automatic (master order)'}</dd>
-            <dt>Workers</dt><dd>{b.workers.length ? b.workers.map((w, i) => <div key={i}>{w.agentId}: {w.task} <span className="faint">(owns {w.ownership.owns.join(', ') || '—'}; read-only {w.ownership.readOnly.join(', ') || '—'})</span></div>) : 'None: the Master works alone'}</dd>
-            <dt>Budget</dt><dd>{b.budget.maxTurns} turns · {b.budget.maxMinutes} minutes · ₹{b.budget.maxPaidInr} paid</dd>
-            <dt>Sources</dt><dd>{b.allowedProviders.join(', ') || '—'}</dd>
-            <dt>Hash</dt><dd className="mono faint" style={{ fontSize: 12 }}>{cur.hash.slice(0, 16)}…</dd>
-          </dl>
-        </section>
-        <section className="card pad">
-          <div className="sec-h"><h2>Signature</h2></div>
-          {cur.signedAt
-            ? <div className="sig"><St kind="done" /><span>Signed {ago(cur.signedAt)}. The signature covers exactly this version (hash {cur.hash.slice(0, 12)}…).</span></div>
-            : <p className="faint" style={{ marginTop: 0 }}>Nothing runs until you sign. Signing asks you to confirm it’s you if you haven’t in the last 10 minutes.</p>}
-          {data.mine && <div className="row gap6" style={{ marginTop: 12 }}>
-            {!cur.signedAt ? <HoldButton label="Hold to sign" onConfirm={() => void sign()} disabled={busy} /> : <button className="btn primary lg" disabled={busy} onClick={() => void run()}>{busy ? <Spinner /> : <Icon name="play" />}Start a run</button>}
-          </div>}
-        </section>
-        {data.versions.length > 1 && (
+      <div className="run-layout">
+        <div className="vstack">
           <section className="card pad">
-            <div className="sec-h"><h2>Versions</h2></div>
-            <ul className="rows" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-              {data.versions.map((v, i) => <li key={v.version} style={{ alignItems: 'flex-start' }}><b className="mono">v{v.version}</b><div style={{ flex: 1 }}>{i < data.versions.length - 1 ? changes(v, data.versions[i + 1]!).map((c) => <div key={c} className="faint">{c}</div>) : <span className="faint">First version</span>}</div><span className="faint" style={{ fontSize: 12 }}>{v.signedAt ? 'signed · ' : ''}{ago(v.createdAt)}</span></li>)}
-            </ul>
+            <div className="sec-h"><h2>Goal</h2></div>
+            <p className="wo-goal">{b.goal}</p>
           </section>
-        )}
+          {(b.acceptance.length > 0 || project?.rules.ciRequired) && (
+            <section className="card pad">
+              <div className="sec-h"><h2>Acceptance checks</h2><span className="faint" style={{ fontSize: 12 }}>{b.acceptance.length + (project?.rules.ciRequired ? 1 : 0)} checks</span></div>
+              <ul className="check-list">{b.acceptance.map((x) => <li key={x}><span className="pl-mark" />{x}</li>)}{project?.rules.ciRequired && <li><span className="pl-mark" /><span>CI passes <span className="faint">· project rule</span></span></li>}</ul>
+            </section>
+          )}
+          {b.risks.length > 0 && (
+            <section className="card pad">
+              <div className="sec-h"><h2>Risks</h2></div>
+              <ul className="check-list risks">{b.risks.map((x) => <li key={x}><span className="pl-mark" />{x}</li>)}</ul>
+            </section>
+          )}
+          {b.workers.length > 0 && (
+            <section className="card pad">
+              <div className="sec-h"><h2>Workers</h2></div>
+              <ul className="check-list">{b.workers.map((w, i) => <li key={i}><span className="pl-mark" /><span><b>{w.agentId}</b>: {w.task} <span className="faint">(owns {w.ownership.owns.join(', ') || '—'}; read-only {w.ownership.readOnly.join(', ') || '—'})</span></span></li>)}</ul>
+            </section>
+          )}
+          {data.versions.length > 1 && (
+            <section className="card pad">
+              <div className="sec-h"><h2>Versions</h2></div>
+              <ul className="rows" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+                {data.versions.map((v, i) => <li key={v.version} style={{ alignItems: 'flex-start' }}><b className="mono">v{v.version}</b><div style={{ flex: 1 }}>{i < data.versions.length - 1 ? changes(v, data.versions[i + 1]!).map((c) => <div key={c} className="faint">{c}</div>) : <span className="faint">First version</span>}</div><span className="faint" style={{ fontSize: 12 }}>{v.signedAt ? 'signed · ' : ''}{ago(v.createdAt)}</span></li>)}
+              </ul>
+            </section>
+          )}
+        </div>
+        <aside className="vstack run-rail" aria-label="Work Order details">
+          <section className="card pad">
+            <div className="sec-h"><h2>Signature</h2></div>
+            {cur.signedAt
+              ? <div className="sig-ok"><span className="sig-seal"><Icon name="check" size={14} /></span><div><b>Signed {ago(cur.signedAt)}</b><span className="faint">Covers exactly this version.</span></div></div>
+              : <p className="faint" style={{ marginTop: 0 }}>Nothing runs until you sign. Signing asks you to confirm it’s you if you haven’t in the last 10 minutes.</p>}
+            {data.mine && <div style={{ marginTop: 14 }}>
+              {!cur.signedAt ? <HoldButton label="Hold to sign" onConfirm={() => void sign()} disabled={busy} /> : <button className="btn primary lg wide" disabled={busy} onClick={() => void run()}>{busy ? <Spinner /> : <Icon name="play" />}Start a run</button>}
+            </div>}
+          </section>
+          <section className="card pad">
+            <div className="sec-h"><h2>Details</h2></div>
+            <dl className="rail-kv">
+              <dt>Project</dt><dd>{project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : '…'}</dd>
+              <dt>Version</dt><dd className="num">v{cur.version}</dd>
+              <dt>Master</dt><dd>{b.master ? cur.masterName ?? b.master.agentId : 'Automatic'}</dd>
+              <dt>Workers</dt><dd>{b.workers.length || 'Master alone'}</dd>
+              <dt>Budget</dt><dd className="num">{b.budget.maxTurns} turns · {b.budget.maxMinutes} min</dd>
+              <dt>Paid spend</dt><dd className="num">{b.budget.maxPaidInr === 0 ? '₹0 · free only' : `up to ₹${b.budget.maxPaidInr}`}</dd>
+              <dt>Sources</dt><dd>{b.allowedProviders.join(', ') || <span className="faint">None</span>}</dd>
+              <dt>Hash</dt><dd className="mono faint" style={{ fontSize: 12 }}>{cur.hash.slice(0, 12)}…</dd>
+            </dl>
+          </section>
+        </aside>
       </div>
     </>
   );
