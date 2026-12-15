@@ -98,11 +98,11 @@ export function Shell({ me }: { me: Me }) {
   );
 
   return (
-    <div className="app">
+    <div className={chatMode ? 'app chat-mode' : 'app'}>
       <aside id="side" className={`side${menu ? ' open' : ''}`} aria-label="Main">
         <button className="btn quiet icon-only side-close" aria-label="Close menu" onClick={() => setMenu(false)}><Icon name="x" /></button>
-        <div className="ws"><Mark size={24} build /><div><div className="ws-name">Hive</div><div className="ws-sub">{location.host}</div></div></div>
-        <button className="search" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span>Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>
+        <div className="ws" title={location.host}><Mark size={24} build /><div className="ws-name">Hive</div>{chatMode && <Link to="/" className="btn quiet icon-only ws-new" aria-label="New chat" onClick={() => setMenu(false)}><Icon name="edit" /></Link>}</div>
+        {!chatMode && <button className="search" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span>Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>}
         {chatMode ? (
           <>
             <Link to="/" className="btn ghost new-chat" onClick={() => setMenu(false)}><Icon name="plus" />New chat<kbd>G H</kbd></Link>
@@ -160,7 +160,7 @@ export function Shell({ me }: { me: Me }) {
       <div className="panel">
         <header className="bar">
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
-          <div className="crumbs"><span className="crumb-host">{location.host}</span><span className="crumb-sep">/</span>{(() => {
+          <div className="crumbs">{loc.pathname === '/' ? null : (() => {
             // host / section / the thing you're looking at. Every crumb but the last is a link.
             const top = chatMode && section !== 'library' && section !== 'radar' ? ['/', 'Chat'] : adminPage ? ['/settings/admin', 'Admin panel'] : section === 'review' ? ['/runs', 'Runs'] : [`/${section}`, TITLES[section] ?? section];
             const seg = loc.pathname.split('/')[2];
@@ -168,7 +168,7 @@ export function Shell({ me }: { me: Me }) {
             if (!adminPage && section !== 'review' && !TITLES[section]) return <b>{leaf ?? 'Hive'}</b>;
             return leaf ? <><Link to={top[0]!}>{top[1]}</Link><span className="crumb-sep">/</span><b title={leaf}>{leaf}</b></> : <b>{top[1]}</b>;
           })()}</div>
-          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{DEMO ? <a className="pill demo-pill" href="https://github.com/gurudeep306/hivedev/tree/claude/youthful-darwin-wijb7u/hive#run-it" title="Sample data recorded from a real Hive. Nothing you do here is saved."><span className="pill-long">Demo · sample data · Install Hive</span><span className="pill-short">Demo</span></a> : me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
+          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" title="Search or ask (Ctrl K)" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{DEMO ? <a className="pill demo-pill" href="https://github.com/gurudeep306/hivedev/tree/claude/youthful-darwin-wijb7u/hive#run-it" title="Sample data recorded from a real Hive. Nothing you do here is saved."><span className="pill-long">Demo · sample data · Install Hive</span><span className="pill-short">Demo</span></a> : me.passkeys === 0 && <NavLink to="/settings" className="pill need quiet"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
         </header>
         <div className={chatMode && section !== 'library' && section !== 'radar' ? 'scroll chat-host' : 'scroll'}><main className={chatMode && section !== 'library' && section !== 'radar' ? 'page chat-page' : 'page'} id="main" key={chatMode && section !== 'library' && section !== 'radar' ? 'chat' : section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">

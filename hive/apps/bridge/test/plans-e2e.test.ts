@@ -87,6 +87,25 @@ describe('plan accounts from the web', () => {
     expect(out.filter((e) => e.t === 'delta').map((e) => e.d).join('')).toBe('Fake claude heard: Hello there');
     const done = out.find((e) => e.t === 'done')!;
     expect(done.message).toMatchObject({ text: 'Fake claude heard: Hello there', meta: { source: 'Claude · Work' } });
+    // The program's own limit line reached the account's card through the real Bridge.
+    await new Promise((r) => setTimeout(r, 100));
+    const card = (await api('GET', '/api/plans')).body.plans.find((x: { label: string }) => x.label === 'Work');
+    expect(card.limits[0]).toMatchObject({ label: '5-hour limit', usedPct: 42, status: 'ok' });
+    expect(card.limits[0].resetsAt).toBeGreaterThan(Date.now());
+  });
+
+  it('when the picked account runs out, says when it resets and offers others, without switching', async () => {
+    process.env.HIVE_FAKE_USED = '1';
+    try {
+      const sources = (await api('GET', '/api/chat/sources')).body.sources;
+      const mine = sources.find((s: { name: string }) => s.name === 'Claude · Work');
+      const chat = (await api('POST', '/api/chats', {})).body.chat;
+      const out = (await api('POST', `/api/chats/${chat.id}/send`, { text: 'Hello again', source: mine.id })).body as { t: string; label?: string; resetsAt?: number; switchTo?: unknown[] }[];
+      const limit = out.find((e) => e.t === 'limit')!;
+      expect(limit).toMatchObject({ label: '5-hour limit' });
+      expect(limit.resetsAt).toBeGreaterThan(Date.now());
+      expect(out.some((e) => e.t === 'done')).toBe(false);
+    } finally { delete process.env.HIVE_FAKE_USED; }
   });
 
   it('removes an account, and its sign-in with it', async () => {

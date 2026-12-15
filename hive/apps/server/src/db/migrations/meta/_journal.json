@@ -85,6 +85,13 @@
       "when": 1797341239046,
       "tag": "0011_bridge_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797348310275,
+      "tag": "0012_plan_limits",
+      "breakpoints": true
     }
   ]
 }

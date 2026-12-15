@@ -5,6 +5,7 @@ import { Spinner } from '../ui/kit';
 import { chartOf, download, fileSafe, imageUrl, KIND_LABEL, slidesOf, type Artifact, type ChartSpec, type Slide } from './artifacts';
 import { Markdown, mdHtml } from './Markdown';
 import { CanvasView } from './Canvas';
+import '../styles/panel.css';
 
 /** The side panel: what Scout made, with its versions, full screen and downloads. */
 export function Panel({ versions, current, onPick, onClose, full, setFull, onSave }: {

@@ -439,7 +439,6 @@ dialog.palette[open] { display: flex; }
 .hb .wing-far { animation-delay: -.02s; }
 .live-hive .flyer .hb .wing-near, .live-hive .flyer .hb .wing-far, .toast-bee .wing-near, .gs-bee .wing-near { filter: blur(.35px); }
 @keyframes wingbeat { from { transform: rotate(14deg) scaleY(1); } to { transform: rotate(-38deg) scaleY(.72); } }
-.resting-bee .hb .wing-near, .resting-bee .hb .wing-far { animation-duration: .06s; }
 .live-hive { touch-action: pan-y; }
 .live-hive .flyer { filter: drop-shadow(0 6px 4px oklch(0 0 0 / .28)); }
 [data-theme='dark'] .live-hive .flyer { filter: drop-shadow(0 6px 5px oklch(0 0 0 / .55)) drop-shadow(0 0 6px oklch(0.83 0.155 80 / .25)); }
@@ -472,8 +471,8 @@ dialog.palette[open] { display: flex; }
 .card.home-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); padding: 30px 30px 0; margin-bottom: 18px; isolation: isolate; }
 .home-hero::before { content: ''; position: absolute; inset: 0; z-index: -2; background: radial-gradient(520px 260px at 92% 40%, var(--honey-soft), transparent 70%); }
 .home-hero .hh-comb { position: absolute; z-index: -1; right: 0; top: 0; width: 62%; height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 40%); }
-.home-hero .hh-comb .cell { fill: none; stroke: var(--comb-line, var(--line-2)); stroke-width: 1; }
-.home-hero .hh-comb .cell.f { fill: var(--honey); stroke: none; }
+.home-hero .hh-comb .cell { fill: url(#hx-face); stroke: url(#hx-edge); stroke-width: 1; stroke-linejoin: round; }
+.home-hero .hh-comb .cell.f { fill: url(#hx-honey); stroke: url(#hx-honey); stroke-linejoin: round; }
 .hh-text { max-width: 520px; display: grid; justify-items: start; gap: 6px; }
 .hh-date { font: 500 12px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--honey-text); }
 .hh-text h1 { font: 660 34px/40px var(--sans); letter-spacing: -0.035em; margin: 4px 0 0; }
@@ -502,10 +501,11 @@ dialog.palette[open] { display: flex; }
 
 /* empty pages: a bee hovering over its comb */
 .resting-bee { overflow: visible; margin-bottom: 4px; }
-.resting-bee .rc { fill: none; stroke: var(--line-2); stroke-width: 1.2; stroke-linejoin: round; }
-.resting-bee .rc.f { fill: var(--honey); stroke: none; opacity: .9; }
-.resting-bee .hover { animation: bob 2.2s ease-in-out infinite; }
-.resting-bee .rshadow { fill: oklch(0 0 0 / .25); animation: shadow 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.resting-bee .rc { fill: url(#hx-face); stroke: url(#hx-edge); stroke-width: 1; stroke-linejoin: round; }
+.resting-bee .rc.f { fill: url(#hx-honey); stroke: url(#hx-honey); stroke-width: 1.6; }
+.resting-bee .rc.shine { fill: url(#hx-shine); stroke: none; opacity: .7; }
+.resting-bee .rc.glow { fill: var(--honey); stroke: none; opacity: .5; filter: blur(5px); animation: hx-breathe 4.8s var(--ease-in-out) infinite; }
+@keyframes hx-breathe { 50% { opacity: .28; } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.75); opacity: .6; } }
 .empty-ring { padding: 44px 24px; }
@@ -514,8 +514,8 @@ dialog.palette[open] { display: flex; }
 
 /* round 2: progress as comb cells, working bees, run stages */
 .hex-steps { flex: none; overflow: visible; }
-.hex-steps .hs { fill: none; stroke: var(--line-2); stroke-width: 1.1; }
-.hex-steps .hs.ok { fill: var(--honey); stroke: none; opacity: .85; }
+.hex-steps .hs { fill: url(#hx-face); stroke: url(#hx-edge); stroke-width: 1.1; stroke-linejoin: round; }
+.hex-steps .hs.ok { fill: url(#hx-honey); stroke: url(#hx-honey); stroke-width: 1; opacity: .9; }
 .hex-steps .hs.now { fill: var(--honey-soft); stroke: var(--honey); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; }
 .hex-steps.s-running .hs.now { animation: cellpulse 1.4s ease-in-out infinite; }
 .hex-steps.s-failed .hs.now { stroke: var(--red); fill: color-mix(in oklch, var(--red) 20%, transparent); }
@@ -564,8 +564,8 @@ dialog.palette[open] { display: flex; }
 .wl-see::before { content: ''; position: absolute; inset: 20% 10% -10%; z-index: -1; background: radial-gradient(closest-side, var(--honey-soft), transparent); filter: blur(30px); pointer-events: none; }
 .wl-end { position: relative; isolation: isolate; overflow: hidden; }
 .wl-end-comb { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: .5; -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 30%, #000 60%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 30%, #000 60%, transparent 100%); }
-.wl-end-comb .cell { fill: none; stroke: var(--line); }
-.wl-end-comb .cell.f { fill: var(--honey); stroke: none; }
+.wl-end-comb .cell { fill: url(#hx-face); stroke: url(#hx-edge); stroke-linejoin: round; }
+.wl-end-comb .cell.f { fill: url(#hx-honey); stroke: url(#hx-honey); stroke-linejoin: round; }
 .wl-safe .wl-safe-in.card { position: relative; overflow: hidden; }
 .wl-safe .wl-safe-in.card::after { content: ''; position: absolute; left: -80px; top: -80px; width: 320px; height: 320px; background: radial-gradient(closest-side, var(--honey-soft), transparent); pointer-events: none; }
 .wl-grid .card:hover { box-shadow: 0 0 0 1px var(--honey-line), 0 18px 40px -24px var(--honey); }
@@ -839,7 +839,7 @@ section.card:not(.pad) > .skel { padding: 4px 18px; }
 
 /* Buttons press in; primary catches the light on hover */
 .btn { transition: background .15s var(--ease), box-shadow .15s var(--ease), color .15s var(--ease), transform .12s var(--ease); }
-.btn:active:not(:disabled) { transform: translateY(.5px) scale(.985); }
+.btn:active:not(:disabled) { transform: scale(.97); }
 .btn.primary { background-size: 100% 100%; position: relative; overflow: hidden; }
 .btn.primary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, oklch(1 0 0 / .22) 50%, transparent 65%); transform: translateX(-120%); transition: transform .7s var(--ease); pointer-events: none; }
 .btn.primary:hover:not(:disabled)::after { transform: translateX(120%); }
@@ -1019,3 +1019,4 @@ time[title]:hover { text-decoration-color: var(--text-3); }
 /* Keyboard-reachable scroll areas show where focus is. */
 .stream:focus-visible, .ledger-wrap:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
 
+@media (prefers-reduced-motion: reduce) { .resting-bee .rc.glow { animation: none; } }

@@ -67,9 +67,16 @@ export const FolderInfo = z.object({ id: z.string().max(40), label: z.string().m
 export type FolderInfo = z.infer<typeof FolderInfo>;
 
 /** A plan account on a Bridge: the official program, signed in by its owner in its own folder. Never a login. */
+/** One usage window of a plan account, as its own program reported it: how much is used and when it resets. */
+export const PlanLimit = z.object({
+  label: z.string().max(60), usedPct: z.number().min(0).max(1000).nullable(), resetsAt: z.number().nullable(), status: z.enum(['ok', 'warn', 'hit']),
+});
+export type PlanLimit = z.infer<typeof PlanLimit>;
 export const PlanInfo = z.object({
   id: z.string().regex(/^[a-z]+-[0-9a-f]{8}$/), cli: z.enum(['claude', 'codex', 'antigravity']), label: z.string().max(40),
   installed: z.boolean(), signedIn: z.enum(['yes', 'no', 'unknown']), version: z.string().max(40).nullable(), detail: z.string().max(300).nullable(),
+  /** The latest limits the program reported for this account, and when (ms). Empty until it reports any. */
+  limits: z.array(PlanLimit).max(8).default([]), limitsAt: z.number().nullable().default(null),
 });
 export type PlanInfo = z.infer<typeof PlanInfo>;
 

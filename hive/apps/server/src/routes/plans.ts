@@ -31,7 +31,7 @@ export async function planRoutes(app: FastifyInstance) {
     const name = new Map(bs.map((b) => [b.id, b.name]));
     return {
       bridges: bs.map((b) => ({ id: b.id, name: b.name, online: hive.bridges.isOnline(b.id) })),
-      plans: rows.sort((a, b) => a.cli.localeCompare(b.cli) || a.label.localeCompare(b.label)).map((r) => ({ bridgeId: r.bridgeId, bridgeName: name.get(r.bridgeId) ?? 'Bridge', online: hive.bridges.isOnline(r.bridgeId), id: r.accountId, cli: r.cli, label: r.label, installed: r.installed, signedIn: r.signedIn, version: r.version, detail: r.detail, checkedAt: r.checkedAt })),
+      plans: rows.sort((a, b) => a.cli.localeCompare(b.cli) || a.label.localeCompare(b.label)).map((r) => ({ bridgeId: r.bridgeId, bridgeName: name.get(r.bridgeId) ?? 'Bridge', online: hive.bridges.isOnline(r.bridgeId), id: r.accountId, cli: r.cli, label: r.label, installed: r.installed, signedIn: r.signedIn, version: r.version, detail: r.detail, limits: r.limits.filter((l) => l.resetsAt == null || l.resetsAt > Date.now()), limitsAt: r.limitsAt, checkedAt: r.checkedAt })),
     };
   });
 

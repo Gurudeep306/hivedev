@@ -6,10 +6,11 @@ import { Icon, St } from '../ui/icons';
 import { Banner, CopyBox, Dialog, Field, Spinner, useToast } from '../ui/kit';
 import { useLoad } from './Settings';
 import { Walkthrough } from '../ui/Walkthrough';
+import { LimitMeters, type PlanLimit } from '../ui/limits';
 import { planSteps } from '../guides/guides';
 
 type Cli = 'claude' | 'codex' | 'antigravity';
-export type Plan = { bridgeId: string; bridgeName: string; online: boolean; id: string; cli: Cli; label: string; installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; version: string | null; detail: string | null };
+export type Plan = { bridgeId: string; bridgeName: string; online: boolean; id: string; cli: Cli; label: string; installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; version: string | null; detail: string | null; limits?: PlanLimit[]; limitsAt?: number | null };
 type Plans = { bridges: { id: string; name: string; online: boolean }[]; plans: Plan[] };
 type Login = { state: 'working' | 'open' | 'paste' | 'done' | 'failed'; url?: string; code?: string; text?: string };
 
@@ -83,11 +84,12 @@ export function PlanAccounts({ canAdd }: { canAdd: boolean }) {
                 <div className="grow">
                   <b>{CLIS[x.cli].name} · {x.label}</b>
                   <small className="faint state"><St kind={ok ? 'done' : !x.online ? 'need' : 'warn'} />{state}{x.version ? ` · ${CLIS[x.cli].program} ${x.version}` : ''}</small>
+                  {ok && <LimitMeters limits={x.limits ?? []} />}
                   {x.online && !x.installed && <CopyBox value={CLIS[x.cli].install} label="install command" />}
                 </div>
                 <div className="row gap8">
                   {x.online && x.installed && x.signedIn !== 'yes' && canAdd && <button className="btn primary sm" onClick={() => setSigning(x)}>Sign in</button>}
-                  {ok && <Link className="btn ghost sm" to="/chat">Use in chat</Link>}
+                  {ok && <Link className="btn ghost sm" to="/">Use in chat</Link>}
                   {ok && canAdd && <button className="btn quiet sm" onClick={() => setSigning(x)}>Sign in again</button>}
                   {canAdd && <button className="btn quiet sm icon-only" aria-label={`Remove ${CLIS[x.cli].name} · ${x.label}`} disabled={busy === x.id || !x.online} onClick={() => void remove(x)}><Icon name="x" /></button>}
                 </div>

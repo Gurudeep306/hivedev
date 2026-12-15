@@ -2,14 +2,15 @@
 // signed in by you, one folder per account. Hive never sees a login: only the answers.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { PlanLimit } from '../../server/src/bridge/protocol.js';
 import { join } from 'node:path';
 import { home, type Config } from './config.js';
 
 export const PLAN_CLIS = ['claude', 'codex', 'antigravity'] as const;
 export type PlanCli = (typeof PLAN_CLIS)[number];
 export type PlanAccount = { id: string; cli: PlanCli; label: string };
-export type PlanState = PlanAccount & { installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; version: string | null; detail: string | null };
+export type PlanState = PlanAccount & { installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; version: string | null; detail: string | null; limits: PlanLimit[]; limitsAt: number | null };
 
 type Spec = {
   name: string; bin: string;
@@ -87,13 +88,14 @@ function quick(cfg: Config, a: PlanAccount, args: string[], ms = 15_000): Promis
 /** Installed? Signed in? Asked of the program itself, for this account's folder. */
 export async function planState(cfg: Config, a: PlanAccount): Promise<PlanState> {
   const v = await quick(cfg, a, ['--version'], 10_000);
-  if (v.missing) return { ...a, installed: false, signedIn: 'unknown', version: null, detail: `${SPECS[a.cli].name} isn’t installed on this computer. Install: ${SPECS[a.cli].install}` };
+  const { limits, at: limitsAt } = readLimits(a.id);
+  if (v.missing) return { ...a, limits, limitsAt, installed: false, signedIn: 'unknown', version: null, detail: `${SPECS[a.cli].name} isn’t installed on this computer. Install: ${SPECS[a.cli].install}` };
   const version = v.out.match(/\d+\.\d+\.\d+/)?.[0] ?? null;
   const s = await quick(cfg, a, SPECS[a.cli].status);
   const text = s.out.trim();
   const no = /not (logged|signed) in|logged out|no credentials|not authenticated|"loggedIn":\s*false|please (log|sign) in/i.test(text);
   const yes = !no && (s.code === 0 || /logged in|signed in|"loggedIn":\s*true/i.test(text));
-  return { ...a, installed: true, version, signedIn: yes ? 'yes' : s.code === null ? 'unknown' : 'no', detail: yes ? null : (text.split('\n').find((l) => l.trim())?.slice(0, 280) ?? null) };
+  return { ...a, limits, limitsAt, installed: true, version, signedIn: yes ? 'yes' : s.code === null ? 'unknown' : 'no', detail: yes ? null : (text.split('\n').find((l) => l.trim())?.slice(0, 280) ?? null) };
 }
 
 export type LoginEvent = { state: 'working' | 'open' | 'paste' | 'done' | 'failed'; url?: string; code?: string; text?: string };
@@ -152,12 +154,104 @@ export class PlanLogin {
   stop() { this.p?.kill(); }
 }
 
+// ── Limits ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// Each program says how much of its plan is used, in its own words. Claude Code sends `rate_limit_event` lines
+// (status, resetsAt in seconds, rateLimitType, utilization as a fraction); Codex sends `rate_limits` with
+// `used_percent`, `window_minutes` and `resets_at` / `resets_in_seconds`. When a limit is hit both also say so in their
+// error text. Only these numbers are kept: no prompt, answer or login.
+
+const WINDOW: Record<string, string> = { five_hour: '5-hour limit', seven_day: 'Weekly limit', seven_day_opus: 'Weekly Opus limit', seven_day_sonnet: 'Weekly Sonnet limit', overage: 'Extra usage' };
+const secs = (v: unknown, now: number): number | null => {
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v < 1e12 ? v * 1000 : v;
+  if (typeof v === 'string' && v.trim()) { const n = Number(v); if (Number.isFinite(n)) return secs(n, now); const t = Date.parse(v); return Number.isFinite(t) ? t : null; }
+  return null;
+};
+const pct = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1000, v)) : null);
+const windowLabel = (min: unknown) => {
+  if (typeof min !== 'number' || !Number.isFinite(min) || min <= 0) return 'Usage limit';
+  if (min === 300) return '5-hour limit';
+  if (min === 10080) return 'Weekly limit';
+  return min % 1440 === 0 ? `${min / 1440}-day limit` : min % 60 === 0 ? `${min / 60}-hour limit` : `${min}-minute limit`;
+};
+const statusOf = (used: number | null, s?: unknown): PlanLimit['status'] => (s === 'rejected' || (used ?? 0) >= 100 ? 'hit' : s === 'allowed_warning' || (used ?? 0) >= 80 ? 'warn' : 'ok');
+
+/** Limits in one JSON line of a program's output, or null when the line has none. */
+export function readLimitLine(cli: PlanCli, o: Record<string, any>, now = Date.now()): PlanLimit[] | null {
+  if (cli === 'claude') {
+    if (o.type !== 'rate_limit_event' || !o.rate_limit_info || typeof o.rate_limit_info !== 'object') return null;
+    const info = o.rate_limit_info, out: PlanLimit[] = [];
+    // Every window the program tracked, when it sends them; else the one that is limiting now.
+    for (const [k, w] of Object.entries(info as Record<string, any>)) {
+      if (!WINDOW[k] || !w || typeof w !== 'object') continue;
+      const used = typeof w.utilization === 'number' ? pct(w.utilization * 100) : null;
+      out.push({ label: WINDOW[k]!, usedPct: used, resetsAt: secs(w.resetsAt, now), status: statusOf(used, w.status) });
+    }
+    if (!out.length) {
+      const used = typeof info.utilization === 'number' ? pct(info.utilization * 100) : null;
+      out.push({ label: WINDOW[String(info.rateLimitType)] ?? 'Usage limit', usedPct: used, resetsAt: secs(info.resetsAt, now), status: statusOf(used, info.status) });
+    }
+    return out;
+  }
+  if (cli === 'codex') {
+    const rl = o.rate_limits ?? o.msg?.rate_limits ?? o.payload?.rate_limits ?? o.info?.rate_limits ?? o.msg?.info?.rate_limits;
+    if (!rl || typeof rl !== 'object') return null;
+    const wins: any[] = Array.isArray(rl) ? rl.flatMap((x) => [x?.primary_limit ?? x?.primary, x?.secondary_limit ?? x?.secondary]) : [rl.primary ?? rl.primary_limit, rl.secondary ?? rl.secondary_limit];
+    const out: PlanLimit[] = [];
+    for (const w of wins) {
+      if (!w || typeof w !== 'object') continue;
+      const used = pct(w.used_percent);
+      const resetsAt = secs(w.resets_at, now) ?? (typeof w.resets_in_seconds === 'number' ? now + w.resets_in_seconds * 1000 : null);
+      out.push({ label: windowLabel(w.window_minutes), usedPct: used, resetsAt, status: statusOf(used) });
+    }
+    return out.length ? out : null;
+  }
+  return null;
+}
+
+const HIT = /hit your (?:\w+ )?limit|usage limit (?:reached|exceeded)|limit reached|rate limit(?:ed| exceeded)|out of (?:usage|credits)/i;
+/** A limit the program hit, read from its error text, with when it lifts if it says. */
+export function limitFromError(text: string, now = Date.now()): PlanLimit | null {
+  if (!HIT.test(text)) return null;
+  let at: number | null = null;
+  const epoch = text.match(/\|(\d{9,13})\b/);
+  if (epoch) at = secs(Number(epoch[1]), now);
+  const inM = !at && text.match(/(?:try again|resets?) in\s+(?:(\d+)\s*(?:days?|d)\b)?\s*(?:(\d+)\s*(?:hours?|hrs?|h)\b)?\s*(?:(\d+)\s*(?:minutes?|mins?|m)\b)?/i);
+  if (inM && (inM[1] || inM[2] || inM[3])) at = now + ((+(inM[1] ?? 0) * 24 + +(inM[2] ?? 0)) * 60 + +(inM[3] ?? 0)) * 60_000;
+  const atM = !at && text.match(/(?:try again at|resets?(?: at)?)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+  if (atM) {
+    let h = +atM[1]!; const m = +(atM[2] ?? 0), ap = atM[3]?.toLowerCase();
+    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+    if (h < 24 && m < 60) { const d = new Date(now); d.setHours(h, m, 0, 0); if (d.getTime() <= now) d.setDate(d.getDate() + 1); at = d.getTime(); }
+  }
+  const label = /week/i.test(text) ? 'Weekly limit' : /session|5[- ]hour/i.test(text) ? '5-hour limit' : 'Usage limit';
+  return { label, usedPct: 100, resetsAt: at, status: 'hit' };
+}
+
+const limitsFile = (id: string) => join(accountDir(id), 'limits.json');
+export function readLimits(id: string): { limits: PlanLimit[]; at: number | null } {
+  try {
+    const j = JSON.parse(readFileSync(limitsFile(id), 'utf8')) as { limits?: PlanLimit[]; at?: number };
+    // A window that has reset no longer limits anything.
+    const now = Date.now();
+    return { limits: (j.limits ?? []).filter((l) => l.resetsAt == null || l.resetsAt > now).slice(0, 8), at: j.at ?? null };
+  } catch { return { limits: [], at: null }; }
+}
+/** Keeps the newest reading of each window. */
+export function saveLimits(id: string, fresh: PlanLimit[], now = Date.now()) {
+  const old = readLimits(id).limits.filter((l) => !fresh.some((f) => f.label === l.label));
+  const limits = [...fresh, ...old].slice(0, 8);
+  try { writeFileSync(limitsFile(id), JSON.stringify({ at: now, limits })); } catch { /* the folder may be gone */ }
+  return { limits, at: now };
+}
+
 /** Pulls answer text out of each program's JSON lines. Unknown lines are skipped, never run. */
-export function readAskLine(cli: PlanCli, line: string): { delta?: string; final?: string; error?: string } | null {
+export function readAskLine(cli: PlanCli, line: string): { delta?: string; final?: string; error?: string; limits?: PlanLimit[] } | null {
   const l = line.trim();
   if (!l) return null;
   let o: Record<string, any>;
   try { o = JSON.parse(l); } catch { return cli === 'antigravity' ? { delta: `${clean(l)}\n` } : null; }
+  const limits = readLimitLine(cli, o);
+  if (limits) return { limits };
   if (cli === 'claude') {
     if (o.type === 'stream_event' && o.event?.type === 'content_block_delta' && o.event.delta?.type === 'text_delta') return { delta: String(o.event.delta.text ?? '') };
     if (o.type === 'result') return o.is_error ? { error: String(o.result ?? o.subtype ?? 'Claude Code stopped.') } : { final: String(o.result ?? '') };
@@ -179,7 +273,7 @@ export function readAskLine(cli: PlanCli, line: string): { delta?: string; final
 }
 
 /** One answer from one account. Runs in an empty folder with editing tools off: chat only. */
-export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d: string) => void, signal?: AbortSignal): Promise<{ ok: boolean; text: string; error?: string }> {
+export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d: string) => void, signal?: AbortSignal, onLimits?: (l: PlanLimit[]) => void): Promise<{ ok: boolean; text: string; error?: string; limitHit?: PlanLimit }> {
   const dir = join(accountDir(a.id), 'chat');
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const how = SPECS[a.cli].ask(prompt.slice(0, 100_000));
@@ -187,6 +281,7 @@ export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d
     let p: ChildProcess;
     try { p = spawn(bin(cfg, a.cli), how.args, { env: envFor(a.cli, a.id), cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return done({ ok: false, text: '', error: (e as Error).message }); }
     let text = '', final: string | null = null, error: string | null = null, buf = '', err = '';
+    let reported: PlanLimit[] = [];
     const t = setTimeout(() => p.kill(), 10 * 60_000);
     signal?.addEventListener('abort', () => p.kill(), { once: true });
     p.stdout?.on('data', (d) => {
@@ -197,6 +292,7 @@ export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d
         if (r?.delta) { text += r.delta; onDelta(r.delta); }
         if (r?.final !== undefined) final = r.final;
         if (r?.error) error = r.error;
+        if (r?.limits) { onLimits?.(r.limits); reported = reported.concat(r.limits); }
       }
     });
     p.stderr?.on('data', (d) => { err = (err + d).slice(-2000); });
@@ -206,7 +302,13 @@ export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d
       if (buf.trim()) { const r = readAskLine(a.cli, buf); if (r?.delta) { text += r.delta; onDelta(r.delta); } if (r?.final !== undefined) final = r.final; if (r?.error) error = r.error; }
       if (final && !text) onDelta(final);
       const out = final || text;
-      if (error || (!out && code !== 0)) return done({ ok: false, text: out, error: (error ?? clean(err).trim().split('\n').filter(Boolean).at(-1) ?? `Stopped (${code}).`).slice(0, 500) });
+      if (error || (!out && code !== 0)) {
+        const why = (error ?? clean(err).trim().split('\n').filter(Boolean).at(-1) ?? `Stopped (${code}).`).slice(0, 500);
+        // The program's own report says which window ran out; the error text is only a fallback.
+        const hit = reported.find((l) => l.status === 'hit') ?? limitFromError(`${why}\n${clean(err).slice(-600)}`);
+        if (hit && !reported.includes(hit)) onLimits?.([hit]);
+        return done({ ok: false, text: out, error: why, limitHit: hit ?? undefined });
+      }
       done({ ok: !!out, text: out, error: out ? undefined : 'No answer came back.' });
     });
     if (how.stdin !== null) { p.stdin?.end(prompt.slice(0, 100_000)); } else p.stdin?.end();

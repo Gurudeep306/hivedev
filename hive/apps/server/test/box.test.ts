@@ -11,7 +11,7 @@ import { markStepUpFor } from './step-up.js';
 let t: Awaited<ReturnType<typeof makeApp>>;
 let gh: FakeGitHub;
 const events = (r: { res: { body: string } }) => r.res.body.trim().split('\n').map((l) => JSON.parse(l));
-const PLAN: PlanInfo = { id: 'claude-1a2b3c4d', cli: 'claude', label: 'Work', installed: true, signedIn: 'yes', version: '2.1.0', detail: null };
+const PLAN: PlanInfo = { id: 'claude-1a2b3c4d', cli: 'claude', label: 'Work', installed: true, signedIn: 'yes', version: '2.1.0', detail: null, limits: [], limitsAt: null };
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 beforeEach(async () => {

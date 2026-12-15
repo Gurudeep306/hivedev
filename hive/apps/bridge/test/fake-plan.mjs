@@ -49,6 +49,15 @@ if (isLogin) {
   }
   // The demo (scripts/demo-seed.ts) sets a sample answer for its recordings; tests see the echo.
   const reply = process.env.HIVE_DEMO_PLAN_REPLY ?? `Fake ${cli} heard: ${String(prompt).trim().split('\n').at(-1)}`;
+  // Limits, in each program's own shape (HIVE_FAKE_USED: fraction used; 1 or more means the limit is hit).
+  const used = Number(process.env.HIVE_FAKE_USED ?? 0.42), resets = Math.floor(Date.now() / 1000) + 2 * 3600 + 14 * 60;
+  if (cli === 'claude') out({ type: 'rate_limit_event', rate_limit_info: { status: used >= 1 ? 'rejected' : used >= 0.8 ? 'allowed_warning' : 'allowed', resetsAt: resets, rateLimitType: 'five_hour', utilization: used } });
+  if (cli === 'codex') out({ type: 'token_count', rate_limits: { primary: { used_percent: used * 100, window_minutes: 300, resets_at: resets }, secondary: { used_percent: 18, window_minutes: 10080, resets_at: resets + 4 * 86400 } } });
+  if (used >= 1) {
+    if (cli === 'claude') out({ type: 'result', subtype: 'error', is_error: true, result: `Claude AI usage limit reached|${resets}` });
+    else out({ type: 'error', message: 'You’ve hit your usage limit. Try again in 2 hours 14 minutes.' });
+    process.exit(1);
+  }
   if (cli === 'claude') {
     out({ type: 'system', subtype: 'init', session_id: 's1' });
     for (const w of reply.match(/\S+\s*/g)) out({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: w } } });

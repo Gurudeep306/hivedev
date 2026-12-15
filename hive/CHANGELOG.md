@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Account limits.** Each plan account on Your AIs shows its own limits (for example "5-hour limit · 62% · resets
+  in 2 h 14 min"), read from the official program's output. When an account runs out in a chat, the chat says which
+  limit, when it resets, and offers your other accounts with one click. Hive never switches accounts by itself.
+- **A calmer chat.** The chat opens on a clean start screen with no example prompts. The message box glows once
+  when you focus it, attached files show as cards with their type and size, you can drop files anywhere on the chat,
+  Backspace in an empty box removes the last file, and a "Jump to latest" button appears when you scroll up.
+- **Lit honeycomb.** Every hexagon (the resting comb, the front-page comb, set-up steps) uses lit, bevelled cells
+  with real honey shading instead of flat shapes.
 - **Show-me guides.** Every set-up flow (cloud box, plan accounts, API keys, pairing a computer, the GitHub App, cloud
   box set-up) has a small box that plays real recordings of each step, with a pointer showing every click and the step
   written under it. Click it to open it large, zoom up to 200% and step through. Steps on other companies' sites show a

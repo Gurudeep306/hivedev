@@ -91,6 +91,15 @@ const work = (await api('POST', '/api/plans', { bridgeId: cfg.bridgeId, cli: 'cl
 await api('POST', '/api/plans', { bridgeId: cfg.bridgeId, cli: 'codex', label: 'Personal' });
 writeFileSync(join(process.env.HIVE_BRIDGE_HOME!, 'accounts', work.id, '.fake-signed-in'), 'yes');
 await api('POST', '/api/plans/check');
+// One real ask through Claude · Work, so its card shows the limits the program itself reports (62% of the 5-hour
+// window here). The chat it made is deleted again.
+{
+  process.env.HIVE_FAKE_USED = '0.62';
+  const ch = (await api('POST', '/api/chats', {})).chat as { id: string };
+  await app.inject({ method: 'POST', url: `/api/chats/${ch.id}/send`, payload: { text: 'hi', source: `plan:${cfg.bridgeId}:${work.id}` }, headers: { 'x-hive': '1', origin, cookie } });
+  await api('DELETE', `/api/chats/${ch.id}`);
+  delete process.env.HIVE_FAKE_USED;
+}
 // The cloud box: a Codespace in the owner's own GitHub account, paired, asleep now.
 saveBoxApp(app.hive, { clientId: BOX_CLIENT, clientSecret: BOX_SECRET_VALUE, repo: 'acme/hivedev', ref: 'main' });
 await connectBoxGithub(app.hive, userId, 'box-code');

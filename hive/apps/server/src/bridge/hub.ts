@@ -180,7 +180,7 @@ export class BridgeHub extends EventEmitter<{ event: [{ bridgeId: string; userId
     const now = Date.now();
     this.hive.db.transaction((tx) => {
       tx.delete(bridgePlans).where(eq(bridgePlans.bridgeId, bridgeId)).run();
-      for (const p of plans) tx.insert(bridgePlans).values({ bridgeId, accountId: p.id, cli: p.cli, label: p.label, version: p.version, installed: p.installed, signedIn: p.signedIn, detail: p.detail, checkedAt: now }).run();
+      for (const p of plans) tx.insert(bridgePlans).values({ bridgeId, accountId: p.id, cli: p.cli, label: p.label, version: p.version, installed: p.installed, signedIn: p.signedIn, detail: p.detail, limits: p.limits, limitsAt: p.limitsAt, checkedAt: now }).run();
     });
   }
   private changed(c: Conn) {

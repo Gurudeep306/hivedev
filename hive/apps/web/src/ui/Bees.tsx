@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
-/* Bees for Hive: a small flat bee drawn in the site's own colours, a honeycomb that bees fly into and fill,
+/* Bees for Hive: a realistic honeybee, a honeycomb that bees fly into and fill,
    and a tiny pair of bees that circle anything that is working right now. Everything stops for reduced motion. */
 
 const hexPts = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 90); return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
@@ -50,6 +50,19 @@ export function BeeDefs() {
         </radialGradient>
         <linearGradient id="hb-wing" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#ffffff" stopOpacity=".55" /><stop offset=".6" stopColor="#d6e6f2" stopOpacity=".22" /><stop offset="1" stopColor="#b8cfe0" stopOpacity=".12" />
+        </linearGradient>
+        {/* Comb cells: honey lit from the top left, a glassy top sheen, and bevelled edges that follow the theme */}
+        <radialGradient id="hx-honey" cx=".3" cy=".22" r=".95">
+          <stop offset="0" stopColor="#ffe3a1" /><stop offset=".32" stopColor="#f6bb3c" /><stop offset=".72" stopColor="#d88d16" /><stop offset="1" stopColor="#9a5a08" />
+        </radialGradient>
+        <linearGradient id="hx-shine" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".5" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="hx-edge" x1=".2" y1="0" x2=".8" y2="1">
+          <stop offset="0" style={{ stopColor: 'var(--text)' }} stopOpacity=".34" /><stop offset=".55" style={{ stopColor: 'var(--text)' }} stopOpacity=".1" /><stop offset="1" style={{ stopColor: 'var(--text)' }} stopOpacity=".05" />
+        </linearGradient>
+        <linearGradient id="hx-face" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style={{ stopColor: 'var(--text)' }} stopOpacity=".07" /><stop offset="1" style={{ stopColor: 'var(--text)' }} stopOpacity="0" />
         </linearGradient>
         <clipPath id="hb-abd-clip"><path d="M1 -1.6 C-1.6 -4.8 -9.6 -4.4 -12.6 -0.6 C-13.6 0.5 -13.5 1.2 -12.4 2 C-9 5.2 -1.8 5 1 1.8 Z" /></clipPath>
       </defs>
@@ -238,16 +251,15 @@ export function BusyBees({ size = 22 }: { size?: number }) {
   );
 }
 
-/** For empty pages: three comb cells, one with a drop of honey, and a bee hovering over them. Decorative. */
+/** For empty pages: a small cluster of comb cells, one filled with lit honey. Decorative; no cartoon. */
 export function RestingBee({ size = 120 }: { size?: number }) {
+  const cells: [number, number][] = [[-15.6, 9], [15.6, 9], [0, -18], [0, 18], [-15.6, -9], [15.6, -9]];
   return (
-    <svg className="resting-bee" viewBox="-48 -50 96 90" width={size} height={size * 0.94} aria-hidden="true">
-      <polygon className="rc" points={hexPts(-15, 14, 15)} />
-      <polygon className="rc" points={hexPts(15, 14, 15)} />
-      <polygon className="rc" points={hexPts(0, -12, 15)} />
-      <polygon className="rc f" points={hexPts(15, 14, 9.5)} />
-      <ellipse className="rshadow" cx="-14" cy="-1" rx="8" ry="1.6" />
-      <g className="hover"><g transform="translate(-16 -34) rotate(-10)"><BeeShape s={2} /></g></g>
+    <svg className="resting-bee" viewBox="-40 -40 80 80" width={size} height={size} aria-hidden="true">
+      {cells.map(([x, y], i) => <polygon key={i} className="rc" points={hexPts(x, y, 9.4)} style={{ opacity: 1 - i * 0.12 }} />)}
+      <polygon className="rc glow" points={hexPts(0, 0, 10.4)} />
+      <polygon className="rc f" points={hexPts(0, 0, 9.4)} />
+      <polygon className="rc shine" points={hexPts(0, -0.6, 7.8)} />
     </svg>
   );
 }

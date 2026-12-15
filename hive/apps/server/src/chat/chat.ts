@@ -112,6 +112,8 @@ export type Event =
   | { t: 'source'; source: string; model: string; note?: string }
   | { t: 'delta'; d: string }
   | { t: 'searching' }
+  /** A picked plan account has used up a limit. Hive offers others to switch to, and never switches by itself. */
+  | { t: 'limit'; source: string; label: string; resetsAt: number | null; switchTo: { id: string; name: string }[] }
   /** Your cloud box is asleep: Hive is starting it before your plan account answers. */
   | { t: 'waking'; source: string }
   | { t: 'sources'; hits: Hit[]; via: string; note?: string }
@@ -350,6 +352,15 @@ export class ChatService {
       const r = await this.call(s, msgs, (d) => emit({ t: 'delta', d }), req.sessionId, req.signal);
       if (r.blocked) { notes.push(`${s.name}: ${r.blocked}`); continue; }
       const res = r.res!;
+      if (!res.ok && s.kind === 'plan' && !req.signal?.aborted) {
+        const hit = planLimitHit(this.hive, s, res.latencyMs);
+        if (hit) {
+          const others: Source[] = [...planSources(this.hive, userId), ...all];
+          const switchTo = others.filter((x) => sourceId(x) !== sourceId(s)).sort((a, b) => Number(b.kind === 'plan' && b.cli === s.cli) - Number(a.kind === 'plan' && a.cli === s.cli)).slice(0, 3).map((x) => ({ id: sourceId(x), name: x.name }));
+          emit({ t: 'limit', source: s.name, label: hit.label, resetsAt: hit.resetsAt, switchTo });
+          return;
+        }
+      }
       if (!res.ok && retryable(res) && !req.signal?.aborted) { notes.push(`${s.name} ${why(res)}`); continue; }
       const kept = takeMemories(res.text);
       const memory = this.remember(userId, mem, kept.facts);
@@ -521,6 +532,13 @@ export function planPrompt(msgs: Msg[]) {
   const last = turns.at(-1);
   const before = turns.slice(0, -1).map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n');
   return `${sys}\n\nYou are answering in a chat app, not working on files: reply with text only.\n\n${before ? `Conversation so far:\n${before}\n\n` : ''}Reply to this message:\n${last?.content ?? ''}`;
+}
+
+/** A limit this plan account reported as used up during the last `withinMs` (plus a little), if any. */
+export function planLimitHit(hive: Hive, s: Extract<Source, { kind: 'plan' }>, withinMs: number) {
+  const row = hive.db.select().from(bridgePlans).where(and(eq(bridgePlans.bridgeId, s.bridgeId), eq(bridgePlans.accountId, s.accountId))).get();
+  if (!row?.limitsAt || Date.now() - row.limitsAt > withinMs + 5_000) return null;
+  return row.limits.find((l) => l.status === 'hit') ?? null;
 }
 
 /** One answer from your own plan account, through your own Bridge. */

@@ -136,6 +136,20 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   - The demo has canned vote, second-opinion and swarm chats (`bridge/scripts/demo-chat.ts`; the bees write slowly enough to watch).
   - Not done yet: the "ask me before switching AI" remembered choice from Round 9 (Auto still switches and says so), and the "merged best answer" from Round 7.
 
+## Premium pass and account limits (15 Dec 2026)
+- Research notes and the rules now in use: `docs/hive/research/premium-ui.md` (motion curves, press scale .97, no
+  loops over 5 s, composer patterns). The easing tokens changed to `cubic-bezier(.23,1,.32,1)` and
+  `cubic-bezier(.77,0,.175,1)`.
+- Hexagons use the shared SVG gradients `hx-honey`, `hx-face`, `hx-edge` and `hx-shine` from `BeeDefs` (`ui/Bees.tsx`).
+  `RestingBee` is now a lit 7-cell cluster with no drawn bee.
+- Chat: no example prompts, file cards, drop zone, Jump to latest, one-time focus sweep. The side panel CSS moved to
+  `styles/panel.css` (loaded with the lazy Panel) to keep first-load CSS under 30 KB.
+- Limits: the Bridge parses Claude Code `rate_limit_event` and Codex `rate_limits` lines plus the limit error text
+  (`readLimitLine`, `limitFromError` in `apps/bridge/src/plans.ts`) and stores them in `accounts/<id>/limits.json`.
+  The server keeps them on `bridge_plans` (migration `0012_plan_limits`). A failed plan ask with a fresh hit sends the
+  chat event `{t:'limit', label, resetsAt, switchTo}`. Tests: `bridge/test/limits.test.ts`, `plans-e2e.test.ts`,
+  `server/test/plan-limits.test.ts`. The fake program takes `HIVE_FAKE_USED` (0–1; 1 means used up).
+
 ## Next session: do this first
 1. Check that `curl https://hivedev.in/api/health` shows the latest commit.
 2. Slice 4 from `CHAT-PLAN.md`:

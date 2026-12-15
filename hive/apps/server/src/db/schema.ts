@@ -261,6 +261,9 @@ export const bridgePlans = sqliteTable('bridge_plans', {
   installed: integer('installed', { mode: 'boolean' }).notNull().default(false),
   signedIn: text('signed_in', { enum: ['yes', 'no', 'unknown'] }).notNull().default('unknown'),
   detail: text('detail'),
+  /** The plan's usage windows as its program last reported them (JSON PlanLimit[]), and when. */
+  limits: text('limits', { mode: 'json' }).$type<{ label: string; usedPct: number | null; resetsAt: number | null; status: 'ok' | 'warn' | 'hit' }[]>().notNull().default([]),
+  limitsAt: integer('limits_at'),
   checkedAt: integer('checked_at').notNull(),
 }, (t) => [primaryKey({ columns: [t.bridgeId, t.accountId] })]);
 

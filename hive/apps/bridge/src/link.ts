@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { hostname, platform, release } from 'node:os';
 import {
-  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, verifyOrigin, type AgentInfo, type CommandPayload, type PlanInfo, type SessionEvent, type UsageReading, type VerifyState,
+  HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, verifyOrigin, type AgentInfo, type CommandPayload, type PlanInfo, type PlanLimit, type SessionEvent, type UsageReading, type VerifyState,
 } from '../../server/src/bridge/protocol.js';
 import { AgentHost } from './acp-host.js';
 import { save, VERSION, type Config, type Folder } from './config.js';
-import { dropAccount, isPlanCli, newAccount, planAsk, PlanLogin, planState } from './plans.js';
+import { dropAccount, isPlanCli, newAccount, planAsk, PlanLogin, planState, saveLimits } from './plans.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
 import { CONSENT, readClaude } from './usage.js';
 import { runExam } from './exam.js';
@@ -148,6 +148,12 @@ export class Link {
     this.plans = await Promise.all(this.cfg.accounts.map((a) => planState(this.cfg, a)));
     return this.plans;
   }
+  /** New limits from a program: kept with the account and passed to Hive straight away. */
+  private limitsChanged(id: string, fresh: PlanLimit[]) {
+    const { limits, at } = saveLimits(id, fresh);
+    this.plans = this.plans.map((p) => (p.id === id ? { ...p, limits, limitsAt: at } : p));
+    this.send({ t: 'plans', plans: this.plans });
+  }
   private async plansChanged() { await this.checkPlans(); this.send({ t: 'plans', plans: this.plans }); }
   private saveCfg() { if (!this.opts.noSave) save(this.cfg); }
 
@@ -208,7 +214,7 @@ export class Link {
         const ctl = new AbortController();
         this.planAsks.set(askId, ctl);
         // Answers can take a while: accept now, stream through events, end with stop or error.
-        planAsk(this.cfg, acc, String(a.prompt ?? ''), (d) => this.event({ kind: 'text', sessionId: askId, text: d.slice(0, 20_000), thought: false }), ctl.signal)
+        planAsk(this.cfg, acc, String(a.prompt ?? ''), (d) => this.event({ kind: 'text', sessionId: askId, text: d.slice(0, 20_000), thought: false }), ctl.signal, (l) => this.limitsChanged(acc.id, l))
           .then((r) => this.event(r.ok ? { kind: 'stop', sessionId: askId, stopReason: 'end_turn' } : { kind: 'error', sessionId: askId, message: (r.error ?? 'No answer came back.').slice(0, 1000) }))
           .finally(() => this.planAsks.delete(askId));
         return { accepted: true };
