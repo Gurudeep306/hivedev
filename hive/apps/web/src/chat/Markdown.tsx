@@ -10,6 +10,14 @@ DOMPurify.addHook('afterSanitizeAttributes', (n) => {
 
 export const mdHtml = (text: string) => DOMPurify.sanitize(marked.parse(text, { async: false }) as string, { FORBID_TAGS: ['style', 'form', 'input', 'iframe'], FORBID_ATTR: ['style'] });
 
+/** Headings in an answer start at h2 under the page's h1 and never skip a level (h3 → h2, h2 + h4 → h2 + h3). */
+export const levelHeadings = (html: string) => {
+  const used = [...new Set([...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1])))].sort();
+  if (!used.length) return html;
+  const to = new Map(used.map((l, i) => [l, Math.min(6, i + 2)]));
+  return html.replace(/<(\/?)h([1-6])\b/g, (_m, close: string, l: string) => `<${close}h${to.get(Number(l))}`);
+};
+
 /** Markdown from an AI, made safe. Code blocks get a copy button. */
 export const Markdown = memo(function Markdown({ text, className = 'md' }: { text: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,5 +34,5 @@ export const Markdown = memo(function Markdown({ text, className = 'md' }: { tex
     });
     ref.current?.querySelectorAll('table').forEach((t) => { if (!t.parentElement?.classList.contains('md-table')) { const w = document.createElement('div'); w.className = 'md-table'; w.tabIndex = 0; t.replaceWith(w); w.append(t); } });
   }, [text]);
-  return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: mdHtml(text) }} />;
+  return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: levelHeadings(mdHtml(text)) }} />;
 });

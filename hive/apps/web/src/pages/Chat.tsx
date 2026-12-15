@@ -9,17 +9,21 @@ import { Icon, Mark } from '../ui/icons';
 import { Dialog, useToast } from '../ui/kit';
 import { useCrumb } from '../ui/crumb';
 import { resetText } from '../ui/limits';
+import { ACCEPT, readFile, type PicFile, type TextFile } from '../chat/files';
 import { CheckNote, RadarMeter, SwarmHive, useRadar, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
 const Panel = lazy(() => import('../chat/Panel').then((m) => ({ default: m.Panel })));
 
 type Src = { title: string; url: string };
-type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm'; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
+type Link1 = { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string };
+type Progress = { topic: string; step: number; of: number };
+type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; images?: { id: string; name: string }[]; blind?: boolean; links?: Link1[]; study?: boolean; progress?: Progress; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm'; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; meta: Meta; at: number };
 type Source = { id: string; name: string; model: string; free: boolean; house: boolean };
 type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'waking'; source: string } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string }
   | { t: 'cands'; list: { i: number; source: string; model: string }[] } | { t: 'cdelta'; i: number; d: string } | { t: 'cdone'; i: number; ok: boolean; text: string; note?: string }
   | { t: 'checking'; source: string } | { t: 'check'; check: Check | null } | { t: 'swarm'; tasks: Task[] }
-  | { t: 'limit'; source: string; label: string; resetsAt: number | null; switchTo: { id: string; name: string }[] };
+  | { t: 'limit'; source: string; label: string; resetsAt: number | null; switchTo: { id: string; name: string }[] }
+  | { t: 'reading'; urls: string[] } | { t: 'read'; items: Link1[] };
 type Mode = 'all' | 'swarm';
 const MODES: Record<Mode, { icon: string; label: string; hint: string }> = {
   all: { icon: 'cards', label: 'Ask every AI', hint: 'Each AI answers; you pick the best' },
@@ -35,7 +39,6 @@ const TOOLS: { id: Kind; icon: string; label: string; ask: string }[] = [
   { id: 'html', icon: 'globe', label: 'Web page', ask: 'Build a web page for ' },
   { id: 'canvas', icon: 'canvas', label: 'Mind map or plan', ask: 'Map out ' },
 ];
-const fileSize = (t: string) => { const b = new Blob([t]).size; return b < 1024 ? `${b} B` : `${(b / 1024).toFixed(b < 10240 ? 1 : 0)} KB`; };
 const FOLLOW: Record<Kind, string[]> = {
   slides: ['Make it shorter', 'Add a slide with a summary table', 'Make the tone more formal'],
   doc: ['Make it more concise', 'Add a short summary at the top', 'Turn this into slides'],
@@ -44,7 +47,8 @@ const FOLLOW: Record<Kind, string[]> = {
   html: ['Add a dark mode', 'Make it work better on phones', 'Add a little animation'],
   canvas: ['Go one level deeper', 'Turn this into a plan with steps', 'Turn this into slides'],
 };
-const TEXT_FILE = /\.(txt|md|csv|tsv|json|js|jsx|ts|tsx|py|java|c|cpp|cs|go|rs|rb|php|html|css|xml|ya?ml|sql|sh|log|ini|toml)$/i;
+// Study mode: quick replies under the tutor's last answer.
+const STUDY_REPLIES = ['Give me a hint', 'Explain it another way', 'I get it, next step', 'Quiz me on this', 'Summarise what I’ve learnt so far'];
 
 export function Chat() {
   const me = useOutletContext<Me>();
@@ -54,7 +58,7 @@ export function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!id);
-  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; waking?: string; sources?: Src[]; searchNote?: string; cands?: Cand[]; checking?: string; check?: Check | null; swarm?: Task[] } | null>(null);
+  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; reading?: number; links?: Link1[]; waking?: string; sources?: Src[]; searchNote?: string; cands?: Cand[]; checking?: string; check?: Check | null; swarm?: Task[] } | null>(null);
   const [limit, setLimit] = useState<Extract<Ev, { t: 'limit' }> | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [answered, setAnswered] = useState(0);
@@ -65,7 +69,11 @@ export function Chat() {
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState('');
   const [tool, setTool] = useState<Kind | null>(null);
-  const [files, setFiles] = useState<{ name: string; text: string }[]>([]);
+  const [files, setFiles] = useState<TextFile[]>([]);
+  const [pics, setPics] = useState<PicFile[]>([]);
+  const [reading, setReading] = useState(0);
+  const [study, setStudy] = useState(() => new URLSearchParams(location.search).get('study') === '1');
+  const [viewing, setViewing] = useState<{ src: string; name: string } | null>(null);
   const [sources, setSources] = useState<Source[]>([]);
   const [source, setSource] = useState(() => localStorage.getItem('hive.chat.source') ?? 'auto');
   const [plus, setPlus] = useState(false);
@@ -85,11 +93,12 @@ export function Chat() {
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
   useEffect(() => {
     setOpen(null); setFull(false);
-    if (!id) { setMsgs([]); setTitle(null); setShared(null); setLoading(false); setTimeout(() => box.current?.focus(), 0); return; }
+    if (!id) { setMsgs([]); setTitle(null); setShared(null); setLoading(false); setStudy(params.get('study') === '1'); setTimeout(() => box.current?.focus(), 0); return; }
     if (justMade.current === id) return; // we just made it and are already streaming into it
     setLoading(true);
     get<{ chat: { title: string; shareUrl: string | null }; messages: Msg[] }>(`/api/chats/${id}`).then((r) => {
       setMsgs(r.messages); setTitle(r.chat.title); setShared(r.chat.shareUrl);
+      setStudy(!!r.messages.filter((m) => m.role === 'user').at(-1)?.meta?.study);
       // Opened from the Library: show that thing. On a wide screen, otherwise the last thing made here.
       const want = params.get('open');
       if (want) { setOpen(want); setParams({}, { replace: true }); return; }
@@ -120,10 +129,11 @@ export function Chat() {
   }, [msgs, live?.text]);
 
   const send = useCallback(async (opts: { text?: string; tool?: Kind | null; retry?: boolean; mode?: Mode | null; source?: string } = {}) => {
+    if (reading) { toast({ kind: 'need', title: 'Still reading your files', body: 'Send again in a moment.' }); return; }
     const body = (opts.text ?? text).trim();
     const t = opts.tool !== undefined ? opts.tool : tool;
     const md = opts.mode !== undefined ? opts.mode : opts.retry ? null : mode;
-    if (!opts.retry && !body && !files.length) return;
+    if (!opts.retry && !body && !files.length && !pics.length) return;
     if (live) return;
     let chatId = id;
     if (!chatId) {
@@ -134,7 +144,7 @@ export function Chat() {
       } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); return; }
     }
     if (import.meta.env.VITE_DEMO === '1') { toast({ kind: 'need', title: 'This is a demo with sample data', body: 'Install Hive to chat for real.' }); return; }
-    if (!opts.retry) { setText(''); setTool(null); setFiles([]); setMode(null); }
+    if (!opts.retry) { setText(''); setTool(null); setFiles([]); setPics((x) => { x.forEach((p) => URL.revokeObjectURL(p.url)); return []; }); setMode(null); }
     stick.current = true;
     setLimit(null);
     setLive({ text: '', notes: [] });
@@ -143,7 +153,7 @@ export function Chat() {
       const res = await fetch(`/api/chats/${chatId}/send`, {
         method: 'POST', credentials: 'same-origin', signal: ctl.signal,
         headers: { 'x-hive': '1', 'content-type': 'application/json' },
-        body: JSON.stringify({ text: body, source: opts.source ?? source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry ? undefined : files, retry: opts.retry || undefined, mode: md ?? undefined }),
+        body: JSON.stringify({ text: body, source: opts.source ?? source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry || !files.length ? undefined : files.map(({ name, text: tx }) => ({ name, text: tx })), images: opts.retry || !pics.length ? undefined : pics.map(({ name, mime, data }) => ({ name, mime, data })), retry: opts.retry || undefined, mode: md ?? undefined, study: study || undefined }),
       });
       if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); throw new Error(j.message ?? 'Couldn’t send. Try again.'); }
       if (opts.retry) setMsgs((m) => (m.at(-1)?.role === 'assistant' ? m.slice(0, -1) : m));
@@ -158,6 +168,8 @@ export function Chat() {
           const e = JSON.parse(l) as Ev;
           if (e.t === 'user') setMsgs((m) => [...m, e.message]);
           else if (e.t === 'searching') setLive((x) => (x ? { ...x, searching: true } : x));
+          else if (e.t === 'reading') setLive((x) => (x ? { ...x, reading: e.urls.length } : x));
+          else if (e.t === 'read') setLive((x) => (x ? { ...x, reading: undefined, links: e.items } : x));
           else if (e.t === 'waking') setLive((x) => (x ? { ...x, waking: e.source } : x));
           else if (e.t === 'sources') setLive((x) => (x ? { ...x, searching: false, sources: e.hits, searchNote: e.note } : x));
           else if (e.t === 'source') setLive((x) => ({ ...x, text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model, waking: undefined }));
@@ -184,17 +196,31 @@ export function Chat() {
       setLive(null); stop.current = null; justMade.current = null; chatsChanged(); setAnswered((n) => n + 1);
       setTimeout(() => box.current?.focus(), 0);
     }
-  }, [text, tool, files, live, id, nav, source, toast, web, mode]);
+  }, [text, tool, files, pics, reading, study, live, id, nav, source, toast, web, mode]);
 
-  const addFiles = async (list: FileList | null) => {
+  // Started from the Study page (or a link): ask straight away.
+  const asked = useRef(false);
+  useEffect(() => {
+    const a = params.get('ask');
+    if (id || asked.current || !a) return;
+    asked.current = true;
+    setParams({}, { replace: true });
+    void send({ text: a.slice(0, 2000), tool: null, mode: null });
+  }, [id, params, send, setParams]);
+
+  const addFiles = async (list: FileList | File[] | null) => {
     if (!list) return;
-    const out: { name: string; text: string }[] = [];
-    for (const f of [...list].slice(0, 5)) {
-      if (!TEXT_FILE.test(f.name) && !f.type.startsWith('text/')) { toast({ kind: 'need', title: `${f.name} can’t be read yet`, body: 'Text, Markdown, CSV, JSON and code files work today. PDFs and pictures arrive soon.' }); continue; }
-      if (f.size > 400_000) { toast({ kind: 'need', title: `${f.name} is too big`, body: 'Up to 400 KB per file for now.' }); continue; }
-      out.push({ name: f.name, text: await f.text() });
-    }
-    setFiles((x) => [...x, ...out].slice(0, 5));
+    const all = [...list].slice(0, 9);
+    setReading((n) => n + all.length);
+    await Promise.all(all.map(async (f) => {
+      try {
+        const got = await readFile(f);
+        if (got.kind === 'image') setPics((x) => (x.length >= 4 ? (toast({ kind: 'need', title: 'Up to 4 pictures per message' }), URL.revokeObjectURL(got.url), x) : [...x, got]));
+        else setFiles((x) => (x.length >= 5 ? (toast({ kind: 'need', title: 'Up to 5 files per message' }), x) : [...x, got]));
+      } catch (e) { toast({ kind: 'need', title: `${f.name || 'That file'} wasn’t added`, body: (e as Error).message }); }
+      finally { setReading((n) => n - 1); }
+    }));
+    box.current?.focus();
   };
 
   const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
@@ -218,18 +244,25 @@ export function Chat() {
   const hour = new Date().getHours();
 
   const composer = (
-    <form className={`composer${empty ? ' big' : ''}${files.length ? ' has-files' : ''}`} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      {(tool || mode || files.length > 0) && (
+    <form className={`composer${empty ? ' big' : ''}${files.length || pics.length ? ' has-files' : ''}${study ? ' studying' : ''}`} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      {(tool || mode || files.length > 0 || pics.length > 0 || reading > 0) && (
         <div className="cp-chips">
           {tool && <span className="cp-chip honey"><Icon name={TOOLS.find((x) => x.id === tool)!.icon} size={14} />{KIND_LABEL[tool]}<button type="button" aria-label={`Remove ${KIND_LABEL[tool]}`} onClick={() => setTool(null)}><Icon name="x" size={12} /></button></span>}
           {mode && <span className="cp-chip honey" title={MODES[mode].hint}><Icon name={MODES[mode].icon} size={14} />{MODES[mode].label}<button type="button" aria-label={`Remove ${MODES[mode].label}`} onClick={() => setMode(null)}><Icon name="x" size={12} /></button></span>}
           {files.map((f, i) => (
             <span key={i} className="cp-file">
               <span className="cp-ext">{(f.name.split('.').pop() ?? 'txt').slice(0, 4)}</span>
-              <span className="cp-fmeta"><b title={f.name}>{f.name}</b><small>{fileSize(f.text)} · {f.text.split('\n').length} lines</small></span>
+              <span className="cp-fmeta"><b title={f.name}>{f.name}</b><small>{f.info}</small></span>
               <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button>
             </span>
           ))}
+          {pics.map((p, i) => (
+            <span key={p.url} className="cp-pic" title={`${p.name} · ${p.info}`}>
+              <img src={p.url} alt={p.name} />
+              <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPics((x) => { URL.revokeObjectURL(p.url); return x.filter((_, j) => j !== i); })}><Icon name="x" size={12} /></button>
+            </span>
+          ))}
+          {reading > 0 && <span className="cp-file reading" role="status"><span className="cp-ext"><span className="spin-dot" /></span><span className="cp-fmeta"><b>Reading {reading === 1 ? 'a file' : `${reading} files`}…</b><small>It stays on your device until you send</small></span></span>}
         </div>
       )}
       <label className="sr-only" htmlFor="chat-box">Message Scout</label>
@@ -238,7 +271,7 @@ export function Chat() {
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           // Backspace in an empty box takes back the last thing added.
-          else if (e.key === 'Backspace' && !text && !e.currentTarget.selectionStart) { if (files.length) setFiles((x) => x.slice(0, -1)); else if (mode) setMode(null); else if (tool) setTool(null); }
+          else if (e.key === 'Backspace' && !text && !e.currentTarget.selectionStart) { if (pics.length) setPics((x) => { URL.revokeObjectURL(x.at(-1)!.url); return x.slice(0, -1); }); else if (files.length) setFiles((x) => x.slice(0, -1)); else if (mode) setMode(null); else if (tool) setTool(null); }
         }}
         onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void addFiles(e.clipboardData.files); } }} />
       <div className="cp-row">
@@ -248,7 +281,7 @@ export function Chat() {
             <>
               <div className="cp-scrim" onClick={() => setPlus(false)} aria-hidden="true" />
               <div className="cp-menu" role="menu">
-                <button role="menuitem" type="button" onClick={() => { setPlus(false); fileIn.current?.click(); }}><Icon name="clip" />Add a file<small>Text, CSV, code</small></button>
+                <button role="menuitem" type="button" onClick={() => { setPlus(false); fileIn.current?.click(); }}><Icon name="clip" />Add files or pictures<small>PDF, Word, Excel, code…</small></button>
                 <div className="cp-sep" />
                 {TOOLS.map((t) => <button key={t.id} role="menuitem" type="button" onClick={() => { setTool(t.id); setPlus(false); box.current?.focus(); }}><Icon name={t.icon} />{t.label}</button>)}
                 <div className="cp-sep" />
@@ -256,7 +289,7 @@ export function Chat() {
               </div>
             </>
           )}
-          <input ref={fileIn} type="file" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
+          <input ref={fileIn} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
         </div>
         <label className="cp-model">
           <span className="sr-only">Which AI answers</span>
@@ -268,11 +301,12 @@ export function Chat() {
         </label>
         <RadarMeter radar={radar} source={source} />
         <button type="button" className={`cp-toggle${web ? ' on' : ''}`} aria-pressed={web} onClick={() => setWeb((x) => !x)} title="Search the web and show sources"><Icon name="globe" size={16} /><span>Search</span></button>
+        <button type="button" className={`cp-toggle${study ? ' on' : ''}`} aria-pressed={study} onClick={() => setStudy((x) => !x)} title="Study mode: Scout teaches step by step and asks you questions"><Icon name="study" size={16} /><span>Study</span></button>
         <span className="grow" />
         {SR && <button type="button" className={`btn quiet icon-only${listening ? ' rec' : ''}`} aria-label={listening ? 'Stop listening' : 'Speak your message'} aria-pressed={listening} onClick={mic}><Icon name="mic" size={18} /></button>}
         {live
           ? <button type="button" className="btn primary icon-only cp-send" aria-label="Stop the answer" onClick={() => stop.current?.abort()}><Icon name="stop" size={16} /></button>
-          : <button type="submit" className="btn primary icon-only cp-send" aria-label="Send" disabled={!text.trim() && !files.length}><Icon name="send" size={18} /></button>}
+          : <button type="submit" className="btn primary icon-only cp-send" aria-label="Send" disabled={(!text.trim() && !files.length && !pics.length) || reading > 0}><Icon name="send" size={18} /></button>}
       </div>
     </form>
   );
@@ -282,7 +316,7 @@ export function Chat() {
       <div className="chat-main" onDragEnter={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
         onDragOver={(e) => { if (drag) e.preventDefault(); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false); }}
         onDrop={(e) => { e.preventDefault(); setDrag(false); void addFiles(e.dataTransfer.files); }}>
-        {drag && <div className="drop-zone" aria-hidden="true"><span><Icon name="clip" size={22} /><b>Drop to add</b><small>Text, Markdown, CSV, JSON or code · up to 5 files</small></span></div>}
+        {drag && <div className="drop-zone" aria-hidden="true"><span><Icon name="clip" size={22} /><b>Drop to add</b><small>PDF, Word, PowerPoint, Excel, text, code or pictures</small></span></div>}
         {empty ? (
           <div className="chat-empty">
             <div className="ce-mark" aria-hidden="true"><Mark size={30} /></div>
@@ -301,9 +335,10 @@ export function Chat() {
               )}
               <div className="chat-log" aria-live="polite" aria-busy={!!live}>
                 {loading && <div className="cl-loading" aria-label="Loading the chat"><i /><i /><i /></div>}
-                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true, source: s || undefined }); }} onFollow={(t, k) => void send({ text: t, tool: k ?? null, mode: null })} sources={sources} onPicked={(nm) => setMsgs((all) => all.map((x) => (x.id === nm.id ? nm : x)))} chatId={id} />)}
+                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true, source: s || undefined }); }} onFollow={(t, k) => void send({ text: t, tool: k ?? null, mode: null })} sources={sources} onPicked={(nm) => setMsgs((all) => all.map((x) => (x.id === nm.id ? nm : x)))} chatId={id} onView={setViewing} />)}
                 {live && (
                   <div className="msg bot">
+                    {live.links && <LinkCards list={live.links} />}
                     {live.sources && <Sources list={live.sources} />}
                     {live.searchNote && <p className="msg-note">{live.searchNote}</p>}
                     {live.swarm && <SwarmHive tasks={live.swarm} />}
@@ -312,7 +347,7 @@ export function Chat() {
                     {(live.checking || live.check) && <CheckNote check={live.check} checking={live.checking} />}
                     <div className="working" role="status">
                       <BusyBees size={20} />
-                      <span>{live.searching ? 'Searching the web…' : live.waking && !live.text ? 'Waking your cloud box… (up to 2 minutes)' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
+                      <span>{live.reading ? `Reading ${live.reading === 1 ? 'the link' : `${live.reading} links`}…` : live.searching ? 'Searching the web…' : live.waking && !live.text ? 'Waking your cloud box… (up to 2 minutes)' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
                       {live.source && <span className="faint">· {live.source}</span>}
                     </div>
                     {live.notes.length > 0 && <p className="msg-note">{live.notes.at(-1)}, so trying the next one.</p>}
@@ -334,7 +369,7 @@ export function Chat() {
                 )}
               </div>
             </div>
-            <div className="chat-foot">{away && <button type="button" className="jump" onClick={() => { const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }}><Icon name="down" size={14} />Jump to latest</button>}{composer}<p className="cf-hint">{pick ? `${pick.name} answers.` : 'Auto picks a free AI first.'} Check important facts.</p></div>
+            <div className="chat-foot">{study && !live && <StudyStrip msgs={msgs} onSay={(t) => void send({ text: t, tool: null, mode: null })} />}{away && <button type="button" className="jump" onClick={() => { const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }}><Icon name="down" size={14} />Jump to latest</button>}{composer}<p className="cf-hint">{pick ? `${pick.name} answers.` : 'Auto picks a free AI first.'} Check important facts.</p></div>
           </>
         )}
       </div>
@@ -344,6 +379,9 @@ export function Chat() {
         {shared
           ? <><p>Anyone with this link can read the chat and see what Scout made. Files you added stay private.</p><input className="input" readOnly value={location.origin + shared} onFocus={(e) => e.target.select()} aria-label="Share link" /></>
           : <p>Make a read-only link to this chat. Anyone with it can read the chat and see what Scout made, until you stop sharing. Files you added stay private.</p>}
+      </Dialog>
+      <Dialog open={!!viewing} wide title={viewing?.name ?? ''} onClose={() => setViewing(null)}>
+        {viewing && <img className="pic-full" src={viewing.src} alt={viewing.name} />}
       </Dialog>
       {current && <Suspense fallback={<aside className="art-panel" aria-busy="true" />}><Panel versions={versions} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull}
         onSave={async (a, body) => { try { const r = await patch<{ message: Msg }>(`/api/chats/${id}/messages/${a.messageId}/artifact`, { index: a.index, body }); setMsgs((all) => all.map((x) => (x.id === r.message.id ? r.message : x))); toast({ kind: 'done', title: 'Saved' }); } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); throw e; } }} /></Suspense>}
@@ -367,6 +405,46 @@ export function Sources({ list }: { list: Src[] }) {
   );
 }
 
+/** Links in your message that Scout read: a web page or a YouTube video's transcript. */
+export function LinkCards({ list }: { list: Link1[] }) {
+  return (
+    <ul className="link-cards" aria-label="Links read">
+      {list.map((l) => { let host = l.url; try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch { /* keep it */ } return (
+        <li key={l.url} className={l.ok ? '' : 'bad'}>
+          <a href={l.url} target="_blank" rel="noopener noreferrer">
+            <span className="lc-ico"><Icon name={l.kind === 'video' ? 'play' : 'globe'} size={14} /></span>
+            <span className="lc-txt"><b>{l.ok ? l.title || host : host}</b><small>{l.ok ? `${l.kind === 'video' ? 'Video transcript read' : 'Page read'} · ${host}` : l.note ?? 'Couldn’t be read'}</small></span>
+          </a>
+        </li>
+      ); })}
+    </ul>
+  );
+}
+
+/** Study mode: where the topic stands, and quick replies for the tutor's question. */
+function StudyStrip({ msgs, onSay }: { msgs: Msg[]; onSay: (t: string) => void }) {
+  const last = [...msgs].reverse().find((m) => m.role === 'assistant' && !m.meta?.error);
+  const p = last?.meta?.progress;
+  if (!last) return null;
+  const done = p && p.step >= p.of;
+  return (
+    <div className="study-strip" role="group" aria-label="Study">
+      {p && (
+        <div className="ss-head">
+          <Icon name="study" size={14} />
+          <b>{p.topic}</b>
+          <span className="ss-step">{done ? 'All steps done' : `Step ${p.step} of ${p.of}`}</span>
+          <span className="ss-bar" aria-hidden="true">{Array.from({ length: p.of }, (_, i) => <i key={i} className={i < p.step ? 'on' : ''} />)}</span>
+          <Link to="/study" className="ss-all">All topics</Link>
+        </div>
+      )}
+      <div className="ss-acts">
+        {(done ? ['Quiz me on the whole topic', 'Give me a one-page summary', 'What should I learn next?'] : STUDY_REPLIES).map((t) => <button key={t} type="button" className="ce-start sm" onClick={() => onSay(t)}>{t}</button>)}
+      </div>
+    </div>
+  );
+}
+
 export function Body({ text, id, open, onOpen, streaming, sources }: { text: string; id: string; open: string | null; onOpen: (k: string) => void; streaming?: boolean; sources?: Src[] }) {
   const segs = useMemo(() => split(tidy(text, sources), id), [text, id, sources]);
   return (
@@ -384,7 +462,7 @@ export function Body({ text, id, open, onOpen, streaming, sources }: { text: str
   );
 }
 
-function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId }: { m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Kind) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string }) {
+function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView }: { m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Kind) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (p: { src: string; name: string }) => void }) {
   const [copied, setCopied] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [turning, setTurning] = useState(false);
@@ -394,9 +472,15 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
     const shown = m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '');
     return (
       <div className="msg you">
+        {(m.meta?.images?.length ?? 0) > 0 && (
+          <div className={`msg-pics n${Math.min(4, m.meta!.images!.length)}`}>
+            {m.meta!.images!.map((p) => <button key={p.id} type="button" onClick={() => onView({ src: `/api/chat-files/${p.id}`, name: p.name })} aria-label={`View ${p.name}`}><img src={`/api/chat-files/${p.id}`} alt={p.name} loading="lazy" /></button>)}
+          </div>
+        )}
+        {m.meta?.study && <span className="msg-tool"><Icon name="study" size={12} />Study</span>}
         {(m.meta?.files?.length ?? 0) > 0 && <div className="msg-files">{m.meta!.files!.map((f) => <span key={f} className="cp-chip"><Icon name="doc" size={14} />{f}</span>)}</div>}
         {m.meta?.tool && <span className="msg-tool"><Icon name={KIND_ICON[m.meta.tool]} size={12} />{KIND_LABEL[m.meta.tool]}</span>}
-        <div className="bubble">{shown}</div>
+        {shown.trim() && <div className="bubble">{shown}</div>}
       </div>
     );
   }
@@ -404,6 +488,8 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
   return (
     <div className={`msg bot${m.meta?.error ? ' err' : ''}`}>
       {m.meta?.note && <p className="msg-note">{m.meta.note}</p>}
+      {m.meta?.blind && <p className="msg-note">{m.meta.source ?? 'This AI'} can’t see pictures, so it only got their names. Pick an AI that can see under “Ask another AI”.</p>}
+      {m.meta?.links && <LinkCards list={m.meta.links} />}
       {m.meta?.sources && <Sources list={m.meta.sources} />}
       {m.meta?.searchNote && <p className="msg-note">{m.meta.searchNote}</p>}
       {m.meta?.candidates && m.meta.picked == null ? (

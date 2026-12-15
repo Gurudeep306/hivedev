@@ -14,7 +14,10 @@ const KB = 1024;
 // Nothing changes for the first load (still 200 KB) or for the largest chunk; these pages load only when opened.
 // CSS (15 Dec 2026): measured like JS. What the first load links stays under 30 KB; page styles that load with their
 // page (e.g. the AIs page) may bring everything to 45 KB.
-const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 460 * KB, webCssGz: 30 * KB, webAllCssGz: 50 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+// Files in chat (15 Dec 2026): pdf.js (~130 KB gz) loads only when someone adds a PDF. Big libraries that load only for
+// one file action (pdf.js, pptxgenjs) get their own budget, so the app's own chunks keep the 460 KB limit.
+const LIBS = /^(pdf|pptxgen\.es)-[\w-]+\.js$/;
+const LIMITS = { webLibsGz: 300 * KB, webJsGz: 200 * KB, webAllJsGz: 460 * KB, webCssGz: 30 * KB, webAllCssGz: 50 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {
@@ -27,15 +30,16 @@ const assets = 'apps/web/dist/assets';
 // The first load: scripts and module preloads named in index.html. The rest loads on demand.
 const html = readFileSync('apps/web/dist/index.html', 'utf8');
 const first = new Set([...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.(?:js|css))"/g)].map((m) => m[1]));
-let js = 0, all = 0, css = 0, allCss = 0, chunk = 0;
+let js = 0, all = 0, libs = 0, css = 0, allCss = 0, chunk = 0;
 for (const f of readdirSync(assets)) {
   if (!/\.(js|css)$/.test(f)) continue;
   const gz = gzipSync(readFileSync(join(assets, f)), { level: 9 }).length;
-  if (f.endsWith('.js')) { all += gz; if (first.has(f)) js += gz; chunk = Math.max(chunk, gz); } else { allCss += gz; if (first.has(f)) css += gz; }
+  if (f.endsWith('.js')) { if (LIBS.test(f) && !first.has(f)) libs += gz; else all += gz; if (first.has(f)) js += gz; chunk = Math.max(chunk, gz); } else { allCss += gz; if (first.has(f)) css += gz; }
 }
 if (!first.size) fails.push('index.html names no script: the first-load budget can’t be measured');
 check('web JavaScript, first load, gzipped', js, LIMITS.webJsGz);
-check('web JavaScript, all chunks, gzipped', all, LIMITS.webAllJsGz);
+check('web JavaScript, app chunks, gzipped', all, LIMITS.webAllJsGz);
+check('web file libraries (on demand), gzipped', libs, LIMITS.webLibsGz);
 check('web largest chunk, gzipped', chunk, LIMITS.webChunkGz);
 check('web CSS, first load, gzipped', css, LIMITS.webCssGz);
 check('web CSS, all pages, gzipped', allCss, LIMITS.webAllCssGz);

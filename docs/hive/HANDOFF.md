@@ -174,6 +174,16 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Owner to do: create the Google OAuth client (Admin panel → Sign-in walks through it), then try Settings → Account →
   Connect Google.
 
+## Build-all, part 1: files, pictures, links, study (15 Dec 2026)
+- Plan for the rest: `docs/hive/BUILD-ALL-PLAN.md` (8 parts, in order). The owner asked for everything finished first.
+- Pictures: table `chat_files` (migration 0014), `POST /api/chats/:id/send` takes `images` (base64, 4 max, first bytes
+  checked), `GET /api/chat-files/:id` (owner only). `canSee()` in `chat/chat.ts` guesses from the model name; Auto
+  sorts seeing AIs first; a blind AI gets the names and `meta.blind`. Tests: `test/chat-pictures.test.ts`.
+- Files are read in the browser (`web/src/chat/files.ts`): pdf.js for PDFs, a tiny zip reader (DecompressionStream)
+  for docx/pptx/xlsx, pictures shrunk to 1600 px.
+- Study web: the Study toggle, `StudyStrip` and `LinkCards` in `pages/Chat.tsx`, `pages/Study.tsx` + `styles/study.css`.
+  `/?study=1&ask=…` starts a study chat. Demo: three study chats and a picture chat (`bridge/scripts/demo-comb.jpg`).
+
 ## Next session: do this first
 1. Check that `curl https://hivedev.in/api/health` shows the latest commit.
 2. Slice 4 from `CHAT-PLAN.md`:

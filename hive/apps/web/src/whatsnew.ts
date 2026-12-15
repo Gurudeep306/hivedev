@@ -5,6 +5,9 @@ export const RELEASES: Release[] = [
   {
     version: '0.1.0', date: '2026-12-15', title: 'The first public release',
     items: [
+      'Add PDFs, Word, PowerPoint and Excel files, or pictures, to a chat. Pictures go to an AI that can see them.',
+      'Study mode: Scout teaches step by step and asks you questions. The Study page keeps your place in every topic.',
+      'Links you paste are read and shown as cards.',
       'A new sign-in page: a strap of honey with bees on the left; Google, passkey or password on the right, plus a Team side and join codes.',
       'Teams: make a team with its own sign-in address and join code, manage people and roles, and let your company’s Google accounts in by domain.',
       'The Admin panel is one page now: a live status strip, a bar that follows your scroll, and press / to find any setting.',

@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Files and pictures in chat.** Add PDFs (read in your browser, up to 80 pages), Word, PowerPoint and Excel files,
+  text and code, or up to 4 pictures, by the + menu, drag and drop or paste. Pictures go to an AI that can see them;
+  Auto tries those first, and an AI that can't see says so. Pictures stay private to you.
+- **Links you paste are read** (web pages and YouTube transcripts) and shown as cards above the answer.
+- **Study mode.** Turn on Study in the chat box (or start from the new Study page, G U): Scout teaches one step at a
+  time and asks you a question. A strip shows the topic and step, with quick replies (hint, another way, next step,
+  quiz me, summary). The Study page lists every topic with its progress, to continue, finish or remove.
 - **A new sign-in page.** A strap of glossy honey runs across the comb, lit from behind; bees land on its edge and top
   up half-full cells, which stay full, and one bee follows your pointer. The form sits on a card with a Personal | Team
   switch: Continue with Google (it says who turns it on when it is off), passkey, then password with show/hide and a

@@ -4,7 +4,7 @@ import { and, desc, eq, gte, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/session.js';
-import { chatMessages, chats, ledger } from '../db/schema.js';
+import { chatFiles, chatMessages, chats, ledger } from '../db/schema.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
 import { badRequest, notFound } from '../lib/errors.js';
@@ -222,7 +222,17 @@ export async function chatRoutes(app: FastifyInstance) {
     return { sources: all.map((s) => ({ id: sourceId(s), name: s.name, model: s.model, free: s.free, house: s.kind === 'house', plan: s.kind === 'plan' ? s.cli : undefined })) };
   });
 
-  app.post<{ Params: { id: string } }>('/api/chats/:id/send', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+  // A picture added to a chat: only its owner sees it.
+  app.get<{ Params: { id: string } }>('/api/chat-files/:id', async (req, reply) => {
+    const u = requireUser(req);
+    const f = hive.db.select().from(chatFiles).where(and(eq(chatFiles.id, req.params.id), eq(chatFiles.userId, u.id))).get();
+    if (!f) throw notFound('That picture isn’t there any more.');
+    return reply.header('cache-control', 'private, max-age=31536000, immutable').header('x-content-type-options', 'nosniff')
+      .header('content-security-policy', "default-src 'none'; sandbox").type(f.mime).send(f.data);
+  });
+
+  const PIC = z.object({ name: z.string().max(200), mime: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']), data: z.string().max(7_000_000).regex(/^[A-Za-z0-9+/=]+$/) });
+  app.post<{ Params: { id: string } }>('/api/chats/:id/send', { bodyLimit: 24 * 1024 * 1024, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const u = requireUser(req);
     const c = own(u.id, req.params.id);
     const b = z.object({
@@ -230,12 +240,13 @@ export async function chatRoutes(app: FastifyInstance) {
       source: z.string().max(80).optional(),
       tool: z.enum(TOOLS).optional(),
       files: z.array(z.object({ name: z.string().max(200), text: z.string().max(200_000) })).max(5).optional(),
+      images: z.array(PIC).max(4).optional(),
       retry: z.boolean().optional(),
       web: z.boolean().optional(),
       mode: z.enum(['single', 'all', 'swarm']).optional(),
       check: z.boolean().optional(),
       study: z.boolean().optional(),
-    }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0, 'Write a message.').parse(req.body);
+    }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0 || (x.images?.length ?? 0) > 0, 'Write a message.').parse(req.body);
     const out = new PassThrough();
     const stop = new AbortController();
     reply.raw.on('close', () => { if (!reply.raw.writableFinished) stop.abort(); });

@@ -526,6 +526,17 @@ export const chatMessages = sqliteTable('chat_messages', {
   meta: text('meta', { mode: 'json' }).$type<ChatMeta>(),
   at: integer('at').notNull(),
 }, (t) => [index('chat_messages_chat_at').on(t.chatId, t.at)]);
+
+/** Pictures added to a chat. Stored once (small JPEG/PNG/WebP, up to 5 MB) and shown only to the chat's owner. */
+export const chatFiles = sqliteTable('chat_files', {
+  id: text('id').primaryKey(),
+  chatId: text('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  data: blob('data', { mode: 'buffer' }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('chat_files_chat').on(t.chatId)]);
 export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[];
   /** Ask-all: every AI's answer as a vote card; `picked` is the winner you chose. */
   edited?: boolean;
@@ -536,6 +547,10 @@ export type ChatMeta = { source?: string; model?: string; entryId?: string | nul
   swarm?: { title: string; source?: string; state: 'done' | 'fail' }[];
   /** Study mode: the tutor teaches one step at a time; `progress` is where this reply left the topic. */
   study?: boolean; progress?: { topic: string; step: number; of: number };
+  /** Pictures added to this message (ids in chat_files). */
+  images?: { id: string; name: string }[];
+  /** Set when the AI that answered can't see pictures, so it only got their names. */
+  blind?: boolean;
   /** Links in the question that were read (web pages, YouTube transcripts). */
   links?: { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string }[]; };
 

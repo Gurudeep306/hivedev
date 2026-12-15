@@ -4,7 +4,7 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { boxBridgeId, wakeBox } from '../box/box.js';
 import type { Hive } from '../app.js';
-import { chatMessages, chats, type ChatMeta } from '../db/schema.js';
+import { chatFiles, chatMessages, chats, type ChatMeta } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { sourcesPrompt, webSearch, type Hit } from './search.js';
@@ -171,9 +171,37 @@ export async function sourcesFor(hive: Hive, userId: string, sessionId?: string)
 export const sourceId = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === 'plan' ? `plan:${s.bridgeId}:${s.accountId}` : s.entry.id);
 
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
+type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+type Wire = { role: Msg['role']; content: string | Part[] };
+export type Pic = { name: string; mime: string; data: Buffer };
+/** The file really is the picture type it says (checked from its first bytes). */
+export function picOk(b: Buffer, mime: string) {
+  if (mime === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  if (mime === 'image/png') return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mime === 'image/gif') return b.subarray(0, 4).toString('latin1') === 'GIF8';
+  if (mime === 'image/webp') return b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP';
+  return false;
+}
+
+/** Whether a model can look at pictures, from its name. Unknown models are treated as blind, so nothing is sent that
+ *  they'd reject; the house model (an OpenAI one) can see. */
+export const canSee = (s: Source) => s.kind === 'house'
+  || (s.kind === 'entry' && /vision|vl\b|-vl-|gpt-4o|gpt-4\.1|gpt-5|o3|o4|gemini|gemma-3|claude|llama-4|maverick|scout|pixtral|mistral-(small|medium)-3|qwen.*vl|qwen2\.5-omni|grok-(2-vision|4)|llava|minicpm|kimi-vl|glm-4\.?5?v|phi-4-multimodal|nova-(lite|pro)/i.test(s.model));
+
+/** The last user message gets the pictures as image parts (for AIs that can see) or their names (for ones that can't). */
+function withPics(msgs: Msg[], pics: Pic[] | undefined, see: boolean): Wire[] {
+  if (!pics?.length) return msgs;
+  const at = msgs.map((m) => m.role).lastIndexOf('user');
+  if (at < 0) return msgs;
+  return msgs.map((m, i) => {
+    if (i !== at) return m;
+    if (!see) return { ...m, content: `${m.content}\n\n(The user added ${pics.length === 1 ? 'a picture' : `${pics.length} pictures`}: ${pics.map((p) => p.name).join(', ')}. You can't see pictures. Say so in one short sentence, then help from the text, or suggest picking an AI that can see pictures.)` };
+    return { ...m, content: [{ type: 'text' as const, text: m.content || 'What is in this picture?' }, ...pics.map((p) => ({ type: 'image_url' as const, image_url: { url: `data:${p.mime};base64,${p.data.toString('base64')}` } }))] };
+  });
+}
 
 /** One streaming request. Calls onDelta as text arrives; resolves with the outcome, like client.chat. */
-async function stream(hive: Hive, url: string, headers: Record<string, string>, model: string, messages: Msg[], onDelta: (d: string) => void, signal?: AbortSignal): Promise<ChatResult> {
+async function stream(hive: Hive, url: string, headers: Record<string, string>, model: string, messages: Wire[], onDelta: (d: string) => void, signal?: AbortSignal): Promise<ChatResult> {
   const started = Date.now();
   const base = { model, tokensIn: 0, tokensOut: 0, tokensCached: 0, costUsd: null };
   let r: Response;
@@ -247,7 +275,7 @@ export class ChatService {
   }
 
   /** Your message, then the answer, streamed through `emit`. With retry, the last answer is replaced. */
-  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; retry?: boolean; mode?: 'single' | 'all' | 'swarm'; check?: boolean; study?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
+  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; images?: { name: string; mime: string; data: string }[]; retry?: boolean; mode?: 'single' | 'all' | 'swarm'; check?: boolean; study?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
     const db = this.hive.db;
     let chat = this.get(userId, chatId)!;
     let history = this.messages(chatId);
@@ -257,22 +285,29 @@ export class ChatService {
     } else {
       const files = (req.files ?? []).slice(0, 5);
       const body = req.text + files.map((f) => `\n\n<file name="${f.name.replace(/"/g, '')}">\n${f.text.slice(0, 60_000)}\n</file>`).join('');
-      const meta: ChatMeta | null = req.tool || files.length || req.web || req.study ? { tool: req.tool, files: files.map((f) => f.name), web: req.web || undefined, study: req.study || undefined } : null;
+      const images = (req.images ?? []).slice(0, 4).map((p) => ({ id: newId('cf_'), name: p.name.slice(0, 120) || 'picture', mime: p.mime, data: Buffer.from(p.data, 'base64') }))
+        .filter((p) => p.data.length > 0 && p.data.length <= 5 * 1024 * 1024 && picOk(p.data, p.mime));
+      for (const p of images) db.insert(chatFiles).values({ id: p.id, chatId, userId, name: p.name, mime: p.mime, data: p.data }).run();
+      const meta: ChatMeta | null = req.tool || files.length || images.length || req.web || req.study
+        ? { tool: req.tool, files: files.length ? files.map((f) => f.name) : undefined, images: images.length ? images.map((p) => ({ id: p.id, name: p.name })) : undefined, web: req.web || undefined, study: req.study || undefined } : null;
       const m = db.insert(chatMessages).values({ id: newId('cm_'), chatId, role: 'user', text: body.slice(0, 200_000), meta, at: Date.now() }).returning().get();
       history.push(m);
       emit({ t: 'user', message: m });
       if (history.length === 1 || chat.title === 'New chat') {
-        const title = req.text.replace(/\s+/g, ' ').trim().slice(0, 60) || files[0]?.name || 'New chat';
+        const title = req.text.replace(/\s+/g, ' ').trim().slice(0, 60) || files[0]?.name || (images.length ? 'A picture' : 'New chat');
         chat = db.update(chats).set({ title }).where(eq(chats.id, chatId)).returning().get();
       }
     }
     const lastUser = [...history].reverse().find((m) => m.role === 'user');
+    const picIds = lastUser?.meta?.images?.map((p) => p.id) ?? [];
+    const pics: Pic[] = picIds.length ? db.select().from(chatFiles).where(inArray(chatFiles.id, picIds)).all().map((f) => ({ name: f.name, mime: f.mime, data: f.data })) : [];
     const tool = req.tool ?? lastUser?.meta?.tool as Tool | undefined;
     // The last ~24k characters of the conversation; older turns drop off first.
     const msgs: Msg[] = [];
     let budget = 24_000;
     for (const m of [...history].reverse()) {
-      const c = m.text.length > budget ? m.text.slice(-budget) : m.text;
+      const named = m !== lastUser && m.meta?.images?.length ? `${m.text}\n\n(Pictures added here earlier: ${m.meta.images.map((p) => p.name).join(', ')}.)` : m.text;
+      const c = named.length > budget ? named.slice(-budget) : named;
       if (budget <= 0) break;
       msgs.unshift({ role: m.role, content: c });
       budget -= c.length;
@@ -308,9 +343,11 @@ export class ChatService {
     const every = await sourcesFor(this.hive, userId, req.sessionId);
     // Your plan accounts answer only when you pick them: Auto, Ask all, Swarm and checks never spend them.
     const all = every.filter((s) => s.kind !== 'plan');
-    const picked = req.source && req.source !== 'auto' ? every.filter((s) => sourceId(s) === req.source) : all;
+    let picked = req.source && req.source !== 'auto' ? every.filter((s) => sourceId(s) === req.source) : all;
+    // With pictures, Auto tries the AIs that can see first (stable, so free still comes before paid).
+    if (pics.length && (!req.source || req.source === 'auto')) picked = [...picked.filter(canSee), ...picked.filter((x) => !canSee(x))];
     if (!picked.length) {
-      emit({ t: 'error', message: req.source && req.source !== 'auto' ? 'That AI can’t answer right now. Pick another or use Auto.' : 'No AI is connected yet. Add a free key in Keyring (Groq or Gemini take a minute).' });
+      emit({ t: 'error', message: req.source && req.source !== 'auto' ? 'That AI can’t answer right now. Pick another or use Auto.' : 'No AI is connected yet. Add a free key in Your AIs (Groq or Gemini take a minute).' });
       return;
     }
     const base: ChatMeta = { sources: hits.length ? hits.map((h) => ({ title: h.title, url: h.url })) : undefined, searchNote, links: reads.length ? reads.map(({ text: _t, ...r }) => r) : undefined };
@@ -320,7 +357,7 @@ export class ChatService {
       const list = all.slice(0, 4);
       emit({ t: 'cands', list: list.map((s, i) => ({ i, source: s.name, model: s.model })) });
       const outs = await Promise.all(list.map(async (s, i) => {
-        const r = await this.call(s, msgs, (d) => emit({ t: 'cdelta', i, d }), req.sessionId, req.signal);
+        const r = await this.call(s, msgs, (d) => emit({ t: 'cdelta', i, d }), req.sessionId, req.signal, pics);
         const text = r.ok ? takeProgress(takeMemories(r.res!.text).text).text : '';
         const ok = !!r.ok && !!text;
         const note = r.blocked ?? (ok ? undefined : `${s.name} ${r.res ? why(r.res) : 'didn’t answer'}`);
@@ -334,7 +371,7 @@ export class ChatService {
     }
 
     // Swarm: a big job is split into parts, written at the same time by different AIs, then put together.
-    if (req.mode === 'swarm' || (req.mode !== 'single' && !req.retry && !study && isBigJob(ask, tool))) {
+    if (!pics.length && (req.mode === 'swarm' || (req.mode !== 'single' && !req.retry && !study && isBigJob(ask, tool)))) {
       const done = await this.swarm(all, ask, msgs, system, base, userId, chatId, req, emit);
       if (done) return;
     }
@@ -349,7 +386,7 @@ export class ChatService {
         }
       }
       emit({ t: 'source', source: s.name, model: s.model, note: notes.at(-1) });
-      const r = await this.call(s, msgs, (d) => emit({ t: 'delta', d }), req.sessionId, req.signal);
+      const r = await this.call(s, msgs, (d) => emit({ t: 'delta', d }), req.sessionId, req.signal, pics);
       if (r.blocked) { notes.push(`${s.name}: ${r.blocked}`); continue; }
       const res = r.res!;
       if (!res.ok && s.kind === 'plan' && !req.signal?.aborted) {
@@ -365,7 +402,7 @@ export class ChatService {
       const kept = takeMemories(res.text);
       const memory = this.remember(userId, mem, kept.facts);
       const text = kept.text || (res.error ? `_${res.error}_` : '_No answer came back._');
-      const meta: ChatMeta = { ...base, source: s.name, model: res.model || s.model, entryId: s.kind === 'entry' ? s.entry.id : null, note: notes.length ? `${notes.join('; ')}, so ${s.name} answered.` : undefined, error: !res.ok || undefined, memory };
+      const meta: ChatMeta = { ...base, source: s.name, model: res.model || s.model, entryId: s.kind === 'entry' ? s.entry.id : null, note: notes.length ? `${notes.join('; ')}, so ${s.name} answered.` : undefined, error: !res.ok || undefined, memory, blind: pics.length && !canSee(s) ? true : undefined };
       // Second opinion: for facts, code and maths, another AI checks the answer.
       if (res.ok && !tool && !study && req.check !== false && needsCheck(ask, text)) {
         const checker = all.find((x) => sourceId(x) !== sourceId(s));
@@ -374,13 +411,13 @@ export class ChatService {
       this.finish(userId, chatId, text, meta, emit);
       return;
     }
-    emit({ t: 'error', message: `Every AI is busy or out right now (${notes.join('; ')}). Try again in a minute, or add another free key in Keyring.` });
+    emit({ t: 'error', message: `Every AI is busy or out right now (${notes.join('; ')}). Try again in a minute, or add another free key in Your AIs.` });
   }
 
   /** One request to one source, recorded in the ledger. `blocked` when the ₹0 guard stops it first. */
-  private async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
+  private async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal, pics?: Pic[]): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
     if (s.kind === 'plan') {
-      const res = await askPlan(this.hive, s, msgs, onDelta, signal);
+      const res = await askPlan(this.hive, s, withPics(msgs, pics, false) as Msg[], onDelta, signal);
       return { ok: res.ok && !!res.text, res };
     }
     let url: string, headers: Record<string, string>;
@@ -390,7 +427,7 @@ export class ChatService {
       const t = targetFor(this.hive, s.entry, sessionId);
       url = `${t.baseUrl}/chat/completions`; headers = { Authorization: `Bearer ${t.secret}` };
     } else { url = HOUSE.baseUrl; headers = {}; }
-    const res = await stream(this.hive, url, headers, s.model, msgs, onDelta, signal);
+    const res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal);
     if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', res);
     return { ok: res.ok && !!res.text, res };
   }

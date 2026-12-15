@@ -162,6 +162,20 @@ for (const [text, extra] of [['I’m Asha, final-year computer science at IIT. I
   chatIds.push(c.id);
   await app.inject({ method: 'POST', url: `/api/chats/${c.id}/send`, payload: { text, ...extra }, headers: { 'x-hive': '1', origin, cookie } });
 }
+// Study: two topics in progress and one finished, plus a chat with a picture.
+const say = (id: string, payload: object) => app.inject({ method: 'POST', url: `/api/chats/${id}/send`, payload, headers: { 'x-hive': '1', origin, cookie } });
+for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me photosynthesis'], ['Teach me Big-O notation']]) {
+  const c = (await api('POST', '/api/chats')).chat;
+  chatIds.push(c.id);
+  for (const text of turns) await say(c.id, { text, study: true });
+}
+{
+  const c = (await api('POST', '/api/chats')).chat;
+  chatIds.push(c.id);
+  const { readFileSync } = await import('node:fs');
+  const pic = readFileSync(new URL('./demo-comb.jpg', import.meta.url)).toString('base64');
+  await say(c.id, { text: 'What is in this picture?', images: [{ name: 'comb.jpg', mime: 'image/jpeg', data: pic }] });
+}
 await api('PATCH', `/api/chats/${chatIds[2]}`, { folder: 'Biology class' });
 await api('PATCH', `/api/chats/${chatIds[1]}`, { folder: 'Biology class' });
 console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question) · chats: ${chatIds.join(', ')}`);

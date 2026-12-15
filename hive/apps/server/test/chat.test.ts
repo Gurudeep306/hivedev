@@ -64,7 +64,7 @@ describe('Chat', () => {
     const chat = (await c.post('/api/chats')).json.chat;
     const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi' }));
     expect(ev.at(-1)).toMatchObject({ t: 'error' });
-    expect(ev.at(-1).message).toMatch(/Keyring/);
+    expect(ev.at(-1).message).toMatch(/Your AIs/);
   });
 
   it('keeps chats private, and renames, pins and deletes', async () => {

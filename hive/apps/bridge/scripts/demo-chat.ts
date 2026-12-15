@@ -235,7 +235,29 @@ const BOARD = `A calm, warm board to start from.
  {"word":"Golden"}]}
 \`\`\``;
 
-export function demoAnswer(last: string, system = '', model = ''): string {
+// Study mode: the tutor teaches one step, asks one question and marks where the topic stands.
+const STEPS: Record<string, { of: number; steps: string[] }> = {
+  'sql joins': { of: 4, steps: [
+    'We’ll go in 4 steps: **what a join is → inner join → left join → choosing the right one**.\n\n### Step 1: what a join is\nA join puts rows from two tables side by side when a column matches. Think of a class list and a marks sheet that both have the **roll number**: a join lines up each student with their marks.\n\n```sql\nSELECT s.name, m.score\nFROM students s\nJOIN marks m ON m.roll_no = s.roll_no;\n```\n\n**Quick check:** in this example, which column decides which rows go together?',
+    'Yes, exactly: **roll_no** is what ties a student to their marks. 🎯\n\n### Step 2: inner join\nAn **inner join** keeps only the rows that match on both sides. A student with no marks yet simply doesn’t appear.\n\n| students | marks | inner join shows |\n|---|---|---|\n| Asha (1) | 1 → 82 | Asha, 82 |\n| Ravi (2) | none | (left out) |\n\n**Quick check:** if Ravi has no marks, will an inner join list him?',
+  ] },
+  photosynthesis: { of: 5, steps: ['We’ll go in 5 steps: **inputs → light reactions → Calvin cycle → outputs → why it matters**.\n\n### Step 1: inputs\nA plant takes in **sunlight, water (through its roots) and carbon dioxide (through tiny pores called stomata)**. Chlorophyll in the leaves catches the light.\n\n**Quick check:** name the three things a plant needs for photosynthesis.'] },
+  'big-o notation': { of: 3, steps: ['Here is your summary: **O(1)** stays the same size, **O(n)** grows with the input, **O(n²)** grows with its square. You finished all three steps. 🎉'] },
+};
+function studyAnswer(topicAsk: string, last: string): string | null {
+  const key = Object.keys(STEPS).find((k) => topicAsk.toLowerCase().includes(k));
+  if (!key) return null;
+  const s = STEPS[key]!;
+  const done = /quiz me on the whole|summary/i.test(last) || key === 'big-o notation';
+  const step = done ? s.of : /teach me/i.test(last) ? 1 : Math.min(s.steps.length, 2);
+  const body = done && key !== 'big-o notation' ? 'You’ve got it all. 🎉' : s.steps[step - 1] ?? s.steps.at(-1)!;
+  const topic = key === 'sql joins' ? 'SQL joins' : key === 'big-o notation' ? 'Big-O notation' : 'Photosynthesis';
+  return `${body}\n<progress topic="${topic}" step="${step}" of="${s.of}"/>`;
+}
+
+export function demoAnswer(last: string, system = '', model = '', first = ''): string {
+  if (system.includes('Study mode is on')) { const a = studyAnswer(first || last, last); if (a) return a; }
+  if (/You can't see pictures|^What is in this picture/.test(last) || last.startsWith('\u0000pic')) return 'It’s a digital illustration of honeycomb: a diagonal band of glossy golden cells across a dark hexagon grid, with a few honeybees working along it. Some cells are full and some are only half filled, which gives it depth.\n\nWant me to describe the colours for a design brief, or turn it into a mood board?';
   const t = last.replace(/\n\n\(Make (this|a picture)[\s\S]*$/, '').toLowerCase();
   if (system.startsWith('You check')) return 'AGREE';
   if (system.startsWith('Split')) return PLAN_PARTS;
@@ -258,9 +280,12 @@ export function demoAnswer(last: string, system = '', model = ''): string {
 }
 
 /** Streams a canned answer like an OpenAI-compatible server would. */
-export function demoStream(body: { model?: string; messages?: { role: string; content: string }[] }): Response {
-  const last = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user')?.content ?? '';
-  const text = demoAnswer(last, body.messages?.find((m) => m.role === 'system')?.content ?? '', body.model ?? '');
+export function demoStream(body: { model?: string; messages?: { role: string; content: unknown }[] }): Response {
+  // A message with pictures comes as parts: the text part is what matters here.
+  const flat = (c: unknown) => (Array.isArray(c) ? `${c.some((x) => x?.type === 'image_url') ? '\u0000pic ' : ''}${c.find((x) => x?.type === 'text')?.text ?? ''}` : String(c ?? ''));
+  const users = (body.messages ?? []).filter((m) => m.role === 'user').map((m) => flat(m.content));
+  const last = users.at(-1) ?? '';
+  const text = demoAnswer(last, body.messages?.find((m) => m.role === 'system')?.content ?? '', body.model ?? '', users[0] ?? '');
   const parts = text.match(/[\s\S]{1,24}/g) ?? [];
   // Swarm bees write slowly enough to watch the comb fill.
   const pause = (body.messages?.[0]?.content ?? '').startsWith('You are one bee') ? 450 + Math.random() * 300 : 12;
