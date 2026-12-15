@@ -57,6 +57,13 @@
       "when": 1797286004848,
       "tag": "0007_scout",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797332191246,
+      "tag": "0008_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -486,3 +486,24 @@ export const scoutMessages = sqliteTable('scout_messages', {
   at: integer('at').notNull(),
 }, (t) => [index('scout_user_at').on(t.userId, t.at)]);
 export type ScoutRef = { runId?: string; projectId?: string; workOrderId?: string; playbookId?: string; choices?: { id: string; label: string }[]; pending?: string; tone?: 'done' | 'need' | 'fail' | 'work' };
+
+/** Chat: plain conversations with any AI. What a reply makes (slides, a document, a chart…) lives in its text as fenced blocks. */
+export const chats = sqliteTable('chats', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at').notNull().default(now),
+}, (t) => [index('chats_user_updated').on(t.userId, t.updatedAt)]);
+
+export const chatMessages = sqliteTable('chat_messages', {
+  id: text('id').primaryKey(),
+  chatId: text('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+  text: text('text').notNull(),
+  /** Who answered: the source's name and the model, and a note when Auto moved on from a source that was out. */
+  meta: text('meta', { mode: 'json' }).$type<ChatMeta>(),
+  at: integer('at').notNull(),
+}, (t) => [index('chat_messages_chat_at').on(t.chatId, t.at)]);
+export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[] };

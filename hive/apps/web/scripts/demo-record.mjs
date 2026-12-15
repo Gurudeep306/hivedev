@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { const { execSync } = await import('node:child_process'); pw = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
 const BASE = process.env.HIVE_URL ?? 'http://localhost:4500';
 const USER = process.env.HIVE_USER ?? 'owner', PASS = process.env.HIVE_PASS ?? 'demo-password-123';
-const PAGES = ['/', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/fuel',
+const PAGES = ['/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/fuel',
   '/settings', '/settings/scout', '/settings/notifications', '/settings/activity', '/settings/advanced', '/settings/admin', '/settings/members',
   '/settings/github', '/settings/backups', '/settings/audit', '/settings/terms', '/settings/instance'];
 // Never put these in a public file, even from a sample Hive. (serverKey is the server’s public key: fine.)
@@ -37,6 +37,7 @@ for (const r of runs) { await visit(`/runs/${r.id}`); await visit(`/review/${r.i
 for (const w of (await get('/api/work-orders')).workOrders ?? []) await visit(`/work/${w.id}`);
 for (const p of (await get('/api/projects')).projects ?? []) await visit(`/projects/${p.id}`);
 for (const p of (await get('/api/playbooks')).playbooks ?? []) await visit(`/playbooks/${p.id}`);
+for (const c of (await get('/api/chats')).chats ?? []) await visit(`/c/${c.id}`);
 // The Manage dialog of each person in Members, and a search.
 await visit('/settings/members');
 for (const b of await page.locator('button:has-text("Manage")').all()) { await b.click(); await page.waitForTimeout(400); await page.keyboard.press('Escape'); }

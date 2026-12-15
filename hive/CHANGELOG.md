@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- **Chat.** Hive opens on a normal chat with any AI you connected. Auto tries your free sources first and moves on
+  when one is out (it tells you which answered), and a free no-key model answers when nothing is connected yet.
+- **The side panel.** Slides build one by one, then show a thumbnail strip, a big view, present mode and PowerPoint
+  and PDF downloads. Documents come as PDF, Word or Markdown and can be edited in place. Charts can switch between bar,
+  line, area and pie, with PNG and CSV downloads. Pictures come from a free picture service, with more versions on
+  request. Web pages run live in a sandbox. Everything keeps its versions (v1, v2…).
+- Past chats in the side menu (search, pin, rename, delete). The coding Hive is under **Build**.
+
 ## [0.1.0] - 2026-12-15
 
 The first public release of the new Hive: your own AI subscriptions and free models, working as one hive, on a

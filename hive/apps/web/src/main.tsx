@@ -6,6 +6,7 @@ import { RouterProvider } from 'react-router/dom';
 import '@hivedev/tokens/tokens.css';
 import './styles/hive.css';
 import './styles/app.css';
+import './styles/chat.css';
 import { ApiError, get, type Me } from './api';
 import { DEMO } from './demo/flag';
 import { setTheme } from './theme';
@@ -18,22 +19,7 @@ import { Setup } from './pages/Setup';
 import { Invite } from './pages/Invite';
 import { Welcome } from './pages/Welcome';
 import { SignUp } from './pages/SignUp';
-import { Home } from './pages/Home';
-import { Account, Activity, SettingsLayout } from './pages/Settings';
-import { Advanced, ScoutSettings } from './pages/ScoutSettings';
-import { Audit, Backups, GitHub, Instance, Members, Overview, Terms } from './pages/Control';
-import { Keyring } from './pages/Keyring';
-import { Fuel } from './pages/Fuel';
-import { Agents } from './pages/Agents';
-import { Bridges } from './pages/Bridges';
-import { OpenRouterDone } from './pages/OpenRouterDone';
-import { ProjectPage, Projects } from './pages/Projects';
-import { NewWorkOrder, WorkOrderList, WorkOrderPage } from './pages/WorkOrders';
-import { RunPage, Runs } from './pages/Runs';
-import { Inbox } from './pages/Inbox';
-import { ReviewDeck } from './pages/Review';
-import { Notifications } from './pages/Notifications';
-import { NewPlaybook, PlaybookPage, Playbooks } from './pages/Playbooks';
+import { Chat } from './pages/Chat';
 import { NotFound } from './pages/NotFound';
 
 const setupState = () => get<{ needsSetup: boolean; signedIn?: boolean }>('/api/setup');
@@ -92,39 +78,41 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
   {
     id: 'app', path: '/', loader: appLoader, element: <AppRoot />, errorElement: <Failure />, shouldRevalidate: () => true,
     children: [
-      { index: true, element: <Home /> },
-      { path: 'settings', element: <SettingsLayout />, children: [
-        { index: true, element: <Account /> },
+      { index: true, element: <Chat /> },
+      { path: 'c/:id', element: <Chat /> },
+      { path: 'build', lazy: () => import('./pages/Home').then((m) => ({ Component: m.Home })) },
+      { path: 'settings', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.SettingsLayout })), children: [
+        { index: true, lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Account })) },
         { path: 'keys', element: <Navigate to="/keyring" replace /> },
-        { path: 'activity', element: <Activity /> },
-        { path: 'notifications', element: <Notifications /> },
-        { path: 'admin', loader: adminLoader, element: <Overview /> },
-        { path: 'members', loader: adminLoader, element: <Members /> },
-        { path: 'audit', loader: adminLoader, element: <Audit /> },
-        { path: 'backups', loader: adminLoader, element: <Backups /> },
-        { path: 'github', loader: adminLoader, element: <GitHub /> },
-        { path: 'instance', loader: adminLoader, element: <Instance /> },
-        { path: 'terms', loader: adminLoader, element: <Terms /> },
-        { path: 'scout', element: <ScoutSettings /> },
-        { path: 'advanced', element: <Advanced /> },
+        { path: 'activity', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Activity })) },
+        { path: 'notifications', lazy: () => import('./pages/Notifications').then((m) => ({ Component: m.Notifications })) },
+        { path: 'admin', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Overview })) },
+        { path: 'members', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Members })) },
+        { path: 'audit', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Audit })) },
+        { path: 'backups', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Backups })) },
+        { path: 'github', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.GitHub })) },
+        { path: 'instance', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Instance })) },
+        { path: 'terms', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Terms })) },
+        { path: 'scout', lazy: () => import('./pages/ScoutSettings').then((m) => ({ Component: m.ScoutSettings })) },
+        { path: 'advanced', lazy: () => import('./pages/ScoutSettings').then((m) => ({ Component: m.Advanced })) },
       ] },
-      { path: 'keyring', element: <Keyring /> },
-      { path: 'keyring/openrouter', element: <OpenRouterDone /> },
-      { path: 'fuel', element: <Fuel /> },
-      { path: 'agents', element: <Agents /> },
-      { path: 'bridges', element: <Bridges /> },
-      { path: 'projects', element: <Projects /> },
-      { path: 'projects/:id', element: <ProjectPage /> },
-      { path: 'work', element: <WorkOrderList /> },
-      { path: 'work/new', element: <NewWorkOrder /> },
-      { path: 'work/:id', element: <WorkOrderPage /> },
-      { path: 'runs', element: <Runs /> },
-      { path: 'runs/:id', element: <RunPage /> },
-      { path: 'inbox', element: <Inbox /> },
-      { path: 'review/:id', element: <ReviewDeck /> },
-      { path: 'playbooks', element: <Playbooks /> },
-      { path: 'playbooks/new', element: <NewPlaybook /> },
-      { path: 'playbooks/:id', element: <PlaybookPage /> },
+      { path: 'keyring', lazy: () => import('./pages/Keyring').then((m) => ({ Component: m.Keyring })) },
+      { path: 'keyring/openrouter', lazy: () => import('./pages/OpenRouterDone').then((m) => ({ Component: m.OpenRouterDone })) },
+      { path: 'fuel', lazy: () => import('./pages/Fuel').then((m) => ({ Component: m.Fuel })) },
+      { path: 'agents', lazy: () => import('./pages/Agents').then((m) => ({ Component: m.Agents })) },
+      { path: 'bridges', lazy: () => import('./pages/Bridges').then((m) => ({ Component: m.Bridges })) },
+      { path: 'projects', lazy: () => import('./pages/Projects').then((m) => ({ Component: m.Projects })) },
+      { path: 'projects/:id', lazy: () => import('./pages/Projects').then((m) => ({ Component: m.ProjectPage })) },
+      { path: 'work', lazy: () => import('./pages/WorkOrders').then((m) => ({ Component: m.WorkOrderList })) },
+      { path: 'work/new', lazy: () => import('./pages/WorkOrders').then((m) => ({ Component: m.NewWorkOrder })) },
+      { path: 'work/:id', lazy: () => import('./pages/WorkOrders').then((m) => ({ Component: m.WorkOrderPage })) },
+      { path: 'runs', lazy: () => import('./pages/Runs').then((m) => ({ Component: m.Runs })) },
+      { path: 'runs/:id', lazy: () => import('./pages/Runs').then((m) => ({ Component: m.RunPage })) },
+      { path: 'inbox', lazy: () => import('./pages/Inbox').then((m) => ({ Component: m.Inbox })) },
+      { path: 'review/:id', lazy: () => import('./pages/Review').then((m) => ({ Component: m.ReviewDeck })) },
+      { path: 'playbooks', lazy: () => import('./pages/Playbooks').then((m) => ({ Component: m.Playbooks })) },
+      { path: 'playbooks/new', lazy: () => import('./pages/Playbooks').then((m) => ({ Component: m.NewPlaybook })) },
+      { path: 'playbooks/:id', lazy: () => import('./pages/Playbooks').then((m) => ({ Component: m.PlaybookPage })) },
       // Old addresses of the admin pages, now tabs in Settings.
       { path: 'control', loader: () => redirect('/settings/admin') },
       { path: 'control/:tab', loader: ({ params, request }) => redirect(`/settings/${params.tab}${new URL(request.url).search}`) },

@@ -1,0 +1,151 @@
+// The demo's chat answers: written ahead of time and streamed like a real AI, so the demo never reaches the internet.
+const SLIDES = `Here are your slides.
+
+\`\`\`slides
+# How honeybees talk
+A short tour of the waggle dance, scent and sound
+---
+## A hive is a conversation
+- 20,000–60,000 bees share one goal: enough food for winter
+- No bee is in charge; information flows bee to bee
+- Three channels: movement, smell and vibration
+Note: Open with the idea that the hive thinks together.
+---
+## The waggle dance
+- A forager runs a figure-eight on the comb
+- The straight "waggle" run points to the food, relative to the sun
+- Longer waggle = farther away (~1 s ≈ ~1 km)
+---
+## The round dance
+- For food close to the hive (under ~50–100 m)
+- Says "search nearby", with no direction
+- Dancers share samples of the nectar
+---
+## Smell carries the details
+- Flower scent on the dancer's body tells what to look for
+- The queen's pheromone keeps the colony together
+- Alarm pheromone smells like bananas and calls defenders
+---
+## Sound and vibration
+- "Stop signals": a short buzz with a head-butt to warn of danger at a flower
+- Queens "pipe" before swarming
+- Bees feel vibrations through the comb with their legs
+---
+## Deciding where to live
+- Scouts dance for new nest sites during a swarm
+- Better sites get longer, more vigorous dances
+- When enough scouts agree at one site (a quorum), the swarm flies
+---
+## What we can learn
+- Simple signals plus many voices make good decisions
+- Honest signals: dances get weaker for worse options
+- Hive uses the same idea: many AIs, one shared answer
+Note: Close by linking back to teamwork.
+\`\`\`
+
+Want me to add speaker notes to every slide, or turn this into a one-page handout?`;
+
+const CHART = `Here is India's population every 10 years (World Bank figures, rounded).
+
+\`\`\`chart
+{"type":"line","title":"India’s population, 1960–2020 (billions, ~World Bank)","labels":["1960","1970","1980","1990","2000","2010","2020"],"series":[{"name":"Population","data":[0.44,0.56,0.70,0.87,1.06,1.24,1.40]}],"unit":"bn"}
+\`\`\`
+
+It roughly tripled in 60 years. Growth has been slowing since about 1990, from ~2.2 % a year to under ~1 %.`;
+
+const HTML = `Here's a calm pomodoro timer. It runs right in the panel.
+
+\`\`\`html
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Honey Pomodoro</title>
+<style>
+:root{--bg:#15120d;--fg:#f3ebdd;--honey:#f2b33d;--dim:#a89a82}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(80% 60% at 50% 0%,#2a2114,var(--bg));color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+.card{text-align:center;padding:40px 48px;border-radius:24px;background:rgba(255,255,255,.03);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.4)}
+.modes{display:flex;gap:6px;justify-content:center;margin-bottom:24px}.modes button{border:0;border-radius:999px;padding:8px 14px;background:transparent;color:var(--dim);cursor:pointer;font:inherit;font-size:14px}.modes button.on{background:rgba(242,179,61,.14);color:var(--honey)}
+.time{font:600 88px/1 ui-monospace,monospace;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.ring{height:6px;border-radius:6px;background:rgba(255,255,255,.08);margin:22px 0 28px;overflow:hidden}.ring i{display:block;height:100%;width:0;background:var(--honey);transition:width .5s}
+.go{border:0;border-radius:14px;padding:14px 36px;background:var(--honey);color:#1b1408;font:600 16px system-ui;cursor:pointer}.go:active{transform:scale(.98)}
+p{color:var(--dim);font-size:13px;margin:18px 0 0}
+</style></head><body>
+<div class="card"><div class="modes"><button class="on" data-m="25">Focus</button><button data-m="5">Short break</button><button data-m="15">Long break</button></div>
+<div class="time" id="t">25:00</div><div class="ring"><i id="bar"></i></div><button class="go" id="go">Start</button><p id="n">Session 1 · stay with one task</p></div>
+<script>
+let total=1500,left=total,run=null,n=1;const t=document.getElementById('t'),bar=document.getElementById('bar'),go=document.getElementById('go');
+const show=()=>{t.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');bar.style.width=(100-left/total*100)+'%';document.title=t.textContent+' · Honey Pomodoro'};
+go.onclick=()=>{if(run){clearInterval(run);run=null;go.textContent='Start';return}go.textContent='Pause';run=setInterval(()=>{left--;show();if(left<=0){clearInterval(run);run=null;go.textContent='Start';n++;document.getElementById('n').textContent='Session '+n+' · nice work';left=total;show()}},1000)};
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.modes button').forEach(x=>x.classList.remove('on'));b.classList.add('on');clearInterval(run);run=null;go.textContent='Start';total=left=b.dataset.m*60;show()});show();
+</script></body></html>
+\`\`\`
+
+Press Start to try it. Want sounds when a session ends?`;
+
+const DOC = `Here's a first draft. Change the bits in [brackets].
+
+\`\`\`doc
+# Cover letter: Junior Data Analyst
+
+[Your name] · [City] · [email] · [phone]
+
+Dear Hiring Team at [Company],
+
+I'm writing to apply for the Junior Data Analyst role. I recently finished my degree in [subject], where I spent most of my final year turning messy data into clear answers, and I'd love to do the same for your team.
+
+## What I'd bring
+
+- **SQL and Python** for cleaning and joining data (pandas, window functions, tidy pipelines)
+- **Dashboards people actually read**, built in [Power BI / Tableau / Looker Studio]
+- **Plain-English findings**: one chart, one sentence, one recommendation
+
+In my final-year project I analysed [dataset] and found [result], which [impact]. Along the way I learned that the best analysis starts with the right question, not the fanciest model.
+
+## Why [Company]
+
+[One or two sentences on what you admire: a product, a mission or a recent piece of work.]
+
+I'd welcome the chance to talk about how I can help. Thank you for your time.
+
+Kind regards,
+[Your name]
+\`\`\`
+
+Tell me the company and your project, and I'll fill in the brackets.`;
+
+const HELLO = `Hi! I'm **Scout**. I can chat about anything, and I can also *make* things for you:
+
+- **Slides**: a full deck you can present here or download as PowerPoint
+- **Documents**: letters, reports and essays, as PDF or Word
+- **Charts** from your numbers, which you can switch between bar, line and pie
+- **Pictures** from a description
+- **Web pages and small apps** that run right in the side panel
+
+Try *"Make 6 slides about solar energy"* or attach a CSV and ask for a chart.`;
+
+export function demoAnswer(last: string): string {
+  const t = last.toLowerCase();
+  if (/slide|deck|present/.test(t)) return SLIDES;
+  if (/chart|graph|plot|population/.test(t)) return CHART;
+  if (/web page|website|app|timer|pomodoro|html/.test(t)) return HTML;
+  if (/letter|document|doc\b|report|essay|resume/.test(t)) return DOC;
+  if (/picture|image|photo|draw|logo/.test(t)) return 'Here you go.\n\n```image\nA realistic honeybee resting on a lavender flower at golden hour, soft bokeh, warm honey tones, macro photography\n```\n\nWant another version or a different style?';
+  return HELLO;
+}
+
+/** Streams a canned answer like an OpenAI-compatible server would. */
+export function demoStream(body: { messages?: { role: string; content: string }[] }): Response {
+  const last = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const text = demoAnswer(last);
+  const parts = text.match(/[\s\S]{1,24}/g) ?? [];
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(c) {
+      for (const p of parts) {
+        c.enqueue(enc.encode(`data: ${JSON.stringify({ model: 'demo', choices: [{ delta: { content: p } }] })}\n\n`));
+        await new Promise((r) => setTimeout(r, 12));
+      }
+      c.enqueue(enc.encode('data: [DONE]\n\n'));
+      c.close();
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}

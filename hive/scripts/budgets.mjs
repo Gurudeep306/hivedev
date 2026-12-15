@@ -7,7 +7,10 @@ import { join } from 'node:path';
 
 const KB = 1024;
 // Measured on 15 Dec 2026: web JS 172.5 KB gz (one chunk), CSS 22.9 KB gz, Bridge 937 KB. Limits leave ~15% room.
-const LIMITS = { webJsGz: 200 * KB, webCssGz: 27 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+// Chat (15 Dec 2026): the Build pages and PowerPoint export now load on demand. What the first page load downloads
+// keeps the old 200 KB limit; everything, on-demand chunks included, may reach 400 KB (pptxgenjs alone is ~120 KB gz,
+// and it loads only when someone downloads a deck).
+const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 400 * KB, webCssGz: 27 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {
@@ -17,13 +20,18 @@ const check = (name, value, limit, unit = 'KB') => {
 };
 
 const assets = 'apps/web/dist/assets';
-let js = 0, css = 0, chunk = 0;
+// The first load: scripts and module preloads named in index.html. The rest loads on demand.
+const html = readFileSync('apps/web/dist/index.html', 'utf8');
+const first = new Set([...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.js)"/g)].map((m) => m[1]));
+let js = 0, all = 0, css = 0, chunk = 0;
 for (const f of readdirSync(assets)) {
   if (!/\.(js|css)$/.test(f)) continue;
   const gz = gzipSync(readFileSync(join(assets, f)), { level: 9 }).length;
-  if (f.endsWith('.js')) { js += gz; chunk = Math.max(chunk, gz); } else css += gz;
+  if (f.endsWith('.js')) { all += gz; if (first.has(f)) js += gz; chunk = Math.max(chunk, gz); } else css += gz;
 }
-check('web JavaScript, gzipped', js, LIMITS.webJsGz);
+if (!first.size) fails.push('index.html names no script: the first-load budget can’t be measured');
+check('web JavaScript, first load, gzipped', js, LIMITS.webJsGz);
+check('web JavaScript, all chunks, gzipped', all, LIMITS.webAllJsGz);
 check('web largest chunk, gzipped', chunk, LIMITS.webChunkGz);
 check('web CSS, gzipped', css, LIMITS.webCssGz);
 check('Bridge bundle', statSync('apps/bridge/dist/hive-bridge.mjs').size, LIMITS.bridge);

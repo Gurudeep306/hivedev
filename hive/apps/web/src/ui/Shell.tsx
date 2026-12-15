@@ -10,13 +10,14 @@ import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
 import { DEMO } from '../demo/flag';
+import { ChatList } from '../chat/ChatList';
 
-const GROUPS: Record<string, string> = { '': 'Today', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'Your AI', agents: 'Your AI', keyring: 'Your AI', fuel: 'Your AI', settings: 'Account', control: 'Admin' };
+const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'Your AI', agents: 'Your AI', keyring: 'Your AI', fuel: 'Your AI', settings: 'Account', control: 'Admin' };
 const SUB: Record<string, string> = { scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
 /** g then a key: jump anywhere, like Linear and GitHub. */
-const GO: Record<string, [string, string]> = { h: ['/', 'Home'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Keyring'], f: ['/fuel', 'Fuel'], s: ['/settings', 'Settings'] };
+const GO: Record<string, [string, string]> = { h: ['/', 'New chat'], d: ['/build', 'Build'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Keyring'], f: ['/fuel', 'Fuel'], s: ['/settings', 'Settings'] };
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]');
-const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Admin panel', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
+const TITLES: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', settings: 'Settings', control: 'Admin panel', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -88,6 +89,7 @@ export function Shell({ me }: { me: Me }) {
 
   const signOut = async () => { await post('/api/auth/logout'); disconnectLive(); nav('/sign-in'); };
   const section = loc.pathname.split('/')[1] ?? '';
+  const chatMode = section === '' || section === 'c';
   const adminPage = /^\/settings\/(admin|members|github|backups|audit|terms|instance)/.test(loc.pathname);
   const item = (to: string, icon: string, label: string, extra?: React.ReactNode, soon = false) => (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => ((to === '/settings' ? isActive && !adminPage : isActive || (to === '/runs' && section === 'review')) ? 'on' : undefined)} aria-disabled={soon || undefined} title={soon ? 'Arrives in a later phase' : undefined}>
@@ -101,8 +103,22 @@ export function Shell({ me }: { me: Me }) {
         <button className="btn quiet icon-only side-close" aria-label="Close menu" onClick={() => setMenu(false)}><Icon name="x" /></button>
         <div className="ws"><Mark size={24} build /><div><div className="ws-name">Hive</div><div className="ws-sub">{location.host}</div></div></div>
         <button className="search" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span>Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>
+        {chatMode ? (
+          <>
+            <Link to="/" className="btn ghost new-chat" onClick={() => setMenu(false)}><Icon name="plus" />New chat<kbd>G H</kbd></Link>
+            <ChatList onNavigate={() => setMenu(false)} />
+            <nav className="nav nav-chat" aria-label="More">
+              {item('/build', 'build', 'Build', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
+              {item('/keyring', 'key', 'Your AIs')}
+              {item('/settings', 'gear', 'Settings')}
+              {admin && item('/settings/admin', 'shield', 'Admin panel')}
+            </nav>
+          </>
+        ) : (
         <nav className="nav">
-          {item('/', 'home', 'Home')}
+          <NavLink to="/" className="back-chat"><Icon name="chat" />Chats</NavLink>
+          <div className="nav-label">Build</div>
+          {item('/build', 'home', 'Overview')}
           {item('/inbox', 'inbox', 'Inbox', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
           <div className="nav-label">Work</div>
           {item('/runs', 'runs', 'Runs')}
@@ -118,6 +134,7 @@ export function Shell({ me }: { me: Me }) {
           {item('/settings', 'gear', 'Settings')}
           {admin && item('/settings/admin', 'shield', 'Admin panel')}
         </nav>
+        )}
         <div className="side-foot">
           {bridge && (
             <NavLink to="/bridges" className="bridge-card" aria-label={`Bridge ${bridge.name}: ${bridge.online ? 'online' : 'offline'}`}>
@@ -143,7 +160,7 @@ export function Shell({ me }: { me: Me }) {
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
           <div className="crumbs"><span className="crumb-host">{location.host}</span><span className="crumb-sep">/</span>{(() => {
             // host / section / the thing you're looking at. Every crumb but the last is a link.
-            const top = adminPage ? ['/settings/admin', 'Admin panel'] : section === 'review' ? ['/runs', 'Runs'] : [`/${section}`, TITLES[section] ?? section];
+            const top = chatMode ? ['/', 'Chat'] : adminPage ? ['/settings/admin', 'Admin panel'] : section === 'review' ? ['/runs', 'Runs'] : [`/${section}`, TITLES[section] ?? section];
             const seg = loc.pathname.split('/')[2];
             const leaf = crumb ?? (seg === 'new' ? `New ${top[1] === 'Work Orders' ? 'Work Order' : top[1] === 'Playbooks' ? 'Playbook' : ''}`.trim() : seg && seg !== 'admin' ? SUB[seg] : undefined);
             if (!adminPage && section !== 'review' && !TITLES[section]) return <b>{leaf ?? 'Hive'}</b>;
@@ -151,9 +168,9 @@ export function Shell({ me }: { me: Me }) {
           })()}</div>
           <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{DEMO ? <a className="pill demo-pill" href="https://github.com/gurudeep306/hivedev/tree/claude/youthful-darwin-wijb7u/hive#run-it" title="Sample data recorded from a real Hive. Nothing you do here is saved."><span className="pill-long">Demo · sample data · Install Hive</span><span className="pill-short">Demo</span></a> : me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
         </header>
-        <div className="scroll"><main className="page" id="main" key={section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
+        <div className={chatMode ? 'scroll chat-host' : 'scroll'}><main className={chatMode ? 'page chat-page' : 'page'} id="main" key={chatMode ? 'chat' : section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">
-          {([['/', 'home', 'Home'], ['/inbox', 'inbox', 'Inbox'], ['/runs', 'runs', 'Runs'], ['/projects', 'folder', 'Projects']] as const).map(([to, icon, label]) => (
+          {([['/', 'chat', 'Chat'], ['/build', 'build', 'Build'], ['/inbox', 'inbox', 'Inbox'], ['/settings', 'gear', 'Settings']] as const).map(([to, icon, label]) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)}>
               <Icon name={icon} size={20} />{label}{to === '/inbox' && needs > 0 && <span className="badge">{needs}</span>}
             </NavLink>

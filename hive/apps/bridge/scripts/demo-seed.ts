@@ -17,6 +17,7 @@ import { fakeModel } from '../test/fake-model.js';
 import { Link } from '../src/link.js';
 import type { Config } from '../src/config.js';
 
+import { demoStream } from './demo-chat.js';
 const PORT = Number(process.env.PORT ?? 4500), PASSWORD = 'demo-password-123';
 const FAKE = fileURLToPath(new URL('../test/fake-agent.mjs', import.meta.url));
 const KIMI_KEY = 'sk-kimi-test-key-1234567890';
@@ -41,7 +42,7 @@ const registry = () => new Response(JSON.stringify({ agents: [
 
 const origin = `http://localhost:${PORT}`;
 const app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: 'localhost' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase, githubWeb: GH_API }),
-  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => String(u) === REGISTRY ? registry() : (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
+  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => String(u) === REGISTRY ? registry() : (String(u) === 'https://text.pollinations.ai/openai' || JSON.parse(typeof i?.body === 'string' ? i.body : '{}').stream) ? demoStream(JSON.parse(String(i?.body ?? '{}'))) : (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
 await app.listen({ port: PORT, host: '127.0.0.1' });
 gh.connect(app);
 
@@ -116,4 +117,11 @@ for (const [role, username, displayName] of [['admin', 'dev', 'Dev Iyer'], ['mem
   await api('POST', `/api/invites/open/${token}/accept`, { username, displayName, password: PASSWORD }, { cookie: '' });
 }
 await api('POST', '/api/invites', { role: 'member', note: 'For the new designer' });
-console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question)`);
+// Chats: one with slides, one with a chart.
+const chatIds: string[] = [];
+for (const text of ['Make 8 slides on how honeybees talk to each other', 'Chart India’s population from 1960 to 2020, every 10 years']) {
+  const c = (await api('POST', '/api/chats')).chat;
+  chatIds.push(c.id);
+  await app.inject({ method: 'POST', url: `/api/chats/${c.id}/send`, payload: { text }, headers: { 'x-hive': '1', origin, cookie } });
+}
+console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question) · chats: ${chatIds.join(', ')}`);

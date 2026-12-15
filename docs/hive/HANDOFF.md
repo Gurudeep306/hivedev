@@ -92,3 +92,11 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
 - First Docker image: `git tag v0.1.0 && git push origin v0.1.0`. GitHub Actions builds the image and publishes it as a package. Make the package public once in GitHub → Packages.
 - Release the AWS Elastic IP 13.50.86.2 and terminate the EC2 instance.
 - Enter your hosting provider in Admin → Server.
+
+## Chat-first pivot (15 Dec 2026)
+- The owner changed direction: Hive is now a normal AI chat first, with the coding Hive as **Build**. The answers are in `CHAT-QA.md` and the plan in `CHAT-PLAN.md`.
+- The VISION-PLAN phase 1 code was dropped. It is kept only as the local git tag `phase1-dropped` and was never pushed.
+- **Slice 1, chat and side panel:**
+  - Server: `src/chat/chat.ts` (Auto routing, streaming, the `HOUSE` free no-key model, which the setting `chat.house=false` turns off) and `src/routes/chats.ts` (`/api/chats…`, `/api/chat/sources`, `/api/previews` and the sandboxed `/preview/:token`). Migration `0008_chat`. Tests are in `test/chat.test.ts`.
+  - Web: `pages/Chat.tsx` (`/` and `/c/:id`), plus `chat/` (artifacts parser, Markdown, Panel, ChatList) and `styles/chat.css`. The old Home moved to `/build`.
+  - Demo: `bridge/scripts/demo-chat.ts` streams canned answers, so the demo never reaches the internet.

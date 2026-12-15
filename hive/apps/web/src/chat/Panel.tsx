@@ -1,0 +1,341 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { post } from '../api';
+import { Icon } from '../ui/icons';
+import { Spinner } from '../ui/kit';
+import { chartOf, download, fileSafe, imageUrl, KIND_LABEL, slidesOf, type Artifact, type ChartSpec, type Slide } from './artifacts';
+import { Markdown, mdHtml } from './Markdown';
+
+/** The side panel: what Scout made, with its versions, full screen and downloads. */
+export function Panel({ versions, current, onPick, onClose, full, setFull }: {
+  versions: Artifact[]; current: Artifact; onPick: (a: Artifact) => void; onClose: () => void; full: boolean; setFull: (f: boolean) => void;
+}) {
+  const v = versions.findIndex((a) => a.key === current.key);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) { if (full) setFull(false); else onClose(); } };
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [full, setFull, onClose]);
+  return (
+    <aside className={`art-panel${full ? ' full' : ''}`} aria-label={`${KIND_LABEL[current.kind]}: ${current.title}`}>
+      <header className="ap-head">
+        <div className="ap-title">
+          <span className="ap-kind">{KIND_LABEL[current.kind]}</span>
+          <b title={current.title}>{current.title}</b>
+        </div>
+        {versions.length > 1 && (
+          <div className="ap-vers" role="group" aria-label="Versions">
+            {versions.map((a, i) => <button key={a.key} className={i === v ? 'on' : undefined} aria-pressed={i === v} onClick={() => onPick(a)}>v{i + 1}</button>)}
+          </div>
+        )}
+        <button className="btn quiet icon-only" aria-label={full ? 'Leave full screen' : 'Full screen'} onClick={() => setFull(!full)}><Icon name={full ? 'shrink' : 'expand'} /></button>
+        <button className="btn quiet icon-only" aria-label="Close panel" onClick={onClose}><Icon name="x" /></button>
+      </header>
+      <div className="ap-body">
+        {current.kind === 'slides' && <SlidesView art={current} />}
+        {current.kind === 'doc' && <DocView art={current} />}
+        {current.kind === 'chart' && <ChartView art={current} />}
+        {current.kind === 'image' && <ImageView art={current} />}
+        {current.kind === 'html' && <HtmlView art={current} />}
+      </div>
+    </aside>
+  );
+}
+
+function Writing({ what }: { what: string }) {
+  return <div className="ap-writing" role="status"><Spinner />Scout is writing the {what}…</div>;
+}
+
+// ---------- print (PDF) ----------
+const PRINT_CSS = `@page{margin:18mm}body{font:12pt/1.55 Georgia,'Iowan Old Style',serif;color:#111;max-width:720px;margin:0 auto}h1,h2,h3{font-family:system-ui,sans-serif;line-height:1.2}h1{font-size:24pt}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:4px 8px}pre{white-space:pre-wrap;background:#f4f4f4;padding:8px;border-radius:4px}.s{page-break-after:always;aspect-ratio:16/9;border:1px solid #ddd;border-radius:6px;padding:28px 36px;margin:0 0 12px;font-family:system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center}.s h2{font-size:22pt;margin:0 0 10px}.s.t h2{font-size:30pt}`;
+function printHtml(title: string, body: string, slides = false) {
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.append(f);
+  const d = f.contentDocument!;
+  d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/</g, '')}</title><style>${PRINT_CSS}${slides ? '@page{size:landscape;margin:10mm}body{max-width:none}' : ''}</style></head><body>${body}</body></html>`); d.close();
+  setTimeout(() => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 1000); }, 250);
+}
+
+// ---------- Slides ----------
+const THEMES = [['hive', 'Hive'], ['paper', 'Paper'], ['ink', 'Ink']] as const;
+type Theme = (typeof THEMES)[number][0];
+
+function SlideCard({ s, i, theme }: { s: Slide; i: number; theme: Theme }) {
+  return (
+    <div className={`slide th-${theme}${i === 0 ? ' title' : ''}`}>
+      <div className="slide-in">
+        {s.title && <h2>{s.title}</h2>}
+        {s.body && <Markdown text={s.body} className="slide-md" />}
+      </div>
+      <span className="slide-n" aria-hidden="true">{i + 1}</span>
+    </div>
+  );
+}
+
+function SlidesView({ art }: { art: Artifact }) {
+  const slides = useMemo(() => slidesOf(art.body), [art.body]);
+  const [at, setAt] = useState(0);
+  const [theme, setTheme] = useState<Theme>('hive');
+  const stage = useRef<HTMLDivElement>(null);
+  const [presenting, setPresenting] = useState(false);
+  const cur = Math.min(at, Math.max(0, slides.length - 1));
+  useEffect(() => { if (!art.done) setAt(Math.max(0, slides.length - 1)); }, [slides.length, art.done]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea, select')) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || (presenting && e.key === ' ')) { e.preventDefault(); setAt((x) => Math.min(slides.length - 1, x + 1)); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setAt((x) => Math.max(0, x - 1)); }
+    };
+    const fs = () => setPresenting(!!document.fullscreenElement);
+    addEventListener('keydown', k); document.addEventListener('fullscreenchange', fs);
+    return () => { removeEventListener('keydown', k); document.removeEventListener('fullscreenchange', fs); };
+  }, [slides.length, presenting]);
+
+  const pptx = async () => {
+    const { default: PptxGenJS } = await import('pptxgenjs');
+    const p = new PptxGenJS();
+    p.layout = 'LAYOUT_WIDE';
+    const c = theme === 'paper' ? { bg: 'FBF8F1', fg: '1C1A16', acc: 'B7791F' } : theme === 'ink' ? { bg: '0E1116', fg: 'E8EDF3', acc: '7FB3D5' } : { bg: '15120D', fg: 'F3EBDD', acc: 'F2B33D' };
+    slides.forEach((s, i) => {
+      const sl = p.addSlide();
+      sl.background = { color: c.bg };
+      const bullets = s.body.split('\n').map((l) => l.replace(/^\s*[-*+]\s+|^\s*\d+\.\s+/, '').replace(/\*\*|__|`/g, '').trim()).filter(Boolean);
+      if (i === 0) {
+        sl.addText(s.title, { x: 0.8, y: 2.4, w: 11.7, h: 1.4, fontSize: 40, bold: true, color: c.fg, fontFace: 'Helvetica' });
+        if (bullets.length) sl.addText(bullets.join('\n'), { x: 0.8, y: 3.9, w: 11.7, h: 1.4, fontSize: 18, color: c.acc, fontFace: 'Helvetica' });
+      } else {
+        sl.addText(s.title, { x: 0.7, y: 0.5, w: 11.9, h: 0.9, fontSize: 28, bold: true, color: c.fg, fontFace: 'Helvetica' });
+        sl.addShape(p.ShapeType.rect, { x: 0.72, y: 1.42, w: 0.9, h: 0.05, fill: { color: c.acc } });
+        if (bullets.length) sl.addText(bullets.map((t) => ({ text: t, options: { bullet: true, breakLine: true } })), { x: 0.7, y: 1.75, w: 11.9, h: 5.2, fontSize: 18, color: c.fg, valign: 'top', paraSpaceAfter: 8, fontFace: 'Helvetica' });
+      }
+      if (s.notes) sl.addNotes(s.notes);
+    });
+    await p.writeFile({ fileName: `${fileSafe(art.title)}.pptx` });
+  };
+  const pdf = () => printHtml(art.title, slides.map((s, i) => `<section class="s${i === 0 ? ' t' : ''}"><h2>${s.title.replace(/</g, '&lt;')}</h2>${mdHtml(s.body)}</section>`).join(''), true);
+  const present = () => { setPresenting(true); void stage.current?.requestFullscreen?.().catch(() => setPresenting(false)); };
+
+  if (!slides.length) return <Writing what="slides" />;
+  if (!art.done) {
+    return (
+      <div className="slides-build">
+        <Writing what={`slides (${slides.length} so far)`} />
+        <div className="sb-grid">{slides.map((s, i) => <div key={i} className="sb-cell"><SlideCard s={s} i={i} theme={theme} /></div>)}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="slides-view">
+      <div className="ap-tools">
+        <div className="seg" role="group" aria-label="Theme">{THEMES.map(([id, label]) => <button key={id} className={theme === id ? 'on' : undefined} aria-pressed={theme === id} onClick={() => setTheme(id)}>{label}</button>)}</div>
+        <span className="grow" />
+        <button className="btn ghost sm" onClick={present}><Icon name="play" />Present</button>
+        <button className="btn ghost sm" onClick={() => void pptx()}><Icon name="download" />PowerPoint</button>
+        <button className="btn ghost sm" onClick={pdf}><Icon name="download" />PDF</button>
+      </div>
+      <div className={`sv-stage${presenting ? ' presenting' : ''}`} ref={stage} onClick={() => presenting && setAt((x) => Math.min(slides.length - 1, x + 1))}>
+        <SlideCard s={slides[cur]!} i={cur} theme={theme} />
+        {slides[cur]!.notes && !presenting && <p className="sv-notes"><b>Notes</b> {slides[cur]!.notes}</p>}
+        <div className="sv-nav">
+          <button className="btn quiet icon-only" aria-label="Previous slide" disabled={cur === 0} onClick={(e) => { e.stopPropagation(); setAt(cur - 1); }}><Icon name="left" /></button>
+          <span className="mono">{cur + 1} / {slides.length}</span>
+          <button className="btn quiet icon-only" aria-label="Next slide" disabled={cur === slides.length - 1} onClick={(e) => { e.stopPropagation(); setAt(cur + 1); }}><Icon name="right" /></button>
+        </div>
+      </div>
+      <div className="sv-strip" role="list" aria-label="All slides">
+        {slides.map((s, i) => (
+          <button key={i} role="listitem" className={`sv-thumb${i === cur ? ' on' : ''}`} aria-label={`Slide ${i + 1}: ${s.title}`} aria-current={i === cur || undefined} onClick={() => setAt(i)}>
+            <SlideCard s={s} i={i} theme={theme} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Document ----------
+function DocView({ art }: { art: Artifact }) {
+  const [edit, setEdit] = useState(false);
+  const [text, setText] = useState(art.body);
+  useEffect(() => setText(art.body), [art.body]);
+  const word = () => download(`${fileSafe(art.title)}.doc`, `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${art.title.replace(/</g, '')}</title><style>${PRINT_CSS}</style></head><body>${mdHtml(text)}</body></html>`, 'application/msword');
+  return (
+    <div className="doc-view">
+      {art.done && (
+        <div className="ap-tools">
+          <div className="seg" role="group" aria-label="View"><button className={!edit ? 'on' : undefined} aria-pressed={!edit} onClick={() => setEdit(false)}>Read</button><button className={edit ? 'on' : undefined} aria-pressed={edit} onClick={() => setEdit(true)}>Edit</button></div>
+          <span className="grow" />
+          <button className="btn ghost sm" onClick={() => printHtml(art.title, mdHtml(text))}><Icon name="download" />PDF</button>
+          <button className="btn ghost sm" onClick={word}><Icon name="download" />Word</button>
+          <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.md`, text, 'text/markdown')}><Icon name="download" />Markdown</button>
+        </div>
+      )}
+      {edit ? <textarea className="doc-edit" value={text} onChange={(e) => setText(e.target.value)} aria-label="Edit the document" spellCheck /> : <div className="doc-paper"><Markdown text={text} className="md doc-md" />{!art.done && <Writing what="document" />}</div>}
+    </div>
+  );
+}
+
+// ---------- Chart ----------
+const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#999';
+const fmt = (n: number) => Math.abs(n) >= 1e9 ? `${+(n / 1e9).toFixed(1)}B` : Math.abs(n) >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : Math.abs(n) >= 1e4 ? `${+(n / 1e3).toFixed(1)}k` : `${+n.toFixed(2)}`;
+
+function ChartView({ art }: { art: Artifact }) {
+  const spec = useMemo(() => chartOf(art.body), [art.body]);
+  const [type, setType] = useState<ChartSpec['type'] | null>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  if (!art.done && !spec) return <Writing what="chart" />;
+  if (!spec) return <p className="ap-empty">This chart couldn’t be read. Ask Scout to make it again.</p>;
+  const t = type ?? spec.type;
+  const csv = () => download(`${fileSafe(spec.title)}.csv`, [['Label', ...spec.series.map((s) => s.name)], ...spec.labels.map((l, i) => [l, ...spec.series.map((s) => s.data[i] ?? '')])].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
+  const png = () => {
+    const el = svg.current!; const w = el.viewBox.baseVal.width, h = el.viewBox.baseVal.height;
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const x = c.getContext('2d')!; x.fillStyle = cssVar('--panel'); x.fillRect(0, 0, c.width, c.height); x.scale(2, 2); x.drawImage(img, 0, 0); c.toBlob((b) => b && download(`${fileSafe(spec.title)}.png`, b)); };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(el))}`;
+  };
+  return (
+    <div className="chart-view">
+      <div className="ap-tools">
+        <div className="seg" role="group" aria-label="Chart type">{(['bar', 'line', 'area', 'pie'] as const).map((k) => <button key={k} className={t === k ? 'on' : undefined} aria-pressed={t === k} onClick={() => setType(k)}>{k[0]!.toUpperCase() + k.slice(1)}</button>)}</div>
+        <span className="grow" />
+        <button className="btn ghost sm" onClick={png}><Icon name="download" />PNG</button>
+        <button className="btn ghost sm" onClick={csv}><Icon name="download" />CSV</button>
+      </div>
+      <div className="chart-card">
+        <h3>{spec.title}</h3>
+        <Chart spec={{ ...spec, type: t }} svgRef={svg} />
+      </div>
+    </div>
+  );
+}
+
+export function Chart({ spec, svgRef, mini = false }: { spec: ChartSpec; svgRef?: React.Ref<SVGSVGElement>; mini?: boolean }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const pal = useMemo(() => ['--honey', '--teal', '--sage', '--copper', '--text-2', '--red'].map(cssVar), []);
+  const ink = useMemo(() => ({ text: cssVar('--text-2'), faint: cssVar('--text-3'), line: cssVar('--line') }), []);
+  const W = 640, H = mini ? 200 : 360, L = 48, R = 16, T = 16, B = 44;
+  const font = { fontFamily: 'Geist, system-ui, sans-serif', fontSize: 11 };
+  const n = spec.labels.length;
+  if (spec.type === 'pie') {
+    const vals = spec.labels.map((_, i) => Math.max(0, spec.series[0]!.data[i] ?? 0));
+    const sum = vals.reduce((a, b) => a + b, 0) || 1;
+    let a0 = -Math.PI / 2;
+    const cx = 180, cy = H / 2, r = Math.min(140, H / 2 - 20);
+    return (
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label={`${spec.title}: pie chart`} xmlns="http://www.w3.org/2000/svg">
+        {vals.map((v, i) => {
+          const a1 = a0 + (v / sum) * Math.PI * 2; const big = a1 - a0 > Math.PI ? 1 : 0;
+          const d = `M${cx},${cy} L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)} A${r},${r} 0 ${big} 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)} Z`;
+          a0 = a1;
+          return <path key={i} d={d} fill={pal[i % pal.length]} stroke={cssVar('--panel')} strokeWidth="2" opacity={hover === null || hover === i ? 1 : 0.45} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}><title>{`${spec.labels[i]}: ${fmt(v)}${spec.unit ? ` ${spec.unit}` : ''} (${Math.round((v / sum) * 100)}%)`}</title></path>;
+        })}
+        {spec.labels.slice(0, 12).map((l, i) => (
+          <g key={i} transform={`translate(360 ${cy - Math.min(n, 12) * 11 + i * 22})`}>
+            <rect width="10" height="10" rx="2" fill={pal[i % pal.length]} />
+            <text x="16" y="9" fill={ink.text} {...font} fontSize={12}>{`${l} · ${Math.round((vals[i]! / sum) * 100)}%`}</text>
+          </g>
+        ))}
+      </svg>
+    );
+  }
+  const all = spec.series.flatMap((s) => s.data);
+  const max = Math.max(0, ...all), min = Math.min(0, ...all);
+  const span = max - min || 1;
+  const y = (v: number) => T + (H - T - B) * (1 - (v - min) / span);
+  const step = (W - L - R) / Math.max(1, n);
+  const x = (i: number) => L + step * i + step / 2;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => min + span * f);
+  const every = Math.ceil(n / (mini ? 6 : 12));
+  return (
+    <div className="chart-wrap">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label={`${spec.title}: ${spec.type} chart of ${spec.series.map((s) => s.name).join(', ')}`} xmlns="http://www.w3.org/2000/svg" onMouseLeave={() => setHover(null)}>
+        {ticks.map((v, i) => <g key={i}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={ink.line} strokeDasharray={v === 0 ? undefined : '2 4'} /><text x={L - 8} y={y(v) + 4} textAnchor="end" fill={ink.faint} {...font}>{fmt(v)}</text></g>)}
+        {spec.labels.map((l, i) => i % every === 0 && <text key={i} x={x(i)} y={H - B + 18} textAnchor="middle" fill={ink.faint} {...font}>{l.length > 12 ? `${l.slice(0, 11)}…` : l}</text>)}
+        {hover !== null && <rect x={L + step * hover} y={T} width={step} height={H - T - B} fill={ink.line} opacity=".5" />}
+        {spec.type === 'bar' && spec.series.map((s, si) => {
+          const bw = Math.min(36, (step * 0.72) / spec.series.length);
+          return s.data.map((v, i) => <rect key={`${si}-${i}`} x={x(i) - (bw * spec.series.length) / 2 + bw * si} y={Math.min(y(v), y(0))} width={bw - 2} height={Math.max(1, Math.abs(y(v) - y(0)))} rx="3" fill={pal[si % pal.length]} />);
+        })}
+        {(spec.type === 'line' || spec.type === 'area') && spec.series.map((s, si) => {
+          const pts = s.data.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+          return (
+            <g key={si}>
+              {spec.type === 'area' && <polygon points={`${x(0)},${y(0)} ${pts} ${x(s.data.length - 1)},${y(0)}`} fill={pal[si % pal.length]} opacity=".18" />}
+              <polyline points={pts} fill="none" stroke={pal[si % pal.length]} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
+              {s.data.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 4.5 : 2.5} fill={pal[si % pal.length]} />)}
+            </g>
+          );
+        })}
+        {spec.labels.map((_, i) => <rect key={i} x={L + step * i} y={T} width={step} height={H - T - B} fill="transparent" onMouseEnter={() => setHover(i)} />)}
+      </svg>
+      {hover !== null && (
+        <div className="chart-tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
+          <b>{spec.labels[hover]}</b>
+          {spec.series.map((s, si) => <span key={si}><i style={{ background: pal[si % pal.length] }} />{s.name}: {fmt(s.data[hover] ?? 0)}{spec.unit ? ` ${spec.unit}` : ''}</span>)}
+        </div>
+      )}
+      {spec.series.length > 1 && <div className="chart-legend">{spec.series.map((s, si) => <span key={si}><i style={{ background: pal[si % pal.length] }} />{s.name}</span>)}</div>}
+    </div>
+  );
+}
+
+// ---------- Picture ----------
+function ImageView({ art }: { art: Artifact }) {
+  const [seeds, setSeeds] = useState<number[]>(() => [Math.abs([...art.key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 100000]);
+  const [at, setAt] = useState(0);
+  const [state, setState] = useState<'loading' | 'ok' | 'fail'>('loading');
+  const url = imageUrl(art.body, seeds[at]!);
+  useEffect(() => setState('loading'), [url]);
+  if (!art.done) return <Writing what="picture" />;
+  const save = async () => {
+    try { const r = await fetch(url); download(`${fileSafe(art.title)}.jpg`, await r.blob()); } catch { window.open(url, '_blank', 'noopener'); }
+  };
+  return (
+    <div className="image-view">
+      <div className="ap-tools">
+        <span className="faint ap-note">Made by a free picture service. One picture every ~45 s.</span>
+        <span className="grow" />
+        <button className="btn ghost sm" onClick={() => { setSeeds((s) => [...s, Math.floor(Math.random() * 1e6)]); setAt(seeds.length); }}><Icon name="refresh" />Another version</button>
+        <button className="btn ghost sm" onClick={() => void save()} disabled={state !== 'ok'}><Icon name="download" />Download</button>
+      </div>
+      <figure className="img-stage">
+        {state === 'loading' && <div className="img-wait" role="status"><Spinner />Painting… this can take ~20 s</div>}
+        {state === 'fail' && <div className="img-wait" role="status">The free picture service is busy. Wait a minute, then press Another version.</div>}
+        <img key={url} src={url} alt={art.body.slice(0, 200)} onLoad={() => setState('ok')} onError={() => setState('fail')} style={{ opacity: state === 'ok' ? 1 : 0 }} />
+        <figcaption>{art.body}</figcaption>
+      </figure>
+      {seeds.length > 1 && (
+        <div className="img-strip" role="group" aria-label="Versions of this picture">
+          {seeds.map((s, i) => <button key={s} className={i === at ? 'on' : undefined} aria-label={`Version ${i + 1}`} aria-pressed={i === at} onClick={() => setAt(i)}><img src={imageUrl(art.body, s, 256)} alt="" loading="lazy" /></button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Web page ----------
+function HtmlView({ art }: { art: Artifact }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [code, setCode] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!art.done) return;
+    let live = true;
+    post<{ url: string }>('/api/previews', { html: art.body }).then((r) => live && setSrc(r.url), (e) => live && setErr(String(e.message ?? e)));
+    return () => { live = false; };
+  }, [art.done, art.body]);
+  if (!art.done) return <div className="html-view"><Writing what="page" /><pre className="html-code live">{art.body.slice(-3000)}</pre></div>;
+  return (
+    <div className="html-view">
+      <div className="ap-tools">
+        <div className="seg" role="group" aria-label="View"><button className={!code ? 'on' : undefined} aria-pressed={!code} onClick={() => setCode(false)}>Preview</button><button className={code ? 'on' : undefined} aria-pressed={code} onClick={() => setCode(true)}>Code</button></div>
+        <span className="grow" />
+        {src && <a className="btn ghost sm" href={src} target="_blank" rel="noopener"><Icon name="arrow" />Open in a tab</a>}
+        <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.html`, art.body, 'text/html')}><Icon name="download" />HTML</button>
+      </div>
+      {code ? <pre className="html-code" tabIndex={0}>{art.body}</pre>
+        : err ? <p className="ap-empty">{err}</p>
+        : src ? <iframe className="html-frame" src={src} title={art.title} sandbox="allow-scripts allow-forms allow-modals allow-popups" /> : <Writing what="preview" />}
+    </div>
+  );
+}

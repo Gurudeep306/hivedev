@@ -22,10 +22,11 @@ import { registerCheckStages } from './pipeline/stages-checks.js';
 import { registerShipStages } from './pipeline/stages-ship.js';
 import { settlePasskeySites } from './auth/sites.js';
 import { Scout } from './scout/scout.js';
+import { ChatService } from './chat/chat.js';
 import { wireScout } from './scout/rules.js';
 import { syncWebhook } from './github/addresses.js';
 
-export type Hive = { scout: Scout; routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
+export type Hive = { scout: Scout; chat: ChatService; routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
   unlocks: Map<string, { userId: string; key: Buffer; until: number }>;
   /** Live Bridge connections and the agent sessions open on them. */
@@ -52,12 +53,13 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   const routeList: { method: string; url: string }[] = [];
   app.addHook('onRoute', (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD') routeList.push({ method: m, url: r.url }); });
   const db = opts.db ?? openDb(join(config.dataDir, 'hive.db'));
-  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges' | 'sessions' | 'engine' | 'scout'> as Hive;
+  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges' | 'sessions' | 'engine' | 'scout' | 'chat'> as Hive;
   hive.routes = routeList;
   hive.bridges = new BridgeHub(hive);
   hive.sessions = new Sessions(hive);
   hive.engine = new Engine(hive);
   hive.scout = new Scout(hive);
+  hive.chat = new ChatService(hive);
   wireScout(hive);
   registerBuildStages(hive.engine);
   registerCheckStages(hive.engine);
@@ -87,12 +89,18 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
+    // A web page Scout made runs in its own sandbox (an opaque origin): it can't read Hive's cookies or pages.
+    if (req.url.startsWith('/preview/')) {
+      reply.header('X-Frame-Options', 'SAMEORIGIN');
+      reply.header('Content-Security-Policy', "sandbox allow-scripts allow-forms allow-modals allow-popups; default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'");
+      return;
+    }
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
     reply.header('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
     reply.header('Content-Security-Policy', [
-      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-      "font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self' https://github.com",
+      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://image.pollinations.ai",
+      "font-src 'self'", "connect-src 'self' https://image.pollinations.ai", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self' https://github.com",
     ].join('; '));
     if (config.secureCookies) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
