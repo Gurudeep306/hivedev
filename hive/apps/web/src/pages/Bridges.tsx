@@ -1,3 +1,4 @@
+import { RestingBee } from '../ui/Bees';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import { del, message, patch, post, type Me } from '../api';
@@ -36,7 +37,7 @@ export function Bridges() {
       <div className="vstack">
         {!data ? <HexLoad label="Loading your Bridges…" /> : bridges.length === 0 ? (
           <section className="card pad empty-ring">
-            <svg viewBox="0 0 64 64" width="56" height="56" className="empty-mark" aria-hidden="true"><path d="M32 6 54 19v26L32 58 10 45V19z" /><circle cx="32" cy="32" r="6" /></svg>
+            <RestingBee />
             <b>No machine paired yet</b>
             <p className="faint">Pair your laptop to use Claude, Codex or Copilot through the plans you already pay for. Takes about two minutes and needs Node.js 22.</p>
             {canPair && <button className="btn primary" onClick={() => setPairing(true)}><Icon name="plus" />Pair a machine</button>}

@@ -1,4 +1,4 @@
-import { BusyBees } from '../ui/Bees';
+import { BusyBees, RestingBee } from '../ui/Bees';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { get, message, post } from '../api';
@@ -49,7 +49,7 @@ export function Runs() {
         <div><h1>Runs</h1><p className="lede">Signed Work Orders being built: plan, build, checks, review and merge, with evidence at every step.</p></div>
         <div className="row gap6"><Link className="btn ghost" to="/work">Work Orders</Link><Link className="btn primary" to={`/work/new${project ? `?project=${project}` : ''}`}><Icon name="plus" />New Work Order</Link></div>
       </div>
-      {!data ? <HexLoad label="Loading runs…" /> : runs.length === 0 ? <section className="card pad"><p className="faint" style={{ margin: 0 }}>No runs yet. Write a Work Order, sign it, and start a run.</p></section> : (
+      {!data ? <HexLoad label="Loading runs…" /> : runs.length === 0 ? <section className="card pad empty-ring"><RestingBee /><b>No runs yet</b><p className="faint">Ask Scout on Home, or write a Work Order and sign it. Its run shows up here with every step.</p></section> : (
         <div className="vstack">
           {live.length > 0 && <section className="card" style={{ padding: 0 }}><div className="card-h pad-x"><h2 className="h2">Now</h2></div>{table(live)}</section>}
           {past.length > 0 && <section className="card" style={{ padding: 0 }}><div className="card-h pad-x"><h2 className="h2">Earlier</h2></div>{table(past)}</section>}

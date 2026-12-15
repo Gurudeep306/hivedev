@@ -69,7 +69,7 @@ export function Shell({ me }: { me: Me }) {
     <div className="app">
       <aside id="side" className={`side${menu ? ' open' : ''}`} aria-label="Main">
         <button className="btn quiet icon-only side-close" aria-label="Close menu" onClick={() => setMenu(false)}><Icon name="x" /></button>
-        <div className="ws"><Mark size={22} /><div><div className="ws-name">Hive</div><div className="ws-sub">{location.host}</div></div></div>
+        <div className="ws"><Mark size={24} build /><div><div className="ws-name">Hive</div><div className="ws-sub">{location.host}</div></div></div>
         <button className="search" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span>Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>
         <nav className="nav">
           {item('/', 'home', 'Home')}

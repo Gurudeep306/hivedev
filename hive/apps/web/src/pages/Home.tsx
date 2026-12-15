@@ -1,4 +1,4 @@
-import { BusyBees } from '../ui/Bees';
+import { BusyBees, LiveHive } from '../ui/Bees';
 import { useCallback } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import type { Me } from '../api';
@@ -37,10 +37,23 @@ export function Home() {
 
   return (
     <>
-      <div className="page-h">
-        <div><h1>{greet}, {me.user.displayName.split(' ')[0]}</h1><p className="lede">{lede}</p></div>
-        {me.user.role !== 'viewer' && <Link className="btn quiet" to="/work/new"><Icon name="plus" />Write a Work Order yourself</Link>}
-      </div>
+      <section className="home-hero card" aria-label="Today">
+        <LiveHive className="hh-comb" wide W={640} H={260} r={16} bees={4} beeSize={1.45} />
+        <div className="hh-text">
+          <span className="hh-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <h1>{greet}, <span>{me.user.displayName.split(' ')[0]}</span></h1>
+          <p className="lede">{lede || '\u00a0'}</p>
+          {me.user.role !== 'viewer' && <Link className="btn quiet sm" to="/work/new"><Icon name="plus" />Write a Work Order yourself</Link>}
+        </div>
+        {data && (
+          <div className="hh-stats">
+            <Link to="/inbox" className={data.needs.length ? 'need' : undefined}><b>{data.needs.length}</b><span>Need you</span></Link>
+            <Link to="/runs" className={data.live.length ? 'live' : undefined}><b>{data.live.length ? <>{data.live.length}<BusyBees size={20} /></> : 0}</b><span>Running now</span></Link>
+            <Link to="/runs"><b>{merged.length}</b><span>Finished today</span></Link>
+            <Link to="/bridges" className={data.setup.bridgeOnline ? 'ok' : undefined}><b><i className={`hh-dot${data.setup.bridgeOnline ? ' on' : ''}`} />{data.setup.bridgeOnline ? 'Online' : data.setup.bridge ? 'Offline' : 'Not paired'}</b><span>Your laptop</span></Link>
+          </div>
+        )}
+      </section>
       {!data ? <HexLoad label="Reading the morning edition…" /> : (
         <div className="vstack">
           {me.user.role !== 'viewer' && <GetStarted me={me} s={data.setup} onChange={reload} />}

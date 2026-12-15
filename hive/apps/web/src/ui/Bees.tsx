@@ -8,14 +8,21 @@ const hexPts = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, 
 export type Cell = { id: string; x: number; y: number; k: number };
 
 /** The comb used on the front page and the sign-in art: a band of honey that fades out like a halftone. Deterministic. */
-export function combCells(W = 760, H = 900, r = 21): Cell[] {
+export function combCells(W = 760, H = 900, r = 21, wide = false): Cell[] {
   const w = Math.sqrt(3) * r, rh = 1.5 * r;
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const out: Cell[] = [];
   for (let row = -1; row * rh < H + r; row++) for (let col = -1; col * w < W + w; col++) {
     const x = col * w + (row % 2 ? w / 2 : 0), y = row * rh;
-    const cy = 60 + (W - x) * 0.6 + Math.sin(x / 120) * 46, d = Math.abs(y - cy), v = Math.exp(-(d * d) / (2 * 58 * 58));
-    const k = v * Math.min(1, (y / H) * 4) * Math.min(1, ((H - y) / H) * 2.4) * (0.9 + rnd() * 0.2);
+    let k: number;
+    if (wide) {
+      // a band that rises from the left and swells to the right: for wide, short banners
+      const cy = H * 0.7 - (x / W) * H * 0.45 + Math.sin(x / 80) * H * 0.1, d = Math.abs(y - cy), sd = H * (0.06 + (x / W) * 0.12);
+      k = Math.exp(-(d * d) / (2 * sd * sd)) * Math.min(1, Math.max(0, (x / W - 0.15) * 1.6)) * (0.9 + rnd() * 0.2);
+    } else {
+      const cy = 60 + (W - x) * 0.6 + Math.sin(x / 120) * 46, d = Math.abs(y - cy), v = Math.exp(-(d * d) / (2 * 58 * 58));
+      k = v * Math.min(1, (y / H) * 4) * Math.min(1, ((H - y) / H) * 2.4) * (0.9 + rnd() * 0.2);
+    }
     out.push({ id: `${row}:${col}`, x, y, k });
   }
   return out;
@@ -25,11 +32,15 @@ export function combCells(W = 760, H = 900, r = 21): Cell[] {
 export function BeeShape({ s = 1 }: { s?: number }) {
   return (
     <g className="bee" transform={`scale(${s})`}>
-      <g className="wings"><ellipse cx="-1.5" cy="-6" rx="4.2" ry="6.2" transform="rotate(-18 -1.5 -6)" /><ellipse cx="2.5" cy="-5.5" rx="3.6" ry="5.4" transform="rotate(16 2.5 -5.5)" /></g>
+      <g className="wings back"><ellipse cx="-2.5" cy="-5.4" rx="3.4" ry="5.6" transform="rotate(-30 -2.5 -5.4)" /></g>
+      <path className="sting" d="M-7 0 l-2.8 0.3" />
       <ellipse className="body" cx="0" cy="0" rx="7.2" ry="5" />
-      <path className="stripe" d="M-2.6 -4.7 q1.2 4.7 0 9.4 M1.2 -4.9 q1.2 4.9 0 9.8" />
-      <circle className="head" cx="7.4" cy="-0.4" r="3.1" />
-      <path className="sting" d="M-7 0 l-2.6 0.4" />
+      <path className="stripe" d="M-3.4 -4.3 q1.3 4.3 0 8.6 M0.4 -4.95 q1.4 4.95 0 9.9 M-6.2 -2.2 q.7 2.2 0 4.4" />
+      <ellipse className="gloss" cx="1.2" cy="-2.6" rx="3.6" ry="1.1" />
+      <circle className="head" cx="7.4" cy="-0.4" r="3.2" />
+      <path className="feelers" d="M8.6 -3.2 q1.4 -3 3.6 -3.4 M7.4 -3.4 q.4 -3.2 2.2 -4.4" />
+      <circle className="eye" cx="8.9" cy="-1" r=".9" />
+      <g className="wings"><ellipse cx="0.5" cy="-6.2" rx="3.9" ry="6.4" transform="rotate(14 0.5 -6.2)" /></g>
     </g>
   );
 }
@@ -43,8 +54,10 @@ type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: nu
  * The living comb: the same honeycomb as before, with bees that fly along gentle curves, land on cells and fill them
  * with honey. Cells near the pointer glow, and one bee drifts after the pointer while it is over the comb.
  */
-export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', W = 760, H = 900 }: { bees?: number; className?: string; W?: number; H?: number }) {
-  const cells = useMemo(() => combCells(W, H), [W, H]);
+export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', W = 760, H = 900, r = 21, wide = false, beeSize = 1.6 }: { bees?: number; className?: string; W?: number; H?: number; r?: number; wide?: boolean; beeSize?: number }) {
+  const cells = useMemo(() => combCells(W, H, r, wide), [W, H, r, wide]);
+  const hr = r * 0.9;
+  const trailEls = useRef<(SVGPathElement | null)[]>([]);
   const svg = useRef<SVGSVGElement>(null);
   const glow = useRef<SVGCircleElement>(null);
   const beeEls = useRef<(SVGGElement | null)[]>([]);
@@ -71,6 +84,7 @@ export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', 
     };
     const now0 = performance.now();
     const fl: Flight[] = start.map((c, i) => { const f = { x: c.x, y: c.y, a: 0 } as Flight; const t = pick(); plan(f, now0 - i * 500, t.x, t.y, t); return f; });
+    const trails: [number, number][][] = fl.map(() => []);
 
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -101,6 +115,12 @@ export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', 
         const vx = nx - f.x, vy = ny - f.y;
         if (Math.hypot(vx, vy) > 0.15) { const want = Math.atan2(vy, vx) * 180 / Math.PI; let d = want - f.a; d = ((d + 540) % 360) - 180; f.a += d * Math.min(1, dt / 120); }
         f.x = nx; f.y = ny;
+        // a short, fading dotted trail while flying
+        const tr = trails[i]!; const flying = Math.hypot(vx, vy) > 0.25;
+        if (flying) tr.push([nx, ny]); else tr.shift();
+        if (tr.length > 22) tr.shift();
+        const te = trailEls.current[i];
+        if (te) te.setAttribute('d', tr.length > 1 ? 'M' + tr.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L') : '');
         const flip = Math.abs(((f.a % 360) + 360) % 360 - 180) < 90;
         g.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)}) scale(1 ${flip ? -1 : 1})`);
       });
@@ -126,14 +146,20 @@ export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', 
   return (
     <svg ref={svg} className={`${className} live-hive`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" onPointerMove={move} onPointerLeave={leave}>
       <defs>
-        <mask id={maskId}>{cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, 19)} fill="#fff" />)}</mask>
+        <mask id={maskId}>{cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, hr)} fill="#fff" />)}</mask>
         <radialGradient id={`${maskId}-g`}><stop offset="0" className="glow-a" /><stop offset="1" className="glow-b" /></radialGradient>
       </defs>
-      {cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, 19)} className="cell" />)}
+      {cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, hr)} className="cell" />)}
       <g mask={`url(#${maskId})`}><circle ref={glow} className="glow" r="120" cx="-200" cy="-200" fill={`url(#${maskId}-g)`} /></g>
-      {cells.map((c) => (c.k > 0.2 ? <polygon key={c.id + 'f'} points={hexPts(c.x, c.y, 19 * Math.min(1, (c.k - 0.16) * 1.3))} className="cell f" /> : null))}
-      {cells.filter((c) => set.has(c.id)).map((c) => <polygon key={c.id + 'h'} points={hexPts(c.x, c.y, 19)} className="cell f landed" style={{ transformOrigin: `${c.x}px ${c.y}px` }} />)}
-      {start.map((c, i) => <g key={i} ref={(n) => { beeEls.current[i] = n; }} transform={`translate(${c.x} ${c.y})`} className="flyer"><BeeShape s={1.6} /></g>)}
+      {cells.map((c) => (c.k > 0.2 ? <polygon key={c.id + 'f'} points={hexPts(c.x, c.y, hr * Math.min(1, (c.k - 0.16) * 1.3))} className="cell f" /> : null))}
+      {cells.filter((c) => set.has(c.id)).map((c) => (
+        <g key={c.id + 'h'} style={{ transformOrigin: `${c.x}px ${c.y}px` }} className="landed-g">
+          <polygon points={hexPts(c.x, c.y, hr)} className="cell f landed" />
+          <polygon points={hexPts(c.x, c.y, hr)} className="ripple" />
+        </g>
+      ))}
+      {start.map((_, i) => <path key={'t' + i} ref={(n) => { trailEls.current[i] = n; }} className="trail" />)}
+      {start.map((c, i) => <g key={i} ref={(n) => { beeEls.current[i] = n; }} transform={`translate(${c.x} ${c.y})`} className="flyer"><BeeShape s={beeSize} /></g>)}
     </svg>
   );
 });
@@ -147,5 +173,19 @@ export function BusyBees({ size = 22 }: { size?: number }) {
         <g className="orbit o2"><g transform="translate(-6 0) rotate(-90)"><BeeShape s={0.75} /></g></g>
       </svg>
     </span>
+  );
+}
+
+/** For empty pages: three comb cells, one with a drop of honey, and a bee hovering over them. Decorative. */
+export function RestingBee({ size = 120 }: { size?: number }) {
+  return (
+    <svg className="resting-bee" viewBox="-48 -40 96 80" width={size} height={size * 0.83} aria-hidden="true">
+      <polygon className="rc" points={hexPts(-15, 14, 15)} />
+      <polygon className="rc" points={hexPts(15, 14, 15)} />
+      <polygon className="rc" points={hexPts(0, -12, 15)} />
+      <polygon className="rc f" points={hexPts(15, 14, 9.5)} />
+      <ellipse className="rshadow" cx="-8" cy="34" rx="9" ry="2" />
+      <g className="hover"><g transform="translate(-12 -18) rotate(-8)"><BeeShape s={2} /></g></g>
+    </svg>
   );
 }

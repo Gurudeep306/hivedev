@@ -1,3 +1,4 @@
+import { RestingBee } from '../ui/Bees';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { del, get, message, patch, post, api, type Me } from '../api';
@@ -32,7 +33,7 @@ export function Projects() {
       </div>
       {!data ? <HexLoad label="Loading projects…" /> : list.length === 0 ? (
         <section className="card pad empty-ring">
-          <svg viewBox="0 0 64 64" width="56" height="56" className="empty-mark" aria-hidden="true"><path d="M32 6 54 19v26L32 58 10 45V19z" /><path d="M22 30h20M22 38h12" /></svg>
+          <RestingBee />
           <b>No projects yet</b>
           <p className="faint">Install the Hive GitHub App on a repository (Admin panel → GitHub), share its clone on your Bridge, then make a project.</p>
           {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />New project</button>}

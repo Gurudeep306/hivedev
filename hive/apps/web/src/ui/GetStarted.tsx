@@ -5,6 +5,7 @@ import { get, message, patch, post, type Me } from '../api';
 import { PairDialog } from '../pages/Bridges';
 import { NewProject } from '../pages/Projects';
 import { useLoad } from '../pages/Settings';
+import { BeeShape } from './Bees';
 import { Icon, St } from './icons';
 import { ago, Spinner, useToast } from './kit';
 
@@ -45,7 +46,7 @@ export function GetStarted({ me, s, onChange }: { me: Me; s: SetupState; onChang
   return (
     <section className="card pad getstarted" aria-label="Get Hive working">
       <div className="sec-h"><h2>Get Hive working</h2><span className="faint">{4 - left} of 4 done</span></div>
-      <div className="gs-bar" aria-hidden="true"><span style={{ width: `${((4 - left) / 4) * 100}%` }} /></div>
+      <div className="gs-bar" aria-hidden="true"><span style={{ width: `${((4 - left) / 4) * 100}%` }} /><svg className="gs-bee" viewBox="-12 -12 24 24" style={{ left: `${((4 - left) / 4) * 100}%` }}><BeeShape s={1} /></svg></div>
       <ol className="checklist">
         {steps.map((x, i) => (
           <li key={x.title} className={x.done ? 'done' : undefined}>

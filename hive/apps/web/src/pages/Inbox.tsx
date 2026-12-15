@@ -1,3 +1,4 @@
+import { RestingBee } from '../ui/Bees';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { message, post } from '../api';
@@ -80,7 +81,7 @@ export function Inbox() {
         </div>
       </div>
       {!data ? <HexLoad label="Loading…" /> : items.length === 0 ? (
-        <section className="card pad empty-ring"><b>Nothing needs you</b><p className="faint">When a run has a question or something to approve, it shows up here{'Notification' in window ? ', and on your phone if you turn on notifications in Settings' : ''}.</p></section>
+        <section className="card pad empty-ring"><RestingBee /><b>Nothing needs you</b><p className="faint">When a run has a question or something to approve, it shows up here{'Notification' in window ? ', and on your phone if you turn on notifications in Settings' : ''}.</p></section>
       ) : (
         <section className="card" style={{ padding: 0 }}>
           <p className="faint pad-x" style={{ fontSize: 12, margin: '10px 0 0' }}>Keys: j / k move · a approve · d decline</p>
