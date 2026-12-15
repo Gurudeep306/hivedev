@@ -1,14 +1,19 @@
 import { Palette } from './Palette';
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { get, post, type Me } from '../api';
 import { connectLive, disconnectLive, useLive } from '../live';
 import { Icon, Mark, St } from './icons';
-import { useToast } from './kit';
+import { Dialog, useToast } from './kit';
+import { useCrumbLabel } from './crumb';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 
 const GROUPS: Record<string, string> = { '': 'Today', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'Your AI', agents: 'Your AI', keyring: 'Your AI', fuel: 'Your AI', settings: 'Account', control: 'Admin' };
+const SUB: Record<string, string> = { scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
+/** g then a key: jump anywhere, like Linear and GitHub. */
+const GO: Record<string, [string, string]> = { h: ['/', 'Home'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Keyring'], f: ['/fuel', 'Fuel'], s: ['/settings', 'Settings'] };
+const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]');
 const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Admin panel', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
 
 export function Shell({ me }: { me: Me }) {
@@ -21,18 +26,31 @@ export function Shell({ me }: { me: Me }) {
   const [online, setOnline] = useState(true);
   const [menu, setMenu] = useState(false);
   const [pal, setPal] = useState(false);
+  const [keys, setKeys] = useState(false);
+  const crumb = useCrumbLabel();
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setMenu(false); setPal((x) => !x); } };
+    let g = 0;
+    const k = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setMenu(false); setPal((x) => !x); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (e.key === '?') { e.preventDefault(); setKeys(true); return; }
+      if (e.key === '/') { e.preventDefault(); setPal(true); return; }
+      if (e.key === 'c') { nav('/work/new'); return; }
+      if (e.key === 'g') { g = Date.now(); return; }
+      const to = GO[e.key.toLowerCase()];
+      if (to && Date.now() - g < 1200) { g = 0; nav(to[0]); }
+    };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, []);
+  }, [nav]);
   useEffect(() => setMenu(false), [loc.pathname]);
   // Accurate tab titles: the page, then Hive
   useEffect(() => {
     const sec = loc.pathname.split('/')[1] ?? '';
     const admin = /^\/settings\/(admin|members|github|backups|audit|terms|instance)/.test(loc.pathname);
-    document.title = `${admin ? 'Admin panel' : TITLES[sec] ?? 'Hive'} · Hive`;
-  }, [loc.pathname]);
+    const sub = SUB[loc.pathname.split('/')[2] ?? ''];
+    document.title = `${crumb ?? (sub && sub !== 'New' ? sub : null) ?? (admin ? 'Admin panel' : TITLES[sec] ?? 'Hive')} · Hive`;
+  }, [loc.pathname, crumb]);
   useEffect(() => {
     if (!menu) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
@@ -68,7 +86,7 @@ export function Shell({ me }: { me: Me }) {
   const section = loc.pathname.split('/')[1] ?? '';
   const adminPage = /^\/settings\/(admin|members|github|backups|audit|terms|instance)/.test(loc.pathname);
   const item = (to: string, icon: string, label: string, extra?: React.ReactNode, soon = false) => (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => ((to === '/settings' ? isActive && !adminPage : isActive) ? 'on' : undefined)} aria-disabled={soon || undefined} title={soon ? 'Arrives in a later phase' : undefined}>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => ((to === '/settings' ? isActive && !adminPage : isActive || (to === '/runs' && section === 'review')) ? 'on' : undefined)} aria-disabled={soon || undefined} title={soon ? 'Arrives in a later phase' : undefined}>
       <Icon name={icon} />{label}{extra}{soon && <span className="count soon">soon</span>}
     </NavLink>
   );
@@ -116,7 +134,14 @@ export function Shell({ me }: { me: Me }) {
       <div className="panel">
         <header className="bar">
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
-          <div className="crumbs"><span className="crumb-host">{location.host}</span><span className="crumb-sep">/</span><b>{TITLES[section] ?? section}</b></div>
+          <div className="crumbs"><span className="crumb-host">{location.host}</span><span className="crumb-sep">/</span>{(() => {
+            // host / section / the thing you're looking at. Every crumb but the last is a link.
+            const top = adminPage ? ['/settings/admin', 'Admin panel'] : section === 'review' ? ['/runs', 'Runs'] : [`/${section}`, TITLES[section] ?? section];
+            const seg = loc.pathname.split('/')[2];
+            const leaf = crumb ?? (seg === 'new' ? `New ${top[1] === 'Work Orders' ? 'Work Order' : top[1] === 'Playbooks' ? 'Playbook' : ''}`.trim() : seg && seg !== 'admin' ? SUB[seg] : undefined);
+            if (!adminPage && section !== 'review' && !TITLES[section]) return <b>{leaf ?? 'Hive'}</b>;
+            return leaf ? <><Link to={top[0]!}>{top[1]}</Link><span className="crumb-sep">/</span><b title={leaf}>{leaf}</b></> : <b>{top[1]}</b>;
+          })()}</div>
           <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
         </header>
         <div className="scroll"><main className="page" id="main" key={section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
@@ -129,6 +154,21 @@ export function Shell({ me }: { me: Me }) {
         </nav>
       </div>
       <Palette open={pal} onClose={() => setPal(false)} />
+      <Dialog open={keys} title="Keyboard shortcuts" wide onClose={() => setKeys(false)}>
+        <div className="keys-grid">
+          <section><h3>Anywhere</h3><dl>
+            <div><dt>Search or ask</dt><dd><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd> or <kbd>/</kbd></dd></div>
+            <div><dt>New Work Order</dt><dd><kbd>C</kbd></dd></div>
+            <div><dt>This list</dt><dd><kbd>?</kbd></dd></div>
+            <div><dt>Close a dialog</dt><dd><kbd>Esc</kbd></dd></div>
+          </dl><h3>Review Deck</h3><dl>
+            <div><dt>Next / previous file</dt><dd><kbd>J</kbd><kbd>K</kbd></dd></div>
+          </dl></section>
+          <section><h3>Go to</h3><dl>
+            {Object.entries(GO).map(([k, [, label]]) => <div key={k}><dt>{label}</dt><dd><kbd>G</kbd><kbd>{k.toUpperCase()}</kbd></dd></div>)}
+          </dl></section>
+        </div>
+      </Dialog>
       <StepUpGate hasPasskey={me.passkeys > 0} hasPassword={me.hasPassword} />
     </div>
   );

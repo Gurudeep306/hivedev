@@ -31,7 +31,8 @@ export async function setupRoutes(app: FastifyInstance) {
   const code = ensureSetupCode(app);
   if (code) app.log.warn(`Hive setup code: ${code}  (also in ${join(app.hive.config.dataDir, 'setup-code')})`);
 
-  app.get('/api/setup', async () => ({ needsSetup: userCount(app.hive) === 0, name: app.hive.config.name, rpId: app.hive.config.rpId }));
+  // signedIn lets public pages skip asking /api/auth/me (and its 401) when there is no session.
+  app.get('/api/setup', async (req) => ({ needsSetup: userCount(app.hive) === 0, name: app.hive.config.name, rpId: app.hive.config.rpId, signedIn: !!req.user }));
 
   app.post('/api/setup', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = SetupBody.parse(req.body);

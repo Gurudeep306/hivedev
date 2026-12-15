@@ -1,9 +1,9 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
+import { Link, NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
 import { del, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
+import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
 import { ActionTag, useLoad } from './Settings';
 
 const owner = (me: Me) => me.user.role === 'owner';
@@ -12,7 +12,7 @@ type Health = {
   version: string; node: string; uptimeS: number;
   cpu: { load: number; cores: number; alarm: boolean }; memory: { total: number; free: number; rss: number; used: number; alarm: boolean }; disk: { total: number; free: number; used: number; alarm: boolean };
   db: { bytes: number; users: number; sessions: number; events: number };
-  hosting: { provider: string; endsOn: string; remindFrom: string; daysLeft: number; showReminder: boolean };
+  hosting: { provider: string; endsOn: string; remindFrom: string; daysLeft: number | null; showReminder: boolean };
   cost: { allowPaid: boolean; paidSourcesOn: number; spentMonthUsd: number; spentMonthInr: number; fx: number; note: string };
 };
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -44,7 +44,9 @@ export function Overview() {
       </div>
       <div className="grid3">
         <div className="card pad"><div className="row between"><span className="l">₹0 guard</span>{data.cost.allowPaid ? <span className="chip warn"><St kind="warn" />Paid allowed</span> : <span className="chip ok"><St kind="done" />On</span>}</div><div className="big num">₹{data.cost.spentMonthInr.toLocaleString('en-IN')}</div><small className="faint">{data.cost.note} This month: ${data.cost.spentMonthUsd.toFixed(2)}.</small></div>
-        <div className="card pad"><span className="l">Hosting</span><div className="big num">{h.daysLeft} <small>days</small></div><small className="faint">{h.provider} · free until {h.endsOn}</small></div>
+        <div className="card pad"><span className="l">Hosting</span>{h.daysLeft === null
+          ? <><div className="big unset">Not set</div><small className="faint"><Link to="/settings/instance">Add where Hive runs</Link> to get a reminder before free hosting ends.</small></>
+          : <><div className="big num">{h.daysLeft} <small>days</small></div><small className="faint">{h.provider || 'Hosting'} · free until {h.endsOn}</small></>}</div>
         <div className="card pad"><span className="l">Database</span><div className="big num">{bytes(data.db.bytes)}</div><small className="faint">{data.db.users} people · {data.db.sessions} sessions · {data.db.events} events</small></div>
       </div>
       <p className="faint mono" style={{ fontSize: 12 }}>Hive {data.version} · Node {data.node} · up {up(data.uptimeS)}</p>
@@ -137,6 +139,7 @@ export function Audit() {
   useLive(useCallback((t) => { if (t === 'audit') reload(); }, [reload]));
   return (
     <section className="card">
+      <div className="sec-h pad-x"><h2>Audit log</h2><span className="faint">Everything anyone did, newest first. It can’t be edited.</span></div>
       <div className="filters pad-x">
         <input className="input sm" placeholder="Action starts with…" aria-label="Filter by action" value={action} onChange={(e) => setAction(e.target.value)} />
         <input className="input sm" placeholder="Username" aria-label="Filter by person" value={actor} onChange={(e) => setActor(e.target.value)} />
@@ -146,7 +149,7 @@ export function Audit() {
       {!data ? <HexLoad label="Loading audit log…" /> : data.entries.length === 0 ? <p className="empty pad">Nothing matches.</p> : (
         <table className="tbl">
           <thead><tr><th>When</th><th>Who</th><th>What</th><th>Target</th><th>From</th></tr></thead>
-          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}>{ago(e.at)}</td><td>{e.actor ?? <span className="faint">system</span>}</td><td><ActionTag a={e.action} /></td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
+          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}><When ms={e.at} /></td><td>{e.actor ?? <span className="faint">system</span>}</td><td><ActionTag a={e.action} /></td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
         </table>
       )}
     </section>
@@ -173,8 +176,8 @@ export function Backups() {
           <table className="tbl">
             <thead><tr><th>When</th><th>Kind</th><th>Size</th><th>Restore test</th><th><span className="sr">Actions</span></th></tr></thead>
             <tbody>{data.backups.map((b) => (
-              <tr key={b.id}><td title={new Date(b.at).toLocaleString()}>{ago(b.at)}</td><td style={{ textTransform: 'capitalize' }}>{b.kind}</td><td className="num">{bytes(b.bytes)}</td>
-                <td>{b.verifiedAt ? <span className="chip ok"><St kind="done" />Passed {ago(b.verifiedAt)}</span> : <span className="faint">Not tested</span>}</td>
+              <tr key={b.id}><td title={new Date(b.at).toLocaleString()}><When ms={b.at} /></td><td style={{ textTransform: 'capitalize' }}>{b.kind}</td><td className="num">{bytes(b.bytes)}</td>
+                <td>{b.verifiedAt ? <span className="chip ok"><St kind="done" />Passed <When ms={b.verifiedAt} /></span> : <span className="faint">Not tested</span>}</td>
                 <td className="actions">
                   <button className="btn quiet sm" disabled={busy === b.id} onClick={() => void act(b.id, async () => { const r = await post<{ ok: boolean; reason?: string }>(`/api/admin/backups/${b.id}/verify`); toast(r.ok ? { kind: 'done', title: 'Restore test passed' } : { kind: 'fail', title: 'Restore test failed', body: r.reason }); })}>{busy === b.id ? <Spinner /> : null}Test restore</button>
                   <button className="btn quiet sm" onClick={() => void act('dl' + b.id, async () => { if (await ensureStepUp()) location.href = `/api/admin/backups/${b.id}/download`; })}><Icon name="download" />Download</button>
@@ -222,7 +225,7 @@ export function GitHub() {
         <div className="sec-h"><h2><Icon name="github" />GitHub App</h2>{data.connected && <span className="chip ok"><St kind="done" />Connected</span>}</div>
         {data.connected ? (
           <>
-            <dl className="kv"><dt>App</dt><dd><a href={data.htmlUrl} target="_blank" rel="noopener">{data.slug}</a></dd><dt>Owner</dt><dd>{data.owner}</dd><dt>Created</dt><dd>{ago(data.createdAt)}</dd></dl>
+            <dl className="kv"><dt>App</dt><dd><a href={data.htmlUrl} target="_blank" rel="noopener">{data.slug}</a></dd><dt>Owner</dt><dd>{data.owner}</dd><dt>Created</dt><dd><When ms={data.createdAt} /></dd></dl>
             <div className="row gap8">
               <a className="btn primary sm" href={data.installUrl} target="_blank" rel="noopener">Install on repositories<Icon name="arrow" /></a>
               {owner(me) && <button className="btn quiet sm danger" onClick={async () => { if (!confirm('Disconnect the GitHub App? Hive forgets its keys.')) return; try { const r = await del<{ note?: string }>('/api/admin/github'); toast({ kind: 'done', title: 'Disconnected', body: r.note }); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Disconnect</button>}

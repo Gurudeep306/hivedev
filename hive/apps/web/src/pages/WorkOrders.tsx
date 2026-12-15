@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { api, ensureStepUp, message, post, type Me } from '../api';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, Field, HexLoad, Spinner, useToast } from '../ui/kit';
+import { ago, Banner, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
+import { useCrumb } from '../ui/crumb';
 import { HoldButton } from '../ui/Hold';
 import { useLoad } from './Settings';
 import type { Project } from './Projects';
@@ -34,7 +35,7 @@ export function WorkOrderList() {
       {!data ? <HexLoad label="Loading…" /> : data.workOrders.length === 0 ? <section className="card pad"><p className="faint" style={{ margin: 0 }}>No Work Orders yet.</p></section> : (
         <section className="card" style={{ padding: 0 }}><div className="ledger-wrap"><table className="tbl">
           <thead><tr><th>Work Order</th><th>Project</th><th>Version</th><th>Signed</th><th>Written</th></tr></thead>
-          <tbody>{data.workOrders.map((w) => <tr key={w.id}><td><Link to={`/work/${w.id}`}><b>{w.title}</b></Link></td><td>{pname(w.projectId)}</td><td className="mono faint">v{w.version}</td><td>{w.signedAt ? <><St kind="done" /> {ago(w.signedAt)}</> : <span className="faint">Not signed</span>}</td><td className="faint">{ago(w.createdAt)}</td></tr>)}</tbody>
+          <tbody>{data.workOrders.map((w) => <tr key={w.id}><td><Link to={`/work/${w.id}`}><b>{w.title}</b></Link></td><td>{pname(w.projectId)}</td><td className="mono faint">v{w.version}</td><td>{w.signedAt ? <><St kind="done" /> <When ms={w.signedAt} /></> : <span className="faint">Not signed</span>}</td><td className="faint"><When ms={w.createdAt} /></td></tr>)}</tbody>
         </table></div></section>
       )}
     </>
@@ -229,7 +230,8 @@ export function WorkOrderPage() {
   const nav = useNavigate();
   const toast = useToast();
   const { data, err, reload } = useLoad<{ versions: WOVersion[]; mine: boolean }>(`/api/work-orders/${id}`);
-  const pr = useLoad<{ project: Project }>(data ? `/api/projects/${data.versions[0]!.projectId}` : '/api/projects/none');
+  const pr = useLoad<{ project: Project }>(data ? `/api/projects/${data.versions[0]!.projectId}` : null);
+  useCrumb(data?.versions[0]?.title);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   if (err) return <Banner kind="warn" title="Couldn’t open this Work Order">{err}</Banner>;
@@ -253,7 +255,7 @@ export function WorkOrderPage() {
   return (
     <>
       <div className="page-h">
-        <div><h1>{cur.title}</h1><p className="lede">{project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : '…'} · version {cur.version} · written {ago(cur.createdAt)}</p></div>
+        <div><h1>{cur.title}</h1><p className="lede">{project ? <Link to={`/projects/${project.id}`}>{project.name}</Link> : '…'} · version {cur.version} · written <When ms={cur.createdAt} /></p></div>
         {data.mine && me.user.role !== 'viewer' && <button className="btn ghost" onClick={() => setEditing(true)}>Edit</button>}
       </div>
       <div className="run-layout">
@@ -284,7 +286,7 @@ export function WorkOrderPage() {
             <section className="card pad">
               <div className="sec-h"><h2>Versions</h2></div>
               <ul className="rows" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-                {data.versions.map((v, i) => <li key={v.version} style={{ alignItems: 'flex-start' }}><b className="mono">v{v.version}</b><div style={{ flex: 1 }}>{i < data.versions.length - 1 ? changes(v, data.versions[i + 1]!).map((c) => <div key={c} className="faint">{c}</div>) : <span className="faint">First version</span>}</div><span className="faint" style={{ fontSize: 12 }}>{v.signedAt ? 'signed · ' : ''}{ago(v.createdAt)}</span></li>)}
+                {data.versions.map((v, i) => <li key={v.version} style={{ alignItems: 'flex-start' }}><b className="mono">v{v.version}</b><div style={{ flex: 1 }}>{i < data.versions.length - 1 ? changes(v, data.versions[i + 1]!).map((c) => <div key={c} className="faint">{c}</div>) : <span className="faint">First version</span>}</div><span className="faint" style={{ fontSize: 12 }}>{v.signedAt ? 'signed · ' : ''}<When ms={v.createdAt} /></span></li>)}
               </ul>
             </section>
           )}
@@ -293,7 +295,7 @@ export function WorkOrderPage() {
           <section className="card pad">
             <div className="sec-h"><h2>Signature</h2></div>
             {cur.signedAt
-              ? <div className="sig-ok"><span className="sig-seal"><Icon name="check" size={14} /></span><div><b>Signed {ago(cur.signedAt)}</b><span className="faint">Covers exactly this version.</span></div></div>
+              ? <div className="sig-ok"><span className="sig-seal"><Icon name="check" size={14} /></span><div><b>Signed <When ms={cur.signedAt} /></b><span className="faint">Covers exactly this version.</span></div></div>
               : <p className="faint" style={{ marginTop: 0 }}>Nothing runs until you sign. Signing asks you to confirm it’s you if you haven’t in the last 10 minutes.</p>}
             {data.mine && <div style={{ marginTop: 14 }}>
               {!cur.signedAt ? <HoldButton label="Hold to sign" onConfirm={() => void sign()} disabled={busy} /> : <button className="btn primary lg wide" disabled={busy} onClick={() => void run()}>{busy ? <Spinner /> : <Icon name="play" />}Start a run</button>}

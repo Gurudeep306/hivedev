@@ -85,6 +85,12 @@ export const ago = (ms: number | null | undefined) => {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 };
+/** A relative time ("5 min ago") with the exact date and time on hover, as a real <time>. */
+export function When({ ms }: { ms: number | null | undefined }) {
+  if (!ms) return <>—</>;
+  const d = new Date(ms);
+  return <time dateTime={d.toISOString()} title={d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}>{ago(ms)}</time>;
+}
 export const bytes = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(1)} GB`;
 
 export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {

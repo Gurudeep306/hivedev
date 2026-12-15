@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { del, message, post, api } from '../api';
 import { St } from '../ui/icons';
-import { ago, Banner, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
+import { ago, Banner, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
 import { useLoad } from './Settings';
 
 type Info = { publicKey: string; devices: { id: string; label: string; host: string; createdAt: number; lastOkAt: number | null }[]; quiet: { enabled: boolean; from: string; to: string; tz: string }; quietNow: boolean };
@@ -77,7 +77,7 @@ export function Notifications() {
         {data.devices.length === 0 ? <p className="faint" style={{ margin: 0 }}>None yet.</p> : (
           <ul className="checklist">{data.devices.map((d) => (
             <li key={d.id}><span className="tick"><St kind={d.lastOkAt ? 'done' : 'need'} /></span>
-              <div><b>{d.label}</b><small>{d.host} · added {ago(d.createdAt)}{d.lastOkAt ? ` · last delivered ${ago(d.lastOkAt)}` : ''}</small></div>
+              <div><b>{d.label}</b><small>{d.host} · added <When ms={d.createdAt} />{d.lastOkAt ? ` · last delivered ${ago(d.lastOkAt)}` : ''}</small></div>
               <button className="btn quiet sm" onClick={async () => { await del(`/api/push/${d.id}`); reload(); }}>Remove</button></li>
           ))}</ul>
         )}

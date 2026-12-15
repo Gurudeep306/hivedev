@@ -4,7 +4,8 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { get, message, post } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, HexLoad, Spinner, useToast } from '../ui/kit';
+import { ago, Banner, HexLoad, Spinner, useToast, When } from '../ui/kit';
+import { useCrumb } from '../ui/crumb';
 import { useLoad } from './Settings';
 import type { Project } from './Projects';
 import { InboxCard, type InboxItem } from './Inbox';
@@ -38,7 +39,7 @@ export function Runs() {
           <td><span className="stage-cell"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{stageLabel(r)}</span></td>
           <td>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state] ?? r.state}{r.note && <div className="faint" style={{ fontSize: 12, maxWidth: 360 }}>{r.note}</div>}</td>
           <td className="faint">{r.masterName ?? r.masterAgent ?? '—'}</td>
-          <td className="faint">{ago(r.startedAt)}</td>
+          <td className="faint"><When ms={r.startedAt} /></td>
         </tr>
       ))}</tbody>
     </table></div>
@@ -74,6 +75,7 @@ export function RunPage() {
   const { id } = useParams();
   const toast = useToast();
   const { data, err, reload } = useLoad<RunDetail>(`/api/runs/${id}`);
+  useCrumb(data?.run.title);
   const projects = useLoad<{ projects: Project[] }>('/api/projects');
   const [events, setEvents] = useState<Ev[]>([]);
   const [busy, setBusy] = useState<string>();
@@ -106,7 +108,7 @@ export function RunPage() {
   return (
     <>
       <div className="page-h">
-        <div><h1>{r.title}</h1><p className="lede run-lede"><span className={`run-state s-${r.state}`}>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />}{STATE_TEXT[r.state]}</span>{stageLabel(r)} · started {ago(r.startedAt)}</p></div>
+        <div><h1>{r.title}</h1><p className="lede run-lede"><span className={`run-state s-${r.state}`}>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />}{STATE_TEXT[r.state]}</span>{stageLabel(r)} · started <When ms={r.startedAt} /></p></div>
         {data.mine && <div className="row gap6 wrap">
           {(r.state === 'paused' || r.state === 'waiting') && <button className="btn ghost" disabled={!!busy} onClick={() => void act('resume', () => post(`/api/runs/${r.id}/resume`), 'Resumed')}>{busy === 'resume' ? <Spinner /> : <Icon name="play" />}Resume</button>}
           {live && <button className="btn quiet danger" disabled={!!busy} onClick={() => confirm('Cancel this run? Agents stop; their work stays on your Bridge.') && void act('cancel', () => post(`/api/runs/${r.id}/cancel`), 'Cancelled')}>Cancel run</button>}
@@ -150,7 +152,7 @@ export function RunPage() {
               <dt>Pull request</dt><dd>{r.prNumber != null ? <span className="mono">#{r.prNumber}</span> : <span className="faint">Not yet</span>}</dd>
               <dt>Agent turns</dt><dd className="num">{r.turns}</dd>
               <dt>{r.endedAt ? 'Took' : 'Running for'}</dt><dd className="num">{mins} min</dd>
-              <dt>Started</dt><dd>{ago(r.startedAt)}</dd>
+              <dt>Started</dt><dd><When ms={r.startedAt} /></dd>
             </dl>
           </section>
           <section className="card pad">

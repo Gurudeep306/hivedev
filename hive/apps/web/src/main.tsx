@@ -33,12 +33,20 @@ import { Inbox } from './pages/Inbox';
 import { ReviewDeck } from './pages/Review';
 import { Notifications } from './pages/Notifications';
 import { NewPlaybook, PlaybookPage, Playbooks } from './pages/Playbooks';
+import { NotFound } from './pages/NotFound';
 
-const needsSetup = async () => (await get<{ needsSetup: boolean }>('/api/setup')).needsSetup;
+const setupState = () => get<{ needsSetup: boolean; signedIn?: boolean }>('/api/setup');
+const needsSetup = async () => (await setupState()).needsSetup;
 
 /** Signed-in area: send to setup on a fresh Hive, to sign-in when there is no session. */
 async function appLoader({ request }: LoaderFunctionArgs) {
-  if (await needsSetup()) throw redirect('/setup');
+  const st = await setupState();
+  if (st.needsSetup) throw redirect('/setup');
+  const path = new URL(request.url).pathname;
+  if (st.signedIn === false) {
+    if (path === '/') return null;
+    throw redirect(`/sign-in?next=${encodeURIComponent(path + new URL(request.url).search)}`);
+  }
   try {
     const me = await get<Me>('/api/auth/me');
     if (me.user.theme === 'dark' || me.user.theme === 'light') setTheme(me.user.theme);
@@ -56,9 +64,9 @@ const adminLoader = async () => {
   return null;
 };
 async function publicLoader() {
-  if (await needsSetup()) throw redirect('/setup');
-  const signedIn = await get('/api/auth/me').then(() => true, () => false);
-  if (signedIn) throw redirect('/');
+  const st = await setupState();
+  if (st.needsSetup) throw redirect('/setup');
+  if (st.signedIn) throw redirect('/');
   return null;
 }
 const setupLoader = async () => ((await needsSetup()) ? null : redirect('/'));
@@ -68,8 +76,8 @@ function Failure() {
   const e = useRouteError();
   return (
     <main className="center-page"><div className="form"><Mark size={40} /><h1>Something went wrong</h1>
-      <p className="sub">{e instanceof ApiError || e instanceof Error ? e.message : 'The page couldn’t load.'}</p>
-      <button className="btn primary lg" onClick={() => location.reload()}>Try again</button></div></main>
+      <p className="sub">{e instanceof ApiError || e instanceof Error ? e.message : 'The page couldn’t load.'} Your work is safe: nothing was lost.</p>
+      <div className="row gap8"><button className="btn primary lg" onClick={() => location.reload()}>Try again</button><a className="btn ghost lg" href="/">Go home</a></div></div></main>
   );
 }
 
@@ -118,7 +126,7 @@ const router = createBrowserRouter([
       // Old addresses of the admin pages, now tabs in Settings.
       { path: 'control', loader: () => redirect('/settings/admin') },
       { path: 'control/:tab', loader: ({ params, request }) => redirect(`/settings/${params.tab}${new URL(request.url).search}`) },
-      { path: '*', element: <Navigate to="/" replace /> },
+      { path: '*', element: <NotFound /> },
     ],
   },
 ]);

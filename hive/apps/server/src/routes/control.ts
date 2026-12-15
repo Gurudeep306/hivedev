@@ -13,7 +13,8 @@ import { audit } from '../lib/audit.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 
 const ALARM = 0.7;
-const DEFAULT_HOSTING = { provider: 'AWS EC2 (Stockholm)', endsOn: '2027-05-14', remindFrom: '2027-03-01' };
+// Nothing is assumed about where Hive runs: the owner fills this in under Admin panel → Server.
+const DEFAULT_HOSTING = { provider: '', endsOn: '', remindFrom: '' };
 
 export async function controlRoutes(app: FastifyInstance) {
   const { db, config } = app.hive;
@@ -35,12 +36,12 @@ export async function controlRoutes(app: FastifyInstance) {
     const load = loadavg()[0]! / Math.max(1, cpus().length);
     const memUsed = 1 - mem.free / mem.total, diskUsed = 1 - disk.free / disk.total;
     const hosting = getSetting<typeof DEFAULT_HOSTING>(db, 'hosting') ?? DEFAULT_HOSTING;
-    const daysLeft = Math.ceil((Date.parse(hosting.endsOn) - Date.now()) / 864e5);
+    const daysLeft = hosting.endsOn ? Math.ceil((Date.parse(hosting.endsOn) - Date.now()) / 864e5) : null;
     return {
       version: app.hive.version, node: process.version, uptimeS: Math.round((Date.now() - app.hive.startedAt) / 1000),
       cpu: { load, cores: cpus().length, alarm: load > ALARM }, memory: { ...mem, used: memUsed, alarm: memUsed > ALARM }, disk: { ...disk, used: diskUsed, alarm: diskUsed > ALARM },
       db: { bytes: dbBytes, users: db.select({ n: sql<number>`count(*)` }).from(users).get()!.n, sessions: db.select({ n: sql<number>`count(*)` }).from(sessions).get()!.n, events: db.select({ n: sql<number>`count(*)` }).from(events).get()!.n },
-      hosting: { ...hosting, daysLeft, showReminder: Date.now() >= Date.parse(hosting.remindFrom) },
+      hosting: { ...hosting, daysLeft, showReminder: !!hosting.remindFrom && daysLeft !== null && Date.now() >= Date.parse(hosting.remindFrom) },
       cost: guardSummary(),
     };
   });
@@ -53,7 +54,7 @@ export async function controlRoutes(app: FastifyInstance) {
     requireRole(req, 'owner');
     const body = z.object({
       instanceName: z.string().trim().min(1).max(40).optional(),
-      hosting: z.object({ provider: z.string().max(60), endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), remindFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).optional(),
+      hosting: z.object({ provider: z.string().max(60), endsOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/), remindFrom: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/) }).optional(),
       allowPaid: z.boolean().optional(), fxUsdInr: z.number().min(1).max(1000).optional(),
     }).parse(req.body);
     // Turning on paid sources is a cost decision: fresh passkey check, and it's audited.

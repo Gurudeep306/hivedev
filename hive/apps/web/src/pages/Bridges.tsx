@@ -5,7 +5,7 @@ import { del, message, patch, post, type Me } from '../api';
 import { countdown } from '../fmt';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast } from '../ui/kit';
+import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { signedInSt, signedInText, TryAgent, type Bridge } from './Agents';
 import { useLoad } from './Settings';
 
@@ -47,7 +47,7 @@ export function Bridges() {
             <div className="bridge-h">
               <div>
                 <h2><St kind={b.online ? 'live' : 'warn'} />{b.name}</h2>
-                <small>{b.online ? 'Online' : `Offline${b.lastSeenAt ? ` · last seen ${ago(b.lastSeenAt)}` : ''}`} · {b.os} · Bridge {b.version} · paired {ago(b.createdAt)}</small>
+                <small>{b.online ? 'Online' : `Offline${b.lastSeenAt ? ` · last seen ${ago(b.lastSeenAt)}` : ''}`} · {b.os} · Bridge {b.version} · paired <When ms={b.createdAt} /></small>
               </div>
               <div className="row gap6 wrap">
                 <button className="btn ghost sm" disabled={!b.online || busy === `check:${b.id}`} onClick={() => void act(`check:${b.id}`, async () => { await post(`/api/bridges/${b.id}/check`); return 'Agents checked'; })}>{busy === `check:${b.id}` ? <Spinner /> : <Icon name="refresh" />}Check agents</button>

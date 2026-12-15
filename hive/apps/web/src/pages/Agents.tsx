@@ -3,7 +3,7 @@ import { Link, useOutletContext } from 'react-router';
 import { message, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, Dialog, Field, HexLoad, Spinner, useToast } from '../ui/kit';
+import { ago, Banner, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { useLoad } from './Settings';
 
 export type BAgent = { id: string; name: string; version: string | null; installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; detail: string | null; checkedAt: number };
@@ -176,7 +176,7 @@ function Scoreboard({ exams, progress, nameOf }: { exams: Exam[]; progress: Reco
             {exams.map((e) => (
               <tr key={`${e.agentId}@${e.version}@${e.at}`}>
                 <td><b>{nameOf(e.agentId)}</b></td><td className="mono faint">{e.version ?? '—'}</td><td><Dots tasks={e.tasks} /></td>
-                <td className="r"><span className={`chip ${e.passed ? 'ok' : 'warn'}`}>{Math.round(e.score * 100)}%</span></td><td className="faint">{ago(e.at)}</td>
+                <td className="r"><span className={`chip ${e.passed ? 'ok' : 'warn'}`}>{Math.round(e.score * 100)}%</span></td><td className="faint"><When ms={e.at} /></td>
               </tr>
             ))}
           </tbody>

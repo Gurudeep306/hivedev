@@ -5,7 +5,8 @@ import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 
 import { del, get, message, patch, post, api, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, Dialog, Field, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
+import { ago, Banner, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
+import { useCrumb } from '../ui/crumb';
 import { useLoad } from './Settings';
 
 export type Rules = {
@@ -110,6 +111,7 @@ export function ProjectPage() {
   const [sp] = useSearchParams();
   const tab = sp.get('tab') ?? '';
   const { data, err, reload } = useLoad<{ project: Project; members: { userId: string; role: string; username: string; displayName: string; hasFolder: boolean }[] }>(`/api/projects/${id}`);
+  useCrumb(data?.project.name);
   if (err) return <Banner kind="warn" title="Couldn’t open this project">{err}</Banner>;
   if (!data) return <HexLoad label="Loading the project…" />;
   const p = data.project;
@@ -162,7 +164,7 @@ function Overview({ p, reload }: { p: Project; reload: () => void }) {
         <div className="card-h pad-x"><h2 className="h2">Runs</h2><Link className="faint" to={`/runs?project=${p.id}`} style={{ fontSize: 13 }}>All runs</Link></div>
         {!runs.data ? <HexLoad label="Loading runs…" /> : runs.data.runs.length === 0 ? <div className="pad"><p className="faint" style={{ margin: 0 }}>No runs yet. Write a Work Order to start one.</p></div> : (
           <div className="ledger-wrap"><table className="tbl runs-tbl proj-runs"><tbody>
-            {runs.data.runs.slice(0, 8).map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link></td><td><span className="stage-cell"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{STAGES.find(([k]) => k === r.stage)?.[1] ?? r.stage}</span></td><td>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state] ?? r.state}</td><td className="faint mono">{r.prNumber ? `#${r.prNumber}` : ''}</td><td className="faint r">{ago(r.startedAt)}</td></tr>)}
+            {runs.data.runs.slice(0, 8).map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link></td><td><span className="stage-cell"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{STAGES.find(([k]) => k === r.stage)?.[1] ?? r.stage}</span></td><td>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state] ?? r.state}</td><td className="faint mono">{r.prNumber ? `#${r.prNumber}` : ''}</td><td className="faint r"><When ms={r.startedAt} /></td></tr>)}
           </tbody></table></div>
         )}
       </section>
@@ -191,7 +193,7 @@ function Dossier({ p }: { p: Project }) {
       </div>}
       {!entries ? <HexLoad label="Loading…" /> : entries.length === 0 ? <p className="faint">Nothing here{q ? ' matches' : ' yet'}.</p> : (
         <ul className="rows" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-          {entries.map((e) => <li key={e.id}><span className="chip" style={{ marginLeft: 0 }}>{e.kind}</span><span style={{ flex: 1 }}>{e.text}{e.runId && <> · <Link to={`/runs/${e.runId}`}>run</Link></>}</span><span className="faint" style={{ fontSize: 12 }}>{ago(e.at)}</span></li>)}
+          {entries.map((e) => <li key={e.id}><span className="chip" style={{ marginLeft: 0 }}>{e.kind}</span><span style={{ flex: 1 }}>{e.text}{e.runId && <> · <Link to={`/runs/${e.runId}`}>run</Link></>}</span><span className="faint" style={{ fontSize: 12 }}><When ms={e.at} /></span></li>)}
         </ul>
       )}
     </section>
@@ -216,7 +218,7 @@ function Decisions({ p }: { p: Project }) {
             <li key={x.id} style={{ alignItems: 'flex-start' }}>
               <b className="mono" style={{ minWidth: 40 }}>D-{x.number}</b>
               <div style={{ flex: 1 }}><b style={x.vetoedAt ? { textDecoration: 'line-through' } : undefined}>{x.title}</b><div className="faint" style={{ whiteSpace: 'pre-wrap' }}>{x.body}</div>{x.vetoedAt && <div className="chip warn" style={{ marginLeft: 0, marginTop: 6 }}>Vetoed: {x.vetoReason}</div>}</div>
-              <span className="faint" style={{ fontSize: 12 }}>{ago(x.at)}</span>
+              <span className="faint" style={{ fontSize: 12 }}><When ms={x.at} /></span>
               {p.role === 'owner' && !x.vetoedAt && <button className="btn quiet sm danger" onClick={() => setVeto(x)}>Veto</button>}
             </li>
           ))}

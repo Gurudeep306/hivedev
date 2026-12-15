@@ -4,7 +4,7 @@ import { del, get, message, patch, post, type Me } from '../api';
 import { addPasskey, passkeyError, passkeysSupported } from '../passkey';
 import { setTheme, useTheme } from '../theme';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast } from '../ui/kit';
+import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { RecoveryCodes } from '../ui/RecoveryCodes';
 
 const ADMIN_TABS = ['admin', 'members', 'github', 'backups', 'audit', 'terms', 'instance'];
@@ -45,10 +45,11 @@ export function SettingsLayout() {
   );
 }
 
-function useLoad<T>(url: string) {
+/** Load JSON from url; pass null while there is nothing to load yet (no request is made). */
+function useLoad<T>(url: string | null) {
   const [data, setData] = useState<T>();
   const [err, setErr] = useState<string>();
-  const reload = useCallback(() => { get<T>(url).then(setData, (e) => setErr(message(e))); }, [url]);
+  const reload = useCallback(() => { if (url) get<T>(url).then(setData, (e) => setErr(message(e))); }, [url]);
   useEffect(reload, [reload]);
   return { data, err, reload };
 }
@@ -126,7 +127,7 @@ export function Account() {
             {pk.data.passkeys.map((p) => (
               <li key={p.id}>
                 <Icon name="passkey" />
-                <div className="grow"><b>{p.name}</b><small>{p.here === false ? <>Made for {p.site}: can’t be used here · </> : null}{p.backedUp ? 'Synced' : 'This device only'} · added {ago(p.createdAt)} · used {ago(p.lastUsedAt)}</small></div>
+                <div className="grow"><b>{p.name}</b><small>{p.here === false ? <>Made for {p.site}: can’t be used here · </> : null}{p.backedUp ? 'Synced' : 'This device only'} · added <When ms={p.createdAt} /> · used <When ms={p.lastUsedAt} /></small></div>
                 <button className="btn quiet sm" onClick={() => { const n = prompt('Name this passkey', p.name); if (n?.trim()) void run('rn', () => patch(`/api/passkeys/${p.id}`, { name: n.trim() }), 'Renamed'); }}>Rename</button>
                 <button className="btn quiet sm danger" disabled={busy === p.id} onClick={() => confirm(`Remove “${p.name}”? You won’t be able to sign in with it.`) && void run(p.id, () => del(`/api/passkeys/${p.id}`), 'Passkey removed')}>Remove</button>
               </li>
@@ -171,7 +172,7 @@ export function Account() {
             {ss.data.sessions.map((s) => (
               <li key={s.id}>
                 <St kind={s.current ? 'live' : 'done'} />
-                <div className="grow"><b>{device(s.userAgent)}{s.current && <span className="chip">This device</span>}</b><small>{s.method} · {s.ip ?? 'unknown IP'} · active {ago(s.lastSeenAt)}</small></div>
+                <div className="grow"><b>{device(s.userAgent)}{s.current && <span className="chip">This device</span>}</b><small>{s.method} · {s.ip ?? 'unknown IP'} · active <When ms={s.lastSeenAt} /></small></div>
                 {!s.current && <button className="btn quiet sm" onClick={() => void run(s.id, () => del(`/api/sessions/${s.id}`), 'Signed out')}>Sign out</button>}
               </li>
             ))}
@@ -202,9 +203,10 @@ export function Activity() {
   const { data } = useLoad<{ entries: Entry[] }>('/api/audit/me?limit=100');
   return (
     <section className="card">
+      <div className="sec-h pad-x"><h2>Your activity</h2><span className="faint">Your last 100 sign-ins and changes</span></div>
       {!data ? <HexLoad label="Loading activity…" /> : (
         <table className="tbl"><thead><tr><th>When</th><th>What</th><th>From</th></tr></thead>
-          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint">{ago(e.at)}</td><td><ActionTag a={e.action} /></td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody></table>
+          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint"><When ms={e.at} /></td><td><ActionTag a={e.action} /></td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody></table>
       )}
     </section>
   );

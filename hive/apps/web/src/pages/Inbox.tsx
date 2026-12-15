@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { message, post } from '../api';
 import { useLive } from '../live';
 import { St } from '../ui/icons';
-import { ago, Banner, HexLoad, Spinner, useToast } from '../ui/kit';
+import { ago, Banner, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { useLoad } from './Settings';
 
 export type InboxItem = {
@@ -28,7 +28,7 @@ export function InboxCard({ item, onDone, focus }: { item: InboxItem; onDone: ()
     <article className="inbox-card" aria-label={item.title} data-focus={focus || undefined}>
       <div className="row gap6" style={{ justifyContent: 'space-between' }}>
         <span className="faint" style={{ fontSize: 12 }}><St kind={item.kind === 'notify' ? 'done' : open ? 'need' : 'done'} /> {KIND[item.kind]}{item.runId && <> · <Link to={`/runs/${item.runId}`}>run</Link></>}</span>
-        <span className="faint" style={{ fontSize: 12 }}>{ago(item.at)}{open && item.expiresAt ? ` · answers “no” by itself ${ago(item.expiresAt).replace(' ago', '').replace('just now', 'soon')}` : ''}</span>
+        <span className="faint" style={{ fontSize: 12 }}><When ms={item.at} />{open && item.expiresAt ? ` · answers “no” by itself ${ago(item.expiresAt).replace(' ago', '').replace('just now', 'soon')}` : ''}</span>
       </div>
       <b>{item.title}</b>
       {item.body && <p className="faint" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{item.body}</p>}

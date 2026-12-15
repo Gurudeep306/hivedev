@@ -6,7 +6,8 @@ import { useLive } from '../live';
 import { del, get, message, patch, post, api, type Me } from '../api';
 import { COST_LABEL, TRAINING_LABEL, usd } from '../fmt';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
+import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
+import { RestingBee } from '../ui/Bees';
 import { useLoad } from './Settings';
 
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
@@ -78,7 +79,7 @@ export function Keyring() {
         {lock.data && entries.some((e) => e.vaultItemId) && <PasskeyLock lock={lock.data} passkeys={me.passkeys} tz={zoneOf(me)} onChange={() => { lock.reload(); kr.reload(); }} />}
         {!kr.data ? <HexLoad label="Loading your keyring…" /> : entries.length === 0 ? (
           <section className="card pad empty-ring">
-            <svg viewBox="0 0 64 64" width="56" height="56" className="empty-mark" aria-hidden="true"><circle cx="20" cy="20" r="12" /><path d="M29 29l22 22M44 44l5-5M39 39l5-5" /></svg>
+            <RestingBee />
             <b>Nothing on your keyring yet</b>
             <p className="faint">Start with a membership you already pay for, or connect OpenRouter to use free models today.</p>
             {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />Add source</button>}
@@ -295,7 +296,7 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
             <small className="faint">{!lock?.setUp ? 'Set up the passkey lock on the Keyring page first.' : !lock.unlockedUntil ? 'Unlock your keys first to change this.' : 'Only usable while you’re signed in with your keys unlocked; never by unattended runs.'}</small>
           </div>
         )}
-        {e.checkedAt && <small className="faint">Last checked {ago(e.checkedAt)}{e.statusDetail ? ` · ${e.statusDetail}` : ''}</small>}
+        {e.checkedAt && <small className="faint">Last checked <When ms={e.checkedAt} />{e.statusDetail ? ` · ${e.statusDetail}` : ''}</small>}
         {p && <TermsNote p={p} />}
       </div>
     </Dialog>
@@ -418,7 +419,7 @@ function Secrets() {
           {items.map((i) => (
             <li key={i.id}>
               <Icon name="lock" />
-              <div className="grow"><b>{i.name}</b><small>{i.kind}{i.hint ? ` · ${i.hint}` : ''} · updated {ago(i.updatedAt)}</small></div>
+              <div className="grow"><b>{i.name}</b><small>{i.kind}{i.hint ? ` · ${i.hint}` : ''} · updated <When ms={i.updatedAt} /></small></div>
               <button className="btn quiet sm" onClick={async () => { try { const r = await post<{ secret: string }>(`/api/vault/${i.id}/reveal`); setShown({ name: i.name, secret: r.secret }); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Show</button>
               <button className="btn quiet sm danger" onClick={async () => { if (!confirm(`Delete “${i.name}”?`)) return; try { await del(`/api/vault/${i.id}`); reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } }}>Delete</button>
             </li>

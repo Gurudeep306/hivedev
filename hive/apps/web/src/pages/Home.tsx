@@ -4,7 +4,7 @@ import { Link, useOutletContext } from 'react-router';
 import type { Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, HexLoad, CountUp } from '../ui/kit';
+import { ago, HexLoad, CountUp, When } from '../ui/kit';
 import { ScoutBox } from '../ui/Scout';
 import { AdminCard, GetStarted, type SetupState } from '../ui/GetStarted';
 import { InboxCard, type InboxItem } from './Inbox';
@@ -81,11 +81,11 @@ export function Home() {
               <ul className="checklist row-links">
                 {data.ended.map((r) => (
                   <li key={r.id}><span className="tick">{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />}</span>
-                    <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small>{pname(r.projectId)} · {STATE_TEXT[r.state]} {ago(r.endedAt)}{r.note ? ` — ${r.note}` : ''}</small></div></li>
+                    <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small>{pname(r.projectId)} · {STATE_TEXT[r.state]} <When ms={r.endedAt} />{r.note ? ` — ${r.note}` : ''}</small></div></li>
                 ))}
                 {data.decisions.map((d) => (
                   <li key={`${d.projectId}-${d.number}`}><span className="tick"><Icon name="info" /></span>
-                    <div><b>D-{d.number} {d.title}</b><small>Decision in {pname(d.projectId)} · {ago(d.at)}</small></div>
+                    <div><b>D-{d.number} {d.title}</b><small>Decision in {pname(d.projectId)} · <When ms={d.at} /></small></div>
                     <Link className="btn quiet sm" to={`/projects/${d.projectId}?tab=decisions`}>Open</Link></li>
                 ))}
               </ul>

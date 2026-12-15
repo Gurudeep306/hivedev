@@ -116,7 +116,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
               </select>
             </>}
             <span className="grow" />
-            <span className="pal-keys"><kbd>↑</kbd><kbd>↓</kbd> move</span><span className="pal-keys"><kbd>↵</kbd> open</span><span className="pal-keys"><kbd>Esc</kbd> close</span>
+            <span className="pal-keys"><kbd>↑</kbd><kbd>↓</kbd> move</span><span className="pal-keys"><kbd>↵</kbd> open</span><span className="pal-keys"><kbd>Esc</kbd> close</span><span className="pal-keys"><kbd>?</kbd> all shortcuts</span>
           </div>
         </>
       )}

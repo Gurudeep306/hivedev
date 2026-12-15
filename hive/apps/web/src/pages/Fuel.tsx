@@ -5,6 +5,7 @@ import { amount, clock, COST_LABEL, countdown, dayClock, inr, usd, zoneOf, zoneS
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, HexLoad, Spinner, useToast } from '../ui/kit';
+import { RestingBee } from '../ui/Bees';
 import { useLoad } from './Settings';
 
 type Meter = { meter: string; label: string; used: number; limit: number | null; unit: string; pct: number | null; resetsAt: number | null; exact: boolean; source: string; at: number; runsOutAt: number | null };
@@ -52,9 +53,9 @@ export function Fuel() {
     <>
       <div className="head fuel-head">
         <div className="hello">
-          <p className="eyebrow">FUEL · {data.sources.length} SOURCE{data.sources.length === 1 ? '' : 'S'}{lastRead ? ` · READ ${ago(lastRead).toUpperCase()}` : ''}</p>
-          <h1 className="h1">Every limit, one gauge</h1>
-          <p className="lede">Plans you already pay for come first. Paid keys only run when allowed, and stop at the cap you set. Numbers marked ~ are Hive’s own count.</p>
+          <p className="eyebrow">YOUR AI · {data.sources.length} SOURCE{data.sources.length === 1 ? '' : 'S'}{lastRead ? ` · READ ${ago(lastRead).toUpperCase()}` : ''}</p>
+          <h1 className="h1">Fuel</h1>
+          <p className="lede">Every limit in one gauge. Plans you already pay for come first. Paid keys only run when allowed, and stop at the cap you set. Numbers marked ~ are Hive’s own count.</p>
         </div>
         <div className="actions">
           {admin && <div className="seg" role="radiogroup" aria-label="Whose fuel"><button role="radio" aria-checked={view === 'mine'} className={view === 'mine' ? 'on' : ''} onClick={() => setView('mine')}>Mine</button><button role="radio" aria-checked={view === 'team'} className={view === 'team' ? 'on' : ''} onClick={() => setView('team')}>Team</button></div>}
@@ -81,7 +82,7 @@ export function Fuel() {
 
           <div className="sec"><h2 className="h2">Sources</h2><Link to="/keyring">Manage in Keyring<Icon name="arrow" /></Link></div>
           {rows.length === 0 ? (
-            <section className="card pad empty-ring"><b>No sources yet</b><p className="faint">Add a membership or connect OpenRouter to see your limits here.</p><Link className="btn primary" to="/keyring"><Icon name="plus" />Add source</Link></section>
+            <section className="card pad empty-ring"><RestingBee /><b>No sources yet</b><p className="faint">Add a membership or connect OpenRouter to see your limits here.</p><Link className="btn primary" to="/keyring"><Icon name="plus" />Add source</Link></section>
           ) : (
             <div className="list sources">
               {rows.map(({ s: src, m }) => (

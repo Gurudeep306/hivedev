@@ -118,6 +118,15 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 - **Dialogs** (`Dialog`): native `<dialog>`, r16, blurred backdrop, rises 8 px, focus trapped and returned.
 - **Palette** (⌘K / Ctrl K): honey-edged selection, key hints in the footer.
 - **Logo tiles** (`.logo-tile`): minted coin look, mono initials, honey on hover.
+- **Times:** always `<When ms={…} />` (kit.tsx), never a bare `ago()` in JSX: it renders a `<time>` that shows
+  "5 min ago" and the exact date and time on hover. `ago()` only inside strings.
+- **Breadcrumb:** `host / section / item`. A detail page names its item with `useCrumb(title)` (`ui/crumb.ts`); the
+  same name becomes the tab title. Settings sections and "New …" pages are named by `Shell.tsx` automatically.
+- **Keyboard:** ⌘K / Ctrl K or `/` opens the palette, `?` the shortcuts sheet, `C` a new Work Order, `G` then a
+  letter goes to a section (list in `GO`, `Shell.tsx`). A new top-level page gets a `GO` letter. Shortcuts never fire
+  while typing or in a dialog.
+- **Not found:** unknown addresses show `NotFound` (404 eyebrow, plain sentence, Go home / Runs), never a silent
+  redirect. Crashes show `Failure` with Try again and Go home.
 
 ## 5. Layouts
 
@@ -133,7 +142,7 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
   `.form-aside`) with what will happen and the one primary button, full width.
 - **Home:** Today banner (date, greeting, living comb, 4 stats that count up) → setup checklist → Scout → lists.
 - **Front page:** floating pill nav → hero (two-tone, real product) → numbered sections with ruled grids → closing
-  comb → footer. Content sits in `<main>`.
+  comb → footer (brand line + Product / Account / Open source columns + base line). Content sits in `<main>`.
 
 ## 6. Bees and motion
 
@@ -174,6 +183,11 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 9. `touch-action: manipulation` and no grey tap flash on controls (global rule).
 10. No dead zones: if part of a row looks clickable, all of it is.
 
+**Errors and requests**
+11a. A page makes no request that is expected to fail: no `/api/…/none`, no 401 probes when signed out (public
+     loaders read `signedIn` from `/api/setup`), no 4xx for normal states such as "nothing pushed yet". `useLoad(null)`
+     means "nothing to load yet". The crawl below must report no console errors and no failed requests.
+
 **Layout**
 11. Nothing scrolls sideways at 390 px. Long names, branches and ids wrap or truncate with a `title`.
 12. Skeletons match the final layout; nothing jumps when data arrives.
@@ -212,11 +226,14 @@ icon buttons without names, one h1, tab titles, and JavaScript errors. Exit code
 `--only=runs,settings` limits pages; `--json=out.json` saves everything. Set `PLAYWRIGHT=/path/to/playwright` if
 Playwright lives elsewhere.
 
-Last full run (15 Dec 2026): **0 blocking, 0 warnings** across 116 page views. Keep it there.
+Last full run (15 Dec 2026): **0 blocking, 0 warnings** across 120 page views (30 pages incl. the 404). Keep it there.
+
+Also open every page once with the browser console and network panel open (or a Playwright crawl that listens to
+`pageerror`, `console` errors and responses ≥ 400): a premium page logs nothing red.
 
 ## 11. Review checklist before shipping any UI change
 
-1. Audit: 0 blocking (and no new warnings).
+1. Audit: 0 blocking (and no new warnings); no console errors or failed requests on the pages you touched.
 2. Looked at it in dark and light, desktop and 390 px phone.
 3. All four states designed (loading, empty, error, full).
 4. Reduced motion shows final states.

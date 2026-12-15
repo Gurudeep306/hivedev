@@ -81,7 +81,7 @@ describe('Control Room', () => {
     t = await makeApp();
     const { c } = await setupOwner(t);
     const h = (await c.get('/api/admin/health')).json;
-    expect(h.hosting).toMatchObject({ endsOn: '2027-05-14' });
+    expect(h.hosting).toMatchObject({ endsOn: '', daysLeft: null, showReminder: false });
     expect(typeof h.memory.used).toBe('number');
     expect(h.cost).toMatchObject({ allowPaid: false, paidSourcesOn: 0, spentMonthUsd: 0 });
     const m = await invite(c, 'member', 'mia');

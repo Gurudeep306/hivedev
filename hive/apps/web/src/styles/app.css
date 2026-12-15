@@ -952,3 +952,47 @@ small { font-size: 12px; }
 @media (pointer: coarse) { .wl-foot a { min-height: 40px; } .wl-bar nav > a:not(.btn) { min-width: 40px; justify-content: center; } }
 @media (max-width: 720px) { .wl-bar nav > a:not(.btn) { display: none; } }
 .hh-stats a b .count-up { font: inherit; color: inherit; letter-spacing: inherit; display: inline; margin: 0; }
+
+/* ═══ ROUND 2: breadcrumbs, shortcuts, 404, footer, times ═══ */
+/* Breadcrumb: host / section (link) / the thing you're on. The leaf truncates, never wraps. */
+.crumbs { min-width: 0; }
+.crumbs a { color: var(--text-3); text-decoration: none; border-radius: var(--r-sm); padding: 2px 4px; margin: 0 -4px; transition: color .15s var(--ease), background-color .15s var(--ease); }
+.crumbs a:hover { color: var(--text); background: var(--hover); }
+.crumbs b { min-width: 0; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) { .crumbs a, .crumbs a + .crumb-sep { display: none; } .crumbs b { max-width: 100%; } }
+
+/* Relative times show the exact time on hover. */
+time[title] { cursor: default; text-decoration: underline dotted transparent; text-underline-offset: 3px; transition: text-decoration-color .15s var(--ease); }
+time[title]:hover { text-decoration-color: var(--text-3); }
+
+/* Keyboard shortcuts sheet */
+.keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; }
+.keys-grid h3 { font: 500 11px/16px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin: 4px 0 6px; }
+.keys-grid h3 + dl { margin-top: 0; }
+.keys-grid dl { margin: 0 0 16px; display: grid; }
+.keys-grid dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.keys-grid dl > div:last-child { border-bottom: 0; }
+.keys-grid dt { color: var(--text-2); }
+.keys-grid dd { margin: 0; display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 12px; }
+.keys-grid kbd, .lede kbd { font: 500 11px/1 var(--mono); min-width: 20px; height: 20px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 5px; color: var(--text-2); background: var(--hover); box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 0 var(--line-2); }
+@media (max-width: 640px) { .keys-grid { grid-template-columns: 1fr; } }
+
+/* 404 */
+.nf { max-width: 560px; margin: 48px auto 0; padding: 48px 32px; }
+.nf h1 { font: 640 28px/34px var(--sans); letter-spacing: -0.032em; margin: 0; }
+.nf .nf-code { margin: 4px 0 0; }
+.nf code { font: 500 12px/1 var(--mono); padding: 3px 6px; border-radius: 5px; background: var(--hover); color: var(--text-2); word-break: break-all; }
+.nf-actions { justify-content: center; margin-top: 8px; }
+
+/* Front page footer: brand, three link columns, base line */
+.wl-foot { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); gap: 32px; padding: 56px clamp(16px, 5vw, 56px) 28px; max-width: 1120px; margin: 0 auto; width: 100%; box-sizing: border-box; justify-content: initial; font-size: 13px; }
+.wl-foot-brand b { font: 600 15px/20px var(--sans); color: var(--text); }
+.wl-foot-brand p { margin: 10px 0 0; color: var(--text-3); max-width: 30ch; line-height: 20px; }
+.wl-foot nav { display: grid; align-content: start; gap: 2px; }
+.wl-foot h2 { font: 500 11px/16px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin: 0 0 8px; }
+.wl-foot nav a { color: var(--text-2); text-decoration: none; width: fit-content; transition: color .15s var(--ease); }
+.wl-foot nav a:hover { color: var(--text); }
+.wl-foot-base { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 20px; margin-top: 8px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 12px; }
+@media (max-width: 720px) { .wl-foot { grid-template-columns: 1fr 1fr; gap: 28px 20px; } .wl-foot-brand { grid-column: 1 / -1; } }
+.big.unset { color: var(--text-3); font-family: var(--sans); letter-spacing: -0.02em; }
+@media (pointer: coarse) { .wl-foot nav a { min-width: 44px; } }

@@ -75,7 +75,8 @@ export async function runRoutes(app: FastifyInstance) {
     const u = requireUser(req);
     const r = runFor(u.id, (req.params as { id: string }).id);
     const c = engine.context(r);
-    if (!c || !r.memo.base) throw new HttpError(409, 'no_diff', 'This run has no changes yet.');
+    // No base commit yet is a normal state (nothing pushed), not an error.
+    if (!c || !r.memo.base) return { source: 'none', truncated: false, files: [] };
     try {
       const d = await engine.bridge<{ diff: string; truncated: boolean }>(c, 'git.diff', { name: worktreeOf(r.id), base: r.memo.base });
       return { source: 'bridge', truncated: d.truncated, files: splitDiff(d.diff) };

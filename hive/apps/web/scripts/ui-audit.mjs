@@ -34,7 +34,7 @@ export const APP = [
   ['bridges', '/bridges'], ['agents', '/agents'], ['keyring', '/keyring'], ['fuel', '/fuel'],
   ['settings', '/settings'], ['scout', '/settings/scout'], ['notifications', '/settings/notifications'], ['activity', '/settings/activity'],
   ['advanced', '/settings/advanced'], ['admin', '/settings/admin'], ['members', '/settings/members'], ['github', '/settings/github'],
-  ['backups', '/settings/backups'], ['audit', '/settings/audit'], ['terms', '/settings/terms'], ['server', '/settings/instance'],
+  ['backups', '/settings/backups'], ['audit', '/settings/audit'], ['terms', '/settings/terms'], ['server', '/settings/instance'], ['not-found', '/no-such-page'],
 ];
 
 /** Runs inside the page. Returns rule hits for the engineering rules that axe doesn't cover. */

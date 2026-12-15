@@ -156,7 +156,16 @@ export function Welcome() {
         <div className="wl-cta"><Link className="btn primary lg" to="/sign-up">{open ? 'Sign up free' : 'I have an invite'}</Link><Link className="btn ghost lg" to="/sign-in">Sign in</Link></div>
       </section>
       </main>
-      <footer className="wl-foot"><span className="row gap6 center-y"><Mark size={16} />{location.host}</span><span><a href="https://github.com/gurudeep306/hivedev" target="_blank" rel="noopener noreferrer">Source</a> · AGPL-3.0</span></footer>
+      <footer className="wl-foot">
+        <div className="wl-foot-brand">
+          <span className="row gap6 center-y"><Mark size={18} /><b>Hive</b></span>
+          <p>The AIs you already pay for, building as one. Free and open source.</p>
+        </div>
+        <nav aria-label="Product"><h2>Product</h2><a href="#how">How it works</a><a href="#inside">Features</a><a href="#safe">Safety</a><a href="#faq">FAQ</a></nav>
+        <nav aria-label="Account"><h2>Account</h2><Link to="/sign-up">{open ? 'Sign up' : 'Join with an invite'}</Link><Link to="/sign-in">Sign in</Link><Link to="/recover">Use a recovery code</Link></nav>
+        <nav aria-label="Open source"><h2>Open source</h2><a href="https://github.com/gurudeep306/hivedev" target="_blank" rel="noopener noreferrer">Source code</a><a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0 licence</a></nav>
+        <div className="wl-foot-base"><span>{location.host}</span><span>Your code stays on your laptop and GitHub.</span></div>
+      </footer>
     </div>
   );
 }

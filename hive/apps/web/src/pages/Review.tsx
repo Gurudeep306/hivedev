@@ -6,6 +6,7 @@ import { useLive } from '../live';
 import { HoldButton } from '../ui/Hold';
 import { St } from '../ui/icons';
 import { Banner, HexLoad, Spinner, useToast } from '../ui/kit';
+import { useCrumb } from '../ui/crumb';
 import { useLoad } from './Settings';
 import type { InboxItem } from './Inbox';
 
@@ -78,6 +79,7 @@ export function ReviewDeck() {
     return () => window.removeEventListener('keydown', k);
   }, [files.length]);
 
+  useCrumb(d.data ? `Review: ${d.data.run.title}` : null);
   if (d.err) return <Banner kind="warn" title="Couldn’t load this run">{d.err}</Banner>;
   if (!d.data) return <HexLoad label="Loading the Review Deck…" />;
   const r = d.data.run;
@@ -101,7 +103,7 @@ export function ReviewDeck() {
         <div>
           <p className="back"><Link to={`/runs/${id}`}>← Run</Link>{r.prNumber != null && <> · pull request #{r.prNumber}</>}</p>
           <h1>Review: {r.title}</h1>
-          <p className="lede">{files.length} file{files.length === 1 ? '' : 's'} changed by {r.masterName ?? r.masterAgent ?? 'the Master'}{r.review?.reviewerName ? `, reviewed by ${r.review.reviewerName}` : ''}. <span className="faint">j / k to move between files.</span></p>
+          <p className="lede">{files.length ? <>{files.length} file{files.length === 1 ? '' : 's'} changed by {r.masterName ?? r.masterAgent ?? 'the Master'}{r.review?.reviewerName ? `, reviewed by ${r.review.reviewerName}` : ''}. <span className="faint"><kbd>J</kbd> <kbd>K</kbd> move between files.</span></> : 'Nothing has been pushed yet.'}</p>
           {diff.data?.source === 'github' && <p className="faint" style={{ marginTop: 0 }}>Read from the pull request on GitHub: your Bridge is away.</p>}
         </div>
         {r.readiness && <div style={{ textAlign: 'right' }}><div className="score">{r.readiness.score}<span className="faint" style={{ fontSize: 16 }}>/100</span></div><small className="faint">merge-readiness</small></div>}
@@ -109,7 +111,7 @@ export function ReviewDeck() {
 
       <div className="review-grid">
         {(diff.err || (diff.data && files.length === 0)) ? (
-          <section className="card pad empty-ring"><RestingBee /><b>Nothing to review yet</b><p className="faint">{diff.err ?? 'No files changed.'} The changed files and the reviewer’s notes show here once the Master pushes.</p></section>
+          <section className="card pad empty-ring"><RestingBee /><b>Nothing to review yet</b><p className="faint">{diff.err ? `${diff.err} ` : ''}The changed files and the reviewer’s notes show here once the Master pushes.</p></section>
         ) : (
         <div className="deck">
           <nav className="files card pad" aria-label="Files">

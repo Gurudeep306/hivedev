@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, del, message, patch, post } from '../api';
 import { HoldButton } from '../ui/Hold';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, Field, HexLoad, Spinner, Switch, useToast } from '../ui/kit';
+import { ago, Banner, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
+import { useCrumb } from '../ui/crumb';
 import { useLoad } from './Settings';
 import type { Project } from './Projects';
 import type { WOBody } from './WorkOrders';
@@ -38,7 +39,7 @@ export function Playbooks() {
               <td><Link to={`/playbooks/${p.id}`}><b>{p.name}</b></Link>{p.uses.length > 0 && <div className="faint mono" style={{ fontSize: 12 }}>{p.uses.map((u) => `{{${u}}}`).join(' ')}</div>}</td>
               <td>{pname(p.projectId)}</td>
               <td>{p.schedule ? when(p.schedule) : <span className="faint">On demand</span>}{p.schedule && !p.enabled && <span className="chip warn" style={{ marginLeft: 6 }}>off</span>}</td>
-              <td>{p.signedAt ? <><St kind="done" /> {ago(p.signedAt)}</> : <><St kind="need" /> Not signed</>}</td>
+              <td>{p.signedAt ? <><St kind="done" /> <When ms={p.signedAt} /></> : <><St kind="need" /> Not signed</>}</td>
               <td className="faint">{p.nextRunAt ? new Date(p.nextRunAt).toLocaleString() : '—'}</td>
             </tr>
           ))}</tbody>
@@ -153,6 +154,7 @@ export function PlaybookPage() {
   const nav = useNavigate();
   const toast = useToast();
   const { data, err, reload } = useLoad<{ playbook: Playbook }>(`/api/playbooks/${id}`);
+  useCrumb(data?.playbook.name);
   const [edit, setEdit] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -183,7 +185,7 @@ export function PlaybookPage() {
         </section>
         <div className="vstack">
           <section className="card pad">
-            <div className="sig">{p.signedAt ? <><St kind="done" /> Signed {ago(p.signedAt)}</> : <><St kind="need" /> Not signed. Runs need your signature once.</>}</div>
+            <div className="sig">{p.signedAt ? <><St kind="done" /> Signed <When ms={p.signedAt} /></> : <><St kind="need" /> Not signed. Runs need your signature once.</>}</div>
             {p.mine && !p.signedAt && <div style={{ marginTop: 10 }}><HoldButton label="Hold to sign" onConfirm={() => void sign()} /></div>}
             {p.mine && p.schedule && <div style={{ marginTop: 10 }}><Switch on={p.enabled} label="Schedule on" onChange={async (v) => { await patch(`/api/playbooks/${p.id}`, { enabled: v }); reload(); }} /></div>}
             {p.lastRunId && <p style={{ marginBottom: 0 }}><Link to={`/runs/${p.lastRunId}`}>Last run →</Link></p>}
