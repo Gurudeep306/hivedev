@@ -93,6 +93,16 @@ Three ways, easiest first. Each has an animated walkthrough.
    - It runs any agent, including open-source ones (OpenCode, Goose, Qwen Code, Aider …) and small Ollama models.
    - Sign-ins happen in the browser through Hive, using device codes or Claude's setup-token. Several accounts per agent are kept in separate config folders.
 
+   **How it is built (Dec 2026):**
+   - **Done:** plan accounts on the Bridge. Each account has its own folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, own home for Antigravity). Sign-in runs from the web page. Chat goes through the official programs. Tests use a stand-in program.
+   - **Sign-in to GitHub:** "Connect GitHub" uses the instance's GitHub OAuth app (the owner registers it once, free) with the `codespace` scope. The token is sealed in the user's vault and is used only for their own box.
+   - **Create:** `POST /repos/{this repo}/codespaces` with `devcontainer_path: hive/box/devcontainer.json`, 2-core, idle timeout 30 min. The repo is public, so the box sits in the user's own account and uses their free quota.
+   - **Pair:** before creating, Hive sets a Codespaces user secret `HIVE_PAIR` (origin + a 10-minute pair code) for this repo. The box's `postCreateCommand` installs the Bridge and the official Claude Code and Codex programs, then pairs. Its `postStartCommand` runs `hive-bridge start` in the background. The Bridge folder lives under `/workspaces`, so sign-ins survive sleep.
+   - **Wake:** when a chat picks a plan account whose box is asleep, Hive calls `POST /user/codespaces/{name}/start`, says "Waking your cloud box…", and waits up to ~2 min for the Bridge. Then it answers.
+   - **Stop and delete:** both are on the AIs page. Deleting the box deletes every sign-in on it.
+
+   **Limits on each account:** the Bridge reads limit information from the programs' own output (Codex rate-limit events; Claude Code limit messages and reset times). Each account card shows "used / resets at". When an account hits its limit, the chat says so and offers the user's other accounts with one click. Hive never switches accounts on its own: the terms forbid using several accounts to get around limits.
+
 3. **Own computer or any server.** A one-line install (exists; to be simplified).
 
 **Plan chat:**
