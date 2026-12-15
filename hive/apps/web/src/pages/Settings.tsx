@@ -1,42 +1,70 @@
-import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useOutletContext, useRevalidator, useSearchParams } from 'react-router';
-import { del, get, message, patch, post, type Me } from '../api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useRevalidator, useSearchParams } from 'react-router';
+import '../styles/admin.css';
+import { del, get, message, patch, post, put, type Me } from '../api';
 import { addPasskey, passkeyError, passkeysSupported } from '../passkey';
-import { setTheme, useTheme } from '../theme';
+import { getLook, setLook, setTheme, themePref, type Look, type ThemePref } from '../theme';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
+import { ago, Banner, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
 import { RecoveryCodes } from '../ui/RecoveryCodes';
 import { GoogleMark } from '../ui/GoogleMark';
 import { LINK_RESULT } from '../signin-errors';
 
+type Tab = { to: string; label: string; icon: string; words: string };
+const TABS: Tab[] = [
+  { to: '/settings', label: 'Account', icon: 'user', words: 'profile name display username time zone github copilot connect' },
+  { to: '/settings/security', label: 'Security', icon: 'passkey', words: 'passkey password recovery codes google github sign-in login devices sessions sign out' },
+  { to: '/settings/chat', label: 'Chat & AI', icon: 'chat', words: 'default ai model auto instructions custom answer length short detailed language hindi web search send enter ctrl' },
+  { to: '/settings/appearance', label: 'Appearance', icon: 'sun', words: 'theme dark light system text size font width wide motion animation reduce' },
+  { to: '/settings/memory', label: 'Memory', icon: 'brain', words: 'memory remember facts forget' },
+  { to: '/settings/scout', label: 'Scout', icon: 'agents', words: 'scout assistant conversation clear' },
+  { to: '/settings/notifications', label: 'Notifications', icon: 'inbox', words: 'notifications push quiet hours devices alerts' },
+  { to: '/settings/activity', label: 'Your activity', icon: 'runs', words: 'activity history sign-ins changes log' },
+  { to: '/settings/advanced', label: 'Advanced', icon: 'menu', words: 'advanced pages menu every page build' },
+];
+
+/*
+ * Settings: one column. A search box and a row of tabs on top (as in the Admin panel), one tab's settings below.
+ */
 export function SettingsLayout() {
   const me = useOutletContext<Me>();
   const admin = me.user.role === 'owner' || me.user.role === 'admin';
-  const link = (to: string, icon: string, label: string, end = false) => (
-    <NavLink to={to} end={end}><Icon name={icon} size={16} />{label}</NavLink>
-  );
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  const [q, setQ] = useState('');
+  const find = useRef<HTMLInputElement>(null);
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return words.length ? TABS.filter((t) => words.every((w) => `${t.label} ${t.words}`.toLowerCase().includes(w))) : TABS;
+  }, [q]);
+  const here = TABS.find((t) => t.to === pathname.replace(/\/$/, '')) ?? TABS[0]!;
+  useEffect(() => { document.title = `${here.label} · Settings · Hive`; }, [here]);
+  // "/" jumps to the search, as in the Admin panel.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/input|textarea|select/i.test((e.target as HTMLElement).tagName) && !(e.target as HTMLElement).isContentEditable) { e.preventDefault(); e.stopPropagation(); find.current?.focus(); } };
+    document.addEventListener('keydown', k, true);
+    return () => document.removeEventListener('keydown', k, true);
+  }, []);
   return (
-    <>
-      <div className="page-h"><div><h1>Settings</h1><p className="lede">Your sign-in, Scout and notifications.</p></div></div>
-      <div className="set-layout">
-        <nav className="set-nav" aria-label="Settings sections">
-          <div className="set-label">You</div>
-          {link('/settings', 'passkey', 'Account & security', true)}
-          {link('/settings/memory', 'brain', 'Memory')}
-          {link('/settings/scout', 'agents', 'Scout')}
-          {link('/settings/notifications', 'inbox', 'Notifications')}
-          {link('/settings/activity', 'runs', 'Your activity')}
-          {link('/settings/advanced', 'menu', 'Advanced')}
-          {admin && (
-            <>
-              <div className="set-label">Admin</div>
-              <NavLink to="/admin" className="set-admin"><Icon name="shield" size={16} />Admin panel<Icon name="arrow" size={14} /></NavLink>
-            </>
-          )}
-        </nav>
-        <div className="set-body"><Outlet context={me} /></div>
+    <div className="adm set">
+      <header className="adm-head">
+        <div><h1>Settings</h1><p className="lede">Your account, how Hive answers and how it looks. Press <kbd>/</kbd> to find a setting.</p></div>
+        {admin && <Link className="btn quiet sm" to="/admin"><Icon name="shield" />Admin panel</Link>}
+      </header>
+      <div className="adm-bar" role="navigation" aria-label="Settings sections">
+        <label className="adm-find">
+          <Icon name="search" size={16} />
+          <input ref={find} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a setting" aria-label="Find a setting"
+            onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) { nav(shown[0].to); setQ(''); } if (e.key === 'Escape') setQ(''); }} />
+          {!q && <kbd aria-hidden="true">/</kbd>}
+        </label>
+        <div className="adm-pills">
+          {shown.map((t) => <NavLink key={t.to} to={t.to} end className={({ isActive }) => (isActive ? 'on' : undefined)} onClick={() => setQ('')}>{t.label}</NavLink>)}
+          {shown.length === 0 && <span className="faint">No setting matches “{q}”</span>}
+        </div>
       </div>
-    </>
+      <div className="set-body"><Outlet context={me} /></div>
+    </div>
   );
 }
 
@@ -63,11 +91,14 @@ export const device = (ua: string | null) => {
   return os ? `${b} on ${os}` : b;
 };
 
-export function Account() {
+export const Account = () => <AccountPage part="account" />;
+export const Security = () => <AccountPage part="security" />;
+
+function AccountPage({ part }: { part: 'account' | 'security' }) {
+  const sec = part === 'security';
   const me = useOutletContext<Me>();
   const { revalidate } = useRevalidator();
   const toast = useToast();
-  const theme = useTheme();
   const [params] = useSearchParams();
   const pk = useLoad<{ passkeys: Passkey[]; site?: string }>('/api/passkeys');
   const ss = useLoad<{ sessions: Sess[] }>('/api/sessions');
@@ -87,15 +118,15 @@ export function Account() {
 
   return (
     <div className="vstack">
-      {params.get('github') === 'connected' && <Banner kind="info" title="GitHub account connected">Copilot’s cloud agent can now work for you on runs you allow it to lead.</Banner>}
-      {params.get('github') === 'linked' && <Banner kind="info" title="GitHub sign-in connected">You can now sign in with GitHub on the sign-in page.</Banner>}
-      {params.get('github') && !['connected', 'linked'].includes(params.get('github')!) && <Banner kind="warn" title="GitHub didn’t connect">{LINK_RESULT(params.get('github')!, 'GitHub')}</Banner>}
-      {gcode && (gcode === 'linked'
+      {!sec && params.get('github') === 'connected' && <Banner kind="info" title="GitHub account connected">Copilot’s cloud agent can now work for you on runs you allow it to lead.</Banner>}
+      {sec && params.get('github') === 'linked' && <Banner kind="info" title="GitHub sign-in connected">You can now sign in with GitHub on the sign-in page.</Banner>}
+      {sec && params.get('github') && !['connected', 'linked'].includes(params.get('github')!) && <Banner kind="warn" title="GitHub didn’t connect">{LINK_RESULT(params.get('github')!, 'GitHub')}</Banner>}
+      {sec && gcode && (gcode === 'linked'
         ? <Banner kind="info" title="Google account connected">You can now sign in with Google on the sign-in page.</Banner>
         : <Banner kind="warn" title="Google didn’t connect">{LINK_RESULT(gcode)}</Banner>)}
-      {params.get('recovered') && <Banner kind="warn" title="You signed in with a recovery code">Add a new passkey now and remove any you lost. {me.recoveryCodesLeft} codes left.</Banner>}
+      {sec && params.get('recovered') && <Banner kind="warn" title="You signed in with a recovery code">Add a new passkey now and remove any you lost. {me.recoveryCodesLeft} codes left.</Banner>}
 
-      <section className="card pad">
+      {!sec && <section className="card pad">
         <div className="sec-h"><h2>Profile</h2></div>
         <div className="form-row">
           <Field id="dn" label="Display name"><input id="dn" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
@@ -110,15 +141,9 @@ export function Account() {
             </select>
           </Field>
         </div>
-        <div className="row gap12" style={{ marginTop: 16 }}>
-          <span className="l">Theme</span>
-          <div className="seg" role="radiogroup" aria-label="Theme">
-            {(['dark', 'light'] as const).map((t) => <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? 'on' : ''} onClick={() => { setTheme(t); void patch('/api/me', { theme: t }); }}><Icon name={t === 'dark' ? 'moon' : 'sun'} />{t === 'dark' ? 'Dark' : 'Light'}</button>)}
-          </div>
-        </div>
-      </section>
+      </section>}
 
-      <section className="card pad">
+      {sec && <section className="card pad">
         <div className="sec-h"><h2>Passkeys</h2>
           <button className="btn primary sm" disabled={!passkeysSupported() || busy === 'add'} onClick={async () => { setBusy('add'); try { await addPasskey(); toast({ kind: 'done', title: 'Passkey added' }); refresh(); } catch (e) { toast({ kind: 'fail', title: passkeyError(e) }); } finally { setBusy(undefined); } }}>{busy === 'add' ? <Spinner /> : <Icon name="plus" />}Add passkey</button>
         </div>
@@ -137,9 +162,9 @@ export function Account() {
             ))}
           </ul>
         </>)}
-      </section>
+      </section>}
 
-      <section className="card pad">
+      {sec && <section className="card pad">
         <div className="sec-h"><h2>Password &amp; recovery</h2></div>
         <ul className="rows">
           <li><Icon name="lock" /><div className="grow"><b>Password</b><small>{me.hasPassword ? 'Set. Used as a backup way in.' : 'Not set. You sign in with passkeys only.'}</small></div>
@@ -150,13 +175,13 @@ export function Account() {
             <button className="btn ghost sm" disabled={busy === 'codes'} onClick={() => void run('codes', async () => { const r = await post<{ recoveryCodes: string[] }>('/api/auth/recovery-codes'); setCodes(r.recoveryCodes); })}>Make new codes</button>
           </li>
         </ul>
-      </section>
+      </section>}
 
-      <section className="card pad" aria-label="Sign-in accounts">
+      {sec && <section className="card pad" aria-label="Sign-in accounts">
         <div className="sec-h"><h2>Google and GitHub sign-in</h2>
           <div className="row gap8">
-            {ids.data?.google && <a className="btn ghost sm g-connect" href="/api/auth/google/start?link=1&next=%2Fsettings"><GoogleMark />{ids.data.identities.some((i) => i.provider === 'google') ? 'Connect another' : 'Connect Google'}</a>}
-            {ids.data?.github && <a className="btn ghost sm g-connect" href="/api/auth/github/start?link=1&next=%2Fsettings"><Icon name="github" size={15} />Connect GitHub</a>}
+            {ids.data?.google && <a className="btn ghost sm g-connect" href="/api/auth/google/start?link=1&next=%2Fsettings%2Fsecurity"><GoogleMark />{ids.data.identities.some((i) => i.provider === 'google') ? 'Connect another' : 'Connect Google'}</a>}
+            {ids.data?.github && <a className="btn ghost sm g-connect" href="/api/auth/github/start?link=1&next=%2Fsettings%2Fsecurity"><Icon name="github" size={15} />Connect GitHub</a>}
           </div>
         </div>
         {!ids.data ? <HexLoad label="Loading linked accounts…" rows={1} /> : ids.data.identities.length === 0 ? (
@@ -172,9 +197,9 @@ export function Account() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
-      <section className="card pad" aria-label="GitHub account">
+      {!sec && <section className="card pad" aria-label="GitHub account">
         <div className="sec-h"><h2>GitHub account</h2></div>
         <ul className="rows">
           <li><Icon name="github" /><div className="grow"><b>{gha.data?.account ? `Connected as ${gha.data.account.login}` : 'Not connected'}</b>
@@ -186,9 +211,9 @@ export function Account() {
               : <button className="btn ghost sm" disabled={!gha.data?.available || busy === 'gh'} onClick={() => void run('gh', async () => { const r = await post<{ url: string }>('/api/github/account/connect'); location.href = r.url; })}>{busy === 'gh' && <Spinner />}Connect</button>}
           </li>
         </ul>
-      </section>
+      </section>}
 
-      <section className="card pad">
+      {sec && <section className="card pad">
         <div className="sec-h"><h2>Signed-in devices</h2>
           <button className="btn quiet sm" disabled={busy === 'others' || (ss.data?.sessions.length ?? 0) < 2} onClick={() => void run('others', () => post('/api/sessions/revoke-others'), 'Other devices signed out')}>Sign out other devices</button>
         </div>
@@ -203,7 +228,7 @@ export function Account() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       <Dialog open={!!codes} title="Your new recovery codes" onClose={() => setCodes(undefined)} footer={<button className="btn primary" onClick={() => setCodes(undefined)}>I saved them</button>}>
         <p className="faint">Your old codes no longer work. These won’t be shown again.</p>
@@ -234,5 +259,119 @@ export function Activity() {
           <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint"><When ms={e.at} /></td><td><ActionTag a={e.action} /></td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody></table>
       )}
     </section>
+  );
+}
+
+/** A small set of buttons where one is chosen. */
+function Seg<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: [T, string, string?][]; onPick: (v: T) => void }) {
+  return (
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {options.map(([v, text, icon]) => <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onPick(v)}>{icon && <Icon name={icon} />}{text}</button>)}
+    </div>
+  );
+}
+/** One setting: what it is on the left, its control on the right. */
+function Row({ icon, title, hint, children }: { icon: string; title: string; hint: string; children: React.ReactNode }) {
+  return <li><Icon name={icon} /><div className="grow"><b>{title}</b><small>{hint}</small></div>{children}</li>;
+}
+
+type Prefs = { source: string; instructions: string; length: 'short' | 'normal' | 'detailed'; language: string; web: boolean; send: 'enter' | 'ctrl' };
+type Src = { id: string; name: string; model: string; free: boolean };
+const LANGS = ['English', 'Hindi', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Marathi', 'Bengali', 'Gujarati', 'Punjabi', 'Urdu', 'Odia', 'Spanish', 'French', 'German', 'Japanese'];
+const EXAMPLE = 'I’m a final-year CS student. Explain with short examples, use metric units and Indian rupees, and say when you’re not sure.';
+
+/** Settings → Chat & AI: how Hive answers you, in every chat. Saved on the server, so it follows you to every device. */
+export function ChatAI() {
+  const toast = useToast();
+  const p = useLoad<Prefs>('/api/chat/prefs');
+  const src = useLoad<{ sources: Src[] }>('/api/chat/sources');
+  const [f, setF] = useState<Prefs>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (p.data) setF(p.data); }, [p.data]);
+  if (p.err) return <Banner kind="warn" title="Couldn’t load your chat settings">{p.err}</Banner>;
+  if (!f || !p.data) return <HexLoad label="Loading your chat settings…" rows={3} />;
+  const saved = p.data;
+  const save = async (part: Partial<Prefs>, done = 'Saved') => {
+    setBusy(true);
+    try { const r = await put<Prefs>('/api/chat/prefs', part); setF(r); p.reload(); toast({ kind: 'done', title: done }); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(false); }
+  };
+  const textDirty = f.instructions !== saved.instructions || f.language !== saved.language;
+  return (
+    <div className="vstack">
+      <section className="card pad" aria-labelledby="ca-ans">
+        <div className="sec-h"><h2 id="ca-ans">How Hive answers</h2><span className="faint">Every chat, on every device</span></div>
+        <ul className="rows">
+          <Row icon="agents" title="Default AI" hint="Which AI new chats start with. Auto picks a free one that has room, then the next.">
+            <select className="input set-ctl" aria-label="Default AI" value={src.data?.sources.some((x) => x.id === f.source) || f.source === 'auto' ? f.source : 'auto'} disabled={busy} onChange={(e) => void save({ source: e.target.value }, 'Default AI saved')}>
+              <option value="auto">Auto · free first</option>
+              {src.data?.sources.map((x) => <option key={x.id} value={x.id}>{x.name}{x.free ? ' · free' : ''}</option>)}
+            </select>
+          </Row>
+          <Row icon="doc" title="Answer length" hint="Short for quick facts, Detailed for steps and examples. You can always ask for more.">
+            <Seg label="Answer length" value={f.length} options={[['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']]} onPick={(v) => void save({ length: v }, 'Answer length saved')} />
+          </Row>
+          <Row icon="globe" title="Search the web by default" hint="New chats start with Search on and show their sources. Slower, but up to date.">
+            <Switch on={f.web} label={f.web ? 'On' : 'Off'} disabled={busy} onChange={(v) => void save({ web: v }, v ? 'Search is on for new chats' : 'Search is off for new chats')} />
+          </Row>
+          <Row icon="send" title="Send with" hint={f.send === 'ctrl' ? 'Enter adds a new line; Ctrl + Enter (⌘ + Enter on a Mac) sends.' : 'Enter sends; Shift + Enter adds a new line.'}>
+            <Seg label="Send with" value={f.send} options={[['enter', 'Enter'], ['ctrl', 'Ctrl + Enter']]} onPick={(v) => void save({ send: v }, 'Saved')} />
+          </Row>
+        </ul>
+      </section>
+
+      <section className="card pad" aria-labelledby="ca-you">
+        <div className="sec-h"><h2 id="ca-you">Your instructions</h2><span className="faint">Added to every chat</span></div>
+        <form className="col gap12" onSubmit={(e) => { e.preventDefault(); if (textDirty) void save({ instructions: f.instructions, language: f.language.trim() }, 'Instructions saved'); }}>
+          <Field id="ca-lang" label="Answer in" hint="Leave empty to answer in the language you write in.">
+            <input id="ca-lang" className="input set-lang" list="ca-langs" value={f.language} maxLength={40} placeholder="Same as I write" onChange={(e) => setF({ ...f, language: e.target.value })} />
+            <datalist id="ca-langs">{LANGS.map((l) => <option key={l} value={l} />)}</datalist>
+          </Field>
+          <Field id="ca-ins" label="What should Hive know, and how should it answer?" hint={`${f.instructions.length} / 3000 · Memory still adds what Hive learns in chats.`}>
+            <textarea id="ca-ins" className="input set-ins" rows={5} maxLength={3000} value={f.instructions} placeholder={EXAMPLE} onChange={(e) => setF({ ...f, instructions: e.target.value })} />
+          </Field>
+          <div className="row gap8">
+            <button className="btn primary sm" disabled={!textDirty || busy}>{busy && <Spinner />}Save</button>
+            {textDirty && <button type="button" className="btn quiet sm" onClick={() => setF({ ...f, instructions: saved.instructions, language: saved.language })}>Undo changes</button>}
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+/** Settings → Appearance: theme follows your account; text size, width and motion are for this device. */
+export function Appearance() {
+  const [t, setT] = useState<ThemePref>(themePref);
+  const [l, setL] = useState<Look>(getLook);
+  const look = (part: Partial<Look>) => { const n = { ...l, ...part }; setL(n); setLook(n); };
+  return (
+    <div className="vstack">
+      <section className="card pad" aria-labelledby="ap-theme">
+        <div className="sec-h"><h2 id="ap-theme">Theme</h2></div>
+        <ul className="rows">
+          <Row icon="moon" title="Colour theme" hint="System follows your device and switches with it.">
+            <Seg label="Colour theme" value={t} options={[['dark', 'Dark', 'moon'], ['light', 'Light', 'sun'], ['system', 'System', 'gear']]} onPick={(v) => { setT(v); setTheme(v); void patch('/api/me', { theme: v }); }} />
+          </Row>
+        </ul>
+      </section>
+      <section className="card pad" aria-labelledby="ap-dev">
+        <div className="sec-h"><h2 id="ap-dev">On this device</h2><span className="faint">Saved in this browser</span></div>
+        <ul className="rows">
+          <Row icon="doc" title="Chat text size" hint="The size of messages and answers in chats.">
+            <Seg label="Chat text size" value={l.text} options={[['s', 'Small'], ['m', 'Normal'], ['l', 'Large']]} onPick={(v) => look({ text: v })} />
+          </Row>
+          <Row icon="expand" title="Chat width" hint="Wide fits more of a table or code on a big screen.">
+            <Seg label="Chat width" value={l.width} options={[['normal', 'Normal'], ['wide', 'Wide']]} onPick={(v) => look({ width: v })} />
+          </Row>
+          <Row icon="play" title="Motion" hint="Reduce turns off animations, as the device setting does.">
+            <Seg label="Motion" value={l.motion} options={[['auto', 'Follow device'], ['reduce', 'Reduce']]} onPick={(v) => look({ motion: v })} />
+          </Row>
+        </ul>
+        <div className="set-preview" aria-label="Preview">
+          <div className="msg you"><div className="bubble">How do bees find flowers?</div></div>
+          <div className="md"><p>Foragers dance to show the <b>direction</b> and <b>distance</b>; the others follow the scent they carry.</p></div>
+        </div>
+      </section>
+    </div>
   );
 }

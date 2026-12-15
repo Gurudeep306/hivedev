@@ -93,7 +93,11 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
       { path: 'study', lazy: () => import('./pages/Study').then((m) => ({ Component: m.Study })) },
       { path: 'build', lazy: () => import('./pages/Home').then((m) => ({ Component: m.Home })) },
       { path: 'settings', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.SettingsLayout })), children: [
-        { index: true, lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Account })) },
+        // Links back from Google, GitHub and recovery land on Security.
+        { index: true, loader: ({ request }: { request: Request }) => { const u = new URL(request.url); return /[?&](google|github=linked|github=(?!connected)|recovered)/.test(u.search) ? redirect(`/settings/security${u.search}`) : null; }, lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Account })) },
+        { path: 'security', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Security })) },
+        { path: 'chat', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.ChatAI })) },
+        { path: 'appearance', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Appearance })) },
         ...Object.keys(ADMIN_AT).map((tab) => ({ path: tab, loader: ({ request }: { request: Request }) => redirect(adminAt(tab, request)) })),
         { path: 'keys', element: <Navigate to="/keyring" replace /> },
         { path: 'memory', lazy: () => import('./pages/Memory').then((m) => ({ Component: m.Memory })) },

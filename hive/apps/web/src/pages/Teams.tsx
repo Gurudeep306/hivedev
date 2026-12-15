@@ -199,7 +199,7 @@ export function TeamPage() {
       {welcome && (
         <div className="banner info tm-welcome" role="status">
           <St kind="done" />
-          <div><b>Welcome to {t.name}</b><p>You’re in. {me.passkeys === 0 ? <>Add a passkey so you can sign in quickly and safely next time: <Link to="/settings">Settings → Passkeys</Link>.</> : 'Your teammates can see you in the list below.'}</p></div>
+          <div><b>Welcome to {t.name}</b><p>You’re in. {me.passkeys === 0 ? <>Add a passkey so you can sign in quickly and safely next time: <Link to="/settings/security">Settings → Security</Link>.</> : 'Your teammates can see you in the list below.'}</p></div>
           <button className="btn quiet sm icon-only" aria-label="Close" onClick={() => { params.delete('welcome'); setParams(params, { replace: true }); }}><Icon name="x" /></button>
         </div>
       )}

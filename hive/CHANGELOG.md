@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **New Settings layout.** One column with a search box and tabs on top, like the Admin panel: Account, Security,
+  Chat & AI, Appearance, Memory, Scout, Notifications, Your activity and Advanced. Press / to find a setting.
+- **Chat & AI settings.** Pick the AI new chats start with, how long answers should be, the language to answer in,
+  your own instructions for every chat, web search on by default, and Enter or Ctrl+Enter to send.
+- **Appearance.** Dark, Light or System theme (follows your device), chat text size, a wide chat and reduced motion.
 - **Privacy policy and terms.** Plain-language pages at /privacy and /terms, linked from the front page: what
   Hive keeps, what it sends to the AI you pick, and that it has no ads, trackers or analytics.
 - **Better slides, documents, charts and web pages.** Slides pick a layout from what each slide holds: a section

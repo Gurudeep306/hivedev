@@ -3,13 +3,14 @@ import { PassThrough } from 'node:stream';
 import { and, desc, eq, gte, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { audit } from '../lib/audit.js';
 import { requireUser } from '../auth/session.js';
 import { chatFiles, chatMessages, chats, ledger } from '../db/schema.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
 import { badRequest, notFound } from '../lib/errors.js';
 const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
-import { memoryOf, saveMemory, saveStudy, sourceId, sourcesFor, studyOf, TOOLS } from '../chat/chat.js';
+import { memoryOf, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, studyOf, TOOLS } from '../chat/chat.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
 export async function chatRoutes(app: FastifyInstance) {
@@ -88,6 +89,20 @@ export async function chatRoutes(app: FastifyInstance) {
   });
 
   // Memory: see, add, delete, or switch off what Scout remembers about you.
+  // How you like answers: default AI, answer length, language, your own instructions, web search and the send key.
+  app.get('/api/chat/prefs', async (req) => prefsOf(hive, requireUser(req).id));
+  app.put('/api/chat/prefs', async (req) => {
+    const u = requireUser(req);
+    const b = z.object({
+      source: z.string().min(1).max(200).optional(), instructions: z.string().max(3000).optional(),
+      length: z.enum(['short', 'normal', 'detailed']).optional(), language: z.string().max(40).regex(/^[\p{L} ()-]*$/u, 'Type a language name, like Hindi or Tamil.').optional(),
+      web: z.boolean().optional(), send: z.enum(['enter', 'ctrl']).optional(),
+    }).strict().parse(req.body);
+    const p = { ...prefsOf(hive, u.id), ...b };
+    savePrefs(hive, u.id, p);
+    audit(req, 'user.chat_prefs', u.id, { fields: Object.keys(b) });
+    return p;
+  });
   app.get('/api/memory', async (req) => memoryOf(hive, requireUser(req).id));
   app.patch('/api/memory', async (req) => {
     const u = requireUser(req);

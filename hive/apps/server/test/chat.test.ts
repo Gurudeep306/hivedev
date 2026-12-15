@@ -32,6 +32,24 @@ describe('Chat', () => {
     expect(call.body.messages[0].content).toContain('```slides');
   });
 
+  it('your chat preferences shape every answer and are yours alone', async () => {
+    const { c } = await start();
+    expect((await c.get('/api/chat/prefs')).json).toMatchObject({ source: 'auto', length: 'normal', web: false, send: 'enter' });
+    const saved = (await c.req('PUT', '/api/chat/prefs', { length: 'short', language: 'Hindi', instructions: 'Call me Asha. Use metric units.', web: true, send: 'ctrl' })).json;
+    expect(saved).toMatchObject({ length: 'short', language: 'Hindi', web: true, send: 'ctrl' });
+    expect((await c.req('PUT', '/api/chat/prefs', { language: '<script>' })).status).toBe(400);
+    expect((await c.req('PUT', '/api/chat/prefs', { length: 'huge' })).status).toBe(400);
+    expect((await c.req('PUT', '/api/chat/prefs', { other: 1 })).status).toBe(400);
+    const chat = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'hi' });
+    const sys = fake.calls.find((x) => x.url.includes('pollinations'))!.body.messages[0].content as string;
+    expect(sys).toContain('Keep answers short');
+    expect(sys).toContain('Answer in Hindi');
+    expect(sys).toContain('Call me Asha. Use metric units.');
+    const { c: m } = await invite(c, 'member', 'maya');
+    expect((await m.get('/api/chat/prefs')).json.language).toBe('');
+  });
+
   it('Auto uses your free key first and moves on when it is out, saying so', async () => {
     const { c } = await start({ statusFor: { 'groq.com': 429 } });
     await addKey(c, 'groq', 'g-chat');

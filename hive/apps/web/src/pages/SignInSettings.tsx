@@ -129,7 +129,7 @@ function GoogleCard({ data, owner, reload }: { data: Info; owner: boolean; reloa
       <section className="card pad" aria-labelledby="si-who-h">
         <div className="sec-h"><h2 id="si-who-h">Who can get in with Google</h2></div>
         <ul className="rows">
-          <li><Icon name="user" /><div className="grow"><b>People who connected Google</b><small>Anyone with an account here can connect their Google account in Settings → Account, then use it to sign in.</small></div><Link className="btn quiet sm" to="/settings">Your account</Link></li>
+          <li><Icon name="user" /><div className="grow"><b>People who connected Google</b><small>Anyone with an account here can connect their Google account in Settings → Security, then use it to sign in.</small></div><Link className="btn quiet sm" to="/settings/security">Your sign-in</Link></li>
           <li><Icon name="team" /><div className="grow"><b>Teams with a Google domain</b><small>Set a team’s domain (like acme.com) and anyone with a verified Google account there can join it on their first sign-in.</small></div><Link className="btn quiet sm" to="/teams">Teams</Link></li>
           <li><Icon name="key" /><div className="grow"><b>People with a join code</b><small>A team’s join code lets someone sign up with Google straight into that team.</small></div></li>
         </ul>

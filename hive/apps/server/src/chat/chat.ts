@@ -40,6 +40,18 @@ export function takeMemories(text: string) {
 const memoryPrompt = (m: Memory) => !m.on ? '' : `${m.items.length ? `\n\nWhat you remember about the user from earlier chats (use it when it helps, don't recite it):\n${m.items.map((i) => `- ${i.text}`).join('\n')}` : ''}
 When the user tells you a lasting fact or preference about themselves (their name, work, studies, city, tastes, how they like answers), add one last line: <remember>the fact, short, in third person</remember>. Only lasting facts, at most one per reply, and never secrets such as passwords.`;
 
+// Chat preferences: how each person likes answers. Set in Settings → Chat & AI.
+export type ChatPrefs = { source: string; instructions: string; length: 'short' | 'normal' | 'detailed'; language: string; web: boolean; send: 'enter' | 'ctrl' };
+export const PREFS_DEFAULT: ChatPrefs = { source: 'auto', instructions: '', length: 'normal', language: '', web: false, send: 'enter' };
+export const prefsOf = (hive: Hive, userId: string): ChatPrefs => ({ ...PREFS_DEFAULT, ...(getSetting<Partial<ChatPrefs>>(hive.db, `chat.prefs.${userId}`) ?? {}) });
+export const savePrefs = (hive: Hive, userId: string, p: ChatPrefs) => setSetting(hive.db, `chat.prefs.${userId}`, p);
+const LENGTH = { short: 'Keep answers short: a few sentences or a short list, unless the person asks for more.', normal: '', detailed: 'Give full, detailed answers with examples and steps, unless the person asks for a quick one.' };
+export const prefsPrompt = (p: ChatPrefs) => [
+  LENGTH[p.length],
+  p.language ? `Answer in ${p.language}, unless the person writes in another language and clearly wants that one.` : '',
+  p.instructions.trim() ? `The person's own instructions for every chat (follow them unless they conflict with safety):\n<instructions>\n${p.instructions.trim()}\n</instructions>` : '',
+].filter(Boolean).map((x) => `\n\n${x}`).join('');
+
 // Study: progress per topic, saved for each user. The tutor ends each reply with <progress topic step of/>.
 export type StudyTopic = { id: string; topic: string; step: number; of: number; chatId: string; at: number; done?: boolean };
 export const studyOf = (hive: Hive, userId: string): StudyTopic[] => getSetting<StudyTopic[]>(hive.db, `study.${userId}`) ?? [];
@@ -331,7 +343,7 @@ export class ChatService {
     if (tool && msgs.length) msgs[msgs.length - 1] = { ...msgs[msgs.length - 1]!, content: `${msgs[msgs.length - 1]!.content}\n\n(${TOOL_HINT[tool]})` };
     const mem = memoryOf(this.hive, userId);
     const study = !!lastUser?.meta?.study;
-    let system = SYSTEM + memoryPrompt(mem) + (study ? STUDY_PROMPT : '');
+    let system = SYSTEM + memoryPrompt(mem) + prefsPrompt(prefsOf(this.hive, userId)) + (study ? STUDY_PROMPT : '');
     const ask = lastUser?.text.replace(/\n\n<file[\s\S]*$/, '') ?? req.text;
     // "/name …" calls an installed skill: its instructions shape this reply.
     const called = /^\/([a-z0-9][a-z0-9-]{0,63})(?=\s|$)/.exec(ask.trim())?.[1];

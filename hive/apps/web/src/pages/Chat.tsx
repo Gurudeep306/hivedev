@@ -89,6 +89,11 @@ export function Chat() {
   useCrumb(title ?? undefined);
 
   useEffect(() => { get<{ sources: Source[] }>('/api/chat/sources').then((r) => setSources(r.sources), () => undefined); }, []);
+  // Settings → Chat & AI: a new chat starts with your default AI and web search choice; the send key applies everywhere.
+  const [sendKey, setSendKey] = useState<'enter' | 'ctrl'>('enter');
+  useEffect(() => {
+    get<{ source: string; web: boolean; send: 'enter' | 'ctrl' }>('/api/chat/prefs').then((p) => { setSendKey(p.send); if (!id) { setSource(p.source); setWeb(p.web); } }, () => undefined);
+  }, [id]);
   useEffect(() => { localStorage.setItem('hive.chat.source', source); }, [source]);
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
   useEffect(() => {
@@ -269,7 +274,7 @@ export function Chat() {
       <textarea id="chat-box" ref={box} rows={1} value={text} placeholder={tool ? `${TOOLS.find((x) => x.id === tool)!.ask}…` : empty ? 'Ask anything…' : 'Reply…'}
         onChange={(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 260)}px`; }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (sendKey === 'enter' || e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
           // Backspace in an empty box takes back the last thing added.
           else if (e.key === 'Backspace' && !text && !e.currentTarget.selectionStart) { if (pics.length) setPics((x) => { URL.revokeObjectURL(x.at(-1)!.url); return x.slice(0, -1); }); else if (files.length) setFiles((x) => x.slice(0, -1)); else if (mode) setMode(null); else if (tool) setTool(null); }
         }}

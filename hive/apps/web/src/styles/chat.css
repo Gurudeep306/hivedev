@@ -432,3 +432,7 @@
 @media (max-width: 600px) { .ss-bar, .ss-step { display: none; } .ss-all { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .cp-pic { animation: none; } .spin-dot { animation-duration: 2s; } }
 @media (pointer: coarse), (max-width: 600px) { .code-copy { height: 40px; min-width: 56px; opacity: 1; } }
+:root[data-text="s"] .md, :root[data-text="s"] .bubble { font-size: 14px; line-height: 23px; }
+:root[data-text="l"] .md, :root[data-text="l"] .bubble { font-size: 17px; line-height: 28px; }
+:root[data-width="wide"] .chat-log { max-width: 1000px; } :root[data-width="wide"] .chat-foot { max-width: 1048px; }
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] ::before, :root[data-motion="reduce"] ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
