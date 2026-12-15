@@ -304,7 +304,7 @@ export const tidy = (md: string, sources?: Src[]) => {
 };
 export function Sources({ list }: { list: Src[] }) {
   return (
-    <ol className="sources" aria-label="Sources">
+    <ol className="cites" aria-label="Sources">
       {list.map((s, i) => { let host = s.url; try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch { /* keep it */ } return (
         <li key={i}><a href={s.url} target="_blank" rel="noopener noreferrer" title={s.title}><span className="src-n">{i + 1}</span><span className="src-t">{s.title}</span><span className="src-h">{host}</span></a></li>
       ); })}
