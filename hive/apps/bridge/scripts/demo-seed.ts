@@ -70,7 +70,9 @@ await api('POST', '/api/setup', { setupCode, username: 'owner', displayName: 'As
 const userId = (await api('GET', '/api/auth/me')).user.id;
 await api('POST', '/api/keyring', { provider: 'claude', plan: 'Max 5x' });
 await api('POST', '/api/keyring', { provider: 'codex', plan: 'Plus' });
-await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY });
+const kimiKey = (await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY })).entry;
+// A key that runs out soon, to show the reminder.
+await api('PATCH', `/api/keyring/${kimiKey.id}`, { expiresAt: Date.now() + 5 * 86_400_000 });
 // A team with a few people who joined with its code, and a Google domain for its company accounts.
 {
   const { joinCode } = await api('POST', '/api/teams', { name: 'Acme Design', slug: 'acme' });
@@ -79,6 +81,9 @@ await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY });
   const lena = (await api('GET', '/api/teams/acme')).members.find((m: { username: string }) => m.username === 'lena');
   await api('PATCH', `/api/teams/acme/members/${lena.id}`, { role: 'admin' });
   await api('POST', '/api/teams', { name: 'Platform', slug: 'platform' });
+  // The team pool: Asha shares her Kimi key with Acme.
+  const acme = (await api('GET', '/api/teams')).teams.find((t: { slug: string }) => t.slug === 'acme');
+  await api('PUT', `/api/keyring/${kimiKey.id}/shares`, { teamIds: [acme.id] });
 }
 
 // The laptop: paired, two folders, two agents that passed the exam.

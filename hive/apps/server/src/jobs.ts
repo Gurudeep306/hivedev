@@ -4,7 +4,7 @@ import { desc, eq, lt } from 'drizzle-orm';
 import { pruneSessions } from './auth/session.js';
 import { backups, challenges, keyringEntries, users } from './db/schema.js';
 import { provider } from './providers/catalog.js';
-import { pruneReadings } from './providers/fuel.js';
+import { expiryReminders, pruneReadings } from './providers/fuel.js';
 import { refreshEntry } from './providers/target.js';
 import { runBackup, verifyBackup } from './lib/backup.js';
 import { syncAll } from './catalog/sync.js';
@@ -23,6 +23,7 @@ export function startJobs(app: FastifyInstance) {
     db.delete(challenges).where(lt(challenges.expiresAt, Date.now())).run();
     pruneReadings(app.hive);
     pruneUnlocks(app.hive);
+    expiryReminders(app.hive);
   });
 
   /** Fuel: read every source that has a free usage API (OpenRouter) and refresh Hive's own counts. */

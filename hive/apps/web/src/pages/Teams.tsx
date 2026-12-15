@@ -15,6 +15,7 @@ type Member = { id: string; username: string; displayName: string; email: string
 type Team = {
   slug: string; name: string; googleDomain: string | null; createdAt: number; role: Role | null; manage: boolean; me: string;
   canSetDomain: boolean; google: boolean; joinCode: string | null; joinByCode: boolean; signInUrl: string; members: Member[];
+  pool: { entryId: string; provider: string; name: string; label: string; by: string; byId: string; enabled: boolean; status: string; usable: boolean }[];
 };
 
 const RANK: Record<Role, number> = { member: 0, admin: 1, owner: 2 };
@@ -277,6 +278,23 @@ export function TeamPage() {
                 )}
               </>
             ) : <p className="faint">Ask a team admin for the join code.</p>}
+          </section>
+
+          <section className="card pad tm-pool">
+            <div className="sec-h"><h2>Shared AIs</h2><span className="faint">{t.pool.length}</span></div>
+            {t.pool.length === 0
+              ? <p className="faint">No one has shared an AI with this team yet. Share one of yours from <Link to="/keyring">Your AIs</Link> → Settings; teammates can then chat with it, and its limits stay yours.</p>
+              : (
+                <ul className="tm-pool-list">
+                  {t.pool.map((k) => (
+                    <li key={k.entryId}>
+                      <span className="tm-pool-ico" aria-hidden="true"><Icon name="key" size={14} /></span>
+                      <span className="grow"><b>{k.name}</b><small className="faint">{k.label} · shared by {k.byId === t.me ? 'you' : k.by}</small></span>
+                      {k.usable ? <span className="chip honey">In use</span> : <span className="chip">Paused</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
           </section>
 
           {(t.canSetDomain || t.googleDomain) && <DomainCard t={t} busy={busy} act={act} />}

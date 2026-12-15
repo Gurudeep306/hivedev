@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm';
 import type { Hive } from '../app.js';
 import { fuelAlerts, fuelReadings, keyringEntries, ledger } from '../db/schema.js';
 import { provider } from './catalog.js';
@@ -33,6 +33,9 @@ export function record(hive: Hive, e: Entry, r: Reading) {
     if (pct < threshold) continue;
     const res = hive.db.insert(fuelAlerts).values({ userId: e.userId, entryId: e.id, meter: r.meter, threshold, period }).onConflictDoNothing().run();
     if (res.changes) hive.bus.publish('fuel.alert', { entryId: e.id, label: `${provider(e.provider)?.name ?? e.provider} · ${r.label}`, meter: r.meter, threshold, resetsAt: r.resetsAt }, { userId: e.userId });
+    // 80% and 100% also go to the Inbox, once per reset period, so they're seen even when Hive isn't open.
+    if (res.changes && threshold >= 80) remind(hive, e, threshold === 100 ? `${provider(e.provider)?.name ?? e.provider} · ${e.label}: ${r.label} is used up` : `${provider(e.provider)?.name ?? e.provider} · ${e.label}: ${r.label} is ${threshold}% used`,
+      `${r.resetsAt ? `It resets ${new Date(r.resetsAt).toUTCString().replace(/:\d\d GMT/, ' UTC')}. ` : ''}Auto moves on to your other AIs when it runs out. Add another free key in Your AIs to have more room.`);
   }
 }
 
@@ -71,13 +74,13 @@ export async function refresh(hive: Hive, e: Entry, target?: () => Target) {
   }
 }
 
-export function recordRequest(hive: Hive, e: Entry, model: string, purpose: string, r: ChatResult | { blocked: string }, on: { runId?: string | null; projectId?: string | null } = {}) {
+export function recordRequest(hive: Hive, e: Entry, model: string, purpose: string, r: ChatResult | { blocked: string }, on: { runId?: string | null; projectId?: string | null; by?: string } = {}) {
   if ('blocked' in r) {
-    hive.db.insert(ledger).values({ userId: e.userId, entryId: e.id, provider: e.provider, model, purpose, runId: on.runId ?? null, projectId: on.projectId ?? null, status: 'blocked', note: r.blocked.slice(0, 200) }).run();
+    hive.db.insert(ledger).values({ userId: e.userId, byUserId: on.by ?? e.userId, entryId: e.id, provider: e.provider, model, purpose, runId: on.runId ?? null, projectId: on.projectId ?? null, status: 'blocked', note: r.blocked.slice(0, 200) }).run();
     return;
   }
   hive.db.insert(ledger).values({
-    userId: e.userId, entryId: e.id, provider: e.provider, model: r.model || model, purpose, runId: on.runId ?? null, projectId: on.projectId ?? null,
+    userId: e.userId, byUserId: on.by ?? e.userId, entryId: e.id, provider: e.provider, model: r.model || model, purpose, runId: on.runId ?? null, projectId: on.projectId ?? null,
     tokensIn: r.tokensIn, tokensOut: r.tokensOut, tokensCached: r.tokensCached, costUsd: r.costUsd,
     status: r.ok ? 'ok' : r.status === 429 ? 'rate_limited' : 'error', httpStatus: r.status || null, latencyMs: r.latencyMs, note: r.error?.slice(0, 200) ?? null,
   }).run();
@@ -116,3 +119,23 @@ export const monthTotals = (hive: Hive, userId?: string) => hive.db.select({
 }).from(ledger).where(and(gte(ledger.at, monthStartUtc()), userId ? eq(ledger.userId, userId) : undefined, sql`${ledger.status} != 'blocked'`)).get()!;
 
 export const entriesOf = (hive: Hive, userId: string) => hive.db.select().from(keyringEntries).where(eq(keyringEntries.userId, userId)).orderBy(asc(keyringEntries.position)).all();
+
+/** A reminder in the Inbox about one of your keys. */
+export function remind(hive: Hive, e: Entry, title: string, body: string) {
+  hive.engine?.inbox.notify(e.userId, title, { topic: 'keys', body, ref: { entryId: e.id, link: '/keyring' } });
+}
+
+/** Keys with an end date: a reminder 7 days before, 1 day before and when they've expired, each once. */
+export function expiryReminders(hive: Hive, now = Date.now()) {
+  for (const e of hive.db.select().from(keyringEntries).where(isNotNull(keyringEntries.expiresAt)).all()) {
+    const left = e.expiresAt! - now;
+    const stage = left <= 0 ? 0 : left <= DAY ? 1 : left <= 7 * DAY ? 7 : null;
+    if (stage === null) continue;
+    const res = hive.db.insert(fuelAlerts).values({ userId: e.userId, entryId: e.id, meter: 'expiry', threshold: stage, period: String(e.expiresAt) }).onConflictDoNothing().run();
+    if (!res.changes) continue;
+    const name = `${provider(e.provider)?.name ?? e.provider} · ${e.label}`;
+    remind(hive, e, stage === 0 ? `${name} has expired` : `${name} expires ${stage === 1 ? 'tomorrow' : 'in a week'}`,
+      stage === 0 ? 'Hive has stopped using it. Make a new key and press Replace key in its Settings.' : 'Make a new key before then and press Replace key in its Settings, so nothing stops.');
+    if (stage === 0) hive.db.update(keyringEntries).set({ status: 'failing', statusDetail: 'Expired. Replace the key.', updatedAt: now }).where(eq(keyringEntries.id, e.id)).run();
+  }
+}

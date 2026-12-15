@@ -18,6 +18,7 @@ import { listModels, type ChatResult, type Target } from '../providers/client.js
 import { entriesOf, recordRequest } from '../providers/fuel.js';
 import { blockReason, couldCost } from '../providers/guard.js';
 import { targetFor, type Entry } from '../providers/target.js';
+import { sharedWith } from '../providers/pool.js';
 
 /** The free no-key fallback. The owner can turn it off (setting chat.house = false) or point it elsewhere. */
 export const HOUSE = { name: 'Hive free', baseUrl: 'https://text.pollinations.ai/openai', model: 'openai' };
@@ -91,7 +92,7 @@ const TOOL_HINT: Record<Tool, string> = {
   canvas: 'Make this as a canvas (one ```canvas block: a mind map, plan, mood board or comparison, whichever fits).',
 };
 
-export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean } | { kind: 'house'; name: string; model: string; free: true }
+export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean; askedBy?: string; sharedBy?: string } | { kind: 'house'; name: string; model: string; free: true }
   /** Your own plan account (Claude Code, Codex, Antigravity) on your Bridge. Only answers when you pick it. */
   | { kind: 'plan'; userId: string; bridgeId: string; accountId: string; cli: 'claude' | 'codex' | 'antigravity'; name: string; model: string; free: false };
 export const PLAN_NAMES = { claude: 'Claude', codex: 'ChatGPT · Codex', antigravity: 'Google AI · Antigravity' } as const;
@@ -148,7 +149,7 @@ async function chatModel(hive: Hive, e: Entry, t: () => Target): Promise<string 
 
 const usable = (hive: Hive, e: Entry, sessionId?: string) => {
   const def = provider(e.provider);
-  if (!def || def.auth === 'bridge' || def.check === 'anthropic' || def.group === 'search' || !e.enabled || !e.vaultItemId) return false;
+  if (!def || def.auth === 'bridge' || def.check === 'anthropic' || def.group === 'search' || !e.enabled || !e.vaultItemId || (e.expiresAt != null && e.expiresAt <= Date.now())) return false;
   const item = hive.db.select().from(vaultItems).where(eq(vaultItems.id, e.vaultItemId)).get();
   return canOpen(hive, item, sessionId);
 };
@@ -160,7 +161,16 @@ export async function sourcesFor(hive: Hive, userId: string, sessionId?: string)
     const def = provider(e.provider)!;
     const model = await chatModel(hive, e, () => targetFor(hive, e, sessionId));
     if (!model) continue;
-    out.push({ kind: 'entry', entry: e, name: e.label && e.label !== 'Main' ? `${def.name} · ${e.label}` : def.name, model, free: !couldCost(def, e, model) });
+    out.push({ kind: 'entry', entry: e, name: e.label && e.label !== 'Main' ? `${def.name} · ${e.label}` : def.name, model, free: !couldCost(def, e, model), askedBy: userId });
+  }
+  // Keys teammates shared: after your own, free before paid. Locked keys never reach this list.
+  for (const sh of sharedWith(hive, userId)) {
+    const e = sh.entry;
+    if (!usable(hive, e)) continue;
+    const def = provider(e.provider)!;
+    const model = await chatModel(hive, e, () => targetFor(hive, e));
+    if (!model) continue;
+    out.push({ kind: 'entry', entry: e, name: `${def.name} · ${sh.by.split(/\s+/)[0]}’s (${sh.team})`, model, free: !couldCost(def, e, model), askedBy: userId, sharedBy: sh.by });
   }
   out.sort((a, b) => Number(b.free) - Number(a.free));
   if (houseOn(hive)) out.push({ kind: 'house', name: HOUSE.name, model: HOUSE.model, free: true });
@@ -424,11 +434,11 @@ export class ChatService {
     if (s.kind === 'entry') {
       const blocked = blockReason(this.hive, s.entry, s.model);
       if (blocked) return { ok: false, blocked };
-      const t = targetFor(this.hive, s.entry, sessionId);
+      const t = targetFor(this.hive, s.entry, s.sharedBy ? undefined : sessionId);
       url = `${t.baseUrl}/chat/completions`; headers = { Authorization: `Bearer ${t.secret}` };
     } else { url = HOUSE.baseUrl; headers = {}; }
     const res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal);
-    if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', res);
+    if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', res, { by: s.askedBy });
     return { ok: res.ok && !!res.text, res };
   }
 

@@ -211,6 +211,8 @@ export const ledger = sqliteTable('ledger', {
   httpStatus: integer('http_status'),
   latencyMs: integer('latency_ms'),
   note: text('note'),
+  /** Who asked: the same as userId, or a team member using a key shared with their team. */
+  byUserId: text('by_user_id'),
 }, (t) => [index('ledger_user_at').on(t.userId, t.at), index('ledger_entry_at').on(t.entryId, t.at)]);
 
 /** A meter crossing 50/80/100%, once per reset period. */
@@ -618,3 +620,11 @@ export const teamMembers = sqliteTable('team_members', {
   joinedVia: text('joined_via').notNull(), // created | code | google | added
   joinedAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.teamId, t.userId] }), index('team_members_user').on(t.userId)]);
+
+/** Team pool: a key its owner shares with a team. Members' requests run on it; its caps and the ₹0 guard are the owner's. */
+export const keyShares = sqliteTable('key_shares', {
+  entryId: text('entry_id').notNull().references(() => keyringEntries.id, { onDelete: 'cascade' }),
+  teamId: text('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  sharedBy: text('shared_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.entryId, t.teamId] }), index('key_shares_team').on(t.teamId)]);

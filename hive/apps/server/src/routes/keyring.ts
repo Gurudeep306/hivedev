@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { syncMemberships } from '../bridge/membership.js';
-import { challenges, keyringEntries, vaultItems } from '../db/schema.js';
+import { challenges, keyringEntries, keyShares, vaultItems } from '../db/schema.js';
+import { cantShare, sharedWith, sharesOf } from '../providers/pool.js';
+import { membership } from '../auth/teams.js';
 import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
@@ -41,6 +43,7 @@ export async function keyringRoutes(app: FastifyInstance) {
       monthlyCapUsd: e.monthlyCapUsd, dailyRequestCap: e.dailyRequestCap, allowPaidModels: e.allowPaidModels, model: e.model,
       status: e.status, statusDetail: e.statusDetail, checkedAt: e.checkedAt, expiresAt: e.expiresAt, createdAt: e.createdAt,
       terms: terms.get(e.provider)?.status ?? null,
+      shares: sharesOf(hive, e.id), shareBlock: cantShare(hive, e),
     };
   };
   const nextPosition = (userId: string) => (db.select({ m: sql<number>`coalesce(max(${keyringEntries.position}), -1)` }).from(keyringEntries).where(eq(keyringEntries.userId, userId)).get()!.m) + 1;
@@ -122,6 +125,7 @@ export async function keyringRoutes(app: FastifyInstance) {
     const body = z.object({
       label: z.string().trim().min(1).max(60).optional(), plan: z.string().trim().max(60).nullable().optional(), enabled: z.boolean().optional(),
       monthlyCapUsd: Cap.optional(), dailyRequestCap: z.number().int().positive().max(1_000_000).nullable().optional(), allowPaidModels: z.boolean().optional(), model: z.string().trim().min(1).max(200).nullable().optional(),
+      expiresAt: z.number().int().min(0).max(4102444800000).nullable().optional(),
     }).parse(req.body);
     const def = provider(e.provider)!;
     const next = { ...e, ...body };
@@ -133,6 +137,31 @@ export async function keyringRoutes(app: FastifyInstance) {
     db.update(keyringEntries).set({ ...body, updatedAt: Date.now() }).where(eq(keyringEntries.id, id)).run();
     audit(req, raisesCost ? 'keyring.cost_allowed' : 'keyring.changed', id, { fields: Object.keys(body), monthlyCapUsd: next.monthlyCapUsd });
     return { entry: view(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!) };
+  });
+
+  // Team pool: share a key with teams you're in. The whole list is sent each time.
+  app.put('/api/keyring/:id/shares', async (req) => {
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { u, e } = own(req, id);
+    const { teamIds } = z.object({ teamIds: z.array(z.string().max(60)).max(20) }).parse(req.body);
+    if (teamIds.length) {
+      const why = cantShare(hive, e);
+      if (why) throw badRequest('cant_share', why);
+      for (const t of teamIds) if (!membership(hive, t, u.id)) throw forbidden('You can only share with teams you’re in.');
+    }
+    const before = sharesOf(hive, id).map((x) => x.teamId);
+    db.transaction((tx) => {
+      tx.delete(keyShares).where(eq(keyShares.entryId, id)).run();
+      for (const teamId of new Set(teamIds)) tx.insert(keyShares).values({ entryId: id, teamId, sharedBy: u.id }).run();
+    });
+    audit(req, 'keyring.shared', id, { teams: teamIds, before });
+    return { entry: view(db.select().from(keyringEntries).where(eq(keyringEntries.id, id)).get()!) };
+  });
+
+  // Keys teammates shared with you: name, whose, which team. Never the key.
+  app.get('/api/keyring/shared', async (req) => {
+    const u = requireUser(req);
+    return { shared: sharedWith(hive, u.id).map((s) => ({ id: s.entry.id, provider: s.entry.provider, name: provider(s.entry.provider)?.name ?? s.entry.provider, mono: provider(s.entry.provider)?.mono ?? '?', label: s.entry.label, by: s.by, team: s.team, status: s.entry.status, model: s.entry.model })) };
   });
 
   app.put('/api/keyring/:id/secret', async (req) => {

@@ -3,7 +3,7 @@ import { enrollLock, passkeyError, prfSupported, unlockKeys } from '../passkey';
 import { dayClock, zoneOf } from '../fmt';
 import { Link, useOutletContext } from 'react-router';
 import { useLive } from '../live';
-import { del, get, message, patch, post, api, type Me } from '../api';
+import { del, get, message, patch, post, put, api, type Me } from '../api';
 import { COST_LABEL, TRAINING_LABEL, usd } from '../fmt';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
@@ -21,7 +21,11 @@ export type Entry = {
   id: string; provider: string; name: string; mono: string; group: string; cost: string; training: string; auth: string; label: string; plan: string | null; hint: string | null; vaultItemId: string | null; locked: boolean;
   position: number; enabled: boolean; monthlyCapUsd: number | null; dailyRequestCap: number | null; allowPaidModels: boolean; model?: string | null;
   status: 'ok' | 'failing' | 'unknown' | 'waiting'; statusDetail: string | null; checkedAt: number | null; expiresAt: number | null; terms: string | null;
+  shares?: { teamId: string; team: string; slug: string }[]; shareBlock?: string | null;
 };
+type SharedKey = { id: string; provider: string; name: string; mono: string; label: string; by: string; team: string; status: Entry['status'] };
+// Free to start: each takes a minute, with a walkthrough. Order: fastest sign-up first.
+const START_FREE: [string, string][] = [['openrouter', 'Sign in, no key to copy. Dozens of free models.'], ['groq', 'Very fast answers on a free account.'], ['gemini', 'Google’s models with a free daily allowance.'], ['cerebras', 'Very fast open models on a free tier.']];
 const GROUPS: [string, string, string][] = [
   ['membership', 'Memberships', 'Plans you already pay for. Your login stays on your machine; your Bridge runs each plan’s own agent.'],
   ['openrouter', 'OpenRouter', 'Many models, one account. Free models cost nothing.'],
@@ -54,7 +58,8 @@ export function Keyring() {
   const cat = useLoad<{ providers: Provider[]; paidAllowed: boolean }>('/api/catalog');
   const kr = useLoad<{ entries: Entry[] }>('/api/keyring');
   const lock = useLoad<LockState>('/api/lock');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<boolean | Provider>(false);
+  const shared = useLoad<{ shared: SharedKey[] }>('/api/keyring/shared');
   const [edit, setEdit] = useState<Entry>();
   const [tryOn, setTryOn] = useState<Entry>();
   const [replace, setReplace] = useState<Entry>();
@@ -83,6 +88,7 @@ export function Keyring() {
       <div className="vstack">
         {cat.data && !cat.data.paidAllowed && entries.some((e) => e.cost === 'pay-per-use') && <Banner kind="info" title="₹0 guard is on">Paid sources stay off until the owner allows them in the Control Room.</Banner>}
         {lock.data && entries.some((e) => e.vaultItemId) && <PasskeyLock lock={lock.data} passkeys={me.passkeys} tz={zoneOf(me)} onChange={() => { lock.reload(); kr.reload(); }} />}
+        {kr.data && cat.data && canAdd && <StartFree providers={cat.data.providers} entries={entries} onPick={(p) => setAdding(p)} />}
         {!kr.data ? <HexLoad label="Loading your AIs…" /> : entries.length === 0 ? (
           <section className="card pad empty-ring">
             <RestingBee />
@@ -105,7 +111,7 @@ export function Keyring() {
                       {e.hint && <> · <span className="mono">{e.hint}</span></>}
                       {e.dailyRequestCap != null && <> · {e.dailyRequestCap}/day cap</>}
                       {e.monthlyCapUsd != null && <> · {usd(e.monthlyCapUsd)}/month cap</>}
-                      {e.expiresAt && <> · expires {new Date(e.expiresAt).toLocaleDateString()}</>}
+                      {e.expiresAt && <> · <span className={e.expiresAt - Date.now() < 7 * 864e5 ? 'warn-text' : undefined}>{e.expiresAt <= Date.now() ? 'expired' : 'expires'} {new Date(e.expiresAt).toLocaleDateString()}</span></>}
                     </small>
                     <div className="labels">
                       <span className={`tag cost-${e.cost}`}>{COST_LABEL[e.cost] ?? e.cost}</span>
@@ -113,6 +119,7 @@ export function Keyring() {
                       {e.provider === 'openrouter' && <span className="tag">{e.allowPaidModels ? 'Paid models allowed' : 'Free models only'}</span>}
                       {e.terms && e.terms !== 'ok' && <span className="tag warn">Terms: {e.terms}</span>}
                       {e.locked && <span className="tag lock"><Icon name="lock" />Locked with passkey</span>}
+                      {(e.shares ?? []).map((x) => <span key={x.teamId} className="tag share"><Icon name="team" />Shared with {x.team}</span>)}
                     </div>
                   </div>
                   <div className="ktag-actions">
@@ -127,11 +134,26 @@ export function Keyring() {
             })}
           </ol>
         )}
+        {(shared.data?.shared.length ?? 0) > 0 && (
+          <section className="card pad shared-keys">
+            <h2 className="card-t">Shared with you</h2>
+            <p className="faint">Teammates shared these with your team. Auto uses them after your own; their owner’s limits and ₹0 guard apply. You never see the keys.</p>
+            <ul className="sk-list">
+              {shared.data!.shared.map((x) => (
+                <li key={x.id}>
+                  <span className="logo-tile">{x.mono}</span>
+                  <span className="grow"><b>{x.name}</b><span className="faint"> · {x.label}</span><small className="faint">Shared by {x.by} with {x.team}</small></span>
+                  <span className="state"><St kind={STATUS[x.status].st} />{STATUS[x.status].text}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <PlanAccounts canAdd={canAdd} />
         <CloudBox canAdd={canAdd} isAdmin={me.user.role === 'owner' || me.user.role === 'admin'} />
         <Secrets />
       </div>
-      {adding && cat.data && <AddSource providers={cat.data.providers} paidAllowed={cat.data.paidAllowed} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); kr.reload(); }} />}
+      {adding && cat.data && <AddSource providers={cat.data.providers} paidAllowed={cat.data.paidAllowed} initial={typeof adding === 'object' ? adding : undefined} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); kr.reload(); }} />}
       {edit && <EntrySettings e={edit} p={pmap.get(edit.provider)} paidAllowed={!!cat.data?.paidAllowed} lock={lock.data} onLock={() => { lock.reload(); kr.reload(); }} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); kr.reload(); }} onReplace={() => { setReplace(edit); setEdit(undefined); }} />}
       {tryOn && <TryPrompt e={tryOn} onClose={() => { setTryOn(undefined); kr.reload(); }} />}
       {replace && <ReplaceKey e={replace} onClose={() => setReplace(undefined)} onDone={() => { setReplace(undefined); kr.reload(); }} />}
@@ -159,9 +181,32 @@ function KeySteps({ p }: { p: Provider }) {
   );
 }
 
-function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Provider[]; paidAllowed: boolean; onClose: () => void; onAdded: () => void }) {
+/** Free ways to start, each a minute with a walkthrough. Hidden once two free sources are connected. */
+function StartFree({ providers, entries, onPick }: { providers: Provider[]; entries: Entry[]; onPick: (p: Provider) => void }) {
+  const have = new Set(entries.map((e) => e.provider));
+  const list = START_FREE.map(([id, line]) => ({ p: providers.find((x) => x.id === id), line })).filter((x): x is { p: Provider; line: string } => !!x.p);
+  if (list.filter((x) => have.has(x.p.id)).length >= 2 || !list.length) return null;
+  return (
+    <section className="card pad start-free">
+      <div className="sf-head"><span className="sf-ico" aria-hidden="true"><Icon name="wand" size={18} /></span><div><h2 className="card-t">Start free</h2><p className="faint">Add one or two of these. Each takes about a minute, and Auto switches between them when one runs out.</p></div></div>
+      <ul className="sf-grid">
+        {list.map(({ p, line }) => (
+          <li key={p.id}>
+            <button type="button" className="sf-card" disabled={have.has(p.id)} onClick={() => onPick(p)}>
+              <span className="logo-tile">{p.mono}</span>
+              <span className="sf-txt"><b>{p.name}</b><small>{line}</small></span>
+              {have.has(p.id) ? <span className="sf-done"><Icon name="check" size={14} />Added</span> : <span className="sf-go">Add<Icon name="arrow" size={14} /></span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function AddSource({ providers, paidAllowed, onClose, onAdded, initial }: { providers: Provider[]; paidAllowed: boolean; onClose: () => void; onAdded: () => void; initial?: Provider }) {
   const toast = useToast();
-  const [p, setP] = useState<Provider>();
+  const [p, setP] = useState<Provider | undefined>(initial);
   const [f, setF] = useState({ label: '', secret: '', plan: '', baseUrl: '', dailyRequestCap: '' });
   const [or, setOr] = useState({ limitUsd: '', expiration: '90-days', paste: false });
   const [busy, setBusy] = useState(false);
@@ -310,7 +355,11 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
     try { await post(`/api/lock/items/${e.vaultItemId}`, { locked: v }); setLocked(v); toast({ kind: 'done', title: v ? 'Locked with your passkey' : 'Lock removed' }); onLock(); }
     catch (err) { toast({ kind: 'fail', title: message(err) }); } finally { setLocking(false); }
   };
-  const [f, setF] = useState({ label: e.label, plan: e.plan ?? '', enabled: e.enabled, daily: e.dailyRequestCap?.toString() ?? '', cap: e.monthlyCapUsd?.toString() ?? '', paid: e.allowPaidModels, model: e.model ?? '' });
+  const day = (ms: number | null) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : '');
+  const [f, setF] = useState({ label: e.label, plan: e.plan ?? '', enabled: e.enabled, daily: e.dailyRequestCap?.toString() ?? '', cap: e.monthlyCapUsd?.toString() ?? '', paid: e.allowPaidModels, model: e.model ?? '', expires: day(e.expiresAt) });
+  const [teams, setTeams] = useState<{ id: string; name: string }[] | null>(null);
+  const [share, setShare] = useState<Set<string>>(() => new Set((e.shares ?? []).map((x) => x.teamId)));
+  useEffect(() => { if (e.auth !== 'bridge') get<{ teams: { id: string; name: string }[] }>('/api/teams').then((r) => setTeams(r.teams), () => setTeams([])); }, [e.auth]);
   const [busy, setBusy] = useState(false);
   const [models, setModels] = useState<Model[] | null>(null);
   useEffect(() => {
@@ -325,7 +374,10 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
         label: f.label.trim() || e.label, ...(e.auth === 'bridge' ? { plan: f.plan.trim() || null } : {}), enabled: f.enabled,
         dailyRequestCap: f.daily ? Number(f.daily) : null, monthlyCapUsd: f.cap ? Number(f.cap) : null, ...(e.provider === 'openrouter' ? { allowPaidModels: f.paid } : {}),
         ...(e.auth !== 'bridge' ? { model: f.model.trim() || null } : {}),
+        expiresAt: f.expires ? new Date(`${f.expires}T23:59:59`).getTime() : null,
       });
+      const before = new Set((e.shares ?? []).map((x) => x.teamId));
+      if (teams && (before.size !== share.size || [...share].some((x) => !before.has(x)))) await put(`/api/keyring/${e.id}/shares`, { teamIds: [...share] });
       toast({ kind: 'done', title: 'Saved' }); onSaved();
     } catch (err) { toast({ kind: 'fail', title: message(err) }); } finally { setBusy(false); }
   };
@@ -366,6 +418,19 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
             <Switch on={locked} onChange={(v) => void toggleLock(v)} label="Lock this key with my passkey" disabled={!canToggleLock || locking} />
             <small className="faint">{!lock?.setUp ? 'Set up the passkey lock on Your AIs first.' : !lock.unlockedUntil ? 'Unlock your keys first to change this.' : 'Only usable while you’re signed in with your keys unlocked; never by unattended runs.'}</small>
           </div>
+        )}
+        {e.auth !== 'bridge' && <Field id="ex" label="Key expires on" hint="Hive reminds you in the Inbox a week and a day before, and stops using it after."><input id="ex" className="input" type="date" value={f.expires} onChange={(x) => setF({ ...f, expires: x.target.value })} /></Field>}
+        {e.auth !== 'bridge' && teams && teams.length > 0 && (
+          <fieldset className="share-teams">
+            <legend>Share with your teams</legend>
+            <small className="faint">{e.shareBlock ?? 'Teammates can use it in chat; you never share the key itself. Its limits and the ₹0 guard stay yours, and Hive records who asked.'}</small>
+            {teams.map((t) => (
+              <label key={t.id} className="check-row">
+                <input type="checkbox" checked={share.has(t.id)} disabled={!!e.shareBlock && !share.has(t.id)} onChange={(x) => setShare((s) => { const n = new Set(s); if (x.target.checked) n.add(t.id); else n.delete(t.id); return n; })} />
+                <span>{t.name}</span>
+              </label>
+            ))}
+          </fieldset>
         )}
         {e.checkedAt && <small className="faint">Last checked <When ms={e.checkedAt} />{e.statusDetail ? ` · ${e.statusDetail}` : ''}</small>}
         {p && <TermsNote p={p} />}

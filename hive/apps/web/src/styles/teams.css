@@ -123,3 +123,12 @@
 .pw-wrap { position: relative; } .pw-wrap .input { padding-right: 44px; } .pw-wrap .reveal { position: absolute; right: 4px; top: 50%; translate: 0 -50%; }
 .si-fine { font-size: 12px; margin: 12px 0 0; }
 .tm-side > .card, .tm-cols > .card { margin: 0; }
+
+/* A team's shared AIs */
+.tm-pool-list { list-style: none; margin: 0; padding: 0; }
+.tm-pool-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.tm-pool-list li:first-child { border-top: 0; }
+.tm-pool-list .grow { display: grid; min-width: 0; }
+.tm-pool-list b { font: 600 14px/18px var(--sans); }
+.tm-pool-list small { font-size: 12px; line-height: 16px; }
+.tm-pool-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--honey-text); background: var(--honey-soft); }

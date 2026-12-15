@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { teamMembers, teams, users, TEAM_ROLES } from '../db/schema.js';
+import { keyShares, teamMembers, teams, users, TEAM_ROLES } from '../db/schema.js';
+import { poolOf } from '../providers/pool.js';
 import { atLeast, requireStepUp, requireUser, startSession } from '../auth/session.js';
 import { createUser, DisplayName, Password, Username } from '../auth/users.js';
 import { googleClient } from '../auth/google.js';
@@ -72,7 +73,7 @@ export async function teamRoutes(app: FastifyInstance) {
   app.get('/api/teams', async (req) => {
     const me = requireUser(req);
     const rows = db.select({ t: teams, role: teamMembers.role }).from(teamMembers).innerJoin(teams, eq(teams.id, teamMembers.teamId)).where(eq(teamMembers.userId, me.id)).orderBy(asc(teams.name)).all();
-    return { teams: rows.map(({ t, role }) => ({ slug: t.slug, name: t.name, role, members: count(t.id), googleDomain: t.googleDomain, createdAt: t.createdAt })), canSetDomain: atLeast(me.role, 'admin') };
+    return { teams: rows.map(({ t, role }) => ({ id: t.id, slug: t.slug, name: t.name, role, members: count(t.id), googleDomain: t.googleDomain, createdAt: t.createdAt })), canSetDomain: atLeast(me.role, 'admin') };
   });
 
   app.post('/api/teams', async (req) => {
@@ -100,6 +101,7 @@ export async function teamRoutes(app: FastifyInstance) {
       joinCode: manage ? openCode(hive, t.joinCodeSealed) : null, joinByCode: !!t.joinCodeHash,
       signInUrl: `${hive.config.origin}/sign-in?team=${t.slug}`,
       members: members.map((m) => ({ ...m, email: manage ? m.email : null })),
+      pool: poolOf(hive, t.id),
     };
   });
 
@@ -176,6 +178,8 @@ export async function teamRoutes(app: FastifyInstance) {
     if (!self && (mine < TEAM_RANK.admin || TEAM_RANK[them.role] >= mine)) throw forbidden('You can’t remove this person.');
     if (them.role === 'owner' && owners(t.id) <= 1) throw badRequest('last_owner', 'A team needs an owner. Make someone else owner first, or delete the team.');
     db.delete(teamMembers).where(and(eq(teamMembers.teamId, t.id), eq(teamMembers.userId, p.userId))).run();
+    // Their keys leave the team's pool with them.
+    db.delete(keyShares).where(and(eq(keyShares.teamId, t.id), eq(keyShares.sharedBy, p.userId))).run();
     audit(req, self ? 'team.left' : 'team.member_removed', t.id, { user: p.userId });
     return { ok: true };
   });

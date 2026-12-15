@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Several keys per AI, a team pool and reminders.** Keep as many labelled keys for one provider as you like and pick
+  any of them in chat. Share a key with your teams from its Settings: teammates can chat with it (they never see the
+  key), Auto uses it after their own, its caps and the ₹0 guard stay yours, and Hive records who asked. Leaving a team
+  takes your keys out of its pool; locked or paid-without-a-cap keys can't be shared. A team's page lists its shared
+  AIs; Your AIs shows "Shared with you". Set a key's end date and Hive reminds you in the Inbox a week and a day before,
+  then stops using it; allowances at 80% and 100% also go to the Inbox. A "Start free" card adds OpenRouter, Groq,
+  Gemini or Cerebras in about a minute each.
 - **Files and pictures in chat.** Add PDFs (read in your browser, up to 80 pages), Word, PowerPoint and Excel files,
   text and code, or up to 4 pictures, by the + menu, drag and drop or paste. Pictures go to an AI that can see them;
   Auto tries those first, and an AI that can't see says so. Pictures stay private to you.

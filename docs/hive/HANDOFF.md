@@ -184,6 +184,16 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Study web: the Study toggle, `StudyStrip` and `LinkCards` in `pages/Chat.tsx`, `pages/Study.tsx` + `styles/study.css`.
   `/?study=1&ask=…` starts a study chat. Demo: three study chats and a picture chat (`bridge/scripts/demo-comb.jpg`).
 
+## Build-all, part 2: several keys, team pool, reminders (15 Dec 2026)
+- Table `key_shares` and `ledger.by_user_id` (migration 0015). `providers/pool.ts`: `cantShare` (memberships, locked
+  keys, and keys that can cost money without a monthly cap), `sharedWith`, `sharesOf`, `poolOf`. `sourcesFor` adds
+  shared keys after your own (`askedBy`, `sharedBy` on the source); the ledger row's `userId` is the key's owner and
+  `byUserId` is who asked. Routes: `PUT /api/keyring/:id/shares {teamIds}`, `GET /api/keyring/shared`; team pages get
+  `pool`; removing or leaving a member deletes their shares in that team. `GET /api/teams` now includes `id`.
+- Reminders: `record()` in `providers/fuel.ts` sends 80% and 100% to the Inbox; `expiryReminders()` (hourly job) at
+  7 days, 1 day and expiry, once each (stored in `fuel_alerts` with meter `expiry`). Expired keys are skipped by chat.
+- Tests: `test/key-pool.test.ts`.
+
 ## Next session: do this first
 1. Check that `curl https://hivedev.in/api/health` shows the latest commit.
 2. Slice 4 from `CHAT-PLAN.md`:

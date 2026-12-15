@@ -5,6 +5,8 @@ export const RELEASES: Release[] = [
   {
     version: '0.1.0', date: '2026-12-15', title: 'The first public release',
     items: [
+      'Share an AI key with your team: teammates chat with it, the key and its limits stay yours.',
+      'Reminders in your Inbox before a key expires or a free allowance runs out. Start free with OpenRouter, Groq, Gemini or Cerebras.',
       'Add PDFs, Word, PowerPoint and Excel files, or pictures, to a chat. Pictures go to an AI that can see them.',
       'Study mode: Scout teaches step by step and asks you questions. The Study page keeps your place in every topic.',
       'Links you paste are read and shown as cards.',
