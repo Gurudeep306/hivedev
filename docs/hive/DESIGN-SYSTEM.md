@@ -78,6 +78,18 @@ Spacing: 4 px grid. Page gutter 32 px desktop, 16 px phone. Section gap 16 px in
 - **Empty states.** `RestingBee` + one sentence + one action.
 - **Toasts.** Raised material; success toasts get a bee flying across once.
 
+### Page layouts (pass 2)
+
+- **Settings and Admin.** One page with a sticky section menu on the left (`.set-layout`, `.set-nav`),
+  grouped under mono labels "You" and "Admin". On phones it becomes a scrolling row of chips.
+- **Detail pages** (a run, and later a Work Order or project). Header → full-width stage track (`.run-track`)
+  → main column with the work, plus a 300 px sticky rail on the right (`.run-rail`) with a `Details` list
+  (`.rail-kv`) and the timeline. Under 1100 px the rail drops below the main column.
+- **Create and edit forms.** Fields on the left in numbered cards (`.step-n`), and a sticky summary on the
+  right (`.form-layout`, `.form-aside`) holding what will happen and the one primary button, full width.
+- **Lists of runs** anywhere use the same row: title, `HexSteps` + stage, state with `BusyBees`/`St`, age.
+- **The side menu** highlights exactly one item: Admin pages light "Admin panel", not "Settings".
+
 ## 5. Bees and motion
 
 - Living comb (`LiveHive`): bees fly curved paths, bank into turns, land and fill cells, follow the mouse gently.

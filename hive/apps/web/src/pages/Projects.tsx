@@ -1,4 +1,5 @@
-import { RestingBee } from '../ui/Bees';
+import { BusyBees, HexSteps, RestingBee } from '../ui/Bees';
+import { STAGES, STATE_TEXT, stateSt } from './Runs';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { del, get, message, patch, post, api, type Me } from '../api';
@@ -160,8 +161,8 @@ function Overview({ p, reload }: { p: Project; reload: () => void }) {
       <section className="card" style={{ padding: 0 }}>
         <div className="card-h pad-x"><h2 className="h2">Runs</h2><Link className="faint" to={`/runs?project=${p.id}`} style={{ fontSize: 12.5 }}>All runs</Link></div>
         {!runs.data ? <HexLoad label="Loading runs…" /> : runs.data.runs.length === 0 ? <div className="pad"><p className="faint" style={{ margin: 0 }}>No runs yet. Write a Work Order to start one.</p></div> : (
-          <div className="ledger-wrap"><table className="tbl"><tbody>
-            {runs.data.runs.slice(0, 8).map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link></td><td className="faint">{r.stage} · {r.state}</td><td className="faint">{r.prNumber ? `PR #${r.prNumber}` : ''}</td><td className="faint r">{ago(r.startedAt)}</td></tr>)}
+          <div className="ledger-wrap"><table className="tbl runs-tbl proj-runs"><tbody>
+            {runs.data.runs.slice(0, 8).map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link></td><td><span className="stage-cell"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{STAGES.find(([k]) => k === r.stage)?.[1] ?? r.stage}</span></td><td>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state] ?? r.state}</td><td className="faint mono">{r.prNumber ? `#${r.prNumber}` : ''}</td><td className="faint r">{ago(r.startedAt)}</td></tr>)}
           </tbody></table></div>
         )}
       </section>

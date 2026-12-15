@@ -60,8 +60,9 @@ export function Shell({ me }: { me: Me }) {
 
   const signOut = async () => { await post('/api/auth/logout'); disconnectLive(); nav('/sign-in'); };
   const section = loc.pathname.split('/')[1] ?? '';
+  const adminPage = /^\/settings\/(admin|members|github|backups|audit|terms|instance)/.test(loc.pathname);
   const item = (to: string, icon: string, label: string, extra?: React.ReactNode, soon = false) => (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)} aria-disabled={soon || undefined} title={soon ? 'Arrives in a later phase' : undefined}>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => ((to === '/settings' ? isActive && !adminPage : isActive) ? 'on' : undefined)} aria-disabled={soon || undefined} title={soon ? 'Arrives in a later phase' : undefined}>
       <Icon name={icon} />{label}{extra}{soon && <span className="count soon">soon</span>}
     </NavLink>
   );
@@ -110,7 +111,7 @@ export function Shell({ me }: { me: Me }) {
         <header className="bar">
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
           <div className="crumbs">{location.host}<span>/</span><b>{TITLES[section] ?? section}</b></div>
-          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</NavLink>}</div>
+          <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
         </header>
         <div className="scroll"><main className="page" id="main" key={section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">

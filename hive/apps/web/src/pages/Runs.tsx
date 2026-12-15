@@ -74,6 +74,7 @@ export function RunPage() {
   const { id } = useParams();
   const toast = useToast();
   const { data, err, reload } = useLoad<RunDetail>(`/api/runs/${id}`);
+  const projects = useLoad<{ projects: Project[] }>('/api/projects');
   const [events, setEvents] = useState<Ev[]>([]);
   const [busy, setBusy] = useState<string>();
   const last = useRef(0);
@@ -99,10 +100,13 @@ export function RunPage() {
   const r = data.run;
   const live = ['running', 'waiting', 'paused'].includes(r.state);
   const reached = STAGES.findIndex(([k]) => k === r.stage);
+  const pname = projects.data?.projects.find((p) => p.id === r.projectId)?.name;
+  const mins = Math.max(1, Math.round(((r.endedAt ?? Date.now()) - r.startedAt) / 60000));
+  const fill = r.state === 'done' ? 100 : Math.max(0, reached) / (STAGES.length - 1) * 100;
   return (
     <>
       <div className="page-h">
-        <div><h1>{r.title}</h1><p className="lede">{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state]} · {stageLabel(r)} · started {ago(r.startedAt)} · {r.turns} agent turn{r.turns === 1 ? '' : 's'}{r.masterAgent ? <> · Master {r.masterName ?? r.masterAgent}</> : null}</p></div>
+        <div><h1>{r.title}</h1><p className="lede run-lede"><span className={`run-state s-${r.state}`}>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />}{STATE_TEXT[r.state]}</span>{stageLabel(r)} · started {ago(r.startedAt)}</p></div>
         {data.mine && <div className="row gap6 wrap">
           {(r.state === 'paused' || r.state === 'waiting') && <button className="btn ghost" disabled={!!busy} onClick={() => void act('resume', () => post(`/api/runs/${r.id}/resume`), 'Resumed')}>{busy === 'resume' ? <Spinner /> : <Icon name="play" />}Resume</button>}
           {live && <button className="btn quiet danger" disabled={!!busy} onClick={() => confirm('Cancel this run? Agents stop; their work stays on your Bridge.') && void act('cancel', () => post(`/api/runs/${r.id}/cancel`), 'Cancelled')}>Cancel run</button>}
@@ -110,37 +114,54 @@ export function RunPage() {
           {r.prNumber != null && r.state !== 'done' && <Link className="btn primary" to={`/review/${r.id}`}>Open in Review Deck</Link>}
         </div>}
       </div>
-      <div className="vstack">
-        <ol className="stages" aria-label="Stages">
-          {STAGES.map(([k, label], i) => {
-            const cls = i < reached || r.state === 'done' ? 'ok' : i === reached ? (r.state === 'failed' ? 'bad' : 'now') : '';
-            return <li key={k} className={cls} aria-current={i === reached ? 'step' : undefined}>{cls === 'ok' && <Icon name="check" size={12} />}{cls === 'now' && r.state === 'running' && <BusyBees size={16} />}{label}</li>;
-          })}
-        </ol>
-        {r.note && <Banner kind={r.state === 'failed' ? 'warn' : 'info'} title={r.state === 'paused' ? 'Paused' : r.state === 'waiting' ? 'Waiting' : r.state === 'failed' ? 'Stopped' : 'Note'}>{r.note}</Banner>}
-        {data.inbox.length > 0 && (
-          <section className="card" style={{ padding: 0 }} aria-label="Needs you">
-            <div className="card-h pad-x"><h2 className="h2"><St kind="need" />Needs you</h2></div>
-            {data.inbox.map((it) => <InboxCard key={it.id} item={it} onDone={reload} />)}
-          </section>
-        )}
-        <div className="grid2">
+      <ol className={`run-track s-${r.state}`} aria-label="Stages" style={{ '--fill': `${fill}%` } as React.CSSProperties}>
+        {STAGES.map(([k, label], i) => {
+          const cls = i < reached || r.state === 'done' ? 'ok' : i === reached ? (r.state === 'failed' || r.state === 'cancelled' ? 'bad' : 'now') : '';
+          return <li key={k} className={cls} aria-current={i === reached ? 'step' : undefined}>
+            <span className="rt-dot">{cls === 'ok' ? <Icon name="check" size={11} /> : cls === 'bad' ? <Icon name="x" size={11} /> : cls === 'now' && r.state === 'running' ? <BusyBees size={20} /> : null}</span>
+            <span className="rt-label">{label}</span></li>;
+        })}
+      </ol>
+      <div className="run-layout">
+        <div className="vstack run-main">
+          {r.note && <Banner kind={r.state === 'failed' ? 'warn' : 'info'} title={r.state === 'paused' ? 'Paused' : r.state === 'waiting' ? 'Waiting' : r.state === 'failed' ? 'Stopped' : 'Note'}>{r.note}</Banner>}
+          {data.inbox.length > 0 && (
+            <section className="card" style={{ padding: 0 }} aria-label="Needs you">
+              <div className="card-h pad-x"><h2 className="h2"><St kind="need" />Needs you</h2></div>
+              {data.inbox.map((it) => <InboxCard key={it.id} item={it} onDone={reload} />)}
+            </section>
+          )}
           <section className="card pad">
-            <div className="sec-h"><h2>Plan</h2></div>
-            {r.plan.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{r.plan.map((p, i) => <li key={i}>{p.content} <span className="faint" style={{ fontSize: 12 }}>· {p.status.replace('_', ' ')}</span></li>)}</ol>
+            <div className="sec-h"><h2>Plan</h2>{r.plan.length > 0 && <span className="faint" style={{ fontSize: 12 }}>{r.plan.filter((p) => p.status === 'completed').length} of {r.plan.length} done</span>}</div>
+            {r.plan.length ? <ol className="plan-list">{r.plan.map((p, i) => <li key={i} className={`p-${p.status}`}><span className="pl-mark">{p.status === 'completed' ? <Icon name="check" size={11} /> : null}</span>{p.content}</li>)}</ol>
               : r.planText ? <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{r.planText}</p> : <p className="faint" style={{ margin: 0 }}>The Master hasn’t planned yet.</p>}
+          </section>
+          <Stream events={events} />
+          <Evidence d={data} />
+        </div>
+        <aside className="vstack run-rail" aria-label="Run details">
+          <section className="card pad">
+            <div className="sec-h"><h2>Details</h2></div>
+            <dl className="rail-kv">
+              <dt>State</dt><dd><St kind={stateSt(r.state)} /> {STATE_TEXT[r.state] ?? r.state}</dd>
+              <dt>Project</dt><dd>{pname ? <Link to={`/projects/${r.projectId}`}>{pname}</Link> : '…'}</dd>
+              <dt>Branch</dt><dd className="mono">{r.branch}</dd>
+              <dt>Master</dt><dd>{r.masterName ?? r.masterAgent ?? <span className="faint">Not chosen yet</span>}</dd>
+              <dt>Pull request</dt><dd>{r.prNumber != null ? <span className="mono">#{r.prNumber}</span> : <span className="faint">Not yet</span>}</dd>
+              <dt>Agent turns</dt><dd className="num">{r.turns}</dd>
+              <dt>{r.endedAt ? 'Took' : 'Running for'}</dt><dd className="num">{mins} min</dd>
+              <dt>Started</dt><dd>{ago(r.startedAt)}</dd>
+            </dl>
           </section>
           <section className="card pad">
             <div className="sec-h"><h2>Timeline</h2></div>
-            <ul className="timeline">{data.steps.map((s) => (
+            {data.steps.length === 0 ? <p className="faint" style={{ margin: 0 }}>Steps show here as they happen.</p> : <ul className="timeline">{data.steps.map((s) => (
               <li key={s.id}><St kind={s.status === 'ok' ? 'done' : s.status === 'running' ? 'live' : s.status === 'failed' ? 'fail' : s.status === 'waiting' ? 'need' : 'warn'} />
                 <div><b>{s.title}</b>{s.detail?.note && <div className="faint" style={{ fontSize: 12.5 }}>{s.detail.note}</div>}</div>
                 <span className="faint" style={{ fontSize: 12 }}>{s.endedAt ? `${Math.max(1, Math.round((s.endedAt - s.startedAt) / 1000))} s` : '…'}</span></li>
-            ))}</ul>
+            ))}</ul>}
           </section>
-        </div>
-        <Evidence d={data} />
-        <Stream events={events} />
+        </aside>
       </div>
     </>
   );

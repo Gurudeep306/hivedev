@@ -12,30 +12,35 @@ export function SettingsLayout() {
   const me = useOutletContext<Me>();
   const admin = me.user.role === 'owner' || me.user.role === 'admin';
   const adminPage = ADMIN_TABS.includes(useLocation().pathname.split('/')[2] ?? '');
+  const link = (to: string, icon: string, label: string, end = false) => (
+    <NavLink to={to} end={end}><Icon name={icon} size={16} />{label}</NavLink>
+  );
   return (
     <>
       <div className="page-h"><div><h1>{adminPage ? 'Admin panel' : 'Settings'}</h1><p className="lede">{adminPage ? 'Members, GitHub, backups, the audit log and the server, in the same place as your own settings.' : 'Your sign-in, Scout and notifications.'}</p></div></div>
-      <nav className="tabs" aria-label="Your settings">
-        <span className="tabs-label">You</span>
-        <NavLink to="/settings" end>Account &amp; security</NavLink>
-        <NavLink to="/settings/scout">Scout</NavLink>
-        <NavLink to="/settings/notifications">Notifications</NavLink>
-        <NavLink to="/settings/activity">Your activity</NavLink>
-        <NavLink to="/settings/advanced">Advanced</NavLink>
-      </nav>
-      {admin && (
-        <nav className="tabs" aria-label="Admin panel">
-          <span className="tabs-label">Admin</span>
-          <NavLink to="/settings/admin">Overview</NavLink>
-          <NavLink to="/settings/members">Members</NavLink>
-          <NavLink to="/settings/github">GitHub</NavLink>
-          {me.user.role === 'owner' && <NavLink to="/settings/backups">Backups</NavLink>}
-          <NavLink to="/settings/audit">Audit log</NavLink>
-          <NavLink to="/settings/terms">Terms cards</NavLink>
-          <NavLink to="/settings/instance">Server</NavLink>
+      <div className="set-layout">
+        <nav className="set-nav" aria-label="Settings sections">
+          <div className="set-label">You</div>
+          {link('/settings', 'passkey', 'Account & security', true)}
+          {link('/settings/scout', 'agents', 'Scout')}
+          {link('/settings/notifications', 'inbox', 'Notifications')}
+          {link('/settings/activity', 'runs', 'Your activity')}
+          {link('/settings/advanced', 'menu', 'Advanced')}
+          {admin && (
+            <>
+              <div className="set-label">Admin</div>
+              {link('/settings/admin', 'shield', 'Overview')}
+              {link('/settings/members', 'agents', 'Members')}
+              {link('/settings/github', 'github', 'GitHub')}
+              {me.user.role === 'owner' && link('/settings/backups', 'download', 'Backups')}
+              {link('/settings/audit', 'lock', 'Audit log')}
+              {link('/settings/terms', 'info', 'Terms cards')}
+              {link('/settings/instance', 'gear', 'Server')}
+            </>
+          )}
         </nav>
-      )}
-      <Outlet context={me} />
+        <div className="set-body"><Outlet context={me} /></div>
+      </div>
     </>
   );
 }

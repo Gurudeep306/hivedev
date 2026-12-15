@@ -1,3 +1,4 @@
+import { RestingBee } from '../ui/Bees';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, del, message, patch, post } from '../api';
@@ -29,7 +30,7 @@ export function Playbooks() {
         <div><h1>Playbooks</h1><p className="lede">Work Orders you run again and again. Sign a Playbook once; each run fills in its values and needs no new signature, on demand or on a schedule.</p></div>
         <Link className="btn primary" to="/playbooks/new"><Icon name="plus" />New Playbook</Link>
       </div>
-      {!data ? <HexLoad label="Loading Playbooks…" /> : data.playbooks.length === 0 ? <section className="card pad"><p className="faint" style={{ margin: 0 }}>No Playbooks yet. Good ones: dependency bumps, “fix the newest Sentry error”, weekly clean-ups.</p></section> : (
+      {!data ? <HexLoad label="Loading Playbooks…" /> : data.playbooks.length === 0 ? <section className="card pad empty-ring"><RestingBee /><b>No Playbooks yet</b><p className="faint">Work you ask for again and again, signed once. Good ones: dependency bumps, “fix the newest Sentry error”, weekly clean-ups.</p><Link className="btn ghost" to="/playbooks/new"><Icon name="plus" />New Playbook</Link></section> : (
         <section className="card" style={{ padding: 0 }}><div className="ledger-wrap"><table className="tbl">
           <thead><tr><th>Playbook</th><th>Project</th><th>Schedule</th><th>Signed</th><th>Next run</th></tr></thead>
           <tbody>{data.playbooks.map((p) => (
@@ -84,6 +85,7 @@ function PlaybookEditor({ start }: { start?: Playbook }) {
   };
 
   return (
+    <div className="form-layout">
     <section className="card pad">
       <div className="col gap12">
         {!start && <Field id="pb-p" label="Project"><select id="pb-p" className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">Choose…</option>{pr.data?.projects.filter((p) => p.role !== 'viewer').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
@@ -125,6 +127,20 @@ function PlaybookEditor({ start }: { start?: Playbook }) {
         <div className="row gap6"><button className="btn primary" disabled={busy || !project || !name.trim() || !title.trim() || goal.trim().length < 10} onClick={() => void save()}>{busy && <Spinner />}Save</button><span className="faint" style={{ fontSize: 12.5 }}>Saving a change takes the signature away until you sign again.</span></div>
       </div>
     </section>
+    <aside className="form-aside">
+      <section className="card pad">
+        <div className="sec-h"><h2>How a Playbook runs</h2></div>
+        <ol className="how-list">
+          <li><span><b>You sign it once.</b> Every run after that uses the same signature.</span></li>
+          <li><span><b>Each run fills in its values.</b> On demand, or on the schedule you set.</span></li>
+          <li><span><b>Values must follow your rules.</b> A value outside the list or pattern stops the run.</span></li>
+        </ol>
+        <div className="aside-sep" />
+        <b style={{ fontSize: 12.5 }}>Values in this Playbook</b>
+        <div className="row gap6 wrap" style={{ marginTop: 8 }}>{used.length ? used.map((u) => <span key={u} className="chip mono">{`{{${u}}}`}</span>) : <span className="faint" style={{ fontSize: 12.5 }}>None yet. Type {'{{name}}'} in the title or goal.</span>}</div>
+      </section>
+    </aside>
+    </div>
   );
 }
 

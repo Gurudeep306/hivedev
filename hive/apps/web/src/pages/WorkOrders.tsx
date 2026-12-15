@@ -53,15 +53,15 @@ export function NewWorkOrder() {
       <div className="page-h"><div><h1>New Work Order</h1><p className="lede">Say what you want built. Hive shows who would lead and what it could cost before you sign.</p></div></div>
       {!pr.data ? <HexLoad label="Loading…" /> : projects.length === 0 ? <Banner kind="info" title="Make a project first"><Link to="/projects">Projects</Link> → New project.</Banner> : (
         <div className="vstack">
-          <section className="card pad"><Field id="wo-p" label="Project"><select id="wo-p" className="input" value={pid} onChange={(e) => setPid(e.target.value)}><option value="">Choose…</option>{projects.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.repo}</option>)}</select></Field></section>
-          {p && <Editor key={p.id} project={p} />}
+          {(() => { const pick = <section className="card pad"><Field id="wo-p" label="Project"><select id="wo-p" className="input" value={pid} onChange={(e) => setPid(e.target.value)}><option value="">Choose…</option>{projects.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.repo}</option>)}</select></Field></section>;
+            return p ? <Editor key={p.id} project={p} head={pick} /> : pick; })()}
         </div>
       )}
     </>
   );
 }
 
-function Editor({ project, start }: { project: Project; start?: WOVersion }) {
+function Editor({ project, start, head }: { project: Project; start?: WOVersion; head?: React.ReactNode }) {
   const nav = useNavigate();
   const toast = useToast();
   const br = useLoad<{ bridges: Bridge[] }>('/api/bridges');
@@ -118,16 +118,19 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
     </div>
   );
   return (
-    <>
+    <div className="form-layout">
+    <div className="vstack">
+      {head}
       {!start && (
         <section className="card pad">
-          <div className="sec-h"><h2>Start from an idea (optional)</h2></div>
+          <div className="sec-h"><h2><span className="step-n">1</span>Start from an idea <span className="faint">· optional</span></h2></div>
           <p className="faint" style={{ marginTop: 0 }}>The Master reads the repository (it can’t change anything) and drafts the goal, checks and risks.</p>
           <div className="form-row"><Field id="wo-idea" label="Idea"><input id="wo-idea" className="input" value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="e.g. let shoppers use discount codes" maxLength={2000} /></Field>
             <button className="btn ghost" disabled={idea.trim().length < 5 || drafting} onClick={() => void draft()}>{drafting ? <Spinner /> : <Icon name="play" />}Draft with the Master</button></div>
         </section>
       )}
       <section className="card pad">
+        <div className="sec-h"><h2><span className="step-n">{start ? 1 : 2}</span>What to build</h2></div>
         <div className="col gap12">
           <Field id="wo-t" label="Title"><input id="wo-t" className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} /></Field>
           <Field id="wo-g" label="Goal" hint="What should exist when this is done."><textarea id="wo-g" className="input" rows={5} value={b.goal} onChange={(e) => setB({ ...b, goal: e.target.value })} maxLength={8000} /></Field>
@@ -137,7 +140,7 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
         </div>
       </section>
       <section className="card pad">
-        <div className="sec-h"><h2>Who works on it</h2></div>
+        <div className="sec-h"><h2><span className="step-n">{start ? 2 : 3}</span>Who works on it</h2></div>
         <div className="col gap12">
           <Field id="wo-m" label="Master" hint="Automatic follows the master order: your best agent that passed the exam on an online Bridge, then Copilot’s cloud agent, then an API source with a model set. Free tiers never lead.">
             <select id="wo-m" className="input" value={b.master ? `${b.master.bridgeId}:${b.master.agentId}` : ''} onChange={(e) => { const a = leads.find((x) => x.key === e.target.value); setB({ ...b, master: a ? { bridgeId: a.bridgeId, agentId: a.agentId } : null }); }}>
@@ -167,7 +170,7 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
         </div>
       </section>
       <section className="card pad">
-        <div className="sec-h"><h2>Budget and sources</h2></div>
+        <div className="sec-h"><h2><span className="step-n">{start ? 3 : 4}</span>Budget and sources</h2></div>
         <div className="grid3" style={{ marginTop: 0 }}>
           <Field id="wo-bt" label="Most agent turns"><input id="wo-bt" className="input" type="number" min={1} max={200} value={b.budget.maxTurns} onChange={(e) => setB({ ...b, budget: { ...b.budget, maxTurns: Number(e.target.value) || 1 } })} /></Field>
           <Field id="wo-bm" label="Most minutes"><input id="wo-bm" className="input" type="number" min={5} max={1440} value={b.budget.maxMinutes} onChange={(e) => setB({ ...b, budget: { ...b.budget, maxMinutes: Number(e.target.value) || 5 } })} /></Field>
@@ -180,8 +183,18 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
           ))}
         </div>
       </section>
+    </div>
+    <aside className="form-aside">
       <section className="card pad" aria-live="polite">
         <div className="sec-h"><h2>Before you sign</h2></div>
+        <dl className="rail-kv">
+          <dt>Project</dt><dd>{project.name}</dd>
+          <dt>Checks</dt><dd className="num">{body.acceptance.length}{project.rules.ciRequired ? ' + CI' : ''}</dd>
+          <dt>Workers</dt><dd className="num">{b.workers.length || 'Master only'}</dd>
+          <dt>Budget</dt><dd className="num">{b.budget.maxTurns} turns · {b.budget.maxMinutes} min</dd>
+          <dt>Paid spend</dt><dd className="num">{b.budget.maxPaidInr === 0 ? '₹0 · free only' : `up to ₹${b.budget.maxPaidInr}`}</dd>
+        </dl>
+        <div className="aside-sep" />
         {perr ? <Banner kind="warn" title="This Work Order won’t run as it is">{perr}</Banner> : !preview ? <p className="faint" style={{ margin: 0 }}>Write the goal to see who would lead.</p> : (
           <>
             <p style={{ marginTop: 0 }}><b>Leads now:</b> {preview.master.choice.kind === 'bridge' ? `${preview.master.choice.agentName ?? preview.master.choice.agentId} on ${preview.master.choice.bridgeName}` : preview.master.choice.kind === 'wait' ? `nobody yet. ${preview.master.choice.reason}` : preview.master.choice.why}</p>
@@ -189,8 +202,10 @@ function Editor({ project, start }: { project: Project; start?: WOVersion }) {
           </>
         )}
         <div className="row gap6" style={{ marginTop: 12 }}><button className="btn primary" disabled={busy || !title.trim() || body.goal.length < 10} onClick={() => void save()}>{busy && <Spinner />}{start ? 'Save as a new version' : 'Save Work Order'}</button></div>
+        <p className="faint" style={{ margin: '10px 0 0', fontSize: 12.5 }}>Saving doesn’t run anything. You sign it on the next page.</p>
       </section>
-    </>
+    </aside>
+    </div>
   );
 }
 

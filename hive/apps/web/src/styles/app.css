@@ -679,3 +679,94 @@ dialog.modal::backdrop { background: oklch(0 0 0 / .55); backdrop-filter: blur(3
 @media (max-width: 760px) { .wl-logos { grid-template-columns: repeat(2, 1fr); } .wl-bar { top: 8px; } .wl-sec { padding-top: 72px; padding-bottom: 72px; } }
 html { background: var(--canvas); }
 body { background-attachment: fixed; }
+
+/* ============ PASS 2: layout ============ */
+/* Settings: a section menu on the left, like a settings app */
+.set-layout { display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 32px; align-items: start; }
+.set-nav { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 1px; }
+.set-label { font: 500 10.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); padding: 14px 10px 8px; }
+.set-label:first-child { padding-top: 2px; }
+.set-nav a { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13.5px; color: var(--text-2); position: relative; transition: background .15s, color .15s; }
+.set-nav a .i { color: var(--text-3); transition: color .15s; }
+.set-nav a:hover { background: var(--hover); color: var(--text); }
+.set-nav a.active { background: var(--hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.set-nav a.active .i { color: var(--honey); }
+.set-nav a.active::before { content: ''; position: absolute; left: -9px; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: var(--honey); box-shadow: 0 0 10px var(--honey); }
+.set-body { min-width: 0; display: grid; gap: 16px; align-content: start; }
+.set-body > .vstack { gap: 16px; }
+
+/* Run page: a stage track, then the work beside a details rail */
+.run-lede { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.run-state { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 12px; font-size: 12.5px; font-weight: 560; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); background: var(--hover); }
+.run-state.s-running { box-shadow: inset 0 0 0 1px var(--honey-line); background: var(--honey-soft); }
+.run-state.s-failed, .run-state.s-cancelled { color: var(--red); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--red) 40%, transparent); background: color-mix(in oklch, var(--red) 10%, transparent); }
+.run-state.s-done { color: var(--sage); }
+.run-track { --fill: 0%; position: relative; display: grid; grid-template-columns: repeat(12, 1fr); margin: 4px 0 24px; padding: 0; list-style: none; }
+.run-track::before, .run-track::after { content: ''; position: absolute; top: 11px; left: calc(100% / 24); height: 2px; border-radius: 2px; }
+.run-track::before { right: calc(100% / 24); background: var(--line-2); }
+.run-track::after { width: calc((100% - 100% / 12) * var(--fill) / 100); background: linear-gradient(90deg, color-mix(in oklch, var(--honey) 55%, transparent), var(--honey)); box-shadow: 0 0 12px -2px var(--honey); transition: width .8s var(--ease); }
+.run-track.s-failed::after, .run-track.s-cancelled::after { background: linear-gradient(90deg, color-mix(in oklch, var(--honey) 40%, transparent), color-mix(in oklch, var(--red) 70%, var(--honey))); box-shadow: none; }
+.run-track li { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; }
+.rt-dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--canvas); box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--canvas); }
+.run-track li.ok .rt-dot { background: var(--honey); box-shadow: 0 0 0 3px var(--canvas); color: oklch(0.2 0.03 70); }
+.run-track li.now .rt-dot { background: var(--canvas); box-shadow: inset 0 0 0 1.5px var(--honey), 0 0 0 4px var(--honey-soft), 0 0 18px -2px var(--honey); }
+.run-track li.now .rt-dot:empty::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--honey); }
+.run-track li.bad .rt-dot { background: var(--red); color: white; box-shadow: 0 0 0 3px var(--canvas), 0 0 16px -2px var(--red); }
+.rt-label { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+.run-track li.ok .rt-label { color: var(--text-2); }
+.run-track li.now .rt-label { color: var(--text); font-weight: 600; }
+.run-track li.bad .rt-label { color: var(--red); font-weight: 600; }
+.run-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.run-rail { position: sticky; top: 76px; }
+.rail-kv { display: grid; grid-template-columns: 96px 1fr; gap: 0; margin: 0; font-size: 13px; }
+.rail-kv dt, .rail-kv dd { padding: 8px 0; border-top: 1px solid var(--line); margin: 0; }
+.rail-kv dt:first-of-type, .rail-kv dt:first-of-type + dd { border-top: 0; padding-top: 0; }
+.rail-kv dt { color: var(--text-3); }
+.rail-kv dd { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.rail-kv dd a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.plan-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.plan-list li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; align-items: start; }
+.plan-list li:first-child { border-top: 0; padding-top: 0; }
+.pl-mark { width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.plan-list li.p-completed { color: var(--text-2); }
+.plan-list li.p-completed .pl-mark { background: var(--honey); box-shadow: none; color: oklch(0.2 0.03 70); }
+.plan-list li.p-in_progress .pl-mark { box-shadow: inset 0 0 0 1.5px var(--honey), 0 0 10px -2px var(--honey); }
+.plan-list li.p-in_progress .pl-mark::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--honey); animation: cellpulse 1.6s ease-in-out infinite; }
+
+/* Forms: the fields, and a sticky summary beside them */
+.form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.form-aside { position: sticky; top: 76px; display: grid; gap: 16px; }
+.form-aside .btn.primary { width: 100%; justify-content: center; height: 38px; }
+.form-aside .row:has(> .btn.primary) { display: block; }
+.aside-sep { height: 1px; background: var(--line); margin: 14px 0; }
+.step-n { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 10px; border-radius: 6px; font: 600 11px/1 var(--mono); color: var(--honey); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); vertical-align: 1px; }
+.sec-h h2 .faint { font-weight: 400; }
+.how-list { margin: 0; padding: 0; list-style: none; counter-reset: how; display: grid; gap: 12px; font-size: 13px; color: var(--text-2); }
+.how-list li { counter-increment: how; display: grid; grid-template-columns: 22px 1fr; gap: 8px; }
+.how-list li::before { content: counter(how); font: 600 11px/20px var(--mono); color: var(--honey); }
+.how-list b { color: var(--text); font-weight: 560; }
+.empty-ring .btn { margin-top: 6px; }
+
+/* Project page runs: same stage graphic as Runs */
+.proj-runs td { vertical-align: middle; }
+
+@media (max-width: 1100px) {
+  .run-layout, .form-layout { grid-template-columns: minmax(0, 1fr); }
+  .run-rail, .form-aside { position: static; }
+  .run-rail { order: -1; }
+}
+@media (max-width: 860px) {
+  .set-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .set-nav { position: static; flex-direction: row; overflow-x: auto; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .set-nav a { flex: none; }
+  .set-nav a.active::before { display: none; }
+  .set-label { display: none; }
+  .run-track { grid-template-columns: repeat(12, minmax(60px, 1fr)); overflow-x: auto; padding-bottom: 6px; }
+  .rt-label { font-size: 10.5px; }
+}
+.pill-short { display: none; }
+@media (max-width: 720px) {
+  .crumbs { font-size: 0; } .crumbs b { font-size: 15px; } .crumbs > span { display: none; }
+  .pill-long { display: none; } .pill-short { display: inline; }
+}
+@media (max-width: 1100px) { .run-rail { order: 0; } }

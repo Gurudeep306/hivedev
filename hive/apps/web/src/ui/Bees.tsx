@@ -106,7 +106,7 @@ export function BeeShape({ s = 1 }: { s?: number }) {
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: Cell; a: number };
+type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: Cell; a: number; bank?: number };
 
 /**
  * The living comb: the same honeycomb as before, with bees that fly along gentle curves, land on cells and fill them
@@ -171,7 +171,10 @@ export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', 
           }
         }
         const vx = nx - f.x, vy = ny - f.y;
-        if (Math.hypot(vx, vy) > 0.15) { const want = Math.atan2(vy, vx) * 180 / Math.PI; let d = want - f.a; d = ((d + 540) % 360) - 180; f.a += d * Math.min(1, dt / 120); }
+        let turn = 0;
+        if (Math.hypot(vx, vy) > 0.15) { const want = Math.atan2(vy, vx) * 180 / Math.PI; let d = want - f.a; d = ((d + 540) % 360) - 180; turn = d * Math.min(1, dt / 120); f.a += turn; }
+        // bank into turns: the body foreshortens a little as it rolls, then levels out
+        f.bank = (f.bank ?? 0) + (Math.min(1, Math.abs(turn) / 6) - (f.bank ?? 0)) * Math.min(1, dt / 160);
         f.x = nx; f.y = ny;
         // a short, fading dotted trail while flying
         const tr = trails[i]!; const flying = Math.hypot(vx, vy) > 0.25;
@@ -180,7 +183,7 @@ export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', 
         const te = trailEls.current[i];
         if (te) te.setAttribute('d', tr.length > 1 ? 'M' + tr.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L') : '');
         const flip = Math.abs(((f.a % 360) + 360) % 360 - 180) < 90;
-        g.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)}) scale(1 ${flip ? -1 : 1})`);
+        g.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)}) scale(1 ${((flip ? -1 : 1) * (1 - (f.bank ?? 0) * 0.3)).toFixed(3)})`);
       });
     };
     raf = requestAnimationFrame(tick);
