@@ -3,7 +3,7 @@
  * Terms, costs and privacy facts live in the terms cards (hive/terms/*.json), which carry their own check dates.
  */
 export type Cost = 'subscription' | 'free-tier' | 'trial' | 'credits' | 'pay-per-use';
-export type Group = 'membership' | 'openrouter' | 'free' | 'coding-plan' | 'paid' | 'custom' | 'search';
+export type Group = 'membership' | 'openrouter' | 'free' | 'coding-plan' | 'paid' | 'custom' | 'search' | 'community';
 /** yes = the provider may use prompts to improve its products; no = it says it doesn't by default; varies = depends on the model or setting; see-terms = not checked yet. */
 export type Training = 'yes' | 'no' | 'varies' | 'see-terms';
 
@@ -63,9 +63,38 @@ export const CATALOG: ProviderDef[] = [
 ];
 
 /** Providers whose key shape matches. A key is never tried on a provider it doesn't look like (that would hand it to a stranger). */
-export const guessProviders = (secret: string) => CATALOG.filter((p) => p.keyShape && new RegExp(p.keyShape).test(secret.trim()));
+export const guessProviders = (secret: string) => allProviders().filter((p) => p.keyShape && new RegExp(p.keyShape).test(secret.trim()));
 
-export const provider = (id: string) => CATALOG.find((p) => p.id === id);
+// Sources added at run time from the living catalogs (models.dev and Hive's own feed), and fixes from the feed.
+let DYNAMIC: ProviderDef[] = [];
+let OVERRIDES = new Map<string, Partial<ProviderDef>>();
+const httpsOk = (u?: string) => { try { return !!u && new URL(u).protocol === 'https:'; } catch { return false; } };
+const GROUPS: Group[] = ['free', 'coding-plan', 'paid', 'search', 'community'];
+/** Called after a catalog sync. Feed entries may fix names, notes, key pages and key shapes of built-in sources,
+ *  and add new API-key sources; they can never change where a built-in source's key is sent. */
+export function setDynamicProviders(community: ProviderDef[], feed: Partial<ProviderDef>[]) {
+  OVERRIDES = new Map();
+  const added: ProviderDef[] = [];
+  for (const f of feed) {
+    if (typeof f?.id !== 'string') continue;
+    const safe: Partial<ProviderDef> = {};
+    if (typeof f.name === 'string') safe.name = f.name.slice(0, 80);
+    if (typeof f.note === 'string') safe.note = f.note.slice(0, 400);
+    if (httpsOk(f.keyUrl)) safe.keyUrl = f.keyUrl;
+    if (Array.isArray(f.aka)) safe.aka = f.aka.filter((a) => typeof a === 'string').slice(0, 12);
+    if (typeof f.keyShape === 'string') { try { new RegExp(f.keyShape); safe.keyShape = f.keyShape.slice(0, 120); } catch { /* skip a broken shape */ } }
+    if (CATALOG.some((p) => p.id === f.id)) { OVERRIDES.set(f.id, safe); continue; }
+    if (httpsOk(f.baseUrl) && f.name && GROUPS.includes(f.group as Group) && /^[a-z0-9-]{2,40}$/.test(f.id)) {
+      const cost = (['free-tier', 'trial', 'subscription', 'pay-per-use'] as Cost[]).includes(f.cost as Cost) ? f.cost as Cost : 'pay-per-use';
+      added.push({ mono: f.id.slice(0, 2), training: 'see-terms', ...safe, id: f.id, name: safe.name!, group: f.group as Group, cost, auth: 'api-key', baseUrl: f.baseUrl!.replace(/\/+$/, ''), check: 'models', fuel: cost === 'pay-per-use' ? 'spend' : 'count' });
+    }
+  }
+  const taken = new Set([...CATALOG, ...added].map((p) => p.id));
+  DYNAMIC = [...added, ...community.filter((p) => !taken.has(p.id))];
+}
+/** Every source: built-in (with feed fixes), then from the catalogs. */
+export const allProviders = (): ProviderDef[] => [...CATALOG.map((p) => (OVERRIDES.has(p.id) ? { ...p, ...OVERRIDES.get(p.id) } : p)), ...DYNAMIC];
+export const provider = (id: string) => { const b = CATALOG.find((p) => p.id === id); return b ? (OVERRIDES.has(id) ? { ...b, ...OVERRIDES.get(id) } : b) : DYNAMIC.find((p) => p.id === id); };
 /** Sources that can cost money beyond a subscription. */
 export const costsMoney = (p: ProviderDef) => p.cost === 'pay-per-use';
 /** Free tiers may train on prompts; private projects block them (§8, F8). */

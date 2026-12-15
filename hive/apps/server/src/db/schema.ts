@@ -522,3 +522,31 @@ export type ChatMeta = { source?: string; model?: string; entryId?: string | nul
   study?: boolean; progress?: { topic: string; step: number; of: number };
   /** Links in the question that were read (web pages, YouTube transcripts). */
   links?: { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string }[]; };
+
+/** Living catalogs: providers, models and extensions read from public registries, refreshed daily. */
+export const catalogs = sqliteTable('catalogs', {
+  id: text('id').primaryKey(),
+  data: text('data', { mode: 'json' }).$type<unknown>(),
+  count: integer('count').notNull().default(0),
+  added: text('added', { mode: 'json' }).$type<string[]>(),
+  fetchedAt: integer('fetched_at'),
+  checkedAt: integer('checked_at').notNull().default(now),
+  error: text('error'),
+});
+
+/** Extensions (MCP servers) an admin installed for this Hive. Secrets they need live in the vault. */
+export const extensions = sqliteTable('extensions', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  title: text('title').notNull(),
+  version: text('version').notNull(),
+  spec: text('spec', { mode: 'json' }).$type<ExtensionSpec>().notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  vaultItemId: text('vault_item_id'),
+  addedBy: text('added_by').notNull(),
+  createdAt: integer('created_at').notNull().default(now),
+  updatedAt: integer('updated_at').notNull().default(now),
+});
+export type ExtensionSpec =
+  | { kind: 'remote'; url: string; transport: 'streamable-http' | 'sse'; headers: { name: string; secret: boolean }[] }
+  | { kind: 'package'; registryType: 'npm' | 'pypi' | 'oci'; identifier: string; version: string; env: { name: string; secret: boolean; required: boolean; description?: string }[] };

@@ -9,7 +9,7 @@ import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
 import { newId, token } from '../lib/ids.js';
 import { sealSecret, unlockedKey } from '../lib/lock.js';
-import { CATALOG, costsMoney, guessProviders, isFreeTier, provider, type ProviderDef } from '../providers/catalog.js';
+import { allProviders, costsMoney, guessProviders, isFreeTier, provider, type ProviderDef } from '../providers/catalog.js';
 import { baseOf, checkKey, listModels, openRouterExchange, type Model, type Target } from '../providers/client.js';
 import { couldCost, paidAllowed } from '../providers/guard.js';
 import { loadTerms } from '../providers/terms.js';
@@ -60,7 +60,7 @@ export async function keyringRoutes(app: FastifyInstance) {
 
   app.get('/api/catalog', async (req) => {
     requireUser(req);
-    return { providers: CATALOG.map((p) => ({ ...p, freeTier: isFreeTier(p), costsMoney: costsMoney(p), terms: terms.get(p.id) ?? null })), paidAllowed: paidAllowed(hive) };
+    return { providers: allProviders().map((p) => ({ ...p, freeTier: isFreeTier(p), costsMoney: costsMoney(p), terms: terms.get(p.id) ?? null })), paidAllowed: paidAllowed(hive) };
   });
 
   app.get('/api/keyring', async (req) => {
