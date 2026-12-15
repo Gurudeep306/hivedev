@@ -215,3 +215,23 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
    - custom bees (name, instructions, AI and files) with a public gallery.
 3. Then slices 5–7: voice, daily tasks set up from chat and delivery, the team office, then the landing page and sign-up.
 4. For every new page: add it to `APP` in `web/scripts/ui-audit.mjs` and to the `PAGES` list in `demo-record.mjs`, run the audit until it shows 0 blocking, re-record the demo, push, then send screenshots in dark, light and phone.
+
+## Build-all, part 4: extensions (16 Dec 2026)
+- Plan: `docs/hive/EXTENSIONS-PLAN.md`. Tables `extension_installs` (userId null = for everyone), `extension_blocks`,
+  `extension_approvals` (migration 0017). Types `InstallSpec`, `McpServerSpec`, `SkillDoc` in `db/schema.ts`.
+- New catalog `plugins` (`catalog/sync.ts`): `.claude-plugin/marketplace.json` of `PLUGIN_MARKETS` (plus
+  `pluginMarkets` in `hive/catalog/hive.json`); `pluginSource()` resolves `./path`, `git-subdir`, `url`, `github`.
+- `extensions/ext.ts`: `plainLine` / `tryAsking` / `touches` (each card's own words), `toolSpec` (pinned `npx -y
+  pkg@v`, `uvx pkg==v`, `docker run --rm -i --read-only …`), `skillSpec`, `pluginSpec` (.mcp.json, plugin.json,
+  `skills/*/SKILL.md`, `commands/*.md`; `${CLAUDE_PLUGIN_ROOT}` servers, hooks, LSP and agents are listed as skipped),
+  keys in the vault as item `extension:<installId>`, `mcpFor` (only approved servers with their required keys),
+  `noteSessionTools` / `toolsChanged` (Inbox note), `skillsFor` (chat `/name`), `updateTools` (daily, after catalogs).
+- Routes `routes/extensions.ts`: `GET /api/extensions?kind&q&only&offset`, `/installed`, `POST /install`,
+  `PATCH|DELETE /:id`, `POST /:id/update|check|approve`; admin `GET /api/admin/extensions`,
+  `PUT|DELETE /api/admin/extensions/block` (DELETE takes `?kind&ref`).
+- Bridge: `src/mcp.ts` (`probe` stdio/http, `toolsHash`, `forSession` with a 24 h cache; only npx/uvx/docker are
+  started); `session.start` takes `mcp` and returns `mcp` (seen hashes); new command `mcp.probe`.
+  `AgentHost.newSession(…, mcpServers)` and `mcpCaps`. Test stand-in: `bridge/test/fake-mcp.mjs`.
+- Web: `pages/Extensions.tsx` + `styles/extensions.css` (`CombPrint` fingerprint), nav item under AI, G E, palette.
+  Demo: `demo-catalogs.ts` answers the plugin marketplace and plugin files; the seed installs and blocks a few.
+- Tests: `server/test/extensions.test.ts`, `bridge/test/mcp.test.ts`, plugins in `catalogs.test.ts`.

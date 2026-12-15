@@ -5,6 +5,7 @@ import { HttpError, notFound } from '../lib/errors.js';
 import { newId } from '../lib/ids.js';
 import { PROVIDER_FOR } from './membership.js';
 import type { SessionEvent } from './protocol.js';
+import { mcpFor, toolsChanged, type SeenTools } from '../extensions/ext.js';
 
 export type Live = {
   sessionId: string; userId: string; bridgeId: string; agentId: string; purpose: 'try' | 'exam' | 'run';
@@ -38,7 +39,8 @@ export class Sessions {
   async start(userId: string, bridgeId: string, o: { agentId: string; folderId: string; prompt: string; purpose: Live['purpose'] }) {
     if (this.forUser(userId).filter((s) => !s.done).length >= 3) throw new HttpError(429, 'too_many_sessions', 'You already have 3 sessions running. Stop one first.');
     const worktree = `${o.purpose}-${newId('').slice(-8)}`;
-    const r = await this.hive.bridges.send<{ sessionId: string }>(userId, bridgeId, 'session.start', { agentId: o.agentId, folderId: o.folderId, worktree }, START_MS);
+    const r = await this.hive.bridges.send<{ sessionId: string; mcp?: SeenTools }>(userId, bridgeId, 'session.start', { agentId: o.agentId, folderId: o.folderId, worktree, mcp: mcpFor(this.hive, userId) }, START_MS);
+    toolsChanged(this.hive, userId, r.mcp);
     const s: Live = { sessionId: r.sessionId, userId, bridgeId, agentId: o.agentId, purpose: o.purpose, startedAt: Date.now(), costUsd: null, asks: new Set(), done: false };
     this.live.set(s.sessionId, s);
     this.hive.bus.publish('bridge.session', { sessionId: s.sessionId, bridgeId, agentId: o.agentId, purpose: o.purpose, state: 'started' }, { userId });

@@ -9,6 +9,7 @@ import { refreshEntry } from './providers/target.js';
 import { runBackup, verifyBackup } from './lib/backup.js';
 import { syncAll } from './catalog/sync.js';
 import { weeklyNote } from './catalog/news.js';
+import { updateTools } from './extensions/ext.js';
 
 const NIGHTLY_HOUR = 2.5; // 02:30 server time
 const RESTORE_TEST_DAYS = 30;
@@ -59,7 +60,7 @@ export function startJobs(app: FastifyInstance) {
   });
 
   /** Living catalogs: providers, models, agents and extensions, re-read once a day. */
-  const catalogJob = safe('catalogs', () => syncAll(app.hive, { onlyStale: true }));
+  const catalogJob = safe('catalogs', async () => { await syncAll(app.hive, { onlyStale: true }); updateTools(app.hive); });
   const first = setTimeout(catalogJob, 20_000); first.unref();
 
   const timers = [setInterval(catalogJob, 3600_000), setInterval(hourly, 3600_000), setInterval(backupsJob, 10 * 60_000), setInterval(fuelJob, 15 * 60_000)];

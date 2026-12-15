@@ -73,6 +73,12 @@ const userId = (await api('GET', '/api/auth/me')).user.id;
 await api('POST', '/api/admin/catalogs/sync', {});
 nextDay();
 await api('POST', '/api/admin/catalogs/sync', {});
+// Extensions: a tool for everyone, one of the owner's own, a skill and a plugin; one blocked.
+await api('POST', '/api/extensions/install', { kind: 'tool', ref: 'io.github.demo/docs-search', everyone: true });
+await api('POST', '/api/extensions/install', { kind: 'tool', ref: 'io.github.demo/sqlite' });
+await api('POST', '/api/extensions/install', { kind: 'skill', ref: 'anthropics/skills/pdf' });
+await api('POST', '/api/extensions/install', { kind: 'plugin', ref: 'anthropics/claude-plugins-official/code-review' });
+await api('PUT', '/api/admin/extensions/block', { kind: 'tool', ref: 'io.github.demo/figma-bridge', reason: 'Sends design files outside' });
 await api('POST', '/api/keyring', { provider: 'claude', plan: 'Max 5x' });
 await api('POST', '/api/keyring', { provider: 'codex', plan: 'Plus' });
 const kimiKey = (await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY })).entry;

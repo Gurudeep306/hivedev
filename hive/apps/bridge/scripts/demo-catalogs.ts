@@ -37,6 +37,9 @@ function mcp() {
     s('io.github.demo/docs-search', 'Docs search', 'Search up-to-date library docs from your agent.', 'https://docs-search.example/mcp'),
     s('io.github.demo/browser', 'Browser', 'Open pages, click and read them in a headless browser.', undefined, '@demo/browser-mcp'),
     s('io.github.demo/sqlite', 'SQLite', 'Query a local SQLite file, read-only by default.', undefined, '@demo/sqlite-mcp'),
+    s('io.github.demo/issues', 'Issue tracker', 'An MCP server for creating, searching and closing issues across your repositories.', undefined, '@demo/issues-mcp'),
+    s('io.github.demo/weather', 'Weather', 'Forecasts, rain alerts and air quality for any place.', 'https://weather.example/mcp'),
+    s('io.github.demo/figma-bridge', 'Design files', 'Reads frames, components and colour styles from your design files.', 'https://design.example/mcp'),
     ...(day === 2 ? [s('io.github.demo/calendar', 'Calendar', 'Read and draft events in your calendar.', 'https://calendar.example/mcp')] : []),
   ], metadata: { count: day === 2 ? 4 : 3 } };
 }
@@ -46,6 +49,21 @@ const SKILLS: [string, string][] = [
   ['frontend-design', 'Design distinctive, production-grade web pages.'], ['canvas-design', 'Make posters and visual art as PNG or PDF.'],
 ];
 const SKILLS_2: [string, string][] = [['webapp-testing', 'Test a local web app with Playwright.'], ['theme-factory', 'Apply a ready-made theme to slides, docs and pages.']];
+const PLUGINS = [
+  { name: 'code-review', description: 'Automated code review for pull requests using several focused reviewers, with scores that filter out false alarms.', category: 'productivity', source: './plugins/code-review' },
+  { name: 'commit-commands', description: 'Commands for git commit workflows including commit, push and pull request creation.', category: 'productivity', source: './plugins/commit-commands' },
+  { name: 'issue-tracker', description: 'Connects your AI to an issue tracker to create and update tasks, then writes stand-ups from them.', category: 'productivity', source: './plugins/issue-tracker' },
+  { name: 'security-guidance', description: 'Warns about risky patterns while code is written: injection, unsafe eval, secrets in files.', category: 'security', source: './plugins/security-guidance' },
+  { name: 'frontend-design', description: 'Create distinctive, production-grade interfaces that avoid generic looks.', category: 'design', source: './plugins/frontend-design' },
+  { name: 'pg-explorer', description: 'Explore a Postgres database: schemas, slow queries and safe read-only questions.', category: 'database', source: { source: 'url', url: 'https://github.com/demo/pg-explorer.git' } },
+  { name: 'learning-mode', description: 'Teaches while it codes: explains each choice and leaves small exercises for you.', category: 'learning', source: './plugins/learning-mode' },
+];
+const PLUGIN_FILES: Record<string, string> = {
+  'plugins/issue-tracker/.mcp.json': JSON.stringify({ mcpServers: { issues: { command: 'npx', args: ['-y', '@demo/issues-mcp@1.0.0'], env: { ISSUES_TOKEN: '${ISSUES_TOKEN}' } } } }),
+  'plugins/issue-tracker/commands/standup.md': '---\ndescription: Write a short stand-up from yesterday’s issues.\n---\nList what moved yesterday, what is blocked, and what is next.',
+  'plugins/code-review/commands/code-review.md': '---\ndescription: Review the current change and list only what matters.\n---\nReview the diff. Report only real problems, most severe first.',
+  'plugins/frontend-design/skills/frontend-design/SKILL.md': '---\nname: frontend-design\ndescription: Use when building web pages that must look distinctive.\n---\nPick a clear visual direction before writing code.',
+};
 const skills = () => (day === 2 ? [...SKILLS, ...SKILLS_2] : SKILLS);
 
 /** Answers a catalog URL, or null when it isn't one. */
@@ -55,6 +73,10 @@ export function demoCatalog(url: string): Response | null {
   if (url.startsWith('https://registry.modelcontextprotocol.io/')) return json(mcp());
   if (url.endsWith('/hive/catalog/hive.json')) return json({ providers: [], notes: {} });
   if (url === 'https://api.github.com/repos/anthropics/skills/git/trees/HEAD?recursive=1') return json({ tree: skills().map(([n]) => ({ path: `skills/${n}/SKILL.md`, type: 'blob' })) });
+  if (url === 'https://raw.githubusercontent.com/anthropics/claude-plugins-official/HEAD/.claude-plugin/marketplace.json') return json({ plugins: PLUGINS });
+  if (url.startsWith('https://api.github.com/repos/anthropics/claude-plugins-official/git/trees/')) return json({ tree: Object.keys(PLUGIN_FILES).map((path) => ({ path, type: 'blob' })) });
+  const pf = /^https:\/\/raw\.githubusercontent\.com\/anthropics\/claude-plugins-official\/HEAD\/(.+)$/.exec(url);
+  if (pf) return PLUGIN_FILES[decodeURIComponent(pf[1]!)] ? new Response(PLUGIN_FILES[decodeURIComponent(pf[1]!)]) : new Response('not found', { status: 404 });
   const sk = /^https:\/\/raw\.githubusercontent\.com\/anthropics\/skills\/HEAD\/skills\/([a-z-]+)\/SKILL\.md$/.exec(url);
   if (sk) {
     const hit = skills().find(([n]) => n === sk[1]);

@@ -10,6 +10,7 @@ import { getSetting, setSetting } from '../lib/settings.js';
 import { sourcesPrompt, webSearch, type Hit } from './search.js';
 import { findLinks, readLink, readsPrompt, type Read } from './read.js';
 import { canOpen } from '../lib/lock.js';
+import { skillsFor } from '../extensions/ext.js';
 import type { SessionEvent } from '../bridge/protocol.js';
 import { bridgePlans, bridges, vaultItems } from '../db/schema.js';
 import { inArray, isNull } from 'drizzle-orm';
@@ -327,6 +328,10 @@ export class ChatService {
     const study = !!lastUser?.meta?.study;
     let system = SYSTEM + memoryPrompt(mem) + (study ? STUDY_PROMPT : '');
     const ask = lastUser?.text.replace(/\n\n<file[\s\S]*$/, '') ?? req.text;
+    // "/name …" calls an installed skill: its instructions shape this reply.
+    const called = /^\/([a-z0-9][a-z0-9-]{0,63})(?=\s|$)/.exec(ask.trim())?.[1];
+    const skill = called ? skillsFor(this.hive, userId).find((s) => s.name === called) : undefined;
+    if (skill) system += `\n\nThe person called the installed skill "/${skill.name}" (${skill.description.slice(0, 200)}). Follow its instructions for this reply, as far as they fit a chat. Ignore any part that asks for tools you don't have.\n<skill name="${skill.name}">\n${skill.body.slice(0, 24_000)}\n</skill>`;
     let hits: Hit[] = [], searchNote: string | undefined;
     if (req.web ?? lastUser?.meta?.web) {
       emit({ t: 'searching' });

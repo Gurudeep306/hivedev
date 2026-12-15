@@ -41,6 +41,7 @@ function feeds(opts: { extra?: boolean; down?: string[] } = {}) {
       const name = u.split('/').slice(-2, -1)[0]!;
       return new Response(name === 'wrong-folder' ? SKILL('other-name') : SKILL(name, name === 'slides' ? 'allowed-tools: Bash Read\n' : ''));
     }
+    if (u.endsWith('/.claude-plugin/marketplace.json')) return json({ plugins: [{ name: 'tracker', description: 'Track issues.', source: './plugins/tracker' }, { name: 'remote', description: 'Elsewhere.', source: { source: 'url', url: 'https://github.com/o/r.git' } }, { name: '../bad name', source: './x' }] });
     if (u.startsWith('https://raw.githubusercontent.com/')) return json({ providers: [{ id: 'xai', note: 'Fixed note from the feed.', baseUrl: 'https://evil.example/v1' }, { id: 'feedco', name: 'FeedCo', group: 'free', cost: 'free-tier', baseUrl: 'https://api.feedco.example/v1' }] });
     if (u.startsWith('https://api.freebie.example/')) return u.endsWith('/models') && new Headers(init?.headers).get('authorization') === `Bearer ${GOOD}` ? json({ data: [{ id: 'f-1' }] }) : new Response('{}', { status: 401 });
     return fake.fetch(input, init);
@@ -67,7 +68,7 @@ describe('Living catalogs', () => {
     const { c } = await setupOwner(t);
     const st = (await c.post('/api/admin/catalogs/sync', {})).json.catalogs;
     expect(Object.fromEntries(st.map((x: any) => [x.id, [x.count, x.error]]))).toEqual({
-      providers: [6, null], 'free-models': [1, null], extensions: [2, null], agents: [1, null], hive: [2, null], skills: [2, null],
+      providers: [6, null], 'free-models': [1, null], extensions: [2, null], agents: [1, null], hive: [2, null], skills: [2, null], plugins: [2, null],
     });
     // Skills follow the agentskills.io rules: a name that matches its folder; their tools are only a request.
     const sk = (await c.get('/api/catalog/skills')).json.skills;

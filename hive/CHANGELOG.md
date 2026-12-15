@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Extensions.** A new Extensions page (G E) for tools, skills and plugins, open source first. Tools are MCP servers
+  from the official MCP Registry; skills are `SKILL.md` packs; plugins come from open plugin marketplaces, and Hive
+  installs the tools and skills inside them (and lists the parts it leaves out). Every card says in a plain sentence
+  what that one does, gives an example request to try, shows what it touches (your computer, an online service, a
+  key) and has its own small honeycomb mark. Install just for you; keys are sealed in your vault. Your Bridge starts a
+  tool once to list its tools for you to approve; if the list ever changes, Hive leaves that tool out and asks again.
+  Approved tools go to your agents in every new session. Type `/name` in a chat to use a skill. Versions are pinned,
+  and safe updates (same way of running, no new keys) install themselves. Admins can install one for everyone or
+  block one for everyone.
 - **Catalogs that say what's new.** Hive now also reads Agent Skills (folders with a `SKILL.md`, the open
   agentskills.io format) from open-source GitHub repositories, starting with anthropics/skills; each skill is checked
   (a lowercase name that matches its folder, a description) and keeps its own licence text. Hive remembers when it

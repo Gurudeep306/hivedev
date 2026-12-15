@@ -84,7 +84,7 @@
 .cp-chip.honey { color: var(--honey-text); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); }
 .cp-chip button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: inherit; }
 .cp-chip button:hover { background: var(--hover); }
-.cp-fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .msg .cp-chip { padding-right: 10px; }
 .cp-plus { position: relative; }
 .cp-scrim { position: fixed; inset: 0; z-index: 40; }

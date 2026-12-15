@@ -87,6 +87,7 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
       { path: 'c/:id', element: <Chat /> },
       { path: 'radar', lazy: () => import('./pages/Radar').then((m) => ({ Component: m.Radar })) },
       { path: 'library', lazy: () => import('./pages/Library').then((m) => ({ Component: m.Library })) },
+      { path: 'extensions', lazy: () => import('./pages/Extensions').then((m) => ({ Component: m.Extensions })) },
       { path: 'study', lazy: () => import('./pages/Study').then((m) => ({ Component: m.Study })) },
       { path: 'build', lazy: () => import('./pages/Home').then((m) => ({ Component: m.Home })) },
       { path: 'settings', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.SettingsLayout })), children: [

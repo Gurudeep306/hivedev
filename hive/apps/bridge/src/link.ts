@@ -4,6 +4,7 @@ import {
   HEARTBEAT_MS, publicKeyFromRaw, verifyCommand, verifyOrigin, type AgentInfo, type CommandPayload, type PlanInfo, type PlanLimit, type SessionEvent, type UsageReading, type VerifyState,
 } from '../../server/src/bridge/protocol.js';
 import { AgentHost } from './acp-host.js';
+import { forSession, probe, type McpIn } from './mcp.js';
 import { save, VERSION, type Config, type Folder } from './config.js';
 import { dropAccount, isPlanCli, newAccount, planAsk, PlanLogin, planState, saveLimits } from './plans.js';
 import { launchFor, registry, type RegistryAgent } from './registry.js';
@@ -219,6 +220,12 @@ export class Link {
           .finally(() => this.planAsks.delete(askId));
         return { accepted: true };
       }
+      case 'mcp.probe': {
+        const list = (Array.isArray(a.servers) ? a.servers as McpIn[] : []).slice(0, 10);
+        const results = [];
+        for (const s of list) results.push(await probe(s));
+        return { results };
+      }
       case 'plan.cancel': { this.planAsks.get(String(a.askId))?.abort(); return {}; }
       case 'agents.check': { const agents = await this.checkAgents(); this.send({ t: 'agents', agents }); return { agents }; }
       case 'session.start': {
@@ -231,10 +238,12 @@ export class Link {
         if (a.worktree && await isGitRepo(folder.path)) root = (await addWorktree(folder.path, String(a.worktree), typeof a.base === 'string' ? a.base : 'HEAD')).dir;
         const host = await AgentHost.start(launch, { event: (e) => this.event(e), permission: (ask) => this.ask(ask) }, root);
         let sessionId: string;
-        try { sessionId = await host.newSession(root, folder.commands, a.mode === 'read-only'); } catch (e) { host.close(); throw e; }
+        // Your installed tools: checked against what you approved, then handed to the agent.
+        const tools = await forSession(Array.isArray(a.mcp) ? a.mcp as McpIn[] : [], host.mcpCaps).catch(() => ({ servers: [], seen: [] }));
+        try { sessionId = await host.newSession(root, folder.commands, a.mode === 'read-only', tools.servers); } catch (e) { host.close(); throw e; }
         this.sessions.set(sessionId, { host, agentId, folder, root, worktree: root !== folder.path, busy: false });
         this.status('online');
-        return { sessionId, worktree: root !== folder.path };
+        return { sessionId, worktree: root !== folder.path, mcp: tools.seen };
       }
       case 'session.prompt': {
         const s = this.session(a.sessionId);

@@ -12,12 +12,12 @@ import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
 import { DEMO } from '../demo/flag';
 import { ChatList } from '../chat/ChatList';
 
-const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', study: 'Chat', radar: 'Chat', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'AI', agents: 'AI', keyring: 'AI', fuel: 'AI', settings: 'Account', teams: 'Account', admin: 'Admin', control: 'Admin' };
+const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', study: 'Chat', radar: 'Chat', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'AI', agents: 'AI', keyring: 'AI', fuel: 'AI', extensions: 'AI', settings: 'Account', teams: 'Account', admin: 'Admin', control: 'Admin' };
 const SUB: Record<string, string> = { memory: 'Memory', scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
 /** g then a key: jump anywhere, like Linear and GitHub. */
-const GO: Record<string, [string, string]> = { h: ['/', 'New chat'], y: ['/library', 'Library'], u: ['/study', 'Study'], m: ['/radar', 'Free-limit radar'], d: ['/build', 'Build'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Your AIs'], f: ['/fuel', 'Fuel'], t: ['/teams', 'Teams'], s: ['/settings', 'Settings'] };
+const GO: Record<string, [string, string]> = { h: ['/', 'New chat'], y: ['/library', 'Library'], u: ['/study', 'Study'], m: ['/radar', 'Free-limit radar'], d: ['/build', 'Build'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Your AIs'], e: ['/extensions', 'Extensions'], f: ['/fuel', 'Fuel'], t: ['/teams', 'Teams'], s: ['/settings', 'Settings'] };
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]');
-const TITLES: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Library', study: 'Study', radar: 'Free-limit radar', settings: 'Settings', control: 'Admin panel', admin: 'Admin panel', keyring: 'Your AIs', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks', teams: 'Teams' };
+const TITLES: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Library', study: 'Study', radar: 'Free-limit radar', settings: 'Settings', control: 'Admin panel', admin: 'Admin panel', keyring: 'Your AIs', extensions: 'Extensions', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks', teams: 'Teams' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -124,6 +124,7 @@ export function Shell({ me }: { me: Me }) {
               {item('/radar', 'radar', 'Free limits')}
               {item('/build', 'build', 'Build', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
               {item('/keyring', 'key', 'Your AIs')}
+              {item('/extensions', 'wand', 'Extensions')}
               {item('/teams', 'team', 'Teams')}
               {item('/settings', 'gear', 'Settings')}
               {admin && item('/admin', 'shield', 'Admin panel')}
@@ -144,6 +145,7 @@ export function Shell({ me }: { me: Me }) {
           {item('/bridges', 'plug', 'Bridge')}
           {item('/agents', 'agents', 'Agents & Models')}
           {item('/keyring', 'key', 'Your AIs')}
+          {item('/extensions', 'wand', 'Extensions')}
           {item('/fuel', 'fuel', 'Fuel')}
           <div className="nav-label">{admin ? 'Account & admin' : 'Account'}</div>
           {item('/teams', 'team', 'Teams')}

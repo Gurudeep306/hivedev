@@ -12,7 +12,7 @@ const KIND_ICON: Record<string, string> = { project: 'folder', work: 'arrow', ru
 const COMMANDS: [string, string, string][] = [
   ['New Work Order', 'plus', '/work/new'], ['Open Inbox', 'inbox', '/inbox'], ['Runs', 'runs', '/runs'], ['Projects', 'folder', '/projects'],
   ['Playbooks', 'refresh', '/playbooks'], ['New Playbook', 'plus', '/playbooks/new'], ['Fuel', 'fuel', '/fuel'], ['Agents', 'agents', '/agents'],
-  ['Your AIs', 'key', '/keyring'], ['Bridges', 'plug', '/bridges'], ['Notifications', 'info', '/settings/notifications'], ['Settings', 'gear', '/settings'],
+  ['Your AIs', 'key', '/keyring'], ['Extensions', 'wand', '/extensions'], ['Bridges', 'plug', '/bridges'], ['Notifications', 'info', '/settings/notifications'], ['Settings', 'gear', '/settings'],
 ];
 
 /** ⌘K: jump anywhere, find anything you can see, or ask a project's Master about its code (read-only). */

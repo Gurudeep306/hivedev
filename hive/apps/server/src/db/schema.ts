@@ -630,3 +630,55 @@ export const keyShares = sqliteTable('key_shares', {
   sharedBy: text('shared_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.entryId, t.teamId] }), index('key_shares_team').on(t.teamId)]);
+
+/** Tools (MCP servers), skills and plugins a person installed; userId null means an admin installed it for everyone. */
+export const extensionInstalls = sqliteTable('extension_installs', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['tool', 'skill', 'plugin'] }).notNull(),
+  /** The catalog id: registry name, skill id, or marketplace/plugin. */
+  ref: text('ref').notNull(),
+  title: text('title').notNull(),
+  /** Pinned version (registry version, or the content hash for skills and plugins). */
+  version: text('version').notNull(),
+  spec: text('spec', { mode: 'json' }).$type<InstallSpec>().notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  autoUpdate: integer('auto_update', { mode: 'boolean' }).notNull().default(true),
+  /** A newer version that changes how it runs or needs new keys: waits for you. */
+  updateTo: text('update_to'),
+  createdBy: text('created_by').notNull(),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at').notNull().default(now),
+}, (t) => [index('ext_installs_user').on(t.userId), index('ext_installs_ref').on(t.kind, t.ref)]);
+
+/** Extensions an admin blocked: they can't be installed and are left out of every session. */
+export const extensionBlocks = sqliteTable('extension_blocks', {
+  kind: text('kind', { enum: ['tool', 'skill', 'plugin'] }).notNull(),
+  ref: text('ref').notNull(),
+  reason: text('reason'),
+  blockedBy: text('blocked_by').notNull(),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.kind, t.ref] })]);
+
+/** The tool list a person approved for one server of an install, as a hash. A different hash means "ask again". */
+export const extensionApprovals = sqliteTable('extension_approvals', {
+  installId: text('install_id').notNull().references(() => extensionInstalls.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  server: text('server').notNull(),
+  hash: text('hash').notNull(),
+  tools: text('tools', { mode: 'json' }).$type<{ name: string; description: string }[]>().notNull(),
+  approvedAt: integer('approved_at'),
+  /** Set when a session saw different tools than the approved ones. */
+  changedAt: integer('changed_at'),
+  seenHash: text('seen_hash'),
+}, (t) => [primaryKey({ columns: [t.installId, t.userId, t.server] })]);
+
+export type McpEnv = { name: string; secret: boolean; required: boolean; description?: string };
+/** One MCP server, ready to hand to an agent: run on the Bridge (stdio) or reached online (remote). */
+export type McpServerSpec = {
+  name: string;
+  stdio?: { command: 'npx' | 'uvx' | 'docker'; args: string[]; env: McpEnv[] };
+  remote?: { type: 'http' | 'sse'; url: string; headers: McpEnv[] };
+};
+export type SkillDoc = { name: string; description: string; body: string; from?: string };
+export type InstallSpec = { servers: McpServerSpec[]; skills: SkillDoc[]; skipped: string[] };
