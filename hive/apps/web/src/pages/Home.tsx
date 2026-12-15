@@ -1,4 +1,4 @@
-import { BusyBees, LiveHive } from '../ui/Bees';
+import { BusyBees, HexSteps, LiveHive } from '../ui/Bees';
 import { useCallback } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import type { Me } from '../api';
@@ -48,7 +48,7 @@ export function Home() {
         {data && (
           <div className="hh-stats">
             <Link to="/inbox" className={data.needs.length ? 'need' : undefined}><b>{data.needs.length}</b><span>Need you</span></Link>
-            <Link to="/runs" className={data.live.length ? 'live' : undefined}><b>{data.live.length ? <>{data.live.length}<BusyBees size={20} /></> : 0}</b><span>Running now</span></Link>
+            <Link to="/runs" className={data.live.length ? 'live' : undefined}><b>{data.live.length ? <>{data.live.length}<BusyBees size={20} /></> : 0}</b><span>In progress</span></Link>
             <Link to="/runs"><b>{merged.length}</b><span>Finished today</span></Link>
             <Link to="/bridges" className={data.setup.bridgeOnline ? 'ok' : undefined}><b><i className={`hh-dot${data.setup.bridgeOnline ? ' on' : ''}`} />{data.setup.bridgeOnline ? 'Online' : data.setup.bridge ? 'Offline' : 'Not paired'}</b><span>Your laptop</span></Link>
           </div>
@@ -69,7 +69,7 @@ export function Home() {
               <div className="sec-h"><h2>Running now</h2><Link className="faint" to="/runs">All runs →</Link></div>
               <ul className="checklist">{data.live.map((r) => (
                 <li key={r.id}><span className="tick">{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />}</span>
-                  <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small>{pname(r.projectId)} · {STAGES.find(([k]) => k === r.stage)?.[1]} · {STATE_TEXT[r.state]}{r.note ? ` — ${r.note}` : ''}</small></div>
+                  <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small className="run-sub"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{pname(r.projectId)} · {STAGES.find(([k]) => k === r.stage)?.[1]} · {STATE_TEXT[r.state]}{r.note ? ` — ${r.note}` : ''}</small></div>
                   {r.stage === 'merge' && r.prNumber != null && <Link className="btn ghost sm" to={`/review/${r.id}`}>Review<Icon name="arrow" /></Link>}
                 </li>))}
               </ul>

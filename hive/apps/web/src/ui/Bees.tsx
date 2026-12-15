@@ -168,9 +168,10 @@ export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', 
 export function BusyBees({ size = 22 }: { size?: number }) {
   return (
     <span className="busy-bees" style={{ width: size, height: size }} aria-hidden="true">
-      <svg viewBox="-20 -20 40 40" width={size} height={size}>
-        <g className="orbit"><g transform="translate(11 0) rotate(90)"><BeeShape s={0.95} /></g></g>
-        <g className="orbit o2"><g transform="translate(-6 0) rotate(-90)"><BeeShape s={0.75} /></g></g>
+      <svg viewBox="-17 -17 34 34" width={size} height={size}>
+        <circle className="bb-ring" r="10" />
+        <g className="orbit"><g transform="translate(10 0) rotate(90)"><BeeShape s={1.05} /></g></g>
+        <g className="orbit o2"><g transform="translate(-6 0) rotate(-90)"><BeeShape s={0.8} /></g></g>
       </svg>
     </span>
   );
@@ -186,6 +187,19 @@ export function RestingBee({ size = 120 }: { size?: number }) {
       <polygon className="rc f" points={hexPts(15, 14, 9.5)} />
       <ellipse className="rshadow" cx="-8" cy="34" rx="9" ry="2" />
       <g className="hover"><g transform="translate(-12 -18) rotate(-8)"><BeeShape s={2} /></g></g>
+    </svg>
+  );
+}
+
+/** A run's progress as a short row of comb cells: filled up to where it is, the current one pulsing. */
+export function HexSteps({ at, total = 12, state }: { at: number; total?: number; state: string }) {
+  const r = 6, w = Math.sqrt(3) * r + 2.2;
+  const done = state === 'done';
+  return (
+    <svg className={`hex-steps s-${state}`} viewBox={`-${r + 1} -${r + 1} ${w * total + 2} ${2 * r + 2}`} width={(w * total + 2) * 0.95} height={(2 * r + 2) * 0.95} role="img" aria-label={`Step ${Math.min(at + 1, total)} of ${total}`}>
+      {Array.from({ length: total }, (_, i) => (
+        <polygon key={i} points={hexPts(i * w, 0, r)} className={done || i < at ? 'hs ok' : i === at ? 'hs now' : 'hs'} />
+      ))}
     </svg>
   );
 }

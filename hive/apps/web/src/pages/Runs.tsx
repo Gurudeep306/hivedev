@@ -1,4 +1,4 @@
-import { BusyBees, RestingBee } from '../ui/Bees';
+import { BusyBees, HexSteps, RestingBee } from '../ui/Bees';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { get, message, post } from '../api';
@@ -29,13 +29,13 @@ export function Runs() {
   const live = runs.filter((r) => ['running', 'waiting', 'paused'].includes(r.state));
   const past = runs.filter((r) => !['running', 'waiting', 'paused'].includes(r.state));
   const table = (list: RunRow[]) => (
-    <div className="ledger-wrap"><table className="tbl">
+    <div className="ledger-wrap"><table className="tbl runs-tbl">
       <thead><tr><th>Run</th><th>Project</th><th>Stage</th><th>State</th><th>Master</th><th>Started</th></tr></thead>
       <tbody>{list.map((r) => (
         <tr key={r.id}>
           <td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link>{r.kind === 'revert' && <span className="chip warn">revert</span>}</td>
           <td>{pname(r.projectId)}</td>
-          <td>{stageLabel(r)}</td>
+          <td><span className="stage-cell"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{stageLabel(r)}</span></td>
           <td>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state] ?? r.state}{r.note && <div className="faint" style={{ fontSize: 12, maxWidth: 360 }}>{r.note}</div>}</td>
           <td className="faint">{r.masterName ?? r.masterAgent ?? '—'}</td>
           <td className="faint">{ago(r.startedAt)}</td>
@@ -114,7 +114,7 @@ export function RunPage() {
         <ol className="stages" aria-label="Stages">
           {STAGES.map(([k, label], i) => {
             const cls = i < reached || r.state === 'done' ? 'ok' : i === reached ? (r.state === 'failed' ? 'bad' : 'now') : '';
-            return <li key={k} className={cls} aria-current={i === reached ? 'step' : undefined}>{cls === 'ok' && <Icon name="check" size={12} />}{label}</li>;
+            return <li key={k} className={cls} aria-current={i === reached ? 'step' : undefined}>{cls === 'ok' && <Icon name="check" size={12} />}{cls === 'now' && r.state === 'running' && <BusyBees size={16} />}{label}</li>;
           })}
         </ol>
         {r.note && <Banner kind={r.state === 'failed' ? 'warn' : 'info'} title={r.state === 'paused' ? 'Paused' : r.state === 'waiting' ? 'Waiting' : r.state === 'failed' ? 'Stopped' : 'Note'}>{r.note}</Banner>}

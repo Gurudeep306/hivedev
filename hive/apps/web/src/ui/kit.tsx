@@ -1,3 +1,4 @@
+import { BeeShape } from './Bees';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, St } from './icons';
 
@@ -17,7 +18,7 @@ export function Toasts({ children }: { children: ReactNode }) {
       {children}
       <div className="toasts" role="status" aria-live="polite">
         {list.map((t) => (
-          <div key={t.id} className="toast"><St kind={t.kind} /><div><b>{t.title}</b>{t.body && <small>{t.body}</small>}</div>
+          <div key={t.id} className={`toast k-${t.kind}`}>{t.kind === 'done' && <svg className="toast-bee" viewBox="-12 -12 24 24" aria-hidden="true"><BeeShape s={1} /></svg>}<St kind={t.kind} /><div><b>{t.title}</b>{t.body && <small>{t.body}</small>}</div>
             <button className="btn quiet sm icon-only" aria-label="Dismiss" onClick={() => setList((l) => l.filter((x) => x.id !== t.id))}><Icon name="x" /></button></div>
         ))}
       </div>
