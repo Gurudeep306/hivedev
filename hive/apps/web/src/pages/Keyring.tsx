@@ -11,6 +11,8 @@ import { RestingBee } from '../ui/Bees';
 import { useLoad } from './Settings';
 import { PlanAccounts } from './PlanAccounts';
 import { CloudBox } from './CloudBox';
+import { Walkthrough } from '../ui/Walkthrough';
+import { keySteps } from '../guides/guides';
 import '../styles/keyring.css';
 
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
@@ -146,11 +148,14 @@ function KeySteps({ p }: { p: Provider }) {
   if (!p.keyUrl) return null;
   const host = new URL(p.keyUrl).host;
   return (
+    <div className="learn">
     <ol className="key-steps">
       <li><span>Open <b>{host}</b> and sign in{p.freeTier ? ' (free account)' : ''}.</span><a className="btn sm" href={p.keyUrl} target="_blank" rel="noopener noreferrer"><Icon name="arrow" size={14} />Open {host}</a></li>
       <li><span>Create a new key{p.costsMoney ? ', and add credits or a payment method there' : ''}. Copy it.</span></li>
       <li><span>Paste it below. Hive checks it with {p.name} before saving it, sealed with your own key.</span></li>
     </ol>
+    <Walkthrough title={`Get a ${p.name} key`} steps={keySteps({ id: p.id, name: p.name, keyUrl: p.keyUrl, freeTier: p.freeTier, costsMoney: p.costsMoney })} />
+    </div>
   );
 }
 

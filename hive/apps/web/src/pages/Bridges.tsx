@@ -4,6 +4,8 @@ import { Link, useOutletContext } from 'react-router';
 import { del, message, patch, post, type Me } from '../api';
 import { countdown } from '../fmt';
 import { useLive } from '../live';
+import { Walkthrough } from '../ui/Walkthrough';
+import { pairSteps } from '../guides/guides';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { signedInSt, signedInText, TryAgent, type Bridge } from './Agents';
@@ -116,6 +118,7 @@ export function PairDialog({ download, onClose }: { download?: string; onClose: 
   return (
     <Dialog open wide title="Pair a machine" onClose={onClose} footer={<button className="btn primary" onClick={onClose}>{online ? 'Done' : 'Close'}</button>}>
       {err ? <Banner kind="warn" title="Couldn’t make a code">{err}</Banner> : !code ? <HexLoad label="Making a pairing code…" /> : (
+        <div className="learn">
         <ol className="pair-steps">
           <li><b>Have Node.js 22 or newer</b> on that machine. Check with <code className="mono">node --version</code>; get it from <a href="https://nodejs.org" target="_blank" rel="noopener noreferrer">nodejs.org</a>.</li>
           <li><b>Download the Bridge</b> from your own Hive (one file, no install): <a className="btn ghost sm" href={file} download><Icon name="download" />hive-bridge.mjs</a></li>
@@ -131,6 +134,8 @@ export function PairDialog({ download, onClose }: { download?: string; onClose: 
           </li>
           <li className="faint">Each agent signs in on that machine on its own (for example, run <code className="mono">claude</code> once and log in). Hive never sees those logins.</li>
         </ol>
+        <Walkthrough title="Pair your computer" steps={pairSteps()} />
+        </div>
       )}
     </Dialog>
   );

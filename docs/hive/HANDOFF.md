@@ -85,6 +85,17 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
 - UI audit: `HIVE_URL=http://localhost:4100 HIVE_USER=owner HIVE_PASS=… node apps/web/scripts/ui-audit.mjs`, run against a built server seeded with an owner account.
 
 ## For the user
+
+**Recording the guide steps on other sites** (GitHub, claude.ai, Groq, …). These need your own accounts, so they
+can't be recorded here. On your computer, in the `hive/` folder, after `pnpm install`:
+
+    node apps/web/scripts/record-outside.mjs --list      # which steps, which are done
+    node apps/web/scripts/record-outside.mjs             # record them all (or --only=gh-authorize,key-groq)
+
+It asks for your GitHub login, name and emails (kept in memory only) and hides them, avatars, email/password boxes
+and anything key-like before recording. A browser opens on each step: get there, press Enter, do it, press Enter. Watch
+each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-recorded with
+`node apps/web/scripts/record-guides.mjs` against the demo (`pnpm --filter @hivedev/bridge exec tsx scripts/demo-seed.ts`).
 - Turn on GitHub Pages: Settings → Pages → Source "GitHub Actions". Then Settings → Environments → github-pages → allow the branch `claude/youthful-darwin-wijb7u` (by default only `main` may deploy). The demo then lives at https://gurudeep306.github.io/hivedev/.
 - Turn on private vulnerability reporting (repo Settings → Code security → Private vulnerability reporting). SECURITY.md and CODE_OF_CONDUCT.md send reports there.
 - Publish the Bridge (needs your free npm account, plus a free npm organisation called `hivedev` for the `@hivedev` scope, or rename the package):

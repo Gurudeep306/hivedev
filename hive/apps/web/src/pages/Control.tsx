@@ -6,6 +6,8 @@ import { Icon, St } from '../ui/icons';
 import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
 import { ActionTag, device, useLoad } from './Settings';
 import '../styles/control.css';
+import { Walkthrough } from '../ui/Walkthrough';
+import { boxAppSteps, githubAppSteps } from '../guides/guides';
 
 const owner = (me: Me) => me.user.role === 'owner';
 
@@ -352,7 +354,10 @@ export function GitHub() {
         ) : owner(me) ? (
           <>
             <p className="faint">Hive creates its own private GitHub App, owned by you. Its keys are sealed on this server. Nobody else’s app is involved. Runs use it from phase 5.</p>
-            <ol className="howto"><li>Click <b>Create on GitHub</b> and confirm on github.com.</li><li>GitHub sends you back here.</li><li>Install the app on the repositories you choose.</li></ol>
+            <div className="learn">
+              <ol className="howto"><li>Click <b>Create on GitHub</b> and confirm on github.com.</li><li>GitHub sends you back here.</li><li>Install the app on the repositories you choose.</li></ol>
+              <Walkthrough title="Create Hive’s GitHub App" steps={githubAppSteps()} />
+            </div>
             <div className="form-row">
               <Field id="org" label="Organization (optional)" hint="Leave empty to create it under your own account."><input id="org" className="input" value={org} onChange={(e) => setOrg(e.target.value)} placeholder="my-org" /></Field>
               <button className="btn primary" disabled={busy} onClick={() => void connect()}>{busy ? <Spinner /> : <Icon name="github" />}Create on GitHub</button>
@@ -389,11 +394,14 @@ function BoxSetup({ canEdit }: { canEdit: boolean }) {
     <section className="card pad">
       <div className="sec-h"><h2><Icon name="cloud" />Cloud boxes</h2>{data.configured ? <span className="chip ok"><St kind="done" />On</span> : <span className="chip"><St kind="need" />Off</span>}</div>
       <p className="faint">Lets each person make a free GitHub Codespace in their own GitHub account that runs their plan accounts with their laptop off. It needs one GitHub OAuth app (free, separate from the GitHub App above).</p>
-      <ol className="howto">
-        <li>On GitHub: <b>Settings → Developer settings → OAuth Apps → New OAuth App</b>.</li>
-        <li>Homepage URL and Authorization callback URL: copy them from below.</li>
-        <li>Register it, then <b>Generate a new client secret</b>, and paste both here.</li>
-      </ol>
+      <div className="learn">
+        <ol className="howto">
+          <li>On GitHub: <b>Settings → Developer settings → OAuth Apps → New OAuth App</b>.</li>
+          <li>Homepage URL and Authorization callback URL: copy them from below.</li>
+          <li>Register it, then <b>Generate a new client secret</b>, and paste both here.</li>
+        </ol>
+        <Walkthrough title="Turn on cloud boxes" steps={boxAppSteps()} />
+      </div>
       <dl className="kv">
         <dt>Homepage URL</dt><dd className="row gap8"><code className="mono">{data.homepage}</code><button className="btn quiet sm" onClick={() => copy(data.homepage)}>Copy</button></dd>
         <dt>Callback URL</dt><dd className="row gap8"><code className="mono">{data.callback}</code><button className="btn quiet sm" onClick={() => copy(data.callback)}>Copy</button></dd>

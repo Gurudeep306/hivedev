@@ -5,6 +5,8 @@ import { del, message, post } from '../api';
 import { Icon, St } from '../ui/icons';
 import { Banner, Spinner, useToast, When } from '../ui/kit';
 import { useLoad } from './Settings';
+import { Walkthrough } from '../ui/Walkthrough';
+import { boxSteps } from '../guides/guides';
 
 type Box = { name: string; webUrl: string; state: string; bridgeId: string | null; online: boolean; createdAt: number; lastUsedAt: string | null };
 type BoxInfo = { available: boolean; github: { login: string; connectedAt: number } | null; box: Box | null; error?: string; machine: { cores: number; idleMinutes: number } };
@@ -73,11 +75,14 @@ export function CloudBox({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolea
         <p className="faint box-note">{isAdmin ? <>Turn cloud boxes on once for everyone in <Link to="/settings/github">Settings → GitHub</Link>.</> : 'Not turned on for this Hive yet. Ask an admin.'}</p>
       ) : !github ? (
         <>
+          <div className="learn">
           <ol className="plan-how">
             <li><b>Connect GitHub.</b><span className="faint">Hive asks only for Codespaces access. Your box sits in your own account and uses your free quota.</span></li>
             <li><b>Make the box.</b><span className="faint">One click. It installs Claude Code and Codex and pairs itself with Hive. Takes about 3 minutes.</span></li>
             <li><b>Sign in to your plans here.</b><span className="faint">Add accounts below, pick the cloud box, and sign in on each company’s own page.</span></li>
           </ol>
+          <Walkthrough title="Make your cloud box" steps={boxSteps()} />
+          </div>
           {canAdd && <div className="row gap8 box-go"><button className="btn primary sm" disabled={busy === 'connect'} onClick={() => void connect()}>{busy === 'connect' ? <Spinner /> : <Icon name="github" />}Connect GitHub</button></div>}
         </>
       ) : !box ? (

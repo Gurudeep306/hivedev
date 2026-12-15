@@ -25,8 +25,12 @@ const FAKE_PLAN = fileURLToPath(new URL('../test/fake-plan.mjs', import.meta.url
 const KIMI_KEY = 'sk-kimi-test-key-1234567890';
 const dir = mkdtempSync(join(tmpdir(), 'hive-demo-'));
 process.env.HIVE_BRIDGE_HOME = join(dir, 'bridge-home');
+// What the stand-in plan program answers in the demo (it never calls any AI).
+process.env.HIVE_DEMO_PLAN_REPLY = 'Recursion is when a function solves a problem by calling itself on a smaller piece of it, until the piece is simple enough to answer directly. Example: factorial(n) = n × factorial(n − 1), with factorial(1) = 1.';
 const kimi = fakeModel('api.moonshot.ai', KIMI_KEY);
 const gh = new FakeGitHub();
+/** Groq's model list, so a demo Groq key checks out (recordings of adding a key). Nothing is sent to Groq. */
+const groqModels = () => new Response(JSON.stringify({ object: 'list', data: [{ id: 'demo-fast', object: 'model', owned_by: 'demo' }, { id: 'demo-large', object: 'model', owned_by: 'demo' }] }), { headers: { 'content-type': 'application/json' } });
 gh.installations[0]!.repos.push('acme/docs');
 gh.createRepo('acme/docs');
 const clone = (repo: string) => { const to = join(dir, repo.split('/')[1]!); execFileSync('git', ['clone', '-q', gh.bare(repo), to]); return to; };
@@ -44,7 +48,7 @@ const registry = () => new Response(JSON.stringify({ agents: [
 
 const origin = `http://localhost:${PORT}`;
 const app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: 'localhost' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase, githubWeb: GH_API }),
-  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => String(u) === REGISTRY ? registry() : String(u).startsWith('https://lite.duckduckgo.com/') ? demoSearch() : (String(u) === 'https://text.pollinations.ai/openai' || JSON.parse(typeof i?.body === 'string' ? i.body : '{}').stream) ? demoStream(JSON.parse(String(i?.body ?? '{}'))) : (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
+  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => String(u) === REGISTRY ? registry() : String(u).startsWith('https://api.groq.com/openai/v1/models') ? groqModels() : String(u).startsWith('https://lite.duckduckgo.com/') ? demoSearch() : (String(u) === 'https://text.pollinations.ai/openai' || JSON.parse(typeof i?.body === 'string' ? i.body : '{}').stream) ? demoStream(JSON.parse(String(i?.body ?? '{}'))) : (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
 await app.listen({ port: PORT, host: '127.0.0.1' });
 gh.connect(app);
 

@@ -5,6 +5,8 @@ import { del, message, post } from '../api';
 import { Icon, St } from '../ui/icons';
 import { Banner, CopyBox, Dialog, Field, Spinner, useToast } from '../ui/kit';
 import { useLoad } from './Settings';
+import { Walkthrough } from '../ui/Walkthrough';
+import { planSteps } from '../guides/guides';
 
 type Cli = 'claude' | 'codex' | 'antigravity';
 export type Plan = { bridgeId: string; bridgeName: string; online: boolean; id: string; cli: Cli; label: string; installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; version: string | null; detail: string | null };
@@ -56,14 +58,20 @@ export function PlanAccounts({ canAdd }: { canAdd: boolean }) {
       </div>
 
       {!p.data ? null : bridges.length === 0 ? (
+        <div className="learn">
         <ol className="plan-how">
           <li><b>Pick where your accounts live.</b><span className="faint">Your own computer, a free GitHub Codespace (works with your laptop off), or any server. Hive’s server never holds your logins.</span></li>
           <li><b>Connect it to Hive.</b><span className="faint">One command. It dials out to Hive; nothing on it is opened to the internet.</span></li>
           <li><b>Add your accounts and sign in here.</b><span className="faint">Hive shows each company’s own sign-in page. Then use them in any chat, anywhere.</span></li>
           <li className="plan-how-go"><span className="row gap8 wrap"><a className="btn primary sm" href="#box-h"><Icon name="cloud" size={14} />Use a cloud box</a><Link className="btn sm" to="/bridges">Use my own computer</Link></span></li>
         </ol>
+        <Walkthrough title="Add a plan account" steps={planSteps()} />
+        </div>
       ) : plans.length === 0 ? (
-        <p className="faint" style={{ margin: '14px 0 0' }}>No accounts yet. {canAdd && <button className="linkish" onClick={() => setAdding(true)}>Add your first one</button>}</p>
+        <div className="learn">
+          <p className="faint" style={{ margin: 0, flex: '1 1 280px' }}>No accounts yet. {canAdd && <button className="linkish" onClick={() => setAdding(true)}>Add your first one</button>}</p>
+          <Walkthrough title="Add a plan account" steps={planSteps()} />
+        </div>
       ) : (
         <ul className="plan-list">
           {plans.map((x) => {

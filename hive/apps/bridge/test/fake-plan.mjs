@@ -47,7 +47,8 @@ if (isLogin) {
     else out({ type: 'error', message: 'Please sign in.' });
     process.exit(1);
   }
-  const reply = `Fake ${cli} heard: ${String(prompt).trim().split('\n').at(-1)}`;
+  // The demo (scripts/demo-seed.ts) sets a sample answer for its recordings; tests see the echo.
+  const reply = process.env.HIVE_DEMO_PLAN_REPLY ?? `Fake ${cli} heard: ${String(prompt).trim().split('\n').at(-1)}`;
   if (cli === 'claude') {
     out({ type: 'system', subtype: 'init', session_id: 's1' });
     for (const w of reply.match(/\S+\s*/g)) out({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: w } } });

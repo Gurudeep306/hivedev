@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Show-me guides.** Every set-up flow (cloud box, plan accounts, API keys, pairing a computer, the GitHub App, cloud
+  box set-up) has a small box that plays real recordings of each step, with a pointer showing every click and the step
+  written under it. Click it to open it large, zoom up to 200% and step through. Steps on other companies' sites show a
+  link there until their recording is added.
 - **Cloud box.** One click makes a free GitHub Codespace in your own GitHub account. It runs your Hive Bridge with the
   official Claude Code and Codex programs, so your plan accounts answer with your laptop off. It sleeps when idle, and
   a chat that picks one of its accounts wakes it ("Waking your cloud box…", up to ~2 minutes). You can wake it, put it

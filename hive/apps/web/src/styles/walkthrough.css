@@ -1,0 +1,50 @@
+/* Walkthrough: a small box playing real recordings of each step; click to open it large and zoom. Page-only CSS. */
+
+.wt { width: 100%; max-width: 320px; display: grid; gap: 8px; }
+.wt-open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: var(--r-md); text-align: left; color: inherit; font: inherit; }
+.wt-open:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
+.wt-zoom-hint { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: var(--raised); color: var(--text-2); box-shadow: 0 0 0 1px var(--line-2); }
+.wt-open:hover .wt-zoom-hint { color: var(--text); }
+.wt-video, .wt-outside { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; background: var(--sunken); box-shadow: 0 0 0 1px var(--line-2), var(--shadow); object-fit: contain; }
+.wt-outside { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: 16px; }
+.wt-site { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); color: var(--text-2); }
+.wt-otext { font-size: 13px; line-height: 18px; color: var(--text-2); }
+.wt-cap { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; min-height: 36px; }
+.wt-n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 11px/1 var(--mono); color: var(--honey-text); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.wt-dots { display: flex; flex-wrap: wrap; margin-top: -4px; }
+.wt-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.wt-dots button::before { content: ''; width: 6px; height: 6px; border-radius: 3px; background: var(--line-2); transition: width .2s var(--ease), background-color .2s var(--ease); }
+.wt-dots button.on::before { width: 16px; background: var(--honey); }
+
+/* Large view */
+dialog.wt-big { width: min(1180px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 16px; background: var(--panel); color: var(--text); box-shadow: var(--shadow), 0 0 0 1px var(--line-2); display: none; flex-direction: column; overflow: hidden; }
+dialog.wt-big[open] { display: flex; }
+dialog.wt-big::backdrop { background: oklch(0 0 0 / .6); backdrop-filter: blur(3px); }
+.wt-big-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.wt-zv { min-width: 42px; text-align: center; font: 500 12px/1 var(--mono); color: var(--text-2); }
+.wt-big-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); }
+.wt-stage { overflow: auto; padding: 16px; background: var(--canvas); }
+.wt-scaler { min-width: 100%; }
+.wt-big .wt-video, .wt-big .wt-outside { aspect-ratio: auto; object-fit: contain; }
+.wt-big .wt-outside { min-height: 280px; align-items: center; text-align: center; }
+.wt-steps { list-style: none; margin: 0; padding: 10px; overflow: auto; display: grid; gap: 4px; align-content: start; border-left: 1px solid var(--line); }
+.wt-steps button { width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 0; border-radius: var(--r-md); background: none; color: var(--text-2); text-align: left; font: inherit; font-size: 14px; line-height: 20px; cursor: pointer; }
+.wt-steps b { display: block; font-weight: 560; }
+.wt-steps .wt-x { display: block; margin-top: 2px; font-size: 13px; }
+.wt-steps li.on button { background: var(--sunken); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.wt-big-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 13px; }
+@media (max-width: 760px) {
+  .wt-big-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: auto; }
+  .wt-stage { padding: 8px; }
+  .wt-steps { border-left: 0; border-top: 1px solid var(--line); }
+  .wt-zoomctl { display: none !important; }
+}
+
+/* Written steps beside the small box; the box wraps below when there isn't room (pages and dialogs alike). */
+.learn { display: flex; flex-wrap: wrap; gap: 16px 22px; align-items: flex-start; margin-top: 14px; }
+.learn > ol { flex: 1 1 280px; min-width: 0; margin-top: 0 !important; }
+.learn > .wt { flex: 0 1 300px; }
+@media (max-width: 760px) { .learn > .wt { flex-basis: 100%; max-width: 100%; } }
+.wt-go { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; font-size: 13px; color: var(--text-2); }
+.wt-go:hover { color: var(--text); }
+@media (pointer: coarse) { .wt-dots button { width: 40px; height: 40px; } .wt-go { min-height: 40px; } }
