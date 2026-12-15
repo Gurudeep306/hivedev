@@ -150,6 +150,13 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   chat event `{t:'limit', label, resetsAt, switchTo}`. Tests: `bridge/test/limits.test.ts`, `plans-e2e.test.ts`,
   `server/test/plan-limits.test.ts`. The fake program takes `HIVE_FAKE_USED` (0–1; 1 means used up).
 
+## Final premium pass (15 Dec 2026)
+- Front page rewritten for the chat (`pages/Welcome.tsx` + `styles/welcome.css`, lazy-loaded so it never counts
+  against first-load CSS). `HoneyLight` in `ui/Bees.tsx` replaces `LiveHive` everywhere (front page, sign-in, Build).
+- The owner liked the bees filling cells but found bright honey too much: keep the comb faint and edge-lit; filled
+  cells fade back. Rules are in `DESIGN-SYSTEM.md` ("Premium pass").
+- "Keyring" is called "Your AIs" in the UI (route is still `/keyring`).
+
 ## Next session: do this first
 1. Check that `curl https://hivedev.in/api/health` shows the latest commit.
 2. Slice 4 from `CHAT-PLAN.md`:

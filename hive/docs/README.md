@@ -10,7 +10,7 @@ recorded from a real Hive. Nothing you do there is saved.
 1. [Install Hive](install.md): Docker, one Ubuntu server, or Azure.
 2. [First steps](first-steps.md): setup code, passkey, GitHub, your laptop, a project.
 3. [Getting work done](work.md): Work Orders, runs, the Inbox, the Review Deck, Playbooks and Scout.
-4. [Keys and cost](keys-and-cost.md): Keyring, Fuel and the ₹0 guard.
+4. [Keys and cost](keys-and-cost.md): Your AIs, Fuel and the ₹0 guard.
 5. [Running your Hive](admin.md): people, backups, break-glass, the audit log and updates.
 
 Words used everywhere:

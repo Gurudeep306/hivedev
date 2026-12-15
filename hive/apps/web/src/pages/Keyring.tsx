@@ -77,16 +77,16 @@ export function Keyring() {
   return (
     <>
       <div className="page-h">
-        <div><h1>Keyring</h1><p className="lede">Your memberships and keys. Runs use them top to bottom, skipping any that are off, failing or over a cap.</p></div>
+        <div><h1>Your AIs</h1><p className="lede">Your plans and keys, in the order Hive tries them. It skips any that are off, failing or over their cap.</p></div>
         {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />Add source</button>}
       </div>
       <div className="vstack">
         {cat.data && !cat.data.paidAllowed && entries.some((e) => e.cost === 'pay-per-use') && <Banner kind="info" title="₹0 guard is on">Paid sources stay off until the owner allows them in the Control Room.</Banner>}
         {lock.data && entries.some((e) => e.vaultItemId) && <PasskeyLock lock={lock.data} passkeys={me.passkeys} tz={zoneOf(me)} onChange={() => { lock.reload(); kr.reload(); }} />}
-        {!kr.data ? <HexLoad label="Loading your keyring…" /> : entries.length === 0 ? (
+        {!kr.data ? <HexLoad label="Loading your AIs…" /> : entries.length === 0 ? (
           <section className="card pad empty-ring">
             <RestingBee />
-            <b>Nothing on your keyring yet</b>
+            <b>No AIs connected yet</b>
             <p className="faint">Start with a membership you already pay for, or connect OpenRouter to use free models today.</p>
             {canAdd && <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />Add source</button>}
           </section>
@@ -96,7 +96,7 @@ export function Keyring() {
               const s = STATUS[e.status];
               return (
                 <li key={e.id} className={`ktag${e.enabled ? '' : ' off'}`}>
-                  <span className="hole" aria-hidden="true" />
+                  <span className="hole" aria-hidden="true">{i + 1}</span>
                   <span className="logo-tile">{e.mono}</span>
                   <div className="grow">
                     <div className="row gap8 center-y wrap"><b>{e.name}</b><span className="faint">· {e.label}</span>{!e.enabled && <span className="chip">Off</span>}</div>
@@ -364,7 +364,7 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
         {e.vaultItemId && (
           <div className="col gap8">
             <Switch on={locked} onChange={(v) => void toggleLock(v)} label="Lock this key with my passkey" disabled={!canToggleLock || locking} />
-            <small className="faint">{!lock?.setUp ? 'Set up the passkey lock on the Keyring page first.' : !lock.unlockedUntil ? 'Unlock your keys first to change this.' : 'Only usable while you’re signed in with your keys unlocked; never by unattended runs.'}</small>
+            <small className="faint">{!lock?.setUp ? 'Set up the passkey lock on Your AIs first.' : !lock.unlockedUntil ? 'Unlock your keys first to change this.' : 'Only usable while you’re signed in with your keys unlocked; never by unattended runs.'}</small>
           </div>
         )}
         {e.checkedAt && <small className="faint">Last checked <When ms={e.checkedAt} />{e.statusDetail ? ` · ${e.statusDetail}` : ''}</small>}
@@ -396,7 +396,7 @@ function PasskeyLock({ lock, passkeys, tz, onChange }: { lock: LockState; passke
           {lock.setUp && <span className={`chip ${open ? 'ok' : ''}`}>{open ? `Unlocked until ${dayClock(lock.unlockedUntil!, tz)}` : 'Locked'}</span>}
         </div>
         <p className="faint">
-          {!lock.setUp ? 'Lock chosen keys with your passkey. A locked key opens only in a session where you unlocked it: never for unattended runs, and not from a copy of the server. Lose every passkey that opens them and you’ll need to add those keys again.'
+          {!lock.setUp ? 'Lock chosen keys behind your passkey. A locked key works only in a session where you unlocked it, never for unattended runs or a copy of the server. If you lose every passkey, add those keys again.'
             : open ? `This session can use your ${lock.lockedItems === 1 ? 'locked key' : `${lock.lockedItems} locked keys`}. Signing out, locking, or a server restart locks ${lock.lockedItems === 1 ? 'it' : 'them'} again.`
             : `${lock.lockedItems === 1 ? '1 key needs' : `${lock.lockedItems} keys need`} your passkey before this session can use ${lock.lockedItems === 1 ? 'it' : 'them'}. Runs skip locked keys.`}
         </p>
@@ -436,7 +436,7 @@ function TryPrompt({ e, onClose }: { e: Entry; onClose: () => void }) {
   return (
     <Dialog open title={`Try ${e.name}`} onClose={onClose} wide footer={<button className="btn primary" disabled={busy || !model || !prompt.trim()} onClick={() => void run()}>{busy && <Spinner />}Send</button>}>
       <div className="col gap12">
-        {loadErr ? <Banner kind="warn" title={e.locked ? 'This key is locked' : 'Couldn’t list models'}>{e.locked ? 'Unlock your keys with your passkey (top of the Keyring page) to use it in this session.' : loadErr}</Banner> : !models ? <HexLoad label="Loading models…" /> : (
+        {loadErr ? <Banner kind="warn" title={e.locked ? 'This key is locked' : 'Couldn’t list models'}>{e.locked ? 'Unlock your keys with your passkey (top of Your AIs) to use it in this session.' : loadErr}</Banner> : !models ? <HexLoad label="Loading models…" /> : (
           <Field id="tm" label="Model">
             <select id="tm" className="input" value={model} onChange={(x) => setModel(x.target.value)}>
               {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}</option>)}

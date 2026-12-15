@@ -53,7 +53,7 @@ export function Fuel() {
     <>
       <div className="head fuel-head">
         <div className="hello">
-          <p className="eyebrow">YOUR AI · {data.sources.length} SOURCE{data.sources.length === 1 ? '' : 'S'}{lastRead ? ` · READ ${ago(lastRead).toUpperCase()}` : ''}</p>
+          <p className="eyebrow">Your AI · {data.sources.length} source{data.sources.length === 1 ? '' : 's'}{lastRead ? ` · read ${ago(lastRead)}` : ''}</p>
           <h1 className="h1">Fuel</h1>
           <p className="lede">Every limit in one gauge. Plans you already pay for come first. Paid keys only run when allowed, and stop at the cap you set. Numbers marked ~ are Hive’s own count.</p>
         </div>
@@ -80,7 +80,7 @@ export function Fuel() {
             </div>
           )}
 
-          <div className="sec"><h2 className="h2">Sources</h2><Link to="/keyring">Manage in Keyring<Icon name="arrow" /></Link></div>
+          <div className="sec"><h2 className="h2">Sources</h2><Link to="/keyring">Manage in Your AIs<Icon name="arrow" /></Link></div>
           {rows.length === 0 ? (
             <section className="card pad empty-ring"><RestingBee /><b>No sources yet</b><p className="faint">Add a membership or connect OpenRouter to see your limits here.</p><Link className="btn primary" to="/keyring"><Icon name="plus" />Add source</Link></section>
           ) : (
@@ -92,7 +92,7 @@ export function Fuel() {
                   <span className={`pct ${m?.pct != null && m.pct >= 80 ? 'hot' : ''}`}>{m?.pct != null ? `${m.exact ? '' : '~'}${Math.round(m.pct)}%` : ''}</span>
                   <div className="when">{m ? `${m.exact ? '' : '~'}${amount(m.used, m.limit, m.unit)}` : COST_LABEL[src.cost]}
                     <small>{m?.runsOutAt ? <span className="warn-text">Runs out ~{dayClock(m.runsOutAt, tz)}</span> : m?.resetsAt ? (m.resetsAt <= Date.now() ? `reset at ${dayClock(m.resetsAt, tz)} · refresh to read` : `resets ${dayClock(m.resetsAt, tz)} · in ${countdown(m.resetsAt - Date.now())}`) : m ? 'no reset' : ''}</small></div>
-                  <div className="cost"><b>{src.cost === 'subscription' ? 'Plan' : src.spentMonthUsd ? usd(src.spentMonthUsd) : '$0'}</b><small>{src.monthlyCapUsd ? `cap ${usd(src.monthlyCapUsd)}` : COST_LABEL[src.cost]}</small></div>
+                  <div className="cost"><b>{src.cost === 'subscription' ? 'Plan' : src.spentMonthUsd ? usd(src.spentMonthUsd) : '$0'}</b><small>{src.monthlyCapUsd ? `cap ${usd(src.monthlyCapUsd)}` : src.cost === 'subscription' ? 'No extra cost' : COST_LABEL[src.cost]}</small></div>
                 </div>
               ))}
             </div>
@@ -119,7 +119,7 @@ export function Fuel() {
                 <a className="btn quiet sm" href={`/api/fuel/ledger?range=${range}&format=csv`}><Icon name="download" />CSV</a>
               </div>
             </div>
-            {!led.data ? <HexLoad label="Loading ledger…" /> : led.data.entries.length === 0 ? <p className="faint" style={{ margin: 0 }}>No requests in this range. Use <b>Try</b> on a Keyring source to send one.</p> : (
+            {!led.data ? <HexLoad label="Loading ledger…" /> : led.data.entries.length === 0 ? <p className="faint" style={{ margin: 0 }}>No requests in this range. Use <b>Try</b> on a source in Your AIs to send one.</p> : (
               <div className="ledger-wrap" tabIndex={0} role="region" aria-label="Ledger"><table className="ledger">
                 <thead><tr><th>Time ({zoneShort(tz)})</th><th>Source</th><th>Model</th><th>Status</th><th className="r">Tokens</th><th className="r">Cost</th></tr></thead>
                 <tbody>{led.data.entries.map((r) => (

@@ -1,32 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
-/* Bees for Hive: a realistic honeybee, a honeycomb that bees fly into and fill,
+/* Bees for Hive: a realistic honeybee, a lit honeycomb,
    and a tiny pair of bees that circle anything that is working right now. Everything stops for reduced motion. */
 
 const hexPts = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 90); return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
-
-export type Cell = { id: string; x: number; y: number; k: number };
-
-/** The comb used on the front page and the sign-in art: a band of honey that fades out like a halftone. Deterministic. */
-export function combCells(W = 760, H = 900, r = 21, wide = false): Cell[] {
-  const w = Math.sqrt(3) * r, rh = 1.5 * r;
-  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const out: Cell[] = [];
-  for (let row = -1; row * rh < H + r; row++) for (let col = -1; col * w < W + w; col++) {
-    const x = col * w + (row % 2 ? w / 2 : 0), y = row * rh;
-    let k: number;
-    if (wide) {
-      // a band that rises from the left and swells to the right: for wide, short banners
-      const cy = H * 0.7 - (x / W) * H * 0.45 + Math.sin(x / 80) * H * 0.1, d = Math.abs(y - cy), sd = H * (0.06 + (x / W) * 0.12);
-      k = Math.exp(-(d * d) / (2 * sd * sd)) * Math.min(1, Math.max(0, (x / W - 0.15) * 1.6)) * (0.9 + rnd() * 0.2);
-    } else {
-      const cy = 60 + (W - x) * 0.6 + Math.sin(x / 120) * 46, d = Math.abs(y - cy), v = Math.exp(-(d * d) / (2 * 58 * 58));
-      k = v * Math.min(1, (y / H) * 4) * Math.min(1, ((H - y) / H) * 2.4) * (0.9 + rnd() * 0.2);
-    }
-    out.push({ id: `${row}:${col}`, x, y, k });
-  }
-  return out;
-}
 
 /**
  * Shared gradients for the honeybee, mounted once on the page (inline SVGs can share defs).
@@ -116,128 +93,6 @@ export function BeeShape({ s = 1 }: { s?: number }) {
   );
 }
 
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: Cell; a: number; bank?: number };
-
-/**
- * The living comb: the same honeycomb as before, with bees that fly along gentle curves, land on cells and fill them
- * with honey. Cells near the pointer glow, and one bee drifts after the pointer while it is over the comb.
- */
-export const LiveHive = memo(function LiveHive({ bees = 5, className = 'field', W = 760, H = 900, r = 21, wide = false, beeSize = 1.6 }: { bees?: number; className?: string; W?: number; H?: number; r?: number; wide?: boolean; beeSize?: number }) {
-  const cells = useMemo(() => combCells(W, H, r, wide), [W, H, r, wide]);
-  const hr = r * 0.9;
-  const trailEls = useRef<(SVGPathElement | null)[]>([]);
-  const svg = useRef<SVGSVGElement>(null);
-  const glow = useRef<SVGCircleElement>(null);
-  const beeEls = useRef<(SVGGElement | null)[]>([]);
-  const [filled, setFilled] = useState<string[]>([]);
-  const pointer = useRef<{ x: number; y: number; on: boolean }>({ x: 0, y: 0, on: false });
-
-  // cells a bee may land on: the soft edge of the band, so landings visibly grow it
-  const landing = useMemo(() => cells.filter((c) => c.k > 0.06 && c.k < 0.35 && c.x > 20 && c.x < W - 20 && c.y > 30 && c.y < H - 30), [cells, W, H]);
-  const start = useMemo(() => {
-    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    return Array.from({ length: bees }, () => landing[Math.floor(rnd() * landing.length)] ?? { x: W / 2, y: H / 2 });
-  }, [bees, landing, W, H]);
-
-  useEffect(() => {
-    const el = svg.current;
-    if (!el || reduced() || !landing.length) return;
-    let raf = 0, visible = true, last = performance.now();
-    const pick = (): Cell => landing[Math.floor(Math.random() * landing.length)]!;
-    const plan = (f: Flight, now: number, tx: number, ty: number, target?: Cell) => {
-      const dx = tx - f.x, dy = ty - f.y, dist = Math.hypot(dx, dy) || 1;
-      const bend = (Math.random() - 0.5) * Math.min(260, dist * 0.8);
-      Object.assign(f, { fx: f.x, fy: f.y, tx, ty, target, t0: now, dur: 1400 + dist * 6 + Math.random() * 600, rest: 0,
-        cx: (f.x + tx) / 2 - (dy / dist) * bend, cy: (f.y + ty) / 2 + (dx / dist) * bend });
-    };
-    const now0 = performance.now();
-    const fl: Flight[] = start.map((c, i) => { const f = { x: c.x, y: c.y, a: 0 } as Flight; const t = pick(); plan(f, now0 - i * 500, t.x, t.y, t); return f; });
-    const trails: [number, number][][] = fl.map(() => []);
-
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      if (!visible) return;
-      const dt = Math.min(64, now - last); last = now;
-      fl.forEach((f, i) => {
-        const g = beeEls.current[i]; if (!g) return;
-        let nx = f.x, ny = f.y;
-        if (i === 0 && pointer.current.on) {
-          // follow the pointer lazily, hovering a little off to the side
-          const tx = pointer.current.x - 26, ty = pointer.current.y - 18;
-          nx = f.x + (tx - f.x) * Math.min(1, dt / 420); ny = f.y + (ty - f.y) * Math.min(1, dt / 420) + Math.sin(now / 160) * 0.6;
-          f.t0 = now; f.rest = 0;
-          if (Math.hypot(tx - nx, ty - ny) < 2) f.target = undefined;
-        } else if (f.rest > 0) {
-          f.rest -= dt; ny = f.y + Math.sin(now / 130 + i) * 0.35;
-          if (f.rest <= 0) { const t = pick(); plan(f, now, t.x, t.y, t); }
-        } else {
-          const p = Math.min(1, Math.max(0, (now - f.t0) / f.dur)), e = ease(p), u = 1 - e;
-          nx = u * u * f.fx + 2 * u * e * f.cx + e * e * f.tx + Math.sin(now / 90 + i * 2) * 0.8 * (1 - p);
-          ny = u * u * f.fy + 2 * u * e * f.cy + e * e * f.ty + Math.cos(now / 110 + i) * 0.8 * (1 - p);
-          if (p >= 1) {
-            f.rest = 700 + Math.random() * 1300;
-            const c = f.target;
-            if (c) setFilled((xs) => (xs.includes(c.id) ? xs : [...xs.slice(-34), c.id]));
-          }
-        }
-        const vx = nx - f.x, vy = ny - f.y;
-        let turn = 0;
-        if (Math.hypot(vx, vy) > 0.15) { const want = Math.atan2(vy, vx) * 180 / Math.PI; let d = want - f.a; d = ((d + 540) % 360) - 180; turn = d * Math.min(1, dt / 120); f.a += turn; }
-        // bank into turns: the body foreshortens a little as it rolls, then levels out
-        f.bank = (f.bank ?? 0) + (Math.min(1, Math.abs(turn) / 6) - (f.bank ?? 0)) * Math.min(1, dt / 160);
-        f.x = nx; f.y = ny;
-        // a short, fading dotted trail while flying
-        const tr = trails[i]!; const flying = Math.hypot(vx, vy) > 0.25;
-        if (flying) tr.push([nx, ny]); else tr.shift();
-        if (tr.length > 22) tr.shift();
-        const te = trailEls.current[i];
-        if (te) te.setAttribute('d', tr.length > 1 ? 'M' + tr.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L') : '');
-        const flip = Math.abs(((f.a % 360) + 360) % 360 - 180) < 90;
-        g.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)}) scale(1 ${((flip ? -1 : 1) * (1 - (f.bank ?? 0) * 0.3)).toFixed(3)})`);
-      });
-    };
-    raf = requestAnimationFrame(tick);
-    const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting && !document.hidden; last = performance.now(); });
-    io.observe(el);
-    const vis = () => { visible = !document.hidden; last = performance.now(); };
-    document.addEventListener('visibilitychange', vis);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener('visibilitychange', vis); };
-  }, [landing, start]);
-
-  const move = (e: React.PointerEvent) => {
-    const el = svg.current, m = el?.getScreenCTM(); if (!el || !m) return;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
-    pointer.current = { x: p.x, y: p.y, on: e.pointerType === 'mouse' };
-    if (glow.current) { glow.current.setAttribute('cx', p.x.toFixed(0)); glow.current.setAttribute('cy', p.y.toFixed(0)); glow.current.style.opacity = '1'; }
-  };
-  const leave = () => { pointer.current.on = false; if (glow.current) glow.current.style.opacity = '0'; };
-  const set = new Set(filled);
-  const maskId = useMemo(() => `comb-${Math.random().toString(36).slice(2, 8)}`, []);
-
-  return (
-    <svg ref={svg} className={`${className} live-hive`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" onPointerMove={move} onPointerLeave={leave}>
-      <defs>
-        <mask id={maskId}>{cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, hr)} fill="#fff" />)}</mask>
-        <radialGradient id={`${maskId}-g`}><stop offset="0" className="glow-a" /><stop offset="1" className="glow-b" /></radialGradient>
-      </defs>
-      {cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, hr)} className="cell" />)}
-      <g mask={`url(#${maskId})`}><circle ref={glow} className="glow" r="120" cx="-200" cy="-200" fill={`url(#${maskId}-g)`} /></g>
-      {cells.map((c) => (c.k > 0.2 ? <polygon key={c.id + 'f'} points={hexPts(c.x, c.y, hr * Math.min(1, (c.k - 0.16) * 1.3))} className="cell f" /> : null))}
-      {cells.filter((c) => set.has(c.id)).map((c) => (
-        <g key={c.id + 'h'} style={{ transformOrigin: `${c.x}px ${c.y}px` }} className="landed-g">
-          <polygon points={hexPts(c.x, c.y, hr)} className="cell f landed" />
-          <polygon points={hexPts(c.x, c.y, hr)} className="ripple" />
-        </g>
-      ))}
-      {start.map((_, i) => <path key={'t' + i} ref={(n) => { trailEls.current[i] = n; }} className="trail" />)}
-      {start.map((c, i) => <g key={i} ref={(n) => { beeEls.current[i] = n; }} transform={`translate(${c.x} ${c.y})`} className="flyer"><BeeShape s={beeSize} /></g>)}
-    </svg>
-  );
-});
-
 /** Two tiny bees circling something that is working right now. Decorative. */
 export function BusyBees({ size = 22 }: { size?: number }) {
   return (
@@ -253,13 +108,23 @@ export function BusyBees({ size = 22 }: { size?: number }) {
 
 /** For empty pages: a small cluster of comb cells, one filled with lit honey. Decorative; no cartoon. */
 export function RestingBee({ size = 120 }: { size?: number }) {
-  const cells: [number, number][] = [[-15.6, 9], [15.6, 9], [0, -18], [0, 18], [-15.6, -9], [15.6, -9]];
+  // clockwise from the top, then the centre: the bee flies in and fills them in this order, once
+  const cells: [number, number][] = [[0, -18], [15.6, -9], [15.6, 9], [0, 18], [-15.6, 9], [-15.6, -9]];
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const path = 'M-52 -40 C-30 -40 -8 -30 0 -18 C6 -12 12 -12 15.6 -9 C19 -4 19 4 15.6 9 C10 14 4 17 0 18 C-4 17 -10 14 -15.6 9 C-19 4 -19 -4 -15.6 -9 C-12 -9 -4 -4 0 0';
   return (
-    <svg className="resting-bee" viewBox="-40 -40 80 80" width={size} height={size} aria-hidden="true">
-      {cells.map(([x, y], i) => <polygon key={i} className="rc" points={hexPts(x, y, 9.4)} style={{ opacity: 1 - i * 0.12 }} />)}
+    <svg className={`resting-bee${still ? ' still' : ''}`} viewBox="-40 -40 80 80" width={size} height={size} aria-hidden="true">
+      {cells.map(([x, y], i) => <polygon key={i} className="rc" points={hexPts(x, y, 9.4)} />)}
+      {cells.map(([x, y], i) => <polygon key={'f' + i} className="rc f part" points={hexPts(x, y, 9.4)} style={{ animationDelay: `${0.75 + i * 0.42}s`, '--o': (0.5 - i * 0.05).toFixed(2) } as React.CSSProperties} />)}
       <polygon className="rc glow" points={hexPts(0, 0, 10.4)} />
-      <polygon className="rc f" points={hexPts(0, 0, 9.4)} />
+      <polygon className="rc f core" points={hexPts(0, 0, 9.4)} />
       <polygon className="rc shine" points={hexPts(0, -0.6, 7.8)} />
+      {!still && (
+        <g className="rb-bee">
+          <g transform="rotate(0)"><BeeShape s={0.5} /></g>
+          <animateMotion dur="3.6s" fill="freeze" rotate="auto" path={path} calcMode="spline" keyTimes="0;1" keySplines="0.3 0.1 0.4 1" />
+        </g>
+      )}
     </svg>
   );
 }
@@ -276,3 +141,129 @@ export function HexSteps({ at, total = 12, state }: { at: number; total?: number
     </svg>
   );
 }
+
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+type HCell = { id: string; x: number; y: number; k: number; d: number };
+type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: HCell; a: number; bank?: number };
+
+/**
+ * A lit honeycomb: light coming up through honey, brightest at (cx, cy) and fading out over sx/sy. The cells light up
+ * once from the centre. With `fly`, that many bees fly along gentle curves, land on cells and fill them with a soft
+ * honey glow that fades back, so the comb stays calm. Cells near the pointer warm up. Everything stops for reduced motion.
+ */
+export const HoneyLight = memo(function HoneyLight({ W = 1440, H = 860, r = 24, cx = W / 2, cy = H * 0.6, sx = 560, sy = 230, bees = [], fly = 0, beeSize = 1.5, className = '' }:
+  { W?: number; H?: number; r?: number; cx?: number; cy?: number; sx?: number; sy?: number; bees?: [number, number, number, number, boolean?][]; fly?: number; beeSize?: number; className?: string }) {
+  const cells = useMemo(() => {
+    const w = Math.sqrt(3) * r, rh = 1.5 * r, out: HCell[] = [];
+    for (let row = -1; row * rh < H + r; row++) for (let col = -1; col * w < W + w; col++) {
+      const x = col * w + (row % 2 ? w / 2 : 0), y = row * rh, dx = (x - cx) / sx, dy = (y - cy) / sy;
+      out.push({ id: `${row}:${col}`, x, y, k: Math.exp(-(dx * dx + dy * dy)), d: Math.hypot(x - cx, y - cy) });
+    }
+    return out;
+  }, [W, H, r, cx, cy, sx, sy]);
+  const hr = r * 0.92;
+  const svg = useRef<SVGSVGElement>(null);
+  const glow = useRef<SVGCircleElement>(null);
+  const beeEls = useRef<(SVGGElement | null)[]>([]);
+  const trailEls = useRef<(SVGPathElement | null)[]>([]);
+  const [filled, setFilled] = useState<{ id: string; x: number; y: number; at: number }[]>([]);
+  const pointer = useRef({ x: 0, y: 0, on: false });
+  const landing = useMemo(() => cells.filter((c) => c.k > 0.12 && c.k < 0.75 && c.x > 30 && c.x < W - 30 && c.y > 30 && c.y < H - 30), [cells, W, H]);
+  const start = useMemo(() => {
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    return Array.from({ length: fly }, () => landing[Math.floor(rnd() * landing.length)] ?? { x: cx, y: cy });
+  }, [fly, landing, cx, cy]);
+
+  // filled cells glow for a while, then go back to the comb
+  useEffect(() => {
+    if (!filled.length) return;
+    const id = setTimeout(() => setFilled((xs) => xs.filter((f) => performance.now() - f.at < 9000)), 1000);
+    return () => clearTimeout(id);
+  }, [filled]);
+
+  useEffect(() => {
+    const el = svg.current;
+    if (!el || !fly || reduced() || !landing.length) return;
+    let raf = 0, visible = true, last = performance.now();
+    const pick = () => landing[Math.floor(Math.random() * landing.length)]!;
+    const plan = (f: Flight, now: number, t: HCell) => {
+      const dx = t.x - f.x, dy = t.y - f.y, dist = Math.hypot(dx, dy) || 1, bend = (Math.random() - 0.5) * Math.min(260, dist * 0.8);
+      Object.assign(f, { fx: f.x, fy: f.y, tx: t.x, ty: t.y, target: t, t0: now, dur: 1600 + dist * 6 + Math.random() * 700, rest: 0,
+        cx: (f.x + t.x) / 2 - (dy / dist) * bend, cy: (f.y + t.y) / 2 + (dx / dist) * bend });
+    };
+    const now0 = performance.now();
+    const fl: Flight[] = start.map((c, i) => { const f = { x: c.x, y: c.y, a: 0 } as Flight; plan(f, now0 - i * 600, pick()); return f; });
+    const trails: [number, number][][] = fl.map(() => []);
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (!visible) return;
+      const dt = Math.min(64, now - last); last = now;
+      fl.forEach((f, i) => {
+        const g = beeEls.current[i]; if (!g) return;
+        let nx = f.x, ny = f.y;
+        if (f.rest > 0) {
+          f.rest -= dt; ny = f.y + Math.sin(now / 130 + i) * 0.3;
+          if (f.rest <= 0) plan(f, now, pick());
+        } else {
+          const p = Math.min(1, Math.max(0, (now - f.t0) / f.dur)), e = ease(p), u = 1 - e;
+          nx = u * u * f.fx + 2 * u * e * f.cx + e * e * f.tx + Math.sin(now / 90 + i * 2) * 0.8 * (1 - p);
+          ny = u * u * f.fy + 2 * u * e * f.cy + e * e * f.ty + Math.cos(now / 110 + i) * 0.8 * (1 - p);
+          if (p >= 1) {
+            f.rest = 900 + Math.random() * 1500;
+            const c = f.target;
+            if (c) setFilled((xs) => [...xs.filter((x) => x.id !== c.id).slice(-12), { id: c.id, x: c.x, y: c.y, at: performance.now() }]);
+          }
+        }
+        const vx = nx - f.x, vy = ny - f.y;
+        let turn = 0;
+        if (Math.hypot(vx, vy) > 0.15) { const want = Math.atan2(vy, vx) * 180 / Math.PI; let d = want - f.a; d = ((d + 540) % 360) - 180; turn = d * Math.min(1, dt / 120); f.a += turn; }
+        f.bank = (f.bank ?? 0) + (Math.min(1, Math.abs(turn) / 6) - (f.bank ?? 0)) * Math.min(1, dt / 160);
+        f.x = nx; f.y = ny;
+        const tr = trails[i]!; if (Math.hypot(vx, vy) > 0.25) tr.push([nx, ny]); else tr.shift();
+        if (tr.length > 18) tr.shift();
+        trailEls.current[i]?.setAttribute('d', tr.length > 1 ? 'M' + tr.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L') : '');
+        const flip = Math.abs(((f.a % 360) + 360) % 360 - 180) < 90;
+        g.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)}) scale(1 ${((flip ? -1 : 1) * (1 - (f.bank ?? 0) * 0.3)).toFixed(3)})`);
+        g.classList.toggle('resting', f.rest > 0);
+      });
+    };
+    raf = requestAnimationFrame(tick);
+    const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting && !document.hidden; last = performance.now(); });
+    io.observe(el);
+    const vis = () => { visible = !document.hidden; last = performance.now(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener('visibilitychange', vis); };
+  }, [fly, landing, start]);
+
+  const move = (e: React.PointerEvent) => {
+    const m = svg.current?.getScreenCTM(); if (!m || e.pointerType !== 'mouse') return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    pointer.current = { x: p.x, y: p.y, on: true };
+    if (glow.current) { glow.current.setAttribute('cx', p.x.toFixed(0)); glow.current.setAttribute('cy', p.y.toFixed(0)); glow.current.style.opacity = '1'; }
+  };
+  const leave = () => { pointer.current.on = false; if (glow.current) glow.current.style.opacity = '0'; };
+  const maskId = useMemo(() => `hl-${Math.random().toString(36).slice(2, 8)}`, []);
+  return (
+    <svg ref={svg} className={`honey-light ${className}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" onPointerMove={move} onPointerLeave={leave}>
+      <defs>
+        <mask id={maskId}>{cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, hr)} fill="#fff" />)}</mask>
+        <radialGradient id={`${maskId}-g`}><stop offset="0" className="glow-a" /><stop offset="1" className="glow-b" /></radialGradient>
+      </defs>
+      {cells.map((c) => <polygon key={c.id} points={hexPts(c.x, c.y, hr)} className="hc" />)}
+      <g mask={`url(#${maskId})`}><circle ref={glow} className="glow" r="150" cx="-300" cy="-300" fill={`url(#${maskId}-g)`} /></g>
+      {cells.filter((c) => c.k > 0.05).map((c) => (
+        <polygon key={c.id + 'h'} points={hexPts(c.x, c.y, hr)} className="hc on" style={{ '--k': c.k.toFixed(3), '--d': `${Math.round(c.d * 1.1)}ms` } as React.CSSProperties} />
+      ))}
+      {filled.map((f) => (
+        <g key={f.id + f.at} className="fill-g" style={{ transformOrigin: `${f.x}px ${f.y}px` }}>
+          <polygon points={hexPts(f.x, f.y, hr)} className="hc filled" />
+          <polygon points={hexPts(f.x, f.y, hr)} className="ripple" />
+        </g>
+      ))}
+      {bees.map(([x, y, rot, sc, flip], i) => <g key={'b' + i} className="sitter" transform={`translate(${x} ${y}) rotate(${rot})${flip ? ' scale(1 -1)' : ''}`}><BeeShape s={sc} /></g>)}
+      {start.map((_, i) => <path key={'t' + i} ref={(n) => { trailEls.current[i] = n; }} className="trail" />)}
+      {start.map((c, i) => <g key={'f' + i} ref={(n) => { beeEls.current[i] = n; }} transform={`translate(${c.x} ${c.y})`} className="flyer"><BeeShape s={beeSize} /></g>)}
+    </svg>
+  );
+});

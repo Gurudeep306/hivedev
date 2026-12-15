@@ -1,170 +1,279 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { get } from '../api';
-import { BusyBees, LiveHive } from '../ui/Bees';
+import { BusyBees, HoneyLight } from '../ui/Bees';
 import { Icon, Mark, St } from '../ui/icons';
+import '../styles/welcome.css';
 
-const STEPS: [string, string, string][] = [
-  ['plus', 'Ask in plain words', '“Add discount codes to the cart.” Scout picks the project, writes a short plan and chooses which AI does what.'],
-  ['agents', 'Your AIs build it together', 'One AI writes the code on your laptop, the tests run, and a second AI reviews it. Anything that fails goes back until it passes.'],
-  ['check', 'You press Merge', 'You see what changed, the checks and the review in one place. Nothing reaches your main branch until you say so.'],
-];
-const FEATURES: [string, string, string][] = [
-  ['agents', 'Scout runs the hive', 'One box for everything: start work, set up repeat jobs, ask questions. Scout keeps every run moving and only asks you when it matters.'],
-  ['plug', 'Plans you already pay for', 'Claude Code, Codex and Gemini run on your own laptop with your own subscriptions. Copilot can work straight on GitHub.'],
-  ['shield', 'Safety checks on every change', 'Weakened tests, leaked secrets and surprise paid AI are caught before anything is pushed.'],
-  ['refresh', 'Repeat work on a schedule', '“Every Monday, update the packages.” It runs on its own and comes back to you to merge.'],
-  ['fuel', 'See what each AI has left', 'How much of each plan is used and when it resets, so work goes to whichever AI has room.'],
-  ['key', 'Admin panel built in', 'Members and invites, GitHub, backups, the audit log and server health, all inside the same app.'],
-];
-const SAFE: string[] = [
-  'Nothing merges without your OK',
-  'Tests can’t be quietly weakened',
-  'Secrets are never pushed',
-  'Paid AI stays at ₹0 unless you allow it',
-  'Your code stays on your laptop and GitHub',
-];
-const FAQ: [string, string][] = [
-  ['Do I need to pay for AI through Hive?', 'No. Hive uses the AI plans you already have, like Claude Pro or ChatGPT Plus, through their own apps on your laptop. Free models work too. Hive itself is free.'],
-  ['Where does my code go?', 'It stays on your laptop and in your GitHub. Hive’s server keeps the plan, the status and the review, not your code.'],
-  ['What does my laptop need?', 'The small Hive bridge app and at least one AI app such as Claude Code or Codex. When your laptop is off, Copilot can keep working on GitHub.'],
-  ['Can it break my main branch?', 'Not on its own. Every change arrives as a pull request with tests and a review, and you press Merge.'],
-  ['Is it open source?', 'Yes, under AGPL-3.0. You can read the code or run your own Hive.'],
-];
-const DEMO: [string, string][] = [
+/* The public front page. Everything shown in the windows is an example, and says so. */
+
+const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Runs `cb` once, the first time `ref` scrolls into view. */
+function useSeen(ref: React.RefObject<HTMLElement | null>, cb: () => void) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver !== 'function') { cb(); return; }
+    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { cb(); io.disconnect(); } }, { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/* ── The hero window: one real-looking chat, played once ── */
+const ANSWER = 'Plan B fits you best. It gives 2 GB a day for ₹349 a month, which covers your 40 GB with room to spare. Plan A is cheaper but runs out around day 20. Plan C costs ₹200 more for data you won’t use.';
+const BARS: [string, number, string][] = [['Plan A', 299, '1.5 GB/day'], ['Plan B', 349, '2 GB/day'], ['Plan C', 549, '3 GB/day']];
+function ChatWindow() {
+  const box = useRef<HTMLDivElement>(null);
+  const [t, setT] = useState(still() ? 999 : -1); // -1 waiting, 0 asked, 1.. streaming chars, then panel
+  const play = () => { setT(0); };
+  useSeen(box, () => { if (!still()) setT(0); });
+  useEffect(() => {
+    if (t < 0 || t >= 999) return;
+    const next = t === 0 ? 900 : t < ANSWER.length ? 14 : 0;
+    if (t >= ANSWER.length) { const id = setTimeout(() => setT(999), 350); return () => clearTimeout(id); }
+    const id = setTimeout(() => setT((n) => (n === 0 ? 1 : Math.min(ANSWER.length, n + 3))), next);
+    return () => clearTimeout(id);
+  }, [t]);
+  const asked = t >= 0, typing = t > 0 && t < ANSWER.length, done = t >= 999;
+  const text = t >= 999 ? ANSWER : t > 0 ? ANSWER.slice(0, t) : '';
+  return (
+    <div className="wl-win" ref={box}>
+      <div className="wl-win-in" role="img" aria-label="Example chat: someone asks Hive to compare three phone plans. Gemini answers through Auto, and a chart of the monthly prices opens beside the chat.">
+        <div aria-hidden="true" className="wl-app">
+          <aside className="wl-side">
+            <span className="wl-side-ws"><Mark size={16} build />Hive</span>
+            <span className="wl-side-new"><Icon name="plus" />New chat</span>
+            <span className="wl-side-l">Today</span>
+            <span className="wl-side-c on">Phone plans</span>
+            <span className="wl-side-c">Trip to Coorg, 3 days</span>
+            <span className="wl-side-c">Explain photosynthesis</span>
+            <span className="wl-side-l">Earlier</span>
+            <span className="wl-side-c">Cover letter for the…</span>
+            <span className="wl-side-c">Slides on honeybees</span>
+          </aside>
+          <div className="wl-main">
+            <div className="wl-msgs">
+              {asked && (
+                <div className="wl-u">
+                  <span className="wl-file"><b>CSV</b><span>plans.csv<small>1 KB · 4 lines</small></span></span>
+                  <p>Which of these phone plans is best for me? I use about 40 GB a month.</p>
+                </div>
+              )}
+              {asked && (
+                <div className="wl-a">
+                  <span className="wl-src"><Mark size={14} />{t === 0 ? <>Picking an AI with room <BusyBees size={16} /></> : <>Gemini · free · picked by Auto</>}</span>
+                  {t > 0 && <p>{text}{typing && <i className="wl-caret" />}</p>}
+                  {done && <span className="wl-made"><Icon name="chart" />Chart · Monthly price<span>Open</span></span>}
+                </div>
+              )}
+            </div>
+            <div className="wl-comp">
+              <span>Ask anything…</span>
+              <span className="wl-comp-row"><Icon name="plus" /><span className="wl-pick">Auto<Icon name="down" /></span><span className="grow" /><span className="wl-send"><Icon name="up" /></span></span>
+            </div>
+          </div>
+          <div className={`wl-panel${done ? ' in' : ''}`}>
+            <div className="wl-panel-h"><b>Monthly price</b><span>v1</span></div>
+            <div className="wl-chart">
+              {BARS.map(([n, v, s], i) => (
+                <div key={n} className={i === 1 ? 'best' : undefined}>
+                  <span className="wl-v">₹{v}</span>
+                  <span className="wl-b" style={{ '--h': `${(v / 549) * 100}%`, '--i': i } as React.CSSProperties} />
+                  <span className="wl-n">{n}<small>{s}</small></span>
+                </div>
+              ))}
+            </div>
+            <div className="wl-panel-f"><span>Bar</span><span>Line</span><span>Pie</span><span className="grow" /><Icon name="download" /></div>
+          </div>
+        </div>
+      </div>
+      <div className="wl-win-foot">
+        <span>Example chat</span>
+        {done && !still() && <button className="btn quiet sm" onClick={play}><Icon name="refresh" />Play again</button>}
+      </div>
+    </div>
+  );
+}
+
+/* ── Small, honest previews for the feature grid ── */
+function AutoPreview() {
+  const rows: [string, string, number, boolean][] = [['Gemini', 'free', 64, true], ['Groq', 'free', 88, false], ['Claude', 'your plan', 38, false]];
+  return (
+    <ul className="pv-auto" aria-hidden="true">
+      {rows.map(([n, k, left, next]) => (
+        <li key={n} className={next ? 'next' : undefined}>
+          <b>{n}<small>{k}</small></b>
+          <span className="pv-meter"><i style={{ width: `${left}%` }} /></span>
+          <span className="pv-left">{left}% left</span>
+          {next && <span className="pv-next">Next</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+function LimitPreview() {
+  return (
+    <div className="pv-limit" aria-hidden="true">
+      <div className="pv-acct"><span className="pv-logo">Cl</span><b>Claude · Work<small><St kind="done" />Signed in · cloud box</small></b></div>
+      <div className="pv-lim"><span>5-hour limit</span><span className="pv-meter"><i style={{ width: '62%' }} /></span><span>62% · resets in 2 h 14 min</span></div>
+      <div className="pv-lim"><span>Weekly</span><span className="pv-meter"><i style={{ width: '31%' }} /></span><span>31% · resets Tue</span></div>
+    </div>
+  );
+}
+function MadePreview() {
+  return (
+    <div className="pv-made" aria-hidden="true">
+      <div className="pv-slide"><b>How bees talk</b><i /><i /><i className="s" /></div>
+      <div className="pv-doc"><b>Cover letter</b><i /><i /><i /><i className="s" /></div>
+      <div className="pv-bars"><i style={{ height: '40%' }} /><i style={{ height: '72%' }} /><i style={{ height: '55%' }} /><i style={{ height: '90%' }} /></div>
+    </div>
+  );
+}
+function VotePreview() {
+  return (
+    <div className="pv-vote" aria-hidden="true">
+      {[['Claude', 'Use a 50/30/20 split…', false], ['Gemini', 'Start with fixed costs…', true], ['Kimi', 'Track one month first…', false]].map(([n, b, pick]) => (
+        <div key={n as string} className={pick ? 'pick' : undefined}><b>{n}</b><span>{b}</span>{pick && <em><Icon name="check" />Picked</em>}</div>
+      ))}
+    </div>
+  );
+}
+function BoxPreview() {
+  return (
+    <div className="pv-box" aria-hidden="true">
+      <span className="pv-box-ic"><Icon name="cloud" /></span>
+      <span><b>Cloud box</b><small><St kind="live" />Awake · Claude Code, Codex</small></span>
+      <span className="pv-box-t">Laptop off</span>
+    </div>
+  );
+}
+function SealPreview() {
+  return (
+    <div className="pv-seal" aria-hidden="true">
+      {[['Groq', '…7f3a'], ['Gemini', '…19bc'], ['Tavily', '…a002']].map(([n, k]) => <span key={n}><Icon name="lock" /><b>{n}</b><code>{k}</code></span>)}
+    </div>
+  );
+}
+
+/* ── Build: one ask becomes a checked pull request (played once) ── */
+const RUN: [string, string][] = [
   ['Plan written', 'Scout · 3 steps'],
   ['Code written', 'Codex · 3 files, +84 −6'],
   ['Tests passed', '24 passed · 0 failed'],
   ['Reviewed', 'Claude · approved'],
   ['Ready to merge', 'Pull request #42'],
 ];
-
-/** A short, looping picture of Hive at work: the ask, the steps ticking off, and the Merge button at the end. */
-function HiveDemo() {
-  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [at, setAt] = useState(still ? DEMO.length : 0);
+function RunWindow() {
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(still() ? RUN.length : -1);
+  useSeen(box, () => { if (!still()) setAt(0); });
   useEffect(() => {
-    if (still) return;
-    const t = setInterval(() => setAt((n) => (n >= DEMO.length + 2 ? 0 : n + 1)), 1500);
-    return () => clearInterval(t);
-  }, [still]);
-  const done = at >= DEMO.length;
+    if (at < 0 || at >= RUN.length) return;
+    const id = setTimeout(() => setAt((n) => n + 1), 1100);
+    return () => clearTimeout(id);
+  }, [at]);
+  const done = at >= RUN.length;
   return (
-    <div className="wl-demo" aria-label="Example: Hive adding discount codes to a shop">
-      <div className="wl-win-bar"><i /><i /><i /><span>hivedev.in</span></div>
-      <div className="wl-demo-body">
-        <div className="wl-ask">
-          <span className="wl-who"><Mark size={16} />Scout</span>
-          <p className="wl-you">Add discount codes to the cart in shop-web</p>
-          <p className="wl-reply">On it. Codex will write it on your laptop, Claude will review it. I’ll bring it back to you to merge.</p>
-          {at >= 2 && <p className="wl-reply"><BusyBees size={16} /> {at >= 3 ? '24 tests passed on the first try.' : 'Codex is writing the code…'}</p>}
-          {done && <p className="wl-reply end"><b>Ready for you.</b> Tests pass and Claude approved it. Press Merge when you’re happy.</p>}
-        </div>
-        <div className="wl-run">
-          <div className="wl-run-h"><b>Discount codes in the cart</b><span className="faint mono">shop-web</span></div>
-          <ol>
-            {DEMO.map(([t, d], i) => {
-              const state = i < at ? 'done' : i === at ? 'live' : 'todo';
-              return (
-                <li key={t} className={state}>
-                  <span className="wl-tick">{state === 'done' ? <St kind="done" /> : state === 'live' ? <BusyBees size={26} /> : <i />}</span>
-                  <span><b>{t}</b><span className="faint">{d}</span></span>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="wl-run-f">
-            <div className="wl-bar-p"><span style={{ width: `${Math.min(100, (at / DEMO.length) * 100)}%` }} /></div>
-            <button className={`btn ${done ? 'primary' : 'ghost'} sm`} tabIndex={-1} aria-hidden="true">{done ? 'Merge' : 'Working…'}</button>
-          </div>
-        </div>
+    <div className="wl-run" ref={box} role="img" aria-label="Example run: Scout plans the change, Codex writes it, the tests pass, Claude reviews it, and it waits for you to merge.">
+      <div aria-hidden="true">
+        <div className="wl-run-h"><span><b>Discount codes in the cart</b><small>shop-web</small></span><span className={`wl-merge${done ? ' on' : ''}`}>{done ? 'Merge' : 'Working…'}</span></div>
+        <ol>
+          {RUN.map(([t, d], i) => {
+            const s = i < at ? 'done' : i === at ? 'live' : 'todo';
+            return <li key={t} className={s}><span className="wl-tick">{s === 'done' ? <Icon name="check" /> : s === 'live' ? <BusyBees size={22} /> : <i />}</span><b>{t}</b><span>{d}</span></li>;
+          })}
+        </ol>
       </div>
     </div>
   );
 }
 
-/** The public front page: what Hive is, before anyone signs in. */
+const SOURCES = ['Claude', 'ChatGPT · Codex', 'Gemini', 'Groq', 'OpenRouter', 'Kimi', 'Mistral', 'DeepSeek', 'GitHub Copilot'];
+const FAQ: [string, string][] = [
+  ['Do I pay for AI through Hive?', 'No. Hive uses the plans you already have, like Claude Pro or ChatGPT Plus, through their official apps, plus free keys from places like Groq and Gemini. A small free AI answers even before you connect anything. Hive itself is free.'],
+  ['What happens when an AI runs out?', 'Auto moves to the next free AI that has room and tells you which one answered. For your own plan accounts, Hive shows the limit and when it resets, and offers your other accounts. It never switches between your accounts by itself.'],
+  ['Where do my chats and keys live?', 'On the Hive server you or your team runs. Keys are sealed for each person and can be locked behind a passkey. Nothing is sold or shared.'],
+  ['Can it write code too?', 'Yes. Build turns one line into a pull request: one AI writes the code on your laptop or cloud box, the tests run, a second AI reviews it, and you press Merge.'],
+  ['Is it open source?', 'Yes, under AGPL-3.0. You can read every line or run your own Hive.'],
+];
+
 export function Welcome() {
-  useEffect(() => { document.title = 'Hive · The AIs you already pay for, building as one'; }, []);
+  useEffect(() => { document.title = 'Hive · All your AIs, working as one'; }, []);
   const [open, setOpen] = useState(false);
   useEffect(() => { get<{ open: boolean }>('/api/signup').then((r) => setOpen(r.open), () => undefined); }, []);
-  const join = open ? 'Sign up free' : 'Join with an invite';
-  // sections rise gently into view the first time they scroll in
+  const join = open ? 'Start free' : 'Join with an invite';
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver !== 'function') return;
-    const els = [...document.querySelectorAll<HTMLElement>('.welcome .wl-sec')];
-    els.forEach((e) => e.classList.add('rise'));
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+    if (still() || typeof IntersectionObserver !== 'function') return;
+    const els = [...document.querySelectorAll<HTMLElement>('.welcome .rise')];
+    els.forEach((e) => e.classList.add('pre'));
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
   }, []);
   return (
     <div className="welcome">
       <header className="wl-bar">
-        <Link to="/" className="wl-brand"><Mark size={24} build />Hive</Link>
-        <nav><a href="#how">How it works</a><a href="#inside">Features</a><a href="#safe">Safety</a><a href="#faq">FAQ</a><Link className="btn quiet sm" to="/sign-in">Sign in</Link><Link className="btn primary sm" to="/sign-up">{open ? 'Sign up' : 'Join'}</Link></nav>
+        <Link to="/" className="wl-brand"><Mark size={22} build />Hive</Link>
+        <nav aria-label="Front page"><a href="#features">Features</a><a href="#build">Build</a><a href="#faq">Questions</a></nav>
+        <span className="wl-bar-r"><Link className="btn quiet sm" to="/sign-in">Sign in</Link><Link className="btn primary sm" to="/sign-up">{open ? 'Start free' : 'Join'}</Link></span>
       </header>
       <main id="main">
-
-      <section className="wl-hero">
-        <LiveHive bees={6} />
-        <div className="wl-hero-text">
-          <span className="wl-eyebrow"><St kind="live" />Free and open source · bring your own AI</span>
-          <h1>The AIs you already pay for, <span>building as one hive.</span></h1>
-          <p>Tell Hive what you want in plain words. Claude, Codex, Gemini and Copilot plan it, write it, test it and check each other’s work. You press Merge. No extra AI bill.</p>
-          <div className="wl-cta">
-            <Link className="btn primary lg" to="/sign-up">{join}<Icon name="arrow" /></Link>
-            <a className="btn ghost lg" href="#see">See it work</a>
+        <section className="wl-hero">
+          <HoneyLight className="wl-light" fly={4} beeSize={1.6} bees={[[1330, 556, 200, 1.45, true]]} />
+          <div className="wl-hero-text">
+            <a className="wl-pill" href="https://github.com/gurudeep306/hivedev" target="_blank" rel="noopener noreferrer"><span>Open source</span>Bring the AIs you already have<Icon name="arrow" /></a>
+            <h1>All your AIs.<br /><span>One hive.</span></h1>
+            <p>Chat with Claude, ChatGPT, Gemini and free models in one calm place. Hive picks one that has room, shows what each has left, and makes slides, documents and charts right beside the chat.</p>
+            <div className="wl-cta">
+              <Link className="btn primary lg" to="/sign-up">{join}<Icon name="arrow" /></Link>
+              <Link className="btn ghost lg" to="/sign-in">Sign in</Link>
+            </div>
+            <p className="wl-small">No extra AI bill · Your keys stay sealed · Free and open source</p>
           </div>
-          <p className="wl-points"><span><Icon name="lock" />Your code stays yours</span><span><Icon name="github" />Open source</span><span><Icon name="fuel" />₹0 extra</span></p>
-        </div>
-      </section>
+          <ChatWindow />
+        </section>
 
-      <section className="wl-sec wl-see" id="see">
-        <div className="wl-sec-h"><span className="wl-label">01 · A run</span><h2>One ask. <span>A finished pull request, checked twice.</span></h2><p>You write one line. The bees plan, build, test and review it, and come back when it’s ready.</p></div>
-        <HiveDemo />
-      </section>
+        <section className="wl-logos rise" aria-label="Works with">
+          <span>Works with the AI you already use</span>
+          <ul>{SOURCES.map((x) => <li key={x}>{x}</li>)}</ul>
+        </section>
 
-      <section className="wl-sec" id="how">
-        <div className="wl-sec-h"><span className="wl-label">02 · How it works</span><h2>Three steps. <span>You only do the first and the last.</span></h2></div>
-        <ol className="wl-steps">{STEPS.map(([icon, t, b], i) => <li key={t}><span className="wl-n"><Icon name={icon} /></span><span className="faint mono">0{i + 1}</span><b>{t}</b><p>{b}</p></li>)}</ol>
-        <div className="wl-works"><span className="wl-works-h">Works with the AI you already have</span><div className="wl-logos">{['Claude Code', 'Codex', 'Gemini CLI', 'GitHub Copilot', 'OpenRouter'].map((x) => <span key={x}>{x}</span>)}</div></div>
-      </section>
+        <section className="wl-sec rise" id="features">
+          <div className="wl-sec-h"><h2>Everything an AI chat should do. <span>Then the things only Hive does.</span></h2></div>
+          <div className="wl-bento">
+            <article className="wl-tile wide"><div><h3>Auto picks one with room</h3><p>Free sources first, then your plans. When one runs out, the next one answers and Hive tells you which.</p></div><AutoPreview /></article>
+            <article className="wl-tile"><div><h3>Limits you can see</h3><p>Each account shows what it has used and when it resets.</p></div><LimitPreview /></article>
+            <article className="wl-tile"><div><h3>Made beside the chat</h3><p>Slides, documents, charts, web pages and pictures open in a side panel, with versions and downloads.</p></div><MadePreview /></article>
+            <article className="wl-tile"><div><h3>Ask every AI at once</h3><p>Compare answers side by side and keep the best one. Facts and code get a second opinion.</p></div><VotePreview /></article>
+            <article className="wl-tile"><div><h3>Your plans, laptop off</h3><p>A free cloud box in your own GitHub runs the official apps while you sleep.</p></div><BoxPreview /></article>
+            <article className="wl-tile full"><div><h3>Keys stay sealed</h3><p>Every key is sealed for its owner and can be locked behind a passkey. Paid AI stays at ₹0 unless you allow it.</p></div><SealPreview /></article>
+          </div>
+        </section>
 
-      <section className="wl-sec" id="inside">
-        <div className="wl-sec-h"><span className="wl-label">03 · Inside</span><h2>Everything in one place. <span>Nothing to stitch together.</span></h2></div>
-        <div className="wl-grid">{FEATURES.map(([icon, t, b]) => <div key={t} className="card pad"><span className="wl-ico"><Icon name={icon} /></span><b>{t}</b><p>{b}</p></div>)}</div>
-      </section>
+        <section className="wl-sec wl-build rise" id="build">
+          <div className="wl-sec-h wl-side-h"><span className="wl-label">Build</span><h2>One line in. <span>A checked pull request out.</span></h2><p>When you want code, the same AIs plan it, write it on your laptop, test it and review each other’s work. Nothing merges until you say so.</p></div>
+          <RunWindow />
+        </section>
 
-      <section className="wl-sec wl-safe" id="safe">
-        <div className="wl-safe-in card">
-          <div><span className="wl-label">04 · Safety</span><h2>You stay in charge.</h2><p>Hive works on its own, but some things always come back to you.</p></div>
-          <ul>{SAFE.map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
-        </div>
-      </section>
+        <section className="wl-sec wl-faq-sec rise" id="faq">
+          <div className="wl-sec-h wl-side-h"><h2>Questions, <span>answered plainly.</span></h2><p>Anything else? The source code and guides are on GitHub.</p></div>
+          <div className="wl-faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}<Icon name="plus" /></summary><p>{a}</p></details>)}</div>
+        </section>
 
-      <section className="wl-sec" id="faq">
-        <div className="wl-sec-h"><span className="wl-label">05 · Questions</span><h2>Good questions. <span>Straight answers.</span></h2></div>
-        <div className="wl-faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}<Icon name="down" /></summary><p>{a}</p></details>)}</div>
-      </section>
-
-      <section className="wl-sec wl-end">
-        <LiveHive className="wl-end-comb" wide W={900} H={300} r={18} bees={4} beeSize={1.5} />
-        <Mark size={44} build />
-        <h2>Let the bees build.</h2>
-        <p>{open ? 'Make a free account and connect the AIs you already have.' : 'This Hive is invite only. Ask the owner for an invite link, or sign in.'}</p>
-        <div className="wl-cta"><Link className="btn primary lg" to="/sign-up">{open ? 'Sign up free' : 'I have an invite'}</Link><Link className="btn ghost lg" to="/sign-in">Sign in</Link></div>
-      </section>
+        <section className="wl-end rise">
+          <Mark size={40} build />
+          <h2>Bring your AIs home.</h2>
+          <p>{open ? 'Make a free account and connect the AIs you already have.' : 'This Hive is invite only. Ask the owner for a link, or sign in.'}</p>
+          <div className="wl-cta"><Link className="btn primary lg" to="/sign-up">{open ? 'Start free' : 'I have an invite'}<Icon name="arrow" /></Link><Link className="btn ghost lg" to="/sign-in">Sign in</Link></div>
+        </section>
       </main>
       <footer className="wl-foot">
-        <div className="wl-foot-brand">
-          <span className="row gap6 center-y"><Mark size={18} /><b>Hive</b></span>
-          <p>The AIs you already pay for, building as one. Free and open source.</p>
-        </div>
-        <nav aria-label="Product"><h2>Product</h2><a href="#how">How it works</a><a href="#inside">Features</a><a href="#safe">Safety</a><a href="#faq">FAQ</a></nav>
-        <nav aria-label="Account"><h2>Account</h2><Link to="/sign-up">{open ? 'Sign up' : 'Join with an invite'}</Link><Link to="/sign-in">Sign in</Link><Link to="/recover">Use a recovery code</Link></nav>
+        <div className="wl-foot-brand"><span><Mark size={18} /><b>Hive</b></span><p>All your AIs, working as one. Free and open source.</p></div>
+        <nav aria-label="Product"><h2>Product</h2><a href="#features">Features</a><a href="#build">Build</a><a href="#faq">Questions</a></nav>
+        <nav aria-label="Account"><h2>Account</h2><Link to="/sign-up">{open ? 'Start free' : 'Join with an invite'}</Link><Link to="/sign-in">Sign in</Link><Link to="/recover">Use a recovery code</Link></nav>
         <nav aria-label="Open source"><h2>Open source</h2><a href="https://github.com/gurudeep306/hivedev" target="_blank" rel="noopener noreferrer">Source code</a><a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0 licence</a></nav>
-        <div className="wl-foot-base"><span>{location.host}</span><span>Your code stays on your laptop and GitHub.</span></div>
+        <div className="wl-foot-base"><span>{location.host}</span><span>Your chats and keys stay on this server.</span></div>
       </footer>
     </div>
   );

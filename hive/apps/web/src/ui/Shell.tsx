@@ -12,12 +12,12 @@ import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
 import { DEMO } from '../demo/flag';
 import { ChatList } from '../chat/ChatList';
 
-const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', radar: 'Chat', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'Your AI', agents: 'Your AI', keyring: 'Your AI', fuel: 'Your AI', settings: 'Account', control: 'Admin' };
+const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', radar: 'Chat', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'AI', agents: 'AI', keyring: 'AI', fuel: 'AI', settings: 'Account', control: 'Admin' };
 const SUB: Record<string, string> = { memory: 'Memory', scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
 /** g then a key: jump anywhere, like Linear and GitHub. */
-const GO: Record<string, [string, string]> = { h: ['/', 'New chat'], y: ['/library', 'Library'], m: ['/radar', 'Free-limit radar'], d: ['/build', 'Build'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Keyring'], f: ['/fuel', 'Fuel'], s: ['/settings', 'Settings'] };
+const GO: Record<string, [string, string]> = { h: ['/', 'New chat'], y: ['/library', 'Library'], m: ['/radar', 'Free-limit radar'], d: ['/build', 'Build'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Your AIs'], f: ['/fuel', 'Fuel'], s: ['/settings', 'Settings'] };
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]');
-const TITLES: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Library', radar: 'Free-limit radar', settings: 'Settings', control: 'Admin panel', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
+const TITLES: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Library', radar: 'Free-limit radar', settings: 'Settings', control: 'Admin panel', keyring: 'Your AIs', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -127,10 +127,10 @@ export function Shell({ me }: { me: Me }) {
           {item('/projects', 'folder', 'Projects')}
           {item('/work', 'plus', 'Work Orders')}
           {item('/playbooks', 'refresh', 'Playbooks')}
-          <div className="nav-label">Your AI</div>
+          <div className="nav-label">AI</div>
           {item('/bridges', 'plug', 'Bridge')}
           {item('/agents', 'agents', 'Agents & Models')}
-          {item('/keyring', 'key', 'Keyring')}
+          {item('/keyring', 'key', 'Your AIs')}
           {item('/fuel', 'fuel', 'Fuel')}
           <div className="nav-label">{admin ? 'Account & admin' : 'Account'}</div>
           {item('/settings', 'gear', 'Settings')}

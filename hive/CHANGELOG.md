@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **A new front page.** It opens on the chat: a live example window where an answer streams in and a chart opens
+  beside it, a grid of what Hive does (each with a small working preview), Build side by side with a sample run, and
+  plain answers to common questions.
+- **A calmer, more finished look everywhere.** Quiet sans labels instead of capital monospace, lit cards, cleaner
+  tables and tags, and one name for the AIs page ("Your AIs"). The honeycomb is faint and edge-lit, with real bees that
+  fly in, fill a cell with a soft glow and let it fade. Empty pages show a bee filling its cells once; bars fill as a
+  page opens; the loader is a hex filling with honey. The Library shows real previews of mind maps, plans, boards and
+  comparisons.
 - **Account limits.** Each plan account on Your AIs shows its own limits (for example "5-hour limit · 62% · resets
   in 2 h 14 min"), read from the official program's output. When an account runs out in a chat, the chat says which
   limit, when it resets, and offers your other accounts with one click. Hive never switches accounts by itself.

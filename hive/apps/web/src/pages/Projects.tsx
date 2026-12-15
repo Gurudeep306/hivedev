@@ -274,7 +274,7 @@ function RulesTab({ p, reload }: { p: Project; reload: () => void }) {
       <section className="card pad">
         <div className="sec-h"><h2>Sources this project may use</h2></div>
         <p className="faint" style={{ marginTop: 0 }}>Work Orders on this project can only use these. Paid API sources still need the ₹0 guard’s permission.</p>
-        {providers.length === 0 ? <p className="faint">Your Keyring is empty.</p> : providers.map((s) => (
+        {providers.length === 0 ? <p className="faint">No AIs connected yet.</p> : providers.map((s) => (
           <label key={s.provider} className="row gap6" style={{ padding: '6px 0' }}>
             <input type="checkbox" disabled={!owner} checked={r.allowedProviders.includes(s.provider)} onChange={(e) => setR({ ...r, allowedProviders: e.target.checked ? [...r.allowedProviders, s.provider] : r.allowedProviders.filter((x) => x !== s.provider) })} />
             {s.name} <span className="faint">· {s.label}</span>

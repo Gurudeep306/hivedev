@@ -1,8 +1,8 @@
 # Keys and cost
 
-## Keyring
+## Your AIs (Keyring)
 
-**Keyring** holds your memberships (Claude Max, ChatGPT Plus, Copilot…) and API keys. Runs use them top to bottom,
+**Your AIs** (the Keyring) holds your memberships (Claude Max, ChatGPT Plus, Copilot…) and API keys. Runs use them top to bottom,
 skipping any that are off, failing or over a cap. Keys are sealed per person on the server. You can lock a key behind
 your passkey, so it opens only after you confirm.
 

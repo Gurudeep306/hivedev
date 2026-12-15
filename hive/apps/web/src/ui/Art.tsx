@@ -1,19 +1,15 @@
-import { memo } from 'react';
 import { Icon, Mark } from './icons';
-import { LiveHive } from './Bees';
-
-/** The honeycomb art, now alive: bees fly in and fill cells. Kept under its old name for existing pages. */
-export const HoneyField = memo(function Field() { return <LiveHive />; });
+import { HoneyLight } from './Bees';
 
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="signin">
       <div className="art">
-        <HoneyField />
+        <HoneyLight className="field" W={900} H={1100} r={26} cx={450} cy={700} sx={420} sy={330} fly={3} beeSize={1.7} bees={[[700, 860, 205, 1.5, true]]} />
         <div className="brand"><Mark size={26} build />Hive</div>
         <div className="claim">
-          <h2>The AIs you already pay for, <span>building as one hive.</span></h2>
-          <p><span><Icon name="lock" />Your code stays yours</span><span><Icon name="github" />Open source</span><span><Icon name="fuel" />₹0 extra</span></p>
+          <h2>All your AIs.<br /><span>One hive.</span></h2>
+          <p><span><Icon name="lock" />Keys stay sealed</span><span><Icon name="fuel" />No extra AI bill</span><span><Icon name="github" />Open source</span></p>
         </div>
       </div>
       <div className="form-side">

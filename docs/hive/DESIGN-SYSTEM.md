@@ -41,7 +41,7 @@ What every premium product shares, and what Hive does:
 1. **Restraint.** Near-black canvas, one accent, generous space. Decoration is rare, so it is noticed.
 2. **Two-tone headlines.** The point in bright text, the rest muted (`<h2>Point. <span>Supporting clause.</span></h2>`).
 3. **Hairlines, not boxes.** 1 px lines at 6–12 % white. Logo rows and feature grids sit in ruled grids.
-4. **Mono micro-labels** (`01 · A RUN`, `WORK`) above headings orient the reader.
+4. **Quiet micro-labels** (a short sans label in `--text-3`, sentence case) above headings orient the reader. Mono is only for code, keys and IDs.
 5. **Materials by elevation:** card → raised → menu → modal. Lowest elevation that reads. Shadows are layered
    (ambient + direct) and paired with a semi-transparent hairline for crisp edges.
 6. **Glass only for navigation** that floats over content (front-page pill, app top bar). Everything else is solid.
@@ -81,13 +81,13 @@ any size off this list and fails on anything under 11.
 | Use | Style |
 |---|---|
 | Front page hero | `clamp(40px, 6vw, 72px)`, 660, −0.045em, two-tone |
-| Front page section | 34–40 px, 640, −0.035em, two-tone, mono label above |
-| App page title (h1, one per page) | 28 px, 640, −0.032em, mono group label above via `--eyebrow` |
+| Front page section | 30–48 px, 630, −0.045em, two-tone (second half in `--text-3`) |
+| App page title (h1, one per page) | 30 px, 620, −0.038em, sans group label above via `--eyebrow` |
 | Card / section title | 14 px, 600 |
 | Lede | 16 px / 24, `--text-2` |
 | Body | 14 px / 20 |
 | Secondary, hints, meta | 13 px or 12 px, `--text-3` |
-| Labels, table heads, eyebrows | 11 px mono uppercase, +0.06–0.12em |
+| Labels, table heads, eyebrows | 12–13 px sans, weight 520, `--text-3`, sentence case (no capitals, no mono) |
 | Numbers | `tabular-nums` everywhere numbers line up or change |
 
 Weights: 400 body, 500–560 emphasis, 600–660 headings. Never below 400; never change weight on hover (layout shift).
@@ -104,7 +104,7 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
   `autocomplete`; `spellCheck={false}` for codes, usernames, paths. Placeholders are examples ending in `…`.
 - **Selects.** Native `select.input` (accessible, fast); background and colour set explicitly.
 - **Cards.** `.card` (+ `.pad`): panel fill, hairline, top highlight, cursor light. Hover only brightens the hairline.
-- **Tables.** `.tbl`: no header fill, mono uppercase heads, hairline rows, row hover. Empty header cells get
+- **Tables.** `.tbl`: no header fill, quiet sans heads, hairline rows, row hover. Empty header cells get
   `<span className="sr-only">Actions</span>`. On phones rows become stacked blocks (`.runs-tbl` pattern).
 - **Lists of things you open** (runs, notes): the whole row is the link — put the `Link` on the title and add the
   `row-links` class to the list; a stretched `::after` covers the row. Secondary buttons in the row stay clickable.
@@ -117,7 +117,7 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 - **Toasts** (`useToast`): raised glass, polite live region; success toasts get one bee flight.
 - **Dialogs** (`Dialog`): native `<dialog>`, r16, blurred backdrop, rises 8 px, focus trapped and returned.
 - **Palette** (⌘K / Ctrl K): honey-edged selection, key hints in the footer.
-- **Logo tiles** (`.logo-tile`): minted coin look, mono initials, honey on hover.
+- **Logo tiles** (`.logo-tile`): minted coin look, sans initials, honey on hover.
 - **Times:** always `<When ms={…} />` (kit.tsx), never a bare `ago()` in JSX: it renders a `<time>` that shows
   "5 min ago" and the exact date and time on hover. `ago()` only inside strings.
 - **Breadcrumb:** `host / section / item`. A detail page names its item with `useCrumb(title)` (`ui/crumb.ts`); the
@@ -130,7 +130,7 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 
 ## 5. Layouts
 
-- **App frame:** side menu (groups with mono labels; exactly one item lit) · glass top bar with breadcrumb · page.
+- **App frame:** side menu (groups with quiet sans labels; exactly one item lit) · glass top bar with breadcrumb · page.
 - **Page header** (`.page-h`): eyebrow (group name, or a back link styled as eyebrow `p.back`) → h1 → lede; actions
   on the right. One h1 per page.
 - **Lists:** header → filters (if any) → card(s) with a table or `.rows`.
@@ -158,6 +158,17 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 - **Frequent actions don't animate** (typing, row hover, tab switch, menus opening).
 - **Theme switches** never animate (`theme.ts` adds `.theme-switching` for one frame).
 - **Reduced motion:** every animation above stops; final states show.
+
+### Premium pass (Dec 2026)
+- **Lit comb** (`HoneyLight`): faint bevelled cells, edges lit in honey near a centre, never solid bright honey.
+  With `fly`, real bees fly curved paths, land and fill a cell with a soft glow that fades back in ~9 s, so the comb
+  never gets brighter over time. Used on the front page, the sign-in art and the Build hero. `LiveHive` is gone.
+- **RestingBee** (empty states): a bee flies in once, fills the six cells one by one and settles in the middle.
+- **Once, not loops:** bars fill on load (`bar-in`), active tabs settle (`tab-in`), cells light up from the centre.
+  No animation repeats forever except the loader (a hex filling) and `BusyBees` on things that are really running.
+- **Curves:** `--ease` is `cubic-bezier(.23, 1, .32, 1)`, `--ease-in-out` is `cubic-bezier(.77, 0, .175, 1)`.
+  Press is `scale(.97)`. See `research/premium-ui.md`.
+- The background lattice is faint (`lattice-opacity` .035 dark, .045 light).
 
 ## 7. Writing
 
@@ -238,7 +249,7 @@ Also open every page once with the browser console and network panel open (or a 
 3. All four states designed (loading, empty, error, full).
 4. Reduced motion shows final states.
 5. Only tokens; honey used for one thing per view; status has words.
-6. Type from the §3 scale; mono label where a group or section starts.
+6. Type from the §3 scale; a quiet sans label where a group or section starts.
 7. Copy follows §7.
 8. Bees only where §6 allows, and realistic.
 

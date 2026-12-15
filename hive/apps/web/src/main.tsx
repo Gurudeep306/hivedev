@@ -1,5 +1,5 @@
 import { BeeDefs } from './ui/Bees';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, createHashRouter, Navigate, redirect, useLoaderData, useRouteError, type LoaderFunctionArgs } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -17,7 +17,7 @@ import { SignIn } from './pages/SignIn';
 import { Recover } from './pages/Recover';
 import { Setup } from './pages/Setup';
 import { Invite } from './pages/Invite';
-import { Welcome } from './pages/Welcome';
+const Welcome = lazy(() => import('./pages/Welcome').then((m) => ({ default: m.Welcome })));
 import { SignUp } from './pages/SignUp';
 import { Chat } from './pages/Chat';
 import { NotFound } from './pages/NotFound';
@@ -58,7 +58,7 @@ async function publicLoader() {
 }
 const setupLoader = async () => ((await needsSetup()) ? null : redirect('/'));
 
-function AppRoot() { const me = useLoaderData() as Me | null; return me ? <Shell me={me} /> : <Welcome />; }
+function AppRoot() { const me = useLoaderData() as Me | null; return me ? <Shell me={me} /> : <Suspense fallback={null}><Welcome /></Suspense>; }
 function Failure() {
   const e = useRouteError();
   return (

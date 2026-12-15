@@ -65,7 +65,7 @@ export function Advanced() {
     ['/playbooks', 'refresh', 'Playbooks', 'Work that runs on a schedule.', true],
     ['/bridges', 'plug', 'Bridge', 'Your laptop, its folders and agents.', true],
     ['/agents', 'agents', 'Agents & Models', 'Master exam, master order and hand-off.', true],
-    ['/keyring', 'key', 'Keyring', 'Your plans and keys.', true],
+    ['/keyring', 'key', 'Your AIs', 'Your plans and keys.', true],
     ['/fuel', 'fuel', 'Fuel', 'What you have left, and when it resets.', true],
   ];
   return (

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { get } from '../api';
-import { canvasOf, CANVAS_LABEL, chartOf, imageUrl, KIND_ICON, KIND_LABEL, slidesOf, titleOf, type Kind } from '../chat/artifacts';
+import { canvasOf, chartOf, imageUrl, KIND_ICON, KIND_LABEL, slidesOf, titleOf, type Kind } from '../chat/artifacts';
 import { Chart, SlideCard } from '../chat/Panel';
 import { RestingBee } from '../ui/Bees';
 import { Icon } from '../ui/icons';
@@ -47,11 +47,30 @@ export function Library() {
   );
 }
 
+/** A small, real picture of a canvas: the map's branches, the plan's columns, the board's tiles, the comparison's winner. */
+function CanvasThumb({ c }: { c: NonNullable<ReturnType<typeof canvasOf>> }) {
+  if (c.type === 'mindmap') {
+    const kids = c.root.children.slice(0, 6);
+    return (
+      <div className="lt lt-map" data-artifact>
+        <svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet">
+          {kids.map((_, k) => { const a = (Math.PI * 2 * k) / kids.length - Math.PI / 2; return <path key={k} d={`M100 60 Q ${100 + Math.cos(a) * 30} ${60 + Math.sin(a) * 10} ${100 + Math.cos(a) * 70} ${60 + Math.sin(a) * 40}`} />; })}
+        </svg>
+        <span className="lt-root" style={{ left: '50%', top: '50%' }}>{c.root.text}</span>
+        {kids.map((n, k) => { const a = (Math.PI * 2 * k) / kids.length - Math.PI / 2; return <span key={n.id} style={{ left: `${50 + Math.cos(a) * 35}%`, top: `${50 + Math.sin(a) * 33}%` }}>{n.text}</span>; })}
+      </div>
+    );
+  }
+  if (c.type === 'plan') return <div className="lt lt-plan" data-artifact>{c.columns.slice(0, 3).map((col) => <div key={col.name}><b>{col.name}</b>{col.cards.slice(0, 3).map((x) => <i key={x.id}>{x.text}</i>)}</div>)}</div>;
+  if (c.type === 'compare') return <div className="lt lt-cmp" data-artifact>{c.options.slice(0, 3).map((o, k) => { const w = c.rows.filter((r) => r.best === k).length; return <div key={o} style={{ '--w': `${Math.max(12, (w / Math.max(1, c.rows.length)) * 100)}%` } as React.CSSProperties}><b>{o}</b><span /><small>{w} of {c.rows.length}</small></div>; })}</div>;
+  return <div className="lt lt-board" data-artifact>{c.items.slice(0, 8).map((x) => <span key={x.id} style={'color' in x ? { background: x.color } : undefined}>{'word' in x ? x.word : 'note' in x ? x.note : ''}</span>)}</div>;
+}
+
 function Thumb({ i }: { i: Item }) {
   if (i.kind === 'slides') { const s = slidesOf(i.body)[0]; return s ? <SlideCard s={s} i={0} theme="hive" /> : null; }
   if (i.kind === 'chart') { const c = chartOf(i.body); return c ? <div className="lib-chart"><Chart spec={c} mini /></div> : null; }
   if (i.kind === 'image') return <img src={imageUrl(i.body, Math.abs([...`${i.messageId}:${i.index}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 100000, 384)} alt="" loading="lazy" />;
-  if (i.kind === 'canvas') { const c = canvasOf(i.body); return c ? <div className="lib-doc lib-canvas" data-artifact><b>{CANVAS_LABEL[c.type]}</b>{c.type === 'mindmap' ? c.root.children.map((n) => n.text).join(' · ') : c.type === 'plan' ? c.columns.map((x) => `${x.name} (${x.cards.length})`).join(' · ') : c.type === 'compare' ? c.options.join(' vs ') : c.items.length + ' items'}</div> : null; }
+  if (i.kind === 'canvas') { const c = canvasOf(i.body); return c ? <CanvasThumb c={c} /> : null; }
   if (i.kind === 'doc') return <div className="lib-doc" data-artifact>{i.body.replace(/^#.*$/m, '').replace(/[#*_`>\-]/g, '').trim().slice(0, 320)}</div>;
   return <div className="lib-web"><Icon name="globe" size={28} /></div>;
 }

@@ -1,4 +1,4 @@
-import { BusyBees, HexSteps, LiveHive } from '../ui/Bees';
+import { BusyBees, HexSteps, HoneyLight } from '../ui/Bees';
 import { useCallback } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import type { Me } from '../api';
@@ -38,7 +38,7 @@ export function Home() {
   return (
     <>
       <section className="home-hero card" aria-label="Today">
-        <LiveHive className="hh-comb" wide W={640} H={260} r={16} bees={4} beeSize={1.45} />
+        <HoneyLight className="hh-comb" W={640} H={260} r={16} cx={500} cy={120} sx={220} sy={120} fly={2} beeSize={1.3} />
         <div className="hh-text">
           <span className="hh-date">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           <h1>{greet}, <span>{me.user.displayName.split(' ')[0]}</span></h1>
