@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Admin panel in five tabs.** Overview, People, AI & usage, Data & safety and Server, in place of one long page.
+  Search still finds a setting in any tab and shows how many match in each. Old links such as /admin#signin open the right tab.
 - **New Settings layout.** One column with a search box and tabs on top, like the Admin panel: Account, Security,
   Chat & AI, Appearance, Memory, Scout, Notifications, Your activity and Advanced. Press / to find a setting.
 - **Chat & AI settings.** Pick the AI new chats start with, how long answers should be, the language to answer in,

@@ -11,24 +11,31 @@ import { useLoad } from './Settings';
 import '../styles/admin.css';
 
 /*
- * The Admin panel: one page, one column. A live status strip on top, a sticky bar to jump between sections
- * (it follows your scroll) and a search that narrows the page to the settings you're after. Each section loads
- * when you come near it, so the page opens fast however much is on it.
+ * The Admin panel: one column, five tabs (Overview, People, AI & usage, Data & safety, Server), each holding a few
+ * sections. A search finds a setting in any tab. Old links to a section (/admin#signin) open its tab.
  */
 
-type Sec = { id: string; title: string; icon: string; blurb: string; words: string; owner?: boolean; body: () => ReactNode };
+type Group = 'overview' | 'people' | 'ai' | 'data' | 'server';
+type Sec = { id: string; group: Group; title: string; icon: string; blurb: string; words: string; owner?: boolean; body: () => ReactNode };
+const GROUPS: { id: Group; title: string; icon: string; lede: string }[] = [
+  { id: 'overview', title: 'Overview', icon: 'radar', lede: 'How the server is doing and what needs you.' },
+  { id: 'people', title: 'People', icon: 'agents', lede: 'Who is on this Hive, the teams they’re in and how they sign in.' },
+  { id: 'ai', title: 'AI & usage', icon: 'chart', lede: 'What people use, where the lists of AIs come from and each provider’s terms.' },
+  { id: 'data', title: 'Data & safety', icon: 'lock', lede: 'Backups of everything and a record of every change.' },
+  { id: 'server', title: 'Server', icon: 'gear', lede: 'This Hive’s name, address and hosting, and its GitHub App.' },
+];
 const SECTIONS: Sec[] = [
-  { id: 'overview', title: 'Server health', icon: 'radar', blurb: 'CPU, memory, disk, the ₹0 guard, hosting and the running version.', words: 'cpu memory ram disk storage cost rupees guard hosting version update uptime database', body: () => <Overview /> },
-  { id: 'people', title: 'People & invites', icon: 'agents', blurb: 'Who is on this Hive, their roles, invite links, requests to join and bans.', words: 'members users roles invite link signup sign-up disable passkeys admin viewer', body: () => <Members /> },
-  { id: 'usage', title: 'Usage', icon: 'chart', blurb: 'Requests and failures over 30 days, by AI and by person. Counts only, never what anyone asked.', words: 'usage requests errors failed activity last seen active people chart stats analytics ais bridges', body: () => <UsageSection /> },
-  { id: 'teams', title: 'Teams', icon: 'team', blurb: 'Groups with their own sign-in address, join code and Google domain.', words: 'team group join code domain workspace', body: () => <TeamsBrief /> },
-  { id: 'signin', title: 'Sign-in', icon: 'passkey', blurb: 'Who can join, Google and GitHub sign-in, the bot check and limits for new accounts.', words: 'google github oauth login client id secret redirect sso signup sign-up approval invite open turnstile bot captcha throwaway disposable email ban new account limit', body: () => <SignInSettings /> },
-  { id: 'github', title: 'GitHub', icon: 'github', blurb: 'The Hive GitHub App, the repositories it can reach and the cloud box.', words: 'github app repository repo install codespace cloud box copilot', body: () => <GitHub /> },
-  { id: 'catalogs', title: 'Catalogs', icon: 'library', blurb: 'Where Hive’s lists of AIs, free models, extensions, agents and skills come from, and what’s new.', words: 'catalog models providers free openrouter extensions mcp registry agents skills sync refresh new updates models.dev', body: () => <Catalogs /> },
-  { id: 'backups', title: 'Backups', icon: 'download', blurb: 'Encrypted backups of the database, with a restore test.', words: 'backup restore download export database', owner: true, body: () => <Backups /> },
-  { id: 'audit', title: 'Audit log', icon: 'lock', blurb: 'Every sign-in and every change anyone made, newest first.', words: 'audit log history events security who changed', body: () => <Audit /> },
-  { id: 'terms', title: 'Terms cards', icon: 'info', blurb: 'What each AI provider’s terms allow, shown before people connect them.', words: 'terms tos provider rules cards policy', body: () => <Terms /> },
-  { id: 'server', title: 'Server', icon: 'gear', blurb: 'This Hive’s name, address, hosting provider and free-hosting reminder.', words: 'instance name origin address hosting provider azure reminder settings', body: () => <Instance /> },
+  { id: 'overview', group: 'overview', title: 'Server health', icon: 'radar', blurb: 'CPU, memory, disk, the ₹0 guard, hosting and the running version.', words: 'cpu memory ram disk storage cost rupees guard hosting version update uptime database', body: () => <Overview /> },
+  { id: 'people', group: 'people', title: 'People & invites', icon: 'agents', blurb: 'Who is on this Hive, their roles, invite links, requests to join and bans.', words: 'members users roles invite link signup sign-up disable passkeys admin viewer', body: () => <Members /> },
+  { id: 'usage', group: 'ai', title: 'Usage', icon: 'chart', blurb: 'Requests and failures over 30 days, by AI and by person. Counts only, never what anyone asked.', words: 'usage requests errors failed activity last seen active people chart stats analytics ais bridges', body: () => <UsageSection /> },
+  { id: 'teams', group: 'people', title: 'Teams', icon: 'team', blurb: 'Groups with their own sign-in address, join code and Google domain.', words: 'team group join code domain workspace', body: () => <TeamsBrief /> },
+  { id: 'signin', group: 'people', title: 'Sign-in', icon: 'passkey', blurb: 'Who can join, Google and GitHub sign-in, the bot check and limits for new accounts.', words: 'google github oauth login client id secret redirect sso signup sign-up approval invite open turnstile bot captcha throwaway disposable email ban new account limit', body: () => <SignInSettings /> },
+  { id: 'github', group: 'server', title: 'GitHub', icon: 'github', blurb: 'The Hive GitHub App, the repositories it can reach and the cloud box.', words: 'github app repository repo install codespace cloud box copilot', body: () => <GitHub /> },
+  { id: 'catalogs', group: 'ai', title: 'Catalogs', icon: 'library', blurb: 'Where Hive’s lists of AIs, free models, extensions, agents and skills come from, and what’s new.', words: 'catalog models providers free openrouter extensions mcp registry agents skills sync refresh new updates models.dev', body: () => <Catalogs /> },
+  { id: 'backups', group: 'data', title: 'Backups', icon: 'download', blurb: 'Encrypted backups of the database, with a restore test.', words: 'backup restore download export database', owner: true, body: () => <Backups /> },
+  { id: 'audit', group: 'data', title: 'Audit log', icon: 'lock', blurb: 'Every sign-in and every change anyone made, newest first.', words: 'audit log history events security who changed', body: () => <Audit /> },
+  { id: 'terms', group: 'ai', title: 'Terms cards', icon: 'info', blurb: 'What each AI provider’s terms allow, shown before people connect them.', words: 'terms tos provider rules cards policy', body: () => <Terms /> },
+  { id: 'server', group: 'server', title: 'Server', icon: 'gear', blurb: 'This Hive’s name, address, hosting provider and free-hosting reminder.', words: 'instance name origin address hosting provider azure reminder settings', body: () => <Instance /> },
 ];
 
 type Health = { cpu: { load: number; alarm: boolean }; memory: { used: number; alarm: boolean }; disk: { used: number; free: number; alarm: boolean }; db: { users: number; sessions: number }; cost: { allowPaid: boolean; spentMonthInr: number }; uptimeS: number };
@@ -59,64 +66,47 @@ function Status({ go }: { go: (id: string) => void }) {
   );
 }
 
-/** A section's body mounts when it comes near the screen (or straight away when you jump or search to it). */
-function Lazy({ on, children }: { on: boolean; children: () => ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState(on);
-  useEffect(() => { if (on) setSeen(true); }, [on]);
-  useEffect(() => {
-    const el = ref.current; if (!el || seen) return;
-    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: '600px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [seen]);
-  return <div ref={ref} className="adm-body">{seen ? children() : <HexLoad label="Loading…" rows={2} />}</div>;
-}
+/** Which tab a #hash opens: a tab's own name, or any section in it. */
+const groupOf = (h: string): Group => (GROUPS.find((g) => g.id === h)?.id ?? SECTIONS.find((s) => s.id === h)?.group ?? 'overview');
 
 export function Admin() {
   const me = useOutletContext<Me>();
   const loc = useLocation();
   const [q, setQ] = useState('');
-  const [now, setNow] = useState(loc.hash.slice(1) || 'overview');
-  const [forced, setForced] = useState<string | null>(loc.hash.slice(1) || null);
+  const [tab, setTab] = useState<Group>(groupOf(loc.hash.slice(1)));
   const search = useRef<HTMLInputElement>(null);
   const list = useMemo(() => SECTIONS.filter((s) => !s.owner || me.user.role === 'owner'), [me.user.role]);
-  const shown = useMemo(() => {
+  const found = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return words.length ? list.filter((s) => words.every((w) => `${s.title} ${s.blurb} ${s.words}`.toLowerCase().includes(w))) : list;
+    return words.length ? list.filter((s) => words.every((w) => `${s.title} ${s.blurb} ${s.words}`.toLowerCase().includes(w))) : null;
   }, [q, list]);
+  const shown = found ?? list.filter((s) => s.group === tab);
+  const g = GROUPS.find((x) => x.id === tab)!;
 
-  useEffect(() => { document.title = 'Admin panel · Hive'; }, []);
+  useEffect(() => { document.title = `${found ? 'Admin panel' : g.title} · Admin · Hive`; }, [g.title, found]);
+  // On a phone the tab row scrolls sideways: keep the open tab in sight.
+  useEffect(() => { document.querySelector('.adm-pills a.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab]);
   // "/" jumps to the search, as on most admin consoles.
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/input|textarea|select/i.test((e.target as HTMLElement).tagName) && !(e.target as HTMLElement).isContentEditable) { e.preventDefault(); e.stopPropagation(); search.current?.focus(); } };
     document.addEventListener('keydown', k, true);
     return () => document.removeEventListener('keydown', k, true);
   }, []);
-  // Follow the scroll: the bar marks the section you're reading.
+  // /admin#signin opens People and scrolls to Sign-in; the back button moves between tabs too.
+  const reach = (id: string) => requestAnimationFrame(() => { if (SECTIONS.some((s) => s.id === id && s.group !== id)) document.getElementById(`adm-${id}`)?.scrollIntoView({ block: 'start' }); });
+  useEffect(() => { reach(loc.hash.slice(1)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const els = shown.map((s) => document.getElementById(`adm-${s.id}`)).filter(Boolean) as HTMLElement[];
-    const io = new IntersectionObserver((es) => {
-      const vis = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (vis) setNow(vis.target.id.slice(4));
-    }, { rootMargin: '-120px 0px -60% 0px' });
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [shown]);
-  // Opening /admin#people goes to People once the page is drawn.
-  useEffect(() => { if (forced) requestAnimationFrame(() => document.getElementById(`adm-${forced}`)?.scrollIntoView({ block: 'start' })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // A link or the back button that changes only #section moves within the page.
-  useEffect(() => {
-    const h = () => { const id = location.hash.slice(1); if (id) { setForced(id); setNow(id); requestAnimationFrame(() => document.getElementById(`adm-${id}`)?.scrollIntoView({ block: 'start' })); } };
+    const h = () => { const id = location.hash.slice(1); setQ(''); setTab(groupOf(id)); reach(id); };
     addEventListener('hashchange', h);
     return () => removeEventListener('hashchange', h);
   }, []);
 
+  /** Open a tab or a section in it (from the status strip, the attention list or a search result). */
   const go = (id: string) => {
-    setForced(id); setNow(id);
-    history.replaceState(null, '', `#${id}`);
-    requestAnimationFrame(() => document.getElementById(`adm-${id}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+    setQ(''); setTab(groupOf(id));
+    history.pushState(null, '', `#${id}`);
+    reach(id);
+    if (GROUPS.some((x) => x.id === id)) scrollTo({ top: 0 });
   };
 
   return (
@@ -124,35 +114,43 @@ export function Admin() {
       <header className="adm-head">
         <div>
           <h1>Admin panel</h1>
-          <p className="lede">Everything about running this Hive, on one page. Press <kbd>/</kbd> to find a setting.</p>
+          <p className="lede">Everything about running this Hive. Press <kbd>/</kbd> to find a setting.</p>
         </div>
         <Link className="btn quiet sm" to="/settings"><Icon name="user" />Your settings</Link>
       </header>
 
-      <Status go={go} />
-      <Attention go={go} />
-
-      <div className="adm-bar" role="navigation" aria-label="Admin sections">
+      <div className="adm-bar" role="navigation" aria-label="Admin tabs">
         <label className="adm-find">
           <Icon name="search" size={16} />
           <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a setting" aria-label="Find a setting"
-            onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) go(shown[0].id); if (e.key === 'Escape') setQ(''); }} />
+            onKeyDown={(e) => { if (e.key === 'Enter' && found?.[0]) go(found[0].id); if (e.key === 'Escape') setQ(''); }} />
           {!q && <kbd aria-hidden="true">/</kbd>}
         </label>
         <div className="adm-pills">
-          {shown.map((s) => <a key={s.id} href={`#${s.id}`} className={now === s.id ? 'on' : undefined} aria-current={now === s.id ? 'location' : undefined} onClick={(e) => { e.preventDefault(); go(s.id); }}>{s.title}</a>)}
+          {GROUPS.map((x) => {
+            const n = found?.filter((s) => s.group === x.id).length;
+            const on = !found && tab === x.id;
+            return <a key={x.id} href={`#${x.id}`} className={`${on ? 'on' : ''}${found && !n ? ' dim' : ''}` || undefined} aria-current={on ? 'page' : undefined}
+              onClick={(e) => { e.preventDefault(); go(x.id); }}><Icon name={x.icon} size={15} />{x.title}{found && n ? <span className="n">{n}</span> : null}</a>;
+          })}
         </div>
       </div>
 
-      {shown.length === 0 && <div className="card pad adm-none"><b>No setting matches “{q}”</b><p className="faint">Try “google”, “backup”, “invite” or “disk”.</p><button className="btn ghost sm" onClick={() => setQ('')}>Show everything</button></div>}
+      {found
+        ? <p className="adm-lede faint" role="status">{found.length ? `${found.length} ${found.length === 1 ? 'setting matches' : 'settings match'} “${q}”` : ''}</p>
+        : <p className="adm-lede faint">{g.lede}</p>}
+
+      {!found && tab === 'overview' && <><Status go={go} /><Attention go={go} /></>}
+
+      {found?.length === 0 && <div className="card pad adm-none"><b>No setting matches “{q}”</b><p className="faint">Try “google”, “backup”, “invite” or “disk”.</p><button className="btn ghost sm" onClick={() => setQ('')}>Clear the search</button></div>}
 
       {shown.map((s) => (
         <section key={s.id} id={`adm-${s.id}`} className="adm-sec" aria-labelledby={`adm-${s.id}-h`}>
           <header className="adm-sec-h">
             <span className="adm-ic"><Icon name={s.icon} size={18} /></span>
-            <div><h2 id={`adm-${s.id}-h`}>{s.title}</h2><p>{s.blurb}</p></div>
+            <div><h2 id={`adm-${s.id}-h`}>{s.title}{found && <span className="chip">{GROUPS.find((x) => x.id === s.group)!.title}</span>}</h2><p>{s.blurb}</p></div>
           </header>
-          <Lazy on={forced === s.id || !!q}>{s.body}</Lazy>
+          <div className="adm-body">{s.body()}</div>
         </section>
       ))}
     </div>

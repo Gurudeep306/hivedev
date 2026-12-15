@@ -290,3 +290,15 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Still owner-only: Google OAuth client, GitHub OAuth app (also for GitHub sign-in), Turnstile keys, GitHub Pages and
   private vulnerability reporting, npm publish of the Bridge and tag v0.1.0, releasing the old AWS Elastic IP and
   instance, the hosting provider in Admin → Server, and the outside-site clips.
+
+## Settings and Admin restructure
+
+- **Settings** (`web/src/pages/Settings.tsx`): one column with a search box and a tab row (Account, Security, Chat & AI,
+  Appearance, Memory, Scout, Notifications, Your activity, Advanced). The old side menu is gone.
+  - Security lives at `/settings/security`. Old `/settings?google=…|github=linked|recovered` links redirect there.
+  - Chat & AI preferences are saved per person on the server (`chat.prefs.<uid>`, `GET/PUT /api/chat/prefs`) and added
+    to the system prompt in `chat/chat.ts`. They are deleted along with the user.
+  - Appearance: the theme (Dark, Light or System, saved on the account), plus text size, width and motion (saved per
+    device in localStorage `hive-look`, applied before paint by `public/theme.js`).
+- **Admin** (`web/src/pages/Admin.tsx`): five tabs (`GROUPS`). Each section has a `group`. A `#hash` names either a tab
+  or a section; a section opens its tab and scrolls to it.
