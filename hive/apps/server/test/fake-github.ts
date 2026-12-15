@@ -190,7 +190,7 @@ export class FakeGitHub {
       }
       if (auth.startsWith('token ghu_')) {
         if (!this.userTokens.has(auth.slice(6))) return json({ message: 'Bad credentials' }, 401);
-        if (p === '/user') return json({ login: 'gurudeep', id: 1 });
+        if (p === '/user') return json({ login: 'owner', id: 1 });
         const um = p.match(/^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)\/comments)?$/);
         if (!um || method !== 'POST' || !this.installations.some((i) => i.repos.includes(um[1]!))) return json({ message: 'Resource not accessible by integration' }, 403);
         const repo = um[1]!;
@@ -201,7 +201,7 @@ export class FakeGitHub {
           if (pr?.user === 'Copilot' && this.copilot.enabled && /@copilot\b/.test(body.body)) this.copilotAnswers(repo, pr, body.body);
           return json({ id: this.comments.length }, 201);
         }
-        const issue = { repo, number: this.nextIssue++, title: body.title, body: body.body, assignees: body.assignees ?? [], by: 'gurudeep', agentAssignment: body.agent_assignment };
+        const issue = { repo, number: this.nextIssue++, title: body.title, body: body.body, assignees: body.assignees ?? [], by: 'owner', agentAssignment: body.agent_assignment };
         this.issues.push(issue);
         if (issue.assignees.includes('copilot-swe-agent[bot]') && this.copilot.enabled) setTimeout(() => this.copilotStarts(repo, issue), 10);
         return json({ number: issue.number, html_url: `https://github.test/${repo}/issues/${issue.number}` }, 201);

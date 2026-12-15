@@ -1,11 +1,14 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, like, lt, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, like, lt, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { auditLog, users } from '../db/schema.js';
 import { requireRole, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 
 const Query = z.object({
+  /** Date range, as YYYY-MM-DD in UTC (from the start of `from` to the end of `to`). */
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   action: z.string().max(60).optional(), actor: z.string().max(60).optional(), target: z.string().max(80).optional(),
   before: z.coerce.number().int().optional(), limit: z.coerce.number().int().min(1).max(1000).default(100), format: z.enum(['json', 'csv']).default('json'),
 });
@@ -24,6 +27,8 @@ export async function auditRoutes(app: FastifyInstance) {
     if (q.actor) conds.push(eq(users.username, q.actor));
     if (q.target) conds.push(eq(auditLog.target, q.target));
     if (q.before) conds.push(lt(auditLog.id, q.before));
+    if (q.from) conds.push(gte(auditLog.at, Date.parse(`${q.from}T00:00:00Z`)));
+    if (q.to) conds.push(lt(auditLog.at, Date.parse(`${q.to}T00:00:00Z`) + 864e5));
     const rows = select(conds.length ? and(...conds) : undefined, q.limit);
     if (q.format === 'csv') {
       audit(req, 'audit.exported', null, { rows: rows.length });

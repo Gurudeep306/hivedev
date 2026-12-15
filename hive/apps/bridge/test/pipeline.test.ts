@@ -63,7 +63,7 @@ beforeAll(async () => {
   await app.listen({ port, host: '127.0.0.1' });
   gh.connect(app);
   const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
-  await api('POST', '/api/setup', { setupCode, username: 'gurudeep', displayName: 'Gurudeep', password: 'correct horse battery staple' });
+  await api('POST', '/api/setup', { setupCode, username: 'owner', displayName: 'Owner', password: 'correct horse battery staple' });
   userId = (await api('GET', '/api/auth/me')).user.id;
   await api('POST', '/api/keyring', { provider: 'claude', plan: 'Max 5x' });
   await api('POST', '/api/keyring', { provider: 'codex', plan: 'Plus' });
@@ -406,7 +406,7 @@ describe('pipeline: plan → build → evidence → push', () => {
       expect(cb.statusCode).toBe(302);
       expect(cb.headers.location).toBe('/settings?github=connected');
       expect((await app.inject({ method: 'GET', url: `/api/github/oauth?code=good-code&state=${state}` })).statusCode).toBe(403); // single use
-      expect((await api('GET', '/api/github/account')).account).toMatchObject({ login: 'gurudeep' });
+      expect((await api('GET', '/api/github/account')).account).toMatchObject({ login: 'owner' });
       await api('POST', '/api/keyring', { provider: 'copilot', plan: 'Pro' });
       await rules({ allowedProviders: ['claude', 'codex', 'kimi', 'copilot'], healthUrl: 'https://shop.test/health' });
 
@@ -415,7 +415,7 @@ describe('pipeline: plan → build → evidence → push', () => {
       let r = await run(id);
       expect(r.run.masterName).toBe('Copilot cloud agent');
       const issue = gh.issues.at(-1)!;
-      expect(issue).toMatchObject({ repo: 'acme/shop', assignees: ['copilot-swe-agent[bot]'], by: 'gurudeep', agentAssignment: { target_repo: 'acme/shop', base_branch: 'main' } });
+      expect(issue).toMatchObject({ repo: 'acme/shop', assignees: ['copilot-swe-agent[bot]'], by: 'owner', agentAssignment: { target_repo: 'acme/shop', base_branch: 'main' } });
       expect(issue.body).toContain('Add discount codes');
       const pull = gh.pulls.get('acme/shop')!.find((p) => p.number === r.run.prNumber)!;
       expect(pull).toMatchObject({ user: 'Copilot', head: r.run.branch });

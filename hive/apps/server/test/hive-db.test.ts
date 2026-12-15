@@ -19,7 +19,7 @@ describe('hive-db.mjs', () => {
     t.app.hive.db.insert(vaultItems).values({ id: 'v1', userId: uid, kind: 'api-key', name: 'x', sealed: Buffer.alloc(8), locked: true, updatedAt: Date.now() }).run();
     const l = tool('locked', db);
     expect(l.status).toBe(3);
-    expect(l.stdout).toContain('gurudeep: 1 locked key');
+    expect(l.stdout).toContain('owner: 1 locked key');
     const copy = join(t.dir, 'copy.db');
     expect(tool('backup', db, copy).status).toBe(0);
     expect(JSON.parse(execFileSync(process.execPath, ['scripts/hive-db.mjs', 'check', copy], { encoding: 'utf8' }))).toEqual({ integrity: 'ok', users: 1 });

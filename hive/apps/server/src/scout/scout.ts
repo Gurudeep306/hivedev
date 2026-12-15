@@ -82,7 +82,10 @@ export class Scout {
     if (this.busy.has(userId)) { this.say(userId, 'scout', 'I’m still on your last message. Give me a moment.'); return; }
     this.busy.add(userId);
     try { await this.think(userId, request, s, opts.projectId); }
-    catch (e) { this.say(userId, 'scout', `Something went wrong on my side: ${(e as Error).message.slice(0, 300)}`, { tone: 'fail' }); }
+    catch (e) {
+      if ((e as { code?: string }).code === 'runs_paused') this.say(userId, 'scout', (e as Error).message, { tone: 'need' });
+      else this.say(userId, 'scout', `Something went wrong on my side: ${(e as Error).message.slice(0, 300)}`, { tone: 'fail' });
+    }
     finally { this.busy.delete(userId); }
   }
 

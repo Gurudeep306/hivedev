@@ -61,6 +61,9 @@ Environment=HIVE_DATA_DIR=$DATA
 Environment=HIVE_WEB_DIR=$ROOT/current/hive/apps/web/dist
 Environment=HIVE_BRIDGE_FILE=$ROOT/current/hive/apps/bridge/dist/hive-bridge.mjs
 Environment=HIVE_TRUST_PROXY=1
+Environment=HIVE_REPO=$REPO
+Environment=HIVE_BRANCH=$BRANCH
+Environment=HIVE_ROOT=$ROOT
 ExecStart=$(command -v node) dist/index.js
 Restart=always
 RestartSec=3

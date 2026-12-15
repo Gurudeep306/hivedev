@@ -32,7 +32,7 @@ describe('moving Hive to a new address', () => {
     let app = await boot(dir, 'https://new.hivedev.in');
     let c = client(app, 'https://new.hivedev.in');
     const setupCode = readFileSync(join(dir, 'setup-code'), 'utf8').trim();
-    expect((await c.post('/api/setup', { setupCode, username: 'gurudeep', displayName: 'Gurudeep', password: PASSWORD })).status).toBe(200);
+    expect((await c.post('/api/setup', { setupCode, username: 'owner', displayName: 'Owner', password: PASSWORD })).status).toBe(200);
     const old = new SoftPasskey('new.hivedev.in', 'https://new.hivedev.in');
     const o = await c.post('/api/passkeys/register/options');
     expect((await c.post('/api/passkeys/register/verify', { challengeId: o.json.challengeId, response: old.register(o.json.options) })).status).toBe(200);
@@ -45,7 +45,7 @@ describe('moving Hive to a new address', () => {
     // 2. The same data under hivedev.in.
     app = await boot(dir, 'https://hivedev.in');
     c = client(app, 'https://hivedev.in');
-    const signIn = await c.post('/api/auth/login', { username: 'gurudeep', password: PASSWORD });
+    const signIn = await c.post('/api/auth/login', { username: 'owner', password: PASSWORD });
     expect(signIn.status).toBe(200);
     const me = (await c.get('/api/auth/me')).json;
     expect(me).toMatchObject({ passkeys: 0, oldPasskeys: 1, site: 'hivedev.in' });
@@ -76,7 +76,7 @@ describe('moving Hive to a new address', () => {
     let app = await boot(dir, 'https://new.hivedev.in');
     const c = client(app, 'https://new.hivedev.in');
     const setupCode = readFileSync(join(dir, 'setup-code'), 'utf8').trim();
-    await c.post('/api/setup', { setupCode, username: 'gurudeep', displayName: 'Gurudeep', password: PASSWORD });
+    await c.post('/api/setup', { setupCode, username: 'owner', displayName: 'Owner', password: PASSWORD });
     const pk = new SoftPasskey('new.hivedev.in', 'https://new.hivedev.in');
     const o = await c.post('/api/passkeys/register/options');
     await c.post('/api/passkeys/register/verify', { challengeId: o.json.challengeId, response: pk.register(o.json.options) });
@@ -96,7 +96,7 @@ describe('moving Hive to a new address', () => {
     gh.connect(app);
     const c = client(app, 'https://hivedev.in');
     const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
-    await c.post('/api/setup', { setupCode, username: 'gurudeep', displayName: 'Gurudeep', password: PASSWORD });
+    await c.post('/api/setup', { setupCode, username: 'owner', displayName: 'Owner', password: PASSWORD });
     expect((await syncWebhook(app.hive))).toMatchObject({ webhook: 'fixed', was: 'https://new.hivedev.in/api/github/webhook' });
     expect(gh.hookUrl).toBe('https://hivedev.in/api/github/webhook');
     expect((await c.post('/api/admin/github/addresses')).json.check).toMatchObject({ webhook: 'ok' });

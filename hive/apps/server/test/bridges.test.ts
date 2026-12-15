@@ -87,7 +87,7 @@ describe('the link', () => {
     await expect(t.app.hive.bridges.send(admin.id, b.p.bridgeId, 'ping')).rejects.toMatchObject({ status: 404 });
     expect((await admin.c.get('/api/bridges')).json.bridges).toEqual([]);
     const team = (await admin.c.get('/api/admin/bridges')).json.bridges;
-    expect(team).toEqual([expect.objectContaining({ owner: 'Gurudeep', name: 'Test laptop', online: true })]);
+    expect(team).toEqual([expect.objectContaining({ owner: 'Owner', name: 'Test laptop', online: true })]);
     expect(JSON.stringify(team)).not.toContain('f_hive');
     expect(b.received).toEqual([]);
     b.close();

@@ -49,9 +49,9 @@ describe('passwords and sessions', () => {
   it('signs in, signs out, and refuses wrong passwords', async () => {
     await setupOwner(t);
     const c = new Client(t.app);
-    expect((await c.post('/api/auth/login', { username: 'gurudeep', password: 'wrong password here' })).status).toBe(401);
+    expect((await c.post('/api/auth/login', { username: 'owner', password: 'wrong password here' })).status).toBe(401);
     expect((await c.post('/api/auth/login', { username: 'nobody', password: PASSWORD })).status).toBe(401);
-    expect((await c.post('/api/auth/login', { username: 'GuruDeep', password: PASSWORD })).status).toBe(200);
+    expect((await c.post('/api/auth/login', { username: 'OwNer', password: PASSWORD })).status).toBe(200);
     expect((await c.get('/api/auth/me')).status).toBe(200);
     await c.post('/api/auth/logout');
     expect((await c.get('/api/auth/me')).status).toBe(401);
@@ -60,13 +60,13 @@ describe('passwords and sessions', () => {
     await setupOwner(t);
     const c = new Client(t.app);
     const codes: number[] = [];
-    for (let i = 0; i < 12; i++) codes.push((await c.post('/api/auth/login', { username: 'gurudeep', password: 'nope nope nope' })).status);
+    for (let i = 0; i < 12; i++) codes.push((await c.post('/api/auth/login', { username: 'owner', password: 'nope nope nope' })).status);
     expect(codes).toContain(429);
   });
   it('lists and revokes your own sessions', async () => {
     const { c } = await setupOwner(t);
     const other = new Client(t.app);
-    await other.post('/api/auth/login', { username: 'gurudeep', password: PASSWORD });
+    await other.post('/api/auth/login', { username: 'owner', password: PASSWORD });
     const list = (await c.get('/api/sessions')).json.sessions;
     expect(list).toHaveLength(2);
     const notMe = list.find((s: any) => !s.current);
@@ -82,7 +82,7 @@ describe('passkeys', () => {
     const fresh = new Client(t.app);
     expect((await passkeyLogin(fresh, pk)).status).toBe(200);
     const me = (await fresh.get('/api/auth/me')).json;
-    expect(me.user.username).toBe('gurudeep');
+    expect(me.user.username).toBe('owner');
     expect(me.passkeys).toBe(1);
   });
   it('refuses a passkey answer made for another site, and challenge reuse', async () => {
@@ -113,8 +113,8 @@ describe('recovery codes and step-up', () => {
   it('a recovery code signs you in once', async () => {
     const { recoveryCodes } = await setupOwner(t);
     const a = new Client(t.app);
-    expect((await a.post('/api/auth/recovery', { username: 'gurudeep', code: recoveryCodes[0]!.toLowerCase() })).status).toBe(200);
-    expect((await new Client(t.app).post('/api/auth/recovery', { username: 'gurudeep', code: recoveryCodes[0] })).status).toBe(401);
+    expect((await a.post('/api/auth/recovery', { username: 'owner', code: recoveryCodes[0]!.toLowerCase() })).status).toBe(200);
+    expect((await new Client(t.app).post('/api/auth/recovery', { username: 'owner', code: recoveryCodes[0] })).status).toBe(401);
     expect((await a.get('/api/auth/me')).json.recoveryCodesLeft).toBe(9);
   });
   it('sensitive actions need a fresh check; a password check renews it', async () => {

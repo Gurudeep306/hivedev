@@ -3,14 +3,15 @@ import { lockWhere } from '../lib/lock.js';
 import { loadavg, cpus, totalmem, freemem } from 'node:os';
 import { statfs, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { sql, ne, gte } from 'drizzle-orm';
+import { existsSync } from 'node:fs';
+import { sql, ne, gte, and, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { sessions, users, events, keyringEntries, ledger } from '../db/schema.js';
+import { sessions, users, events, keyringEntries, ledger, runs, challenges, pushSubscriptions } from '../db/schema.js';
 import { costsMoney, provider } from '../providers/catalog.js';
 import { fxRate, monthStartUtc, paidAllowed } from '../providers/guard.js';
 import { requireRole, requireStepUp } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
-import { getSetting, setSetting } from '../lib/settings.js';
+import { deleteSetting, getSetting, setSetting } from '../lib/settings.js';
 
 const ALARM = 0.7;
 // Nothing is assumed about where Hive runs: the owner fills this in under Admin panel → Server.
@@ -71,7 +72,32 @@ export async function controlRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  /** Break-glass: everyone else is signed out and runs are paused (runs exist from phase 5). */
+  /**
+   * Which version runs, and the newest on the branch the server follows. The server updates itself every
+   * 5 minutes (deploy/setup.sh): it builds the new version next to the running one and goes back if it fails.
+   */
+  app.get('/api/admin/version', async (req) => {
+    requireRole(req, 'admin');
+    const running = process.env.HIVE_COMMIT ?? null;
+    const repo = process.env.HIVE_REPO ?? null, branch = process.env.HIVE_BRANCH ?? null;
+    const slug = repo?.match(/github\.com[/:]([^/]+\/[^/.]+)/)?.[1] ?? null;
+    let newest: { sha: string; at: string | null; message: string } | null = null;
+    if (slug && branch) {
+      try {
+        const r = await app.hive.fetch(`https://api.github.com/repos/${slug}/commits/${encodeURIComponent(branch)}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'hive-server' }, signal: AbortSignal.timeout(5000) });
+        if (r.ok) { const j = await r.json() as { sha: string; commit: { message: string; committer?: { date?: string } } }; newest = { sha: j.sha, at: j.commit.committer?.date ?? null, message: j.commit.message.split('\n')[0]!.slice(0, 140) }; }
+      } catch { /* offline: show what we know */ }
+    }
+    const failed = newest ? existsSync(join(process.env.HIVE_ROOT ?? '/opt/hive', 'failed', newest.sha)) : false;
+    const state = !running ? 'unmanaged' : !newest ? 'unknown' : newest.sha === running ? 'current' : failed ? 'failed' : 'pending';
+    return { version: app.hive.version, running, branch, repo: slug, newest, state, startedAt: app.hive.startedAt };
+  });
+
+  /**
+   * Break-glass: for when you think someone got in. Everyone but you is signed out and their keys locked;
+   * every active run stops; nothing new starts and Playbook schedules wait; temporary tokens stop working
+   * (Bridge pairing codes, the backup pull token, other people's push subscriptions). Resume lifts the pause.
+   */
   app.post('/api/admin/break-glass', async (req) => {
     const me = requireRole(req, 'owner');
     requireStepUp(req);
@@ -79,12 +105,20 @@ export async function controlRoutes(app: FastifyInstance) {
     lockWhere(app.hive, (userId) => userId !== me.id);
     app.hive.bridges.disconnectOthers(me.id, 'Break-glass: the owner signed everyone out.');
     setSetting(db, 'runs.paused', true);
-    audit(req, 'instance.break_glass', null, { sessionsEnded: r.changes });
+    const active = db.select().from(runs).where(and(inArray(runs.state, ['running', 'waiting', 'paused']), isNull(runs.endedAt))).all();
+    for (const run of active) app.hive.engine.cancel(run, me.id, 'Stopped by break-glass');
+    const codes = db.delete(challenges).where(eq(challenges.kind, 'bridge')).run().changes;
+    const pull = getSetting(db, 'backup.pullTokenHash') ? 1 : 0;
+    deleteSetting(db, 'backup.pullTokenHash');
+    const push = db.delete(pushSubscriptions).where(ne(pushSubscriptions.userId, me.id)).run().changes;
+    const done = { sessionsEnded: r.changes, runsStopped: active.length, pairingCodes: codes, pullToken: pull, pushSubscriptions: push };
+    audit(req, 'instance.break_glass', null, done);
     app.hive.bus.publish('break-glass', { by: me.displayName }, 'all');
-    return { ok: true, sessionsEnded: r.changes };
+    return { ok: true, ...done };
   });
   app.post('/api/admin/resume', async (req) => {
     requireRole(req, 'owner');
+    requireStepUp(req);
     setSetting(db, 'runs.paused', false);
     audit(req, 'instance.resumed');
     return { ok: true };

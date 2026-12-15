@@ -92,7 +92,7 @@ describe('passkey-locked keys', () => {
 
     // A second sign-in is a separate session: still locked there.
     const c2 = new Client(t.app);
-    await c2.post('/api/auth/login', { username: 'gurudeep', password: PASSWORD });
+    await c2.post('/api/auth/login', { username: 'owner', password: PASSWORD });
     expect((await tryIt(c2, e.id)).status).toBe(423);
     // Signing out drops the unlocked key from memory.
     await c.post('/api/auth/logout');

@@ -98,8 +98,8 @@ describe('master order', () => {
     setSetting(t.app.hive.db, 'github.app', { id: 1 });
     // Copilot works for people, so it also needs your own GitHub account connected.
     expect(pick().considered).toEqual(expect.arrayContaining([{ label: 'Copilot cloud agent', ok: false, reason: expect.stringContaining('Connect your GitHub account') }]));
-    setSetting(t.app.hive.db, `github.user.${userId}`, { login: 'gurudeep', sealed: '', connectedAt: 1 });
-    expect(pick().choice).toMatchObject({ kind: 'copilot-cloud', why: expect.stringContaining('as gurudeep') });
+    setSetting(t.app.hive.db, `github.user.${userId}`, { login: 'owner', sealed: '', connectedAt: 1 });
+    expect(pick().choice).toMatchObject({ kind: 'copilot-cloud', why: expect.stringContaining('as owner') });
   });
 
   it('free tiers never lead; a paid source leads only when allowed, capped and budgeted; coding plans lead first', async () => {

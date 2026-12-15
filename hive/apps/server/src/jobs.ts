@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { pruneUnlocks } from './lib/lock.js';
 import { desc, eq, lt } from 'drizzle-orm';
 import { pruneSessions } from './auth/session.js';
-import { backups, challenges, keyringEntries } from './db/schema.js';
+import { backups, challenges, keyringEntries, users } from './db/schema.js';
 import { provider } from './providers/catalog.js';
 import { pruneReadings } from './providers/fuel.js';
 import { refreshEntry } from './providers/target.js';
@@ -47,6 +47,10 @@ export function startJobs(app: FastifyInstance) {
     if (newest && Date.now() - lastVerified > RESTORE_TEST_DAYS * 864e5) {
       const r = verifyBackup(app.hive, newest.id);
       bus.publish(r.ok ? 'backup.verified' : 'backup.verify_failed', { id: newest.id }, 'admins');
+      // A failed restore test is a card for the owner, not only a toast that can be missed.
+      if (!r.ok) for (const o of db.select({ id: users.id }).from(users).where(eq(users.role, 'owner')).all()) {
+        app.hive.engine.inbox.notify(o.id, 'A backup failed its restore test', { topic: 'backup', body: `${'reason' in r && r.reason ? `${r.reason}\n` : ''}Open Admin panel → Backups, press “Back up now”, then test that one.` });
+      }
     }
   });
 

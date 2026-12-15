@@ -40,7 +40,7 @@ beforeAll(async () => {
   app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: '127.0.0.1' } as NodeJS.ProcessEnv, {}));
   await app.listen({ port, host: '127.0.0.1' });
   const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
-  await api('POST', '/api/setup', { setupCode, username: 'gurudeep', displayName: 'Gurudeep', password: 'correct horse battery staple' });
+  await api('POST', '/api/setup', { setupCode, username: 'owner', displayName: 'Owner', password: 'correct horse battery staple' });
   userId = (await api('GET', '/api/auth/me')).user.id;
   const { code } = await api('POST', '/api/bridges/pair-code');
   const p = (await app.inject({ method: 'POST', url: '/api/bridge/pair', payload: { code, name: 'e2e', os: 'linux', version: '0.1.0', protocol: 1 } })).json();

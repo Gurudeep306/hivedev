@@ -4,7 +4,7 @@ import { playbooks, projects, workOrders, type PlaybookVar, type Schedule, type 
 import { newId } from '../lib/ids.js';
 import { addDossier } from '../routes/projects.js';
 import { woHash } from '../routes/work-orders.js';
-import { activeRuns, memberClone } from './engine.js';
+import { activeRuns, runsPaused, memberClone } from './engine.js';
 
 export type Template = WorkOrderBody & { title: string };
 type Playbook = typeof playbooks.$inferSelect;
@@ -89,6 +89,7 @@ export function launch(hive: Hive, pb: Playbook, values: Record<string, string>,
 
 /** Called on every engine tick: starts Playbooks whose time came. One run at a time per Playbook. */
 export function schedulePlaybooks(hive: Hive, now = Date.now()) {
+  if (runsPaused(hive)) return; // break-glass: schedules wait; due ones run once after resume
   const due = hive.db.select().from(playbooks).where(and(eq(playbooks.enabled, true), isNotNull(playbooks.signedAt), isNotNull(playbooks.nextRunAt), lte(playbooks.nextRunAt, now))).all();
   for (const pb of due) {
     const next = pb.schedule ? nextRun(pb.schedule, now) : null;

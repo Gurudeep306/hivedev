@@ -38,10 +38,10 @@ import { readFileSync } from 'node:fs';
 export const PASSWORD = 'correct horse battery staple';
 
 /** Sets up a fresh instance and returns a signed-in owner client. */
-export async function setupOwner(t: { app: FastifyInstance; dir: string }, username = 'gurudeep') {
+export async function setupOwner(t: { app: FastifyInstance; dir: string }, username = 'owner') {
   const c = new Client(t.app);
   const setupCode = readFileSync(join(t.dir, 'setup-code'), 'utf8').trim();
-  const r = await c.post('/api/setup', { setupCode, username, displayName: 'Gurudeep', password: PASSWORD });
+  const r = await c.post('/api/setup', { setupCode, username, displayName: 'Owner', password: PASSWORD });
   if (r.status !== 200) throw new Error(`setup failed: ${JSON.stringify(r.json)}`);
   return { c, recoveryCodes: r.json.recoveryCodes as string[] };
 }

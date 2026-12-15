@@ -2,6 +2,8 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Hive } from '../app.js';
 import { decisions, evidence, projectMembers, projects, runs, runSteps, workOrders, type RunStage, type RunState, type WorkOrderBody } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
+import { HttpError } from '../lib/errors.js';
+import { getSetting } from '../lib/settings.js';
 import { GitHub } from '../github/client.js';
 import { handoffNote, pickMaster } from '../bridge/master.js';
 import { addDossier } from '../routes/projects.js';
@@ -85,6 +87,8 @@ export class Engine {
 
   /** Creates a run from the latest signed version of a Work Order. */
   create(userId: string, wo: WO, member: { bridgeId: string | null; folderId: string | null }, kind: Run['kind'] = 'work', memo: Record<string, unknown> = {}) {
+    // After break-glass nothing new starts, from any door (by hand, Scout or a Playbook), until the owner resumes.
+    if (runsPaused(this.hive)) throw new HttpError(409, 'runs_paused', 'Runs are paused after break-glass. The owner can resume them in Admin panel → Overview.');
     const id = newId('r_');
     const now = Date.now();
     this.hive.db.insert(runs).values({
@@ -199,10 +203,10 @@ export class Engine {
   }
   clearAsked(c: Ctx, topic: string) { const asked = { ...(c.memo.asked ?? {}) }; delete asked[topic]; this.memo(c, { asked }); }
 
-  cancel(r: Run, by: string) {
+  cancel(r: Run, by: string, why?: string) {
     if (r.state === 'done' || r.state === 'failed' || r.state === 'cancelled') return;
     this.turns.closeRun(r.id);
-    this.finish(r, 'cancelled', `Cancelled by ${by === r.userId ? 'you' : 'an admin'}. Its worktrees stay on your Bridge until you discard them.`);
+    this.finish(r, 'cancelled', `${why ?? `Cancelled by ${by === r.userId ? 'you' : 'an admin'}`}. Its worktrees stay on your Bridge until you discard them.`);
   }
 
   resume(r: Run) {
@@ -477,4 +481,6 @@ export function registerBuildStages(e: Engine) {
 export function memberClone(hive: Hive, userId: string, projectId: string) {
   return hive.db.select().from(projectMembers).where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId))).get();
 }
+/** True after break-glass, until the owner resumes. */
+export const runsPaused = (hive: Hive) => getSetting<boolean>(hive.db, 'runs.paused') === true;
 export const activeRuns = (hive: Hive, workOrderId: string) => hive.db.select().from(runs).where(and(eq(runs.workOrderId, workOrderId), inArray(runs.state, ['running', 'waiting', 'paused']), isNull(runs.endedAt))).all();
