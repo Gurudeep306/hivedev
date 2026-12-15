@@ -26,7 +26,9 @@ import { chatRoutes } from './chats.js';
 import { catalogRoutes } from './catalogs.js';
 import { planRoutes } from './plans.js';
 import { boxRoutes } from './box.js';
+import { signinRoutes } from './signin.js';
+import { teamRoutes } from './teams.js';
 
 export const routes: Array<(app: FastifyInstance) => Promise<void>> = [
-  healthRoutes, setupRoutes, authRoutes, passkeyRoutes, inviteRoutes, adminUserRoutes, vaultRoutes, auditRoutes, streamRoutes, githubRoutes, backupRoutes, controlRoutes, fuelRoutes, keyringRoutes, lockRoutes, bridgeRoutes, projectRoutes, workOrderRoutes, runRoutes, playbookRoutes, pushRoutes, searchRoutes, scoutRoutes, chatRoutes, catalogRoutes, planRoutes, boxRoutes,
+  healthRoutes, setupRoutes, authRoutes, passkeyRoutes, inviteRoutes, adminUserRoutes, vaultRoutes, auditRoutes, streamRoutes, githubRoutes, backupRoutes, controlRoutes, fuelRoutes, keyringRoutes, lockRoutes, bridgeRoutes, projectRoutes, workOrderRoutes, runRoutes, playbookRoutes, pushRoutes, searchRoutes, scoutRoutes, chatRoutes, catalogRoutes, planRoutes, boxRoutes, signinRoutes, teamRoutes,
 ];

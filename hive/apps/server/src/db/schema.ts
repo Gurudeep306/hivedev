@@ -74,7 +74,7 @@ export const invites = sqliteTable('invites', {
 /** Short-lived WebAuthn challenges, bound to a session or a pending sign-in. */
 export const challenges = sqliteTable('challenges', {
   id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock', 'bridge'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock', 'bridge', 'google'] }).notNull(),
   userId: text('user_id'),
   challenge: text('challenge').notNull(),
   expiresAt: integer('expires_at').notNull(),
@@ -566,3 +566,40 @@ export const extensions = sqliteTable('extensions', {
 export type ExtensionSpec =
   | { kind: 'remote'; url: string; transport: 'streamable-http' | 'sse'; headers: { name: string; secret: boolean }[] }
   | { kind: 'package'; registryType: 'npm' | 'pypi' | 'oci'; identifier: string; version: string; env: { name: string; secret: boolean; required: boolean; description?: string }[] };
+
+/** Outside accounts a person signs in with (today: Google). One outside account belongs to one Hive account. */
+export const userIdentities = sqliteTable('user_identities', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider', { enum: ['google'] }).notNull(),
+  subject: text('subject').notNull(),
+  email: text('email'),
+  createdAt: createdAt(),
+  lastUsedAt: integer('last_used_at'),
+}, (t) => [uniqueIndex('identities_subject').on(t.provider, t.subject), index('identities_user').on(t.userId)]);
+
+export const TEAM_ROLES = ['owner', 'admin', 'member'] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+/** A team inside this Hive: its own address, members and ways in. */
+export const teams = sqliteTable('teams', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  /** Verified Google accounts at this domain may join from the team sign-in. Only Hive admins set it. */
+  googleDomain: text('google_domain'),
+  /** Hash of the current join code; null when joining by code is off. */
+  joinCodeHash: text('join_code_hash'),
+  /** The code itself, sealed, so team admins can show it again. */
+  joinCodeSealed: text('join_code_sealed'),
+  createdBy: text('created_by').notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex('teams_slug').on(t.slug), index('teams_code').on(t.joinCodeHash)]);
+
+export const teamMembers = sqliteTable('team_members', {
+  teamId: text('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  role: text('role', { enum: TEAM_ROLES }).notNull(),
+  joinedVia: text('joined_via').notNull(), // created | code | google | added
+  joinedAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.teamId, t.userId] }), index('team_members_user').on(t.userId)]);
