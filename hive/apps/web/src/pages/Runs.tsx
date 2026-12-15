@@ -162,7 +162,7 @@ export function RunPage() {
           </section>
           <section className="card pad">
             <div className="sec-h"><h2>Timeline</h2></div>
-            {data.steps.length === 0 ? <p className="faint" style={{ margin: 0 }}>Steps show here as they happen.</p> : <ul className="timeline">{data.steps.map((s) => (
+            {data.steps.length === 0 ? <p className="faint" style={{ margin: 0 }}>Steps show here as they happen.</p> : <ul className="steps-tl">{data.steps.map((s) => (
               <li key={s.id}><St kind={s.status === 'ok' ? 'done' : s.status === 'running' ? 'live' : s.status === 'failed' ? 'fail' : s.status === 'waiting' ? 'need' : 'warn'} />
                 <div><b>{s.title}</b>{s.detail?.note && <div className="faint" style={{ fontSize: 13 }}>{s.detail.note}</div>}</div>
                 <span className="faint" style={{ fontSize: 12 }}>{s.endedAt ? `${Math.max(1, Math.round((s.endedAt - s.startedAt) / 1000))} s` : '…'}</span></li>
@@ -233,18 +233,18 @@ function Stream({ events }: { events: Ev[] }) {
     }
     return out.slice(-400);
   }, [events]);
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [items.length]);
+  const box = useRef<HTMLDivElement>(null);
+  // Keep the newest event in view by scrolling the stream itself, never the page.
+  useEffect(() => { const b = box.current; if (b) b.scrollTop = b.scrollHeight; }, [items.length]);
   return (
     <section className="card pad">
       <div className="sec-h"><h2>What the agents did</h2><span className="faint" style={{ fontSize: 12 }}>{events.length} events</span></div>
-      <div className="stream" style={{ maxHeight: 520, overflow: 'auto' }} aria-live="polite" tabIndex={0} role="region" aria-label="What the agents did">
+      <div ref={box} className="stream" style={{ maxHeight: 520, overflow: 'auto' }} aria-live="polite" tabIndex={0} role="region" aria-label="What the agents did">
         {items.length === 0 ? <p className="faint">Nothing yet.</p> : items.map((x) => (
           <div key={x.key} className={`ev ${x.kind}`} style={{ whiteSpace: 'pre-wrap', padding: '4px 0', fontSize: x.kind === 'text' ? 14 : 13, color: x.kind === 'text' ? undefined : 'var(--text-3)', borderTop: x.kind === 'turn' ? '1px solid var(--line)' : undefined, marginTop: x.kind === 'turn' ? 8 : 0, paddingTop: x.kind === 'turn' ? 8 : 4 }}>
             {x.kind === 'turn' ? <b>{x.text}</b> : x.kind === 'blocked' ? <><St kind="warn" /> {x.text}</> : x.text}
           </div>
         ))}
-        <div ref={end} />
       </div>
     </section>
   );

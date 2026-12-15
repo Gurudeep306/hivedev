@@ -284,9 +284,9 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 .stages li.ok { color: var(--text-2); }
 .stages li.now { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); background: var(--hover); }
 .stages li.bad { color: var(--red); }
-.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.timeline li { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
-.timeline li:first-child { border-top: 0; }
+.steps-tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.steps-tl li { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.steps-tl li:first-child { border-top: 0; }
 .inbox-card { display: grid; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--line); }
 .inbox-card:first-child { border-top: 0; }
 .inbox-card .opts { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -835,11 +835,11 @@ section.card:not(.pad) > .skel { padding: 4px 18px; }
 
 /* Lists ease in, a row at a time */
 @keyframes rowin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.tbl tbody tr, .rows > li, .plan-list li, .check-list li, .timeline li, .set-nav a, .rail-kv dd, .run-track li { animation: rowin .42s var(--ease) both; }
-.tbl tbody tr:nth-child(2), .rows > li:nth-child(2), .plan-list li:nth-child(2), .check-list li:nth-child(2), .timeline li:nth-child(2), .run-track li:nth-child(2) { animation-delay: 30ms; }
-.tbl tbody tr:nth-child(3), .rows > li:nth-child(3), .plan-list li:nth-child(3), .check-list li:nth-child(3), .timeline li:nth-child(3), .run-track li:nth-child(3) { animation-delay: 60ms; }
-.tbl tbody tr:nth-child(4), .rows > li:nth-child(4), .plan-list li:nth-child(4), .check-list li:nth-child(4), .timeline li:nth-child(4), .run-track li:nth-child(4) { animation-delay: 90ms; }
-.tbl tbody tr:nth-child(5), .rows > li:nth-child(5), .plan-list li:nth-child(5), .timeline li:nth-child(5), .run-track li:nth-child(5) { animation-delay: 120ms; }
+.tbl tbody tr, .rows > li, .plan-list li, .check-list li, .steps-tl li, .set-nav a, .rail-kv dd, .run-track li { animation: rowin .42s var(--ease) both; }
+.tbl tbody tr:nth-child(2), .rows > li:nth-child(2), .plan-list li:nth-child(2), .check-list li:nth-child(2), .steps-tl li:nth-child(2), .run-track li:nth-child(2) { animation-delay: 30ms; }
+.tbl tbody tr:nth-child(3), .rows > li:nth-child(3), .plan-list li:nth-child(3), .check-list li:nth-child(3), .steps-tl li:nth-child(3), .run-track li:nth-child(3) { animation-delay: 60ms; }
+.tbl tbody tr:nth-child(4), .rows > li:nth-child(4), .plan-list li:nth-child(4), .check-list li:nth-child(4), .steps-tl li:nth-child(4), .run-track li:nth-child(4) { animation-delay: 90ms; }
+.tbl tbody tr:nth-child(5), .rows > li:nth-child(5), .plan-list li:nth-child(5), .steps-tl li:nth-child(5), .run-track li:nth-child(5) { animation-delay: 120ms; }
 .tbl tbody tr:nth-child(6), .rows > li:nth-child(6), .run-track li:nth-child(6) { animation-delay: 150ms; }
 .tbl tbody tr:nth-child(7), .rows > li:nth-child(7), .run-track li:nth-child(7) { animation-delay: 180ms; }
 .tbl tbody tr:nth-child(n+8), .rows > li:nth-child(n+8), .run-track li:nth-child(n+8) { animation-delay: 210ms; }
@@ -878,7 +878,7 @@ dialog[open]::backdrop { animation: fadein .2s ease both; }
 @keyframes breathe { 0%, 100% { opacity: .8; transform: translate(0, 0) scale(1); } 50% { opacity: 1; transform: translate(-2%, 1%) scale(1.06); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .tbl tbody tr, .rows > li, .plan-list li, .check-list li, .timeline li, .set-nav a, .rail-kv dd, .run-track li,
+  .tbl tbody tr, .rows > li, .plan-list li, .check-list li, .steps-tl li, .set-nav a, .rail-kv dd, .run-track li,
   .run-track::after, .run-track li.now .rt-dot, .nav a.on::before, dialog[open], dialog[open]::backdrop, .sig-seal, .wl-hero::after { animation: none !important; }
   .btn.primary::after { display: none; }
 }
