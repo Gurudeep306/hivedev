@@ -69,7 +69,7 @@ describe('plan accounts from the web', () => {
     expect(open.url).toBe('https://claude.ai/oauth/authorize?code=true&state=fake');
     expect((await api('POST', `/api/plans/${cfg.bridgeId}/paste`, { loginId, code: 'GOOD-CODE' })).status).toBe(200);
     await until(() => events.some((e) => e.kind === 'login' && e.sessionId === loginId && e.state === 'done'));
-    await until(() => app.hive.db.$client.prepare("select signed_in from bridge_plans where account_id = ?").get(work)?.signed_in === 'yes');
+    await until(() => (app.hive.db.$client.prepare("select signed_in from bridge_plans where account_id = ?").get(work) as { signed_in?: string } | undefined)?.signed_in === "yes");
     const plans = (await api('GET', '/api/plans')).body.plans;
     expect(plans.find((x: { id: string }) => x.id === work).signedIn).toBe('yes');
     expect(plans.find((x: { id: string }) => x.id === personal).signedIn).toBe('no');

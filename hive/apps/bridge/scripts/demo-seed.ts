@@ -5,7 +5,7 @@
  * Then record it for the static demo: node ../web/scripts/demo-record.mjs
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,7 @@ import type { Config } from '../src/config.js';
 import { demoSearch, demoStream } from './demo-chat.js';
 const PORT = Number(process.env.PORT ?? 4500), PASSWORD = 'demo-password-123';
 const FAKE = fileURLToPath(new URL('../test/fake-agent.mjs', import.meta.url));
+const FAKE_PLAN = fileURLToPath(new URL('../test/fake-plan.mjs', import.meta.url));
 const KIMI_KEY = 'sk-kimi-test-key-1234567890';
 const dir = mkdtempSync(join(tmpdir(), 'hive-demo-'));
 process.env.HIVE_BRIDGE_HOME = join(dir, 'bridge-home');
@@ -73,11 +74,18 @@ const cfg: Config = {
   origin, bridgeId: p.bridgeId, token: p.token, serverKey: p.serverKey, name: 'laptop',
   folders: [{ id: 'f_shop', label: 'shop', path: shop, commands: ['node', 'git'] }, { id: 'f_docs', label: 'docs', path: docs, commands: ['node', 'git'] }],
   agents: { 'claude-acp': { cmd: process.execPath, args: [FAKE] }, 'codex-acp': { cmd: process.execPath, args: [FAKE] } }, enabled: [], consents: {},
+  accounts: [], planBins: { claude: FAKE_PLAN, codex: FAKE_PLAN, antigravity: FAKE_PLAN },
 };
-const link = new Link(cfg, { registryAgents: [], onStatus: () => undefined });
+const link = new Link(cfg, { registryAgents: [], onStatus: () => undefined, noSave: true });
 await link.start();
 await until(() => app.hive.bridges.isOnline(cfg.bridgeId));
 await api('POST', `/api/bridges/${cfg.bridgeId}/check`);
+// Plan accounts: Claude · Work signed in (the stand-in program plays Claude Code), ChatGPT · Codex · Personal not yet.
+chmodSync(FAKE_PLAN, 0o755);
+const work = (await api('POST', '/api/plans', { bridgeId: cfg.bridgeId, cli: 'claude', label: 'Work' })).plan as { id: string };
+await api('POST', '/api/plans', { bridgeId: cfg.bridgeId, cli: 'codex', label: 'Personal' });
+writeFileSync(join(process.env.HIVE_BRIDGE_HOME!, 'accounts', work.id, '.fake-signed-in'), 'yes');
+await api('POST', '/api/plans/check');
 for (const agentId of ['claude-acp', 'codex-acp']) app.hive.db.insert(examResults).values({ userId, bridgeId: cfg.bridgeId, agentId, version: '9.9.9', score: 1, passed: true, tasks: [], at: Date.now() }).run();
 const shopId = (await api('POST', '/api/projects', { name: 'Shop', repo: 'acme/shop', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_shop' })).id;
 const docsId = (await api('POST', '/api/projects', { name: 'Docs site', repo: 'acme/docs', installationId: 77, bridgeId: cfg.bridgeId, folderId: 'f_docs' })).id;

@@ -9,6 +9,8 @@ import { Icon, St } from '../ui/icons';
 import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
 import { RestingBee } from '../ui/Bees';
 import { useLoad } from './Settings';
+import { PlanAccounts } from './PlanAccounts';
+import '../styles/keyring.css';
 
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
 export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; aka?: string[]; freeTier: boolean; costsMoney: boolean; terms: Terms | null };
@@ -122,6 +124,7 @@ export function Keyring() {
             })}
           </ol>
         )}
+        <PlanAccounts canAdd={canAdd} />
         <Secrets />
       </div>
       {adding && cat.data && <AddSource providers={cat.data.providers} paidAllowed={cat.data.paidAllowed} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); kr.reload(); }} />}

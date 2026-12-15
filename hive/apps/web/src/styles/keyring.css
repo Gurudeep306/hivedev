@@ -1,0 +1,68 @@
+/* The AIs page (Keyring): loads with the page, not on first load. */
+.ring { list-style: none; margin: 0; padding: 0 0 0 18px; position: relative; display: grid; gap: 10px; }
+.ring::before { content: ''; position: absolute; left: 6px; top: 22px; bottom: 22px; width: 2px; border-radius: 1px; background: linear-gradient(var(--line-2), var(--text-3), var(--line-2)); }
+.ktag { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 26px; border-radius: 10px 14px 14px 10px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 1px 2px oklch(0 0 0 / .08); }
+.ktag .hole { position: absolute; left: -15px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--canvas); box-shadow: inset 0 0 0 2px var(--text-3), 0 0 0 3px var(--panel); }
+.ktag::after { content: ''; position: absolute; left: 10px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line-2); }
+.ktag.off { opacity: .62; }
+.ktag b { font-weight: 560; }
+.ktag small { display: block; margin-top: 2px; font-size: 13px; }
+.ktag .state { display: inline-flex; align-items: center; gap: 6px; }
+.ktag .state .st { scale: .8; }
+.ktag-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+@media (max-width: 900px) { .ktag { flex-wrap: wrap; } .ktag-actions { width: 100%; justify-content: flex-end; } }
+/* Add a source: paste any key, search and filters, steps to get a key */
+.paste-key { display: grid; gap: 6px; padding: 12px; border-radius: var(--r-md); background: var(--panel-2, var(--panel)); box-shadow: 0 0 0 1px var(--line); }
+.paste-key .l { font-weight: 560; font-size: 13px; }
+.paste-key small { font-size: 12px; }
+.pk-out { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm, 8px); box-shadow: 0 0 0 1px var(--line); }
+.pk-out.ok { box-shadow: 0 0 0 1px var(--honey-line); background: var(--honey-soft); }
+.pk-out b { display: block; font-size: 13px; font-weight: 560; } .pk-out small { color: var(--text-2); }
+.cat-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cat-search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--line); color: var(--text-3); }
+.cat-search:focus-within { box-shadow: 0 0 0 1px var(--honey-line); }
+.cat-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 14px; }
+.cat-tools .seg { overflow-x: auto; max-width: 100%; }
+.cat-item .tag { margin-left: auto; flex: none; font-size: 11px; }
+.cat-item .tag.free { color: var(--honey-text); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.cat-item .tag.cost { color: var(--text-3); }
+.key-steps { margin: 0; padding: 0; list-style: none; counter-reset: k; display: grid; gap: 8px; }
+.key-steps li { counter-increment: k; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+.key-steps li::before { content: counter(k); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--mono); color: var(--honey-text); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.key-steps li span { flex: 1 1 200px; }
+@media (max-width: 640px), (pointer: coarse) { .cat-search input, .paste-key input { font-size: 16px; } .cat-search { height: 44px; } }
+.cat-tools .seg button { white-space: nowrap; }
+.pk-row { display: flex; gap: 8px; } .pk-row input { flex: 1; min-width: 0; }
+@media (max-width: 640px) { .pk-row { flex-direction: column; } }
+
+/* Your plan accounts: Claude, ChatGPT · Codex, Google AI · Antigravity, signed in on your own Bridge */
+.plan-accts .h2 { margin: 0; }
+.plan-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.plan-list li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--line); }
+.plan-list b { font-weight: 560; display: block; }
+.plan-list .state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 2px; }
+.plan-list .copybox { margin-top: 8px; }
+.plan-how { list-style: none; margin: 14px 0 0; padding: 0; counter-reset: p; display: grid; gap: 10px; }
+.plan-how li { counter-increment: p; display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; font-size: 13.5px; }
+.plan-how li::before { content: counter(p); grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--mono); color: var(--honey-text); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.plan-how li span { grid-column: 2; }
+.plan-how li.plan-how-go { counter-increment: none; display: block; padding-left: 36px; }
+.plan-how li.plan-how-go::before { content: none; }
+.plan-fine { margin: 12px 0 0; font-size: 12px; }
+.plan-pick { display: grid; gap: 8px; }
+.plan-opt { display: flex; align-items: center; gap: 12px; padding: 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; box-shadow: 0 0 0 1px var(--line); }
+.plan-opt b { display: block; font-weight: 560; } .plan-opt small { display: block; font-size: 12px; }
+.plan-opt.on { box-shadow: 0 0 0 1.5px var(--honey-line); background: var(--honey-soft); }
+.plan-opt:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
+.signin-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 14px; }
+.signin-steps li { display: flex; gap: 12px; opacity: .55; transition: opacity .25s ease; }
+.signin-steps li.now, .signin-steps li.done { opacity: 1; }
+.signin-steps .dot { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--mono); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.signin-steps li.now .dot { color: var(--honey-text); box-shadow: inset 0 0 0 1.5px var(--honey-line); animation: plan-pulse 1.6s ease-in-out infinite; }
+.signin-steps li.done .dot { color: var(--honey-text); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.signin-steps b { display: block; font-weight: 560; font-size: 14px; } .signin-steps small { display: block; margin-top: 2px; }
+.signin-steps .spin { width: 12px; height: 12px; }
+@keyframes plan-pulse { 50% { box-shadow: inset 0 0 0 1.5px var(--honey-line), 0 0 0 5px var(--honey-soft); } }
+@media (prefers-reduced-motion: reduce) { .signin-steps li.now .dot { animation: none; } }
+.plan-alt { margin-top: 12px; font-size: 13px; } .plan-alt summary { cursor: pointer; color: var(--text-2); } .plan-alt p { margin: 8px 0; }
+@media (max-width: 640px) { .plan-list li { flex-wrap: wrap; } .plan-list li > .row { width: 100%; justify-content: flex-end; } }

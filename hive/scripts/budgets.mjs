@@ -10,7 +10,9 @@ const KB = 1024;
 // Chat (15 Dec 2026): the Build pages and PowerPoint export now load on demand. What the first page load downloads
 // keeps the old 200 KB limit; everything, on-demand chunks included, may reach 400 KB (pptxgenjs alone is ~120 KB gz,
 // and it loads only when someone downloads a deck). CSS goes to 30 KB for the chat, panel and library styles.
-const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 400 * KB, webCssGz: 30 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+// CSS (15 Dec 2026): measured like JS. What the first load links stays under 30 KB; page styles that load with their
+// page (e.g. the AIs page) may bring everything to 45 KB.
+const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 400 * KB, webCssGz: 30 * KB, webAllCssGz: 45 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {
@@ -22,18 +24,19 @@ const check = (name, value, limit, unit = 'KB') => {
 const assets = 'apps/web/dist/assets';
 // The first load: scripts and module preloads named in index.html. The rest loads on demand.
 const html = readFileSync('apps/web/dist/index.html', 'utf8');
-const first = new Set([...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.js)"/g)].map((m) => m[1]));
-let js = 0, all = 0, css = 0, chunk = 0;
+const first = new Set([...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.(?:js|css))"/g)].map((m) => m[1]));
+let js = 0, all = 0, css = 0, allCss = 0, chunk = 0;
 for (const f of readdirSync(assets)) {
   if (!/\.(js|css)$/.test(f)) continue;
   const gz = gzipSync(readFileSync(join(assets, f)), { level: 9 }).length;
-  if (f.endsWith('.js')) { all += gz; if (first.has(f)) js += gz; chunk = Math.max(chunk, gz); } else css += gz;
+  if (f.endsWith('.js')) { all += gz; if (first.has(f)) js += gz; chunk = Math.max(chunk, gz); } else { allCss += gz; if (first.has(f)) css += gz; }
 }
 if (!first.size) fails.push('index.html names no script: the first-load budget can’t be measured');
 check('web JavaScript, first load, gzipped', js, LIMITS.webJsGz);
 check('web JavaScript, all chunks, gzipped', all, LIMITS.webAllJsGz);
 check('web largest chunk, gzipped', chunk, LIMITS.webChunkGz);
-check('web CSS, gzipped', css, LIMITS.webCssGz);
+check('web CSS, first load, gzipped', css, LIMITS.webCssGz);
+check('web CSS, all pages, gzipped', allCss, LIMITS.webAllCssGz);
 check('Bridge bundle', statSync('apps/bridge/dist/hive-bridge.mjs').size, LIMITS.bridge);
 
 // Release notes: every version in the app's "What's new" has a heading in CHANGELOG.md, and the newest one is the
