@@ -59,7 +59,11 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
 - UI audit against the seeded Hive (real runs, keys, ledger): fixed what only shows up with data. Light-theme copper is now `oklch(0.54 0.15 50)` (≥ 4.6:1 on every light surface), the agent streams and the Fuel ledger are keyboard-reachable regions, the run stream's text is back on the type scale, and the small links and buttons have bigger hit targets. Now 0 blocking, 0 warnings across 120 page views.
   - Run the audit with data: start `apps/bridge/scripts/demo-seed.ts`, then `HIVE_RUN=<a run id> HIVE_URL=http://localhost:4500 HIVE_USER=owner HIVE_PASS=demo-password-123 node scripts/ui-audit.mjs`.
 
+- Run page fixes: the steps list no longer overflows its card (it shared `.timeline` with the fuel chart, so it is now `.steps-tl`), and the event stream scrolls itself instead of the page.
+- **Vision Q&A done.** The owner answered ~125 questions (`VISION-QA.md`). The plan built from them is in `VISION-PLAN.md`: 8 vertical-slice phases, with phase 1 being the beginner path with Queen. The owner asked for **plan only for now**; don't build until they approve. Each UI part needs their sign-off (layout, then screenshots).
+
 ## Next, in order
+0. Wait for the owner to approve `VISION-PLAN.md`, then start phase 1.
 1. **Final check.**
    - All test suites, the UI audit and the crawl.
    - Confirm the live site: `/api/health` on hivedev.in should show the pushed commit about 5 minutes after the push.
