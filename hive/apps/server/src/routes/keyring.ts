@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createHash } from 'node:crypto';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { newModels, recent } from '../catalog/sync.js';
 import { syncMemberships } from '../bridge/membership.js';
 import { challenges, keyringEntries, keyShares, vaultItems } from '../db/schema.js';
 import { cantShare, sharedWith, sharesOf } from '../providers/pool.js';
@@ -63,7 +64,9 @@ export async function keyringRoutes(app: FastifyInstance) {
 
   app.get('/api/catalog', async (req) => {
     requireUser(req);
-    return { providers: allProviders().map((p) => ({ ...p, freeTier: isFreeTier(p), costsMoney: costsMoney(p), terms: terms.get(p.id) ?? null })), paidAllowed: paidAllowed(hive) };
+    // “New”: a community source first seen in the catalog lately, or one Hive’s feed just added.
+    const fresh = new Set([...recent(hive, 'providers').map((x) => `md-${x.id}`), ...recent(hive, 'hive').map((x) => x.id)]);
+    return { providers: allProviders().map((p) => ({ ...p, freeTier: isFreeTier(p), costsMoney: costsMoney(p), terms: terms.get(p.id) ?? null, new: fresh.has(p.id) || undefined })), paidAllowed: paidAllowed(hive) };
   });
 
   app.get('/api/keyring', async (req) => {
@@ -207,12 +210,13 @@ export async function keyringRoutes(app: FastifyInstance) {
   app.get('/api/keyring/:id/models', async (req) => {
     const { id } = z.object({ id: z.string() }).parse(req.params);
     const { e } = own(req, id);
+    const mark = <M extends { id: string }>(list: M[]) => { const fresh = newModels(hive, e.provider); return list.map((m) => (fresh.has(m.id) ? { ...m, new: true } : m)); };
     const hit = modelCache.get(id);
-    if (hit && Date.now() - hit.at < 10 * 60_000) return { models: hit.models };
+    if (hit && Date.now() - hit.at < 10 * 60_000) return { models: mark(hit.models) };
     try {
       const models = await listModels(hive, targetFor(hive, e, req.session?.id));
       modelCache.set(id, { at: Date.now(), models });
-      return { models };
+      return { models: mark(models) };
     } catch (err) {
       if (err instanceof HttpError) throw err;
       throw new HttpError(502, 'provider', (err as Error).message);

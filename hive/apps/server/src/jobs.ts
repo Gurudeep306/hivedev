@@ -8,6 +8,7 @@ import { expiryReminders, pruneReadings } from './providers/fuel.js';
 import { refreshEntry } from './providers/target.js';
 import { runBackup, verifyBackup } from './lib/backup.js';
 import { syncAll } from './catalog/sync.js';
+import { weeklyNote } from './catalog/news.js';
 
 const NIGHTLY_HOUR = 2.5; // 02:30 server time
 const RESTORE_TEST_DAYS = 30;
@@ -24,6 +25,7 @@ export function startJobs(app: FastifyInstance) {
     pruneReadings(app.hive);
     pruneUnlocks(app.hive);
     expiryReminders(app.hive);
+    weeklyNote(app.hive);
   });
 
   /** Fuel: read every source that has a free usage API (OpenRouter) and refresh Hive's own counts. */

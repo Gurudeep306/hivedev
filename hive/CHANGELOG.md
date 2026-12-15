@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Catalogs that say what's new.** Hive now also reads Agent Skills (folders with a `SKILL.md`, the open
+  agentskills.io format) from open-source GitHub repositories, starting with anthropics/skills; each skill is checked
+  (a lowercase name that matches its folder, a description) and keeps its own licence text. Hive remembers when it
+  first saw every provider, model, extension and skill, and marks those from the last 14 days "New": in the Add source
+  list, in model lists (Try and Settings) and in a "New this week" card on Your AIs. Once a week, people who used Hive
+  this month get one Inbox note when new free models or free sources appeared. Admin panel → Catalogs shows each
+  catalog's source, size, freshness, errors and what's new, with "Check now" for one or all.
 - **Several keys per AI, a team pool and reminders.** Keep as many labelled keys for one provider as you like and pick
   any of them in chat. Share a key with your teams from its Settings: teammates can chat with it (they never see the
   key), Auto uses it after their own, its caps and the ₹0 guard stay yours, and Hive records who asked. Leaving a team
@@ -67,6 +74,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   line, area and pie, with PNG and CSV downloads. Pictures come from a free picture service, with more versions on
   request. Web pages run live in a sandbox. Everything keeps its versions (v1, v2…).
 - Past chats in the side menu (search, pin, rename, delete). The coding Hive is under **Build**.
+
+### Fixed
+- The Admin panel no longer runs wider than a phone screen.
 
 ## [0.1.0] - 2026-12-15
 

@@ -1,5 +1,5 @@
 /* The Admin panel: one column, a live status strip, a sticky section bar with search. Loads with the page. */
-.adm { display: grid; gap: 22px; max-width: 980px; margin: 0 auto; width: 100%; }
+.adm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 980px; margin: 0 auto; width: 100%; }
 .adm-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .adm-head h1 { font: 680 32px/38px var(--sans); letter-spacing: -0.035em; margin: 0; }
 .adm-head .lede { margin: 6px 0 0; }
@@ -33,7 +33,7 @@
 .adm-pills a:focus-visible { outline: 2px solid var(--honey); outline-offset: 1px; }
 
 /* Sections */
-.adm-sec { display: grid; gap: 14px; scroll-margin-top: 0; padding-top: 10px; }
+.adm-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; scroll-margin-top: 0; padding-top: 10px; }
 .adm-sec + .adm-sec { border-top: 1px solid var(--line); padding-top: 64px; }
 .adm-sec-h { display: flex; align-items: center; gap: 14px; }
 .adm-sec-h h2 { font: 640 20px/26px var(--sans); letter-spacing: -0.02em; margin: 0; }
@@ -56,3 +56,23 @@
   .adm-sec + .adm-sec { padding-top: 116px; }
 }
 @media (prefers-reduced-motion: reduce) { .adm-tile.skel { animation: none; } }
+
+/* Catalogs */
+.cat-adm-top { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.cat-adm-top b { display: inline-flex; align-items: center; gap: 8px; }
+.cat-adm-top small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-2); }
+.cat-adm-list { list-style: none; margin: 0; padding: 0; }
+.cat-adm-list li { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; }
+.cat-adm-list li + li { border-top: 1px solid var(--line); }
+.cat-adm-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--text-2); background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.cat-adm-main { display: grid; gap: 3px; min-width: 0; }
+.cat-adm-main small { font-size: 13px; line-height: 19px; }
+.cat-adm-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cat-adm-err { color: var(--copper); }
+.cat-adm-new { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; font-size: 12px; }
+.cat-adm-new .chip { margin: 0; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .cat-adm-top { flex-direction: column; align-items: stretch; }
+  .cat-adm-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; padding: 14px 16px; }
+  .cat-adm-list li > .btn { grid-column: 2; justify-self: start; margin-left: -10px; }
+}

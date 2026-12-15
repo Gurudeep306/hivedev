@@ -19,6 +19,7 @@ import { Link } from '../src/link.js';
 import type { Config } from '../src/config.js';
 
 import { demoSearch, demoStream } from './demo-chat.js';
+import { demoCatalog, nextDay } from './demo-catalogs.js';
 const PORT = Number(process.env.PORT ?? 4500), PASSWORD = 'demo-password-123';
 const FAKE = fileURLToPath(new URL('../test/fake-agent.mjs', import.meta.url));
 const FAKE_PLAN = fileURLToPath(new URL('../test/fake-plan.mjs', import.meta.url));
@@ -48,7 +49,7 @@ const registry = () => new Response(JSON.stringify({ agents: [
 
 const origin = `http://localhost:${PORT}`;
 const app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: 'localhost' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase, githubWeb: GH_API }),
-  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => String(u) === REGISTRY ? registry() : String(u).startsWith('https://api.groq.com/openai/v1/models') ? groqModels() : String(u).startsWith('https://lite.duckduckgo.com/') ? demoSearch() : (String(u) === 'https://text.pollinations.ai/openai' || JSON.parse(typeof i?.body === 'string' ? i.body : '{}').stream) ? demoStream(JSON.parse(String(i?.body ?? '{}'))) : (await kimi.fetch(u, i)) ?? gh.fetch(u, i)) as typeof fetch });
+  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => demoCatalog(String(u)) ?? (String(u) === REGISTRY ? registry() : String(u).startsWith('https://api.groq.com/openai/v1/models') ? groqModels() : String(u).startsWith('https://lite.duckduckgo.com/') ? demoSearch() : (String(u) === 'https://text.pollinations.ai/openai' || JSON.parse(typeof i?.body === 'string' ? i.body : '{}').stream) ? demoStream(JSON.parse(String(i?.body ?? '{}'))) : (await kimi.fetch(u, i)) ?? gh.fetch(u, i))) as typeof fetch });
 await app.listen({ port: PORT, host: '127.0.0.1' });
 gh.connect(app);
 
@@ -68,6 +69,10 @@ const ended = (id: string) => until(async () => { app.hive.engine.poll(); return
 const setupCode = readFileSync(join(dir, 'data', 'setup-code'), 'utf8').trim();
 await api('POST', '/api/setup', { setupCode, username: 'owner', displayName: 'Asha Rao', password: PASSWORD, instanceName: 'Acme Hive' });
 const userId = (await api('GET', '/api/auth/me')).user.id;
+// The catalogs: read once, then “the next day” with a few new free models, a new source and new skills.
+await api('POST', '/api/admin/catalogs/sync', {});
+nextDay();
+await api('POST', '/api/admin/catalogs/sync', {});
 await api('POST', '/api/keyring', { provider: 'claude', plan: 'Max 5x' });
 await api('POST', '/api/keyring', { provider: 'codex', plan: 'Plus' });
 const kimiKey = (await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY })).entry;

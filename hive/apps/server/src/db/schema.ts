@@ -562,6 +562,8 @@ export const catalogs = sqliteTable('catalogs', {
   data: text('data', { mode: 'json' }).$type<unknown>(),
   count: integer('count').notNull().default(0),
   added: text('added', { mode: 'json' }).$type<string[]>(),
+  /** When each id was first seen (0 = it was there on the first fetch), to mark what is new this week. */
+  seen: text('seen', { mode: 'json' }).$type<Record<string, number>>(),
   fetchedAt: integer('fetched_at'),
   checkedAt: integer('checked_at').notNull().default(now),
   error: text('error'),

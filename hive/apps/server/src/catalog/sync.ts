@@ -6,7 +6,7 @@ import type { Hive } from '../app.js';
 import { catalogs } from '../db/schema.js';
 import { setDynamicProviders, type ProviderDef } from '../providers/catalog.js';
 
-export type CatalogId = 'providers' | 'free-models' | 'extensions' | 'agents' | 'hive';
+export type CatalogId = 'providers' | 'free-models' | 'extensions' | 'agents' | 'hive' | 'skills';
 export const DAY = 864e5;
 const T = 30_000;
 const UA = 'hive-server (catalog sync)';
@@ -17,7 +17,13 @@ export const SOURCES: Record<CatalogId, { label: string; url: string; about: str
   extensions: { label: 'Extensions (MCP servers)', url: 'https://registry.modelcontextprotocol.io/v0.1/servers', about: 'The official MCP Registry.' },
   agents: { label: 'Coding agents', url: 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json', about: 'The Agent Client Protocol registry.' },
   hive: { label: 'Hive’s own notes', url: 'https://raw.githubusercontent.com/Gurudeep306/hivedev/claude/youthful-darwin-wijb7u/hive/catalog/hive.json', about: 'Sign-in guides, key shapes and fixes published with Hive.' },
+  // After `hive`: its feed can add more skill repositories.
+  skills: { label: 'Skills', url: 'https://github.com/anthropics/skills', about: 'Agent Skills (a folder with a SKILL.md, the open agentskills.io format) from open-source GitHub repositories.' },
 };
+/** Repositories skills are read from. Hive’s own feed can add more (owner/name, public). */
+export const SKILL_REPOS = ['anthropics/skills'];
+/** “New” means first seen within this many days. */
+export const NEW_DAYS = 14;
 
 // ── Slim shapes kept in the database ──
 export type CatModel = { id: string; name: string; ctx?: number; in?: number; out?: number; free: boolean; tools?: boolean; reasoning?: boolean; vision?: boolean; released?: string };
@@ -28,12 +34,19 @@ export type CatExtension = {
   packages: { registryType: string; identifier: string; version: string; transport: string; env: { name: string; secret: boolean; required: boolean; description?: string }[] }[];
 };
 export type CatAgent = { id: string; name: string; version: string; description?: string; repository?: string };
-export type HiveFeed = { providers?: Partial<ProviderDef>[]; notes?: Record<string, string> };
+export type HiveFeed = { providers?: Partial<ProviderDef>[]; notes?: Record<string, string>; skillRepos?: string[] };
+/** A skill: a folder with a SKILL.md. Its tools list is only ever a request, never a grant. */
+export type CatSkill = { id: string; name: string; description: string; repo: string; path: string; url: string; license?: string; compatibility?: string; allowedTools?: string[] };
 
 const get = async (hive: Hive, url: string) => {
   const r = await hive.fetch(url, { signal: AbortSignal.timeout(T), headers: { 'User-Agent': UA, Accept: 'application/json' } });
   if (!r.ok) throw new Error(`answered ${r.status}`);
   return r.json() as Promise<any>;
+};
+const getText = async (hive: Hive, url: string, max = 64_000) => {
+  const r = await hive.fetch(url, { signal: AbortSignal.timeout(T), headers: { 'User-Agent': UA } });
+  if (!r.ok) throw new Error(`answered ${r.status}`);
+  return (await r.text()).slice(0, max);
 };
 const str = (v: unknown, max = 300) => (typeof v === 'string' ? v.slice(0, max) : undefined);
 const https = (v: unknown) => { const s = str(v, 500); try { return s && new URL(s).protocol === 'https:' ? s : undefined; } catch { return undefined; } };
@@ -96,10 +109,76 @@ const FETCH: Record<CatalogId, (hive: Hive) => Promise<{ data: unknown; ids: str
   },
   async hive(hive) {
     const raw = await get(hive, SOURCES.hive.url) as HiveFeed;
-    const feed: HiveFeed = { providers: Array.isArray(raw?.providers) ? raw.providers.slice(0, 200) : [], notes: typeof raw?.notes === 'object' && raw.notes ? raw.notes : {} };
+    const feed: HiveFeed = {
+      providers: Array.isArray(raw?.providers) ? raw.providers.slice(0, 200) : [], notes: typeof raw?.notes === 'object' && raw.notes ? raw.notes : {},
+      skillRepos: Array.isArray(raw?.skillRepos) ? raw.skillRepos.filter((r): r is string => typeof r === 'string' && REPO.test(r)).slice(0, 10) : [],
+    };
     return { data: feed, ids: (feed.providers ?? []).map((p) => String(p.id)) };
   },
+  async skills(hive) {
+    const repos = [...new Set([...SKILL_REPOS, ...(readCatalog<HiveFeed>(hive, 'hive')?.skillRepos ?? [])])];
+    const list: CatSkill[] = [];
+    const failed: string[] = [];
+    for (const repo of repos) {
+      try {
+        const tree = await get(hive, `https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`);
+        const paths = (Array.isArray(tree?.tree) ? tree.tree : []).filter((x: any) => x?.type === 'blob' && typeof x.path === 'string' && /(^|\/)SKILL\.md$/.test(x.path) && x.path.includes('/'))
+          .map((x: any) => x.path as string).slice(0, 80);
+        // A few at a time: raw files are not rate-limited like the API, but stay polite.
+        for (let i = 0; i < paths.length && list.length < 300; i += 8) {
+          const got = await Promise.all(paths.slice(i, i + 8).map(async (path: string) => {
+            try { return parseSkill(repo, path, await getText(hive, `https://raw.githubusercontent.com/${repo}/HEAD/${path.split('/').map(encodeURIComponent).join('/')}`)); } catch { return null; }
+          }));
+          for (const s of got) if (s && !list.some((x) => x.id === s.id)) list.push(s);
+        }
+      } catch { failed.push(repo); }
+    }
+    if (failed.length === repos.length) throw new Error(`couldn’t read ${failed.join(', ')}`);
+    return { data: list, ids: list.map((s) => s.id) };
+  },
 };
+
+const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Reads the small YAML block at the top of a SKILL.md: plain, quoted, folded (`>`/`|`) values and simple lists. */
+export function frontmatter(text: string): Record<string, string | string[]> {
+  const m = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(text);
+  if (!m) return {};
+  const out: Record<string, string | string[]> = {};
+  const lines = m[1]!.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(lines[i]!);
+    if (!kv) continue;
+    const key = kv[1]!; let v = kv[2]!.trim();
+    const block: string[] = [];
+    while (i + 1 < lines.length && (/^\s+\S/.test(lines[i + 1]!) || lines[i + 1] === '')) block.push(lines[++i]!);
+    if (/^[>|][+-]?$/.test(v)) { out[key] = v.startsWith('>') ? block.map((l) => l.trim()).join(' ').replace(/\s+/g, ' ').trim() : block.map((l) => l.trim()).join('\n').trim(); continue; }
+    if (!v && block.length && block.every((l) => !l.trim() || /^\s*-\s/.test(l))) { out[key] = block.filter((l) => l.trim()).map((l) => unquote(l.replace(/^\s*-\s*/, ''))); continue; }
+    if (!v && block.length) continue; // a nested map (metadata): not needed
+    if (/^\[.*\]$/.test(v)) { out[key] = v.slice(1, -1).split(',').map((x) => unquote(x.trim())).filter(Boolean); continue; }
+    if (block.length && !/^["']/.test(v)) v = [v, ...block.map((l) => l.trim())].join(' ').trim(); // a plain value that wraps
+    out[key] = unquote(v);
+  }
+  return out;
+}
+const unquote = (v: string) => (/^"(.*)"$/s.test(v) ? v.slice(1, -1).replace(/\\"/g, '"').replace(/\\n/g, '\n') : /^'(.*)'$/s.test(v) ? v.slice(1, -1).replace(/''/g, "'") : v);
+
+/** One SKILL.md, checked against the agentskills.io rules: a lowercase name that matches its folder and a description. */
+export function parseSkill(repo: string, path: string, text: string): CatSkill | null {
+  const fm = frontmatter(text);
+  const folder = path.split('/').slice(-2, -1)[0] ?? '';
+  const name = typeof fm.name === 'string' ? fm.name.trim() : '';
+  const description = typeof fm.description === 'string' ? fm.description.trim() : '';
+  if (!SKILL_NAME.test(name) || name.length > 64 || name !== folder || !description || description.length > 1024) return null;
+  const tools = fm['allowed-tools'];
+  const allowedTools = (Array.isArray(tools) ? tools : typeof tools === 'string' ? tools.split(/[\s,]+/) : []).map((t) => t.slice(0, 80)).filter(Boolean).slice(0, 20);
+  return {
+    id: `${repo}/${name}`, name, description, repo, path: path.slice(0, 300), url: `https://github.com/${repo}/tree/HEAD/${path.split('/').slice(0, -1).join('/')}`,
+    license: typeof fm.license === 'string' ? fm.license.slice(0, 200) : undefined, compatibility: typeof fm.compatibility === 'string' ? fm.compatibility.slice(0, 500) : undefined,
+    allowedTools: allowedTools.length ? allowedTools : undefined,
+  };
+}
 
 export function readCatalog<T>(hive: Hive, id: CatalogId): T | undefined {
   return hive.db.select().from(catalogs).where(eq(catalogs.id, id)).get()?.data as T | undefined;
@@ -114,7 +193,12 @@ export async function syncCatalog(hive: Hive, id: CatalogId) {
     const old = new Set<string>();
     if (before?.data) for (const x of (await FETCH_IDS(id, before.data))) old.add(x);
     const added = before?.fetchedAt ? ids.filter((x) => !old.has(x)).slice(0, 500) : [];
-    const row = { id, data, count: ids.length, added, fetchedAt: Date.now(), checkedAt: Date.now(), error: null };
+    // First-seen times: everything on the very first fetch counts as “always there” (0).
+    const now = Date.now();
+    const prev = before?.seen ?? (before?.fetchedAt ? Object.fromEntries([...old].map((x) => [x, 0])) : null);
+    const seen: Record<string, number> = {};
+    for (const x of ids) seen[x] = prev ? (prev[x] ?? now) : 0;
+    const row = { id, data, count: ids.length, added, seen, fetchedAt: now, checkedAt: now, error: null };
     db.insert(catalogs).values(row).onConflictDoUpdate({ target: catalogs.id, set: row }).run();
   } catch (e) {
     const error = `${SOURCES[id].label}: ${e instanceof Error && !/fetch failed|aborted|timeout/i.test(e.message) ? e.message : 'couldn’t be reached'}`;
@@ -129,6 +213,7 @@ async function FETCH_IDS(id: CatalogId, data: unknown): Promise<string[]> {
   if (id === 'providers') return (data as CatProvider[]).flatMap((p) => [p.id, ...p.models.map((m) => `${p.id}/${m.id}`)]);
   if (id === 'extensions') return (data as CatExtension[]).map((e) => e.name);
   if (id === 'hive') return ((data as HiveFeed).providers ?? []).map((p) => String(p.id));
+  if (id === 'skills') return (data as CatSkill[]).map((x) => x.id);
   return (data as { id: string }[]).map((x) => x.id);
 }
 
@@ -142,11 +227,21 @@ export async function syncAll(hive: Hive, opts: { onlyStale?: boolean } = {}) {
   }
 }
 
+/** Ids first seen in the last `days` days, newest first. */
+export function recent(hive: Hive, id: CatalogId, days = NEW_DAYS, now = Date.now()) {
+  const seen = hive.db.select({ seen: catalogs.seen }).from(catalogs).where(eq(catalogs.id, id)).get()?.seen ?? {};
+  return Object.entries(seen).filter(([, at]) => at > 0 && now - at < days * DAY).sort((a, b) => b[1] - a[1]).map(([x, at]) => ({ id: x, at }));
+}
+
 export function catalogStatus(hive: Hive) {
   const rows = new Map(hive.db.select({ id: catalogs.id, count: catalogs.count, added: catalogs.added, fetchedAt: catalogs.fetchedAt, checkedAt: catalogs.checkedAt, error: catalogs.error }).from(catalogs).all().map((r) => [r.id, r]));
   return (Object.keys(SOURCES) as CatalogId[]).map((id) => {
     const r = rows.get(id);
-    return { id, ...SOURCES[id], count: r?.count ?? 0, added: r?.added?.length ?? 0, newest: (r?.added ?? []).slice(0, 12), fetchedAt: r?.fetchedAt ?? null, checkedAt: r?.checkedAt ?? null, error: r?.error ?? null, stale: !r?.fetchedAt || Date.now() - r.fetchedAt > 2 * DAY };
+    const fresh = recent(hive, id);
+    return {
+      id, ...SOURCES[id], count: r?.count ?? 0, added: r?.added?.length ?? 0, fresh: fresh.length, newest: fresh.slice(0, 12).map((x) => x.id),
+      fetchedAt: r?.fetchedAt ?? null, checkedAt: r?.checkedAt ?? null, error: r?.error ?? null, stale: !r?.fetchedAt || Date.now() - r.fetchedAt > 2 * DAY,
+    };
   });
 }
 
@@ -178,9 +273,17 @@ export function applyCatalogs(hive: Hive) {
 export function catalogModels(hive: Hive, providerId: string) {
   const mdId = providerId.startsWith('md-') ? providerId.slice(3) : MODELS_DEV_ID[providerId];
   if (!mdId) return null;
-  const row = hive.db.select({ data: catalogs.data, added: catalogs.added }).from(catalogs).where(eq(catalogs.id, 'providers')).get();
-  const p = (row?.data as CatProvider[] | undefined)?.find((x) => x.id === mdId);
+  const p = readCatalog<CatProvider[]>(hive, 'providers')?.find((x) => x.id === mdId);
   if (!p) return null;
-  const fresh = new Set((row?.added ?? []).filter((a) => a.startsWith(`${mdId}/`)).map((a) => a.slice(mdId.length + 1)));
+  const fresh = new Set(recent(hive, 'providers').map((x) => x.id).filter((a) => a.startsWith(`${mdId}/`)).map((a) => a.slice(mdId.length + 1)));
   return p.models.map((m) => ({ ...m, new: fresh.has(m.id) || undefined })).sort((a, b) => (b.released ?? '').localeCompare(a.released ?? ''));
+}
+
+/** Model ids of a source first seen lately, for a “New” mark wherever models are listed. */
+export function newModels(hive: Hive, providerId: string): Set<string> {
+  const out = new Set<string>();
+  if (providerId === 'openrouter') for (const x of recent(hive, 'free-models')) out.add(x.id);
+  const mdId = providerId.startsWith('md-') ? providerId.slice(3) : MODELS_DEV_ID[providerId];
+  if (mdId) for (const x of recent(hive, 'providers')) if (x.id.startsWith(`${mdId}/`)) out.add(x.id.slice(mdId.length + 1));
+  return out;
 }

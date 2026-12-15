@@ -5,6 +5,7 @@ import { Icon, St } from '../ui/icons';
 import { bytes, HexLoad } from '../ui/kit';
 import { Audit, Backups, GitHub, Instance, Members, Overview, Terms } from './Control';
 import { SignInSettings } from './SignInSettings';
+import { Catalogs } from './AdminCatalogs';
 import { useLoad } from './Settings';
 import '../styles/admin.css';
 
@@ -21,6 +22,7 @@ const SECTIONS: Sec[] = [
   { id: 'teams', title: 'Teams', icon: 'team', blurb: 'Groups with their own sign-in address, join code and Google domain.', words: 'team group join code domain workspace', body: () => <TeamsBrief /> },
   { id: 'signin', title: 'Sign-in', icon: 'passkey', blurb: 'Continue with Google: your own free Google client and who it lets in.', words: 'google oauth login client id secret redirect sso', body: () => <SignInSettings /> },
   { id: 'github', title: 'GitHub', icon: 'github', blurb: 'The Hive GitHub App, the repositories it can reach and the cloud box.', words: 'github app repository repo install codespace cloud box copilot', body: () => <GitHub /> },
+  { id: 'catalogs', title: 'Catalogs', icon: 'library', blurb: 'Where Hive’s lists of AIs, free models, extensions, agents and skills come from, and what’s new.', words: 'catalog models providers free openrouter extensions mcp registry agents skills sync refresh new updates models.dev', body: () => <Catalogs /> },
   { id: 'backups', title: 'Backups', icon: 'download', blurb: 'Encrypted backups of the database, with a restore test.', words: 'backup restore download export database', owner: true, body: () => <Backups /> },
   { id: 'audit', title: 'Audit log', icon: 'lock', blurb: 'Every sign-in and every change anyone made, newest first.', words: 'audit log history events security who changed', body: () => <Audit /> },
   { id: 'terms', title: 'Terms cards', icon: 'info', blurb: 'What each AI provider’s terms allow, shown before people connect them.', words: 'terms tos provider rules cards policy', body: () => <Terms /> },

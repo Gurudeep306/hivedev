@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { requireRole, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { notFound } from '../lib/errors.js';
-import { applyCatalogs, catalogModels, catalogStatus, SOURCES, syncAll, syncCatalog, type CatalogId } from '../catalog/sync.js';
+import { applyCatalogs, catalogModels, catalogStatus, readCatalog, recent, SOURCES, syncAll, syncCatalog, type CatalogId, type CatSkill } from '../catalog/sync.js';
+import { whatsNew } from '../catalog/news.js';
 import { provider } from '../providers/catalog.js';
 
 /** Living catalogs: how fresh each one is, check now, and the models a source offers. */
@@ -23,5 +24,17 @@ export async function catalogRoutes(app: FastifyInstance) {
     requireUser(req);
     if (!provider(req.params.id)) throw notFound('No such source.');
     return { models: catalogModels(hive, req.params.id) ?? [] };
+  });
+  /** New free models, sources and skills from the last week or two. */
+  app.get('/api/catalog/whats-new', async (req) => {
+    requireUser(req);
+    const { days } = z.object({ days: z.coerce.number().int().min(1).max(30).default(7) }).parse(req.query ?? {});
+    return whatsNew(hive, days);
+  });
+  /** Skills from open-source repositories, newest first marked. */
+  app.get('/api/catalog/skills', async (req) => {
+    requireUser(req);
+    const fresh = new Set(recent(hive, 'skills').map((x) => x.id));
+    return { skills: (readCatalog<CatSkill[]>(hive, 'skills') ?? []).map((s) => ({ ...s, new: fresh.has(s.id) || undefined })) };
   });
 }

@@ -16,7 +16,7 @@ import { keySteps } from '../guides/guides';
 import '../styles/keyring.css';
 
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
-export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; aka?: string[]; freeTier: boolean; costsMoney: boolean; terms: Terms | null };
+export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; aka?: string[]; freeTier: boolean; costsMoney: boolean; terms: Terms | null; new?: boolean };
 export type Entry = {
   id: string; provider: string; name: string; mono: string; group: string; cost: string; training: string; auth: string; label: string; plan: string | null; hint: string | null; vaultItemId: string | null; locked: boolean;
   position: number; enabled: boolean; monthlyCapUsd: number | null; dailyRequestCap: number | null; allowPaidModels: boolean; model?: string | null;
@@ -149,6 +149,7 @@ export function Keyring() {
             </ul>
           </section>
         )}
+        {kr.data && cat.data && <NewThisWeek providers={cat.data.providers} entries={entries} onPick={canAdd ? (p) => setAdding(p) : undefined} />}
         <PlanAccounts canAdd={canAdd} />
         <CloudBox canAdd={canAdd} isAdmin={me.user.role === 'owner' || me.user.role === 'admin'} />
         <Secrets />
@@ -296,6 +297,7 @@ function AddSource({ providers, paidAllowed, onClose, onAdded, initial }: { prov
                       <button key={x.id} className="cat-item" onClick={() => setP(x)} disabled={x.terms?.status === 'blocked'}>
                         <span className="logo-tile">{x.mono}</span>
                         <span className="grow"><b>{x.name}</b><small>{COST_LABEL[x.cost]}{x.terms?.status === 'caution' ? ' · check terms' : ''}</small></span>
+                        {x.new && <span className="tag new">New</span>}
                         {x.costsMoney ? <span className="tag cost">Costs money</span> : x.freeTier || x.group === 'openrouter' ? <span className="tag free">Free</span> : null}
                       </button>
                     ))}
@@ -399,7 +401,7 @@ function EntrySettings({ e, p, paidAllowed, lock, onLock, onClose, onSaved, onRe
               <select id="em" className="input" value={f.model} onChange={(x) => setF({ ...f, model: x.target.value })}>
                 <option value="">Not for runs</option>
                 {f.model && !models.some((m) => m.id === f.model) && <option value={f.model}>{f.model}</option>}
-                {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}</option>)}
+                {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}{m.new ? ' · new' : ''}</option>)}
               </select>
             ) : <input id="em" className="input mono" value={f.model} onChange={(x) => setF({ ...f, model: x.target.value })} placeholder={models === null ? 'Loading models…' : 'Model name'} maxLength={200} />}
           </Field>
@@ -478,7 +480,39 @@ function PasskeyLock({ lock, passkeys, tz, onChange }: { lock: LockState; passke
   );
 }
 
-type Model = { id: string; free: boolean };
+type Model = { id: string; free: boolean; new?: boolean };
+
+type News = { days: number; freeModels: { id: string; name: string; ctx?: number; at: number }[]; providers: { id: string; name: string; models: number; free: boolean; at: number }[] };
+/** New free models and sources from the catalogs this week. Hidden once you close it, until something newer shows up. */
+function NewThisWeek({ providers, entries, onPick }: { providers: Provider[]; entries: Entry[]; onPick?: (p: Provider) => void }) {
+  const { data } = useLoad<News>('/api/catalog/whats-new');
+  const [closed, setClosed] = useState(() => Number(localStorage.getItem('hive.news.closed') ?? 0));
+  if (!data) return null;
+  const items = [...data.freeModels, ...data.providers];
+  const latest = Math.max(0, ...items.map((x) => x.at));
+  if (!items.length || latest <= closed) return null;
+  const or = providers.find((p) => p.id === 'openrouter');
+  const hasOr = entries.some((e) => e.provider === 'openrouter');
+  const close = () => { localStorage.setItem('hive.news.closed', String(latest)); setClosed(latest); };
+  return (
+    <section className="card news-card" aria-labelledby="news-h">
+      <div className="news-top">
+        <span className="news-ic"><Icon name="wand" size={18} /></span>
+        <div className="grow"><b id="news-h">New this week</b><small className="faint">From the public catalogs Hive reads every day. Free tiers change and may train on your prompts.</small></div>
+        <button className="btn quiet sm icon-only" onClick={close} aria-label="Hide until something new"><Icon name="x" /></button>
+      </div>
+      <ul className="news-list">
+        {data.freeModels.slice(0, 6).map((m) => <li key={m.id}><span className="tag new">Free</span><b>{m.name}</b><small className="faint mono">{m.id}{m.ctx ? ` · ${Math.round(m.ctx / 1000)}K context` : ''}</small></li>)}
+        {data.providers.slice(0, 4).map((p) => {
+          const def = providers.find((x) => x.id === p.id);
+          return <li key={p.id}><span className="tag">Source</span><b>{p.name}</b><small className="faint">{p.models} model{p.models === 1 ? '' : 's'}{p.free ? ', listed as free (~)' : ''}</small>{def && onPick && !entries.some((e) => e.provider === p.id) && <button className="btn ghost sm" onClick={() => onPick(def)}>Connect</button>}</li>;
+        })}
+      </ul>
+      {data.freeModels.length > 0 && (hasOr ? <p className="faint news-foot">Free models work with your OpenRouter key: pick one in chat or press Try.</p>
+        : or && onPick ? <div className="news-foot"><button className="btn ghost sm" onClick={() => onPick(or)}><Icon name="plus" />Connect OpenRouter to use them free</button></div> : null)}
+    </section>
+  );
+}
 function TryPrompt({ e, onClose }: { e: Entry; onClose: () => void }) {
   const [models, setModels] = useState<Model[]>();
   const [loadErr, setLoadErr] = useState<string>();
@@ -489,7 +523,7 @@ function TryPrompt({ e, onClose }: { e: Entry; onClose: () => void }) {
   const [err, setErr] = useState<string>();
   useEffect(() => {
     get<{ models: Model[] }>(`/api/keyring/${e.id}/models`).then((r) => {
-      const list = e.provider === 'openrouter' ? [...r.models].sort((a, b) => Number(b.free) - Number(a.free) || a.id.localeCompare(b.id)) : r.models;
+      const list = e.provider === 'openrouter' ? [...r.models].sort((a, b) => Number(b.free) - Number(a.free) || Number(!!b.new) - Number(!!a.new) || a.id.localeCompare(b.id)) : r.models;
       setModels(list);
       setModel(e.provider === 'openrouter' ? (list.find((m) => m.id === 'openrouter/free') ?? list[0])?.id ?? '' : list[0]?.id ?? '');
     }, (x) => setLoadErr(message(x)));
@@ -504,7 +538,7 @@ function TryPrompt({ e, onClose }: { e: Entry; onClose: () => void }) {
         {loadErr ? <Banner kind="warn" title={e.locked ? 'This key is locked' : 'Couldn’t list models'}>{e.locked ? 'Unlock your keys with your passkey (top of Your AIs) to use it in this session.' : loadErr}</Banner> : !models ? <HexLoad label="Loading models…" /> : (
           <Field id="tm" label="Model">
             <select id="tm" className="input" value={model} onChange={(x) => setModel(x.target.value)}>
-              {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}</option>)}
+              {models.map((m) => <option key={m.id} value={m.id}>{m.id}{e.provider === 'openrouter' ? (m.free ? ' · free' : ' · paid') : ''}{m.new ? ' · new' : ''}</option>)}
             </select>
           </Field>
         )}

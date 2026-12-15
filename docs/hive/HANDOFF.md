@@ -194,6 +194,19 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   7 days, 1 day and expiry, once each (stored in `fuel_alerts` with meter `expiry`). Expired keys are skipped by chat.
 - Tests: `test/key-pool.test.ts`.
 
+## Build-all, part 3: catalogs, skills, what's new (15 Dec 2026)
+- `catalogs.seen` (migration 0016): first-seen time per id (0 = there on the first fetch). `recent(hive, id, days)`
+  lists ids first seen lately; `newModels(hive, providerId)` marks models. `NEW_DAYS` = 14.
+- New catalog `skills`: GitHub tree API (`git/trees/HEAD?recursive=1`, unauthenticated, 1 call per repo) plus raw
+  `SKILL.md` files; `parseSkill`/`frontmatter` check the agentskills.io rules. Repos: `SKILL_REPOS` plus `skillRepos`
+  in `hive/catalog/hive.json` (max 10). `allowed-tools` is stored as a request only.
+- `catalog/news.ts`: `whatsNew()` (`GET /api/catalog/whats-new?days=`), `weeklyNote()` in the hourly job (once per ISO
+  week, setting `news.week`, only to people with a session seen in 30 days, only if free models or free sources are new).
+- Routes: `GET /api/catalog/skills`; `/api/catalog` providers and `/api/keyring/:id/models` carry `new`.
+- Web: Admin → Catalogs (`pages/AdminCatalogs.tsx`), "New this week" card and New tags on Your AIs, `.tag.new`.
+- Demo: `bridge/scripts/demo-catalogs.ts` answers the catalog URLs and adds entries on "day 2".
+- Fix: `.adm` and `.adm-sec` use `minmax(0, 1fr)` columns; before, Admin sections were wider than a phone screen.
+
 ## Next session: do this first
 1. Check that `curl https://hivedev.in/api/health` shows the latest commit.
 2. Slice 4 from `CHAT-PLAN.md`:
