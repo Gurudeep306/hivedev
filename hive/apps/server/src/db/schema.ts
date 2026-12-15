@@ -21,6 +21,11 @@ export const users = sqliteTable('users', {
   timeZone: text('time_zone'),
   createdAt: createdAt(),
   disabledAt: integer('disabled_at'),
+  /** Signed up while sign-up needs approval; can't sign in until an admin approves (disabledAt is set too). */
+  pendingAt: integer('pending_at'),
+  /** Banned by an admin: disabled, with a reason; the same email or linked account can't sign up again. */
+  bannedAt: integer('banned_at'),
+  banReason: text('ban_reason'),
 }, (t) => [uniqueIndex('users_username').on(t.username), uniqueIndex('users_webauthn').on(t.webauthnId)]);
 
 export const passkeys = sqliteTable('passkeys', {
@@ -74,7 +79,7 @@ export const invites = sqliteTable('invites', {
 /** Short-lived WebAuthn challenges, bound to a session or a pending sign-in. */
 export const challenges = sqliteTable('challenges', {
   id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock', 'bridge', 'google'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock', 'bridge', 'google', 'github'] }).notNull(),
   userId: text('user_id'),
   challenge: text('challenge').notNull(),
   expiresAt: integer('expires_at').notNull(),
@@ -590,7 +595,7 @@ export type ExtensionSpec =
 export const userIdentities = sqliteTable('user_identities', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  provider: text('provider', { enum: ['google'] }).notNull(),
+  provider: text('provider', { enum: ['google', 'github'] }).notNull(),
   subject: text('subject').notNull(),
   email: text('email'),
   createdAt: createdAt(),

@@ -32,7 +32,7 @@ const PUBLIC = new Set([
   'GET /api/backups/latest', 'POST /api/bridge/pair', 'POST /api/bridge/unpair', 'GET /api/bridge/ws', 'GET /bridge/hive-bridge.mjs',
   'POST /api/auth/logout', 'GET /api/catalog', 'GET /api/agents/catalog',
   'GET /api/signup', 'POST /api/signup',
-  'GET /api/auth/options', 'GET /api/auth/google/start', 'GET /api/auth/google/callback',
+  'GET /api/auth/options', 'GET /api/auth/google/start', 'GET /api/auth/google/callback', 'GET /api/auth/github/start', 'GET /api/auth/github/callback',
   'GET /api/teams/lookup/:slug', 'POST /api/teams/code', 'POST /api/teams/join/new',
 ]);
 /** Public routes that may answer 2xx signed out, and why. */
@@ -49,6 +49,8 @@ const OPEN_2XX: Record<string, string> = {
   'GET /api/auth/options': 'which ways in the sign-in page shows (Google on or off)',
   'GET /api/auth/google/start': 'starts the Google round trip (a small page or a redirect)',
   'GET /api/auth/google/callback': 'ends the Google round trip with a small page that moves on',
+  'GET /api/auth/github/start': 'starts the GitHub round trip (a small page or a redirect)',
+  'GET /api/auth/github/callback': 'ends the GitHub round trip with a small page that moves on',
   'GET /api/teams/lookup/:slug': 'a team\'s name and ways in for the Team sign-in (found: false for an unknown address, rate-limited)',
 }
 

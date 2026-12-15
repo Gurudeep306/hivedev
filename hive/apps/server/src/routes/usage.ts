@@ -30,7 +30,7 @@ export async function usageRoutes(app: FastifyInstance) {
     const daysOut = Array.from({ length: days }, (_, i) => { const d = Math.floor(start / DAY) + i; const r = byDay.get(d); return { day: d * DAY, requests: r?.n ?? 0, errors: r?.e ?? 0 }; });
 
     const byAi = db.select({ provider: ledger.provider, n: sql<number>`count(*)`, e: failed, cost: sql<number>`coalesce(sum(${ledger.costUsd}), 0)` }).from(ledger).where(since).groupBy(ledger.provider).orderBy(sql`count(*) desc`).limit(12).all()
-      .map((r) => ({ id: r.provider, name: provider(r.provider)?.name ?? r.provider, requests: r.n, errors: r.e, costUsd: Math.round(r.cost * 100) / 100 }));
+      .map((r) => ({ id: r.provider, name: r.provider === 'house' ? 'Hive free' : provider(r.provider)?.name ?? r.provider, requests: r.n, errors: r.e, costUsd: Math.round(r.cost * 100) / 100 }));
 
     const people = db.select({ id: users.id, username: users.username, displayName: users.displayName, role: users.role, createdAt: users.createdAt, disabledAt: users.disabledAt }).from(users).all();
     const use = new Map(db.select({ u: asker, n: sql<number>`count(*)`, e: failed, last: sql<number>`max(${ledger.at})` }).from(ledger).where(since).groupBy(asker).all().map((r) => [r.u, r]));

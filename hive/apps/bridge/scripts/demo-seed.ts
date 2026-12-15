@@ -171,6 +171,15 @@ for (const [role, username, displayName] of [['admin', 'dev', 'Dev Iyer'], ['mem
   await api('POST', `/api/invites/open/${token}/accept`, { username, displayName, password: PASSWORD }, { cookie: '' });
 }
 await api('POST', '/api/invites', { role: 'member', note: 'For the new designer' });
+// Sign-up with approval: one request waiting and one banned account. GitHub sign-in on with demo keys.
+await api('PATCH', '/api/admin/signup', { mode: 'approval' });
+await api('POST', '/api/signup', { username: 'riya', displayName: 'Riya Menon', password: PASSWORD }, { cookie: '' });
+{
+  const list = (await api('GET', '/api/admin/users')).users as { id: string; username: string }[];
+  const s = list.find((u) => u.username === 'sam');
+  if (s) await api('POST', `/api/admin/users/${s.id}/ban`, { reason: 'Shared their account outside the team' });
+}
+await api('PUT', '/api/admin/signin/github', { clientId: 'Ov23liDemoSignIn01', clientSecret: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2' });
 // Chats: one with slides, one with a chart.
 const chatIds: string[] = [];
 for (const [text, extra] of [['I’m Asha, final-year computer science at IIT. I like short answers with examples.', {}], ['How do honeybees tell each other where food is?', { web: true }], ['Make 8 slides on how honeybees talk to each other', {}], ['Chart India’s population from 1960 to 2020, every 10 years', {}], ['What’s the best way to revise for a DBMS exam in one week?', { mode: 'all' }], ['Who discovered what the waggle dance means, and when?', {}], ['Write a complete study plan for my final-year DBMS, OS and networks exams', {}], ['Make a mind map of machine learning basics', { tool: 'canvas' }], ['Put my final-year project on a board as a plan', { tool: 'canvas' }], ['Compare Python and JavaScript as a first language', { tool: 'canvas' }], ['Make a mood board for a calm honey-themed café', { tool: 'canvas' }]] as const) {

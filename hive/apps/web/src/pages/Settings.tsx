@@ -72,7 +72,7 @@ export function Account() {
   const pk = useLoad<{ passkeys: Passkey[]; site?: string }>('/api/passkeys');
   const ss = useLoad<{ sessions: Sess[] }>('/api/sessions');
   const gha = useLoad<{ account: { login: string; connectedAt: number } | null; available: boolean }>('/api/github/account');
-  const ids = useLoad<{ google: boolean; identities: Ident[] }>('/api/auth/identities');
+  const ids = useLoad<{ google: boolean; github?: boolean; identities: Ident[] }>('/api/auth/identities');
   const [busy, setBusy] = useState<string>();
   const [codes, setCodes] = useState<string[]>();
   const [name, setName] = useState(me.user.displayName);
@@ -88,6 +88,8 @@ export function Account() {
   return (
     <div className="vstack">
       {params.get('github') === 'connected' && <Banner kind="info" title="GitHub account connected">Copilot’s cloud agent can now work for you on runs you allow it to lead.</Banner>}
+      {params.get('github') === 'linked' && <Banner kind="info" title="GitHub sign-in connected">You can now sign in with GitHub on the sign-in page.</Banner>}
+      {params.get('github') && !['connected', 'linked'].includes(params.get('github')!) && <Banner kind="warn" title="GitHub didn’t connect">{LINK_RESULT(params.get('github')!, 'GitHub')}</Banner>}
       {gcode && (gcode === 'linked'
         ? <Banner kind="info" title="Google account connected">You can now sign in with Google on the sign-in page.</Banner>
         : <Banner kind="warn" title="Google didn’t connect">{LINK_RESULT(gcode)}</Banner>)}
@@ -150,19 +152,22 @@ export function Account() {
         </ul>
       </section>
 
-      <section className="card pad" aria-label="Google account">
-        <div className="sec-h"><h2>Google account</h2>
-          {ids.data?.google && <a className="btn ghost sm g-connect" href="/api/auth/google/start?link=1&next=%2Fsettings"><GoogleMark />{ids.data.identities.some((i) => i.provider === 'google') ? 'Connect another' : 'Connect Google'}</a>}
+      <section className="card pad" aria-label="Sign-in accounts">
+        <div className="sec-h"><h2>Google and GitHub sign-in</h2>
+          <div className="row gap8">
+            {ids.data?.google && <a className="btn ghost sm g-connect" href="/api/auth/google/start?link=1&next=%2Fsettings"><GoogleMark />{ids.data.identities.some((i) => i.provider === 'google') ? 'Connect another' : 'Connect Google'}</a>}
+            {ids.data?.github && <a className="btn ghost sm g-connect" href="/api/auth/github/start?link=1&next=%2Fsettings"><Icon name="github" size={15} />Connect GitHub</a>}
+          </div>
         </div>
         {!ids.data ? <HexLoad label="Loading linked accounts…" rows={1} /> : ids.data.identities.length === 0 ? (
-          <p className="empty">{ids.data.google ? 'Not connected. Connect your Google account to sign in with it.' : <>Google sign-in is off on this Hive.{me.user.role === 'owner' || me.user.role === 'admin' ? <> Turn it on in <NavLink to="/admin#signin">Settings → Sign-in</NavLink>.</> : ' The owner can turn it on.'}</>}</p>
+          <p className="empty">{ids.data.google || ids.data.github ? 'Not connected. Connect an account to sign in with it.' : <>Google sign-in is off on this Hive.{me.user.role === 'owner' || me.user.role === 'admin' ? <> Turn it on in <NavLink to="/admin#signin">Settings → Sign-in</NavLink>.</> : ' The owner can turn it on.'}</>}</p>
         ) : (
           <ul className="rows">
             {ids.data.identities.map((i) => (
               <li key={i.id}>
-                <span className="g-ic"><GoogleMark /></span>
-                <div className="grow"><b>{i.email ?? 'Google account'}</b><small>Connected <When ms={i.createdAt} /> · last used <When ms={i.lastUsedAt} /></small></div>
-                <button className="btn quiet sm danger" disabled={busy === i.id} onClick={() => confirm(`Disconnect ${i.email ?? 'this Google account'}? You won’t be able to sign in with it.`) && void run(i.id, () => del(`/api/auth/identities/${i.id}`), 'Google account disconnected')}>Disconnect</button>
+                <span className="g-ic">{i.provider === 'github' ? <Icon name="github" size={16} /> : <GoogleMark />}</span>
+                <div className="grow"><b>{i.email ?? (i.provider === 'github' ? 'GitHub account' : 'Google account')}</b><small>Connected <When ms={i.createdAt} /> · last used <When ms={i.lastUsedAt} /></small></div>
+                <button className="btn quiet sm danger" disabled={busy === i.id} onClick={() => confirm(`Disconnect ${i.email ?? 'this account'}? You won’t be able to sign in with it.`) && void run(i.id, () => del(`/api/auth/identities/${i.id}`), 'Disconnected')}>Disconnect</button>
               </li>
             ))}
           </ul>

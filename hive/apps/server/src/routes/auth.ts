@@ -8,7 +8,8 @@ import { endSession, markStepUp, requireStepUp, requireUser, revokeUserSessions,
 import { DisplayName, Email, newRecoveryCodes, normCode, Password, Username } from '../auth/users.js';
 import { audit } from '../lib/audit.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
-import { badRequest, notFound, unauthorized } from '../lib/errors.js';
+import { badRequest, forbidden, notFound, unauthorized } from '../lib/errors.js';
+import { offMessage } from '../auth/pending.js';
 import { sha256 } from '../lib/ids.js';
 
 const limited = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
@@ -34,6 +35,7 @@ export async function authRoutes(app: FastifyInstance) {
     const body = z.object({ username: z.string().trim().toLowerCase().max(64), password: z.string().max(200) }).parse(req.body);
     const u = db.select().from(users).where(eq(users.username, body.username)).get();
     const ok = await verifyPassword(body.password, u?.passwordHash);
+    if (u && ok && u.disabledAt && offMessage(u)) { audit(req, 'auth.login_failed', u.id, { username: body.username, method: 'password', why: u.pendingAt ? 'pending' : 'banned' }, null); throw forbidden(offMessage(u)!); }
     if (!u || !ok || u.disabledAt) { audit(req, 'auth.login_failed', u?.id ?? null, { username: body.username, method: 'password' }, null); throw failed(); }
     startSession(req, reply, u.id, 'password', { stepUp: true });
     audit(req, 'auth.login', u.id, { method: 'password' }, u.id);

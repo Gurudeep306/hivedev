@@ -4,13 +4,14 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { boxBridgeId, wakeBox } from '../box/box.js';
 import type { Hive } from '../app.js';
-import { chatFiles, chatMessages, chats, type ChatMeta } from '../db/schema.js';
+import { chatFiles, chatMessages, chats, ledger, type ChatMeta } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { sourcesPrompt, webSearch, type Hit } from './search.js';
 import { findLinks, readLink, readsPrompt, type Read } from './read.js';
 import { canOpen } from '../lib/lock.js';
 import { skillsFor } from '../extensions/ext.js';
+import { houseCap } from '../auth/safety.js';
 import type { SessionEvent } from '../bridge/protocol.js';
 import { bridgePlans, bridges, vaultItems } from '../db/schema.js';
 import { inArray, isNull } from 'drizzle-orm';
@@ -93,7 +94,7 @@ const TOOL_HINT: Record<Tool, string> = {
   canvas: 'Make this as a canvas (one ```canvas block: a mind map, plan, mood board or comparison, whichever fits).',
 };
 
-export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean; askedBy?: string; sharedBy?: string } | { kind: 'house'; name: string; model: string; free: true }
+export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean; askedBy?: string; sharedBy?: string } | { kind: 'house'; name: string; model: string; free: true; askedBy?: string; capped?: { used: number; limit: number; resetsAt: number } }
   /** Your own plan account (Claude Code, Codex, Antigravity) on your Bridge. Only answers when you pick it. */
   | { kind: 'plan'; userId: string; bridgeId: string; accountId: string; cli: 'claude' | 'codex' | 'antigravity'; name: string; model: string; free: false };
 export const PLAN_NAMES = { claude: 'Claude', codex: 'ChatGPT · Codex', antigravity: 'Google AI · Antigravity' } as const;
@@ -174,7 +175,11 @@ export async function sourcesFor(hive: Hive, userId: string, sessionId?: string)
     out.push({ kind: 'entry', entry: e, name: `${def.name} · ${sh.by.split(/\s+/)[0]}’s (${sh.team})`, model, free: !couldCost(def, e, model), askedBy: userId, sharedBy: sh.by });
   }
   out.sort((a, b) => Number(b.free) - Number(a.free));
-  if (houseOn(hive)) out.push({ kind: 'house', name: HOUSE.name, model: HOUSE.model, free: true });
+  if (houseOn(hive)) {
+    // Brand-new accounts get a small daily allowance on Hive free; their own keys are never capped.
+    const cap = houseCap(hive, userId);
+    out.push({ kind: 'house', name: HOUSE.name, model: HOUSE.model, free: true, askedBy: userId, ...(cap && cap.used >= cap.limit ? { capped: cap } : {}) });
+  }
   out.push(...planSources(hive, userId));
   return out;
 }
@@ -441,9 +446,13 @@ export class ChatService {
       if (blocked) return { ok: false, blocked };
       const t = targetFor(this.hive, s.entry, s.sharedBy ? undefined : sessionId);
       url = `${t.baseUrl}/chat/completions`; headers = { Authorization: `Bearer ${t.secret}` };
-    } else { url = HOUSE.baseUrl; headers = {}; }
+    } else {
+      if (s.capped) return { ok: false, blocked: `Hive free: today’s ${s.capped.limit} messages for new accounts are used; more at ${new Date(s.capped.resetsAt).toISOString().slice(11, 16)} UTC. Add a free key in Your AIs to keep going` };
+      url = HOUSE.baseUrl; headers = {};
+    }
     const res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal);
     if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', res, { by: s.askedBy });
+    else if (s.askedBy) this.hive.db.insert(ledger).values({ userId: s.askedBy, provider: 'house', model: s.model, purpose: 'chat', status: res.ok ? 'ok' : 'error', latencyMs: res.latencyMs ?? null, costUsd: 0 }).run();
     return { ok: res.ok && !!res.text, res };
   }
 

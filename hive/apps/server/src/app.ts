@@ -11,6 +11,7 @@ import { openDb, type DB } from './db/index.js';
 import { loadInstanceKey } from './lib/crypto.js';
 import { EventBus } from './lib/events.js';
 import { HttpError } from './lib/errors.js';
+import { getSetting } from './lib/settings.js';
 import { loadSession, type SessionInfo, type SessionUser } from './auth/session.js';
 import { routes } from './routes/index.js';
 import { wireMemberships } from './bridge/membership.js';
@@ -98,8 +99,10 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
     reply.header('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+    // Cloudflare's bot check is allowed only once the owner adds Turnstile keys.
+    const cf = getSetting(hive.db, 'turnstile') ? ' https://challenges.cloudflare.com' : '';
     reply.header('Content-Security-Policy', [
-      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://image.pollinations.ai",
+      "default-src 'self'", `script-src 'self'${cf}`, ...(cf ? [`frame-src${cf}`] : []), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://image.pollinations.ai",
       "font-src 'self'", "connect-src 'self' https://image.pollinations.ai", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self' https://github.com",
     ].join('; '));
     if (config.secureCookies) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

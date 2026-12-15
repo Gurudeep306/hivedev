@@ -12,7 +12,7 @@ export async function adminUserRoutes(app: FastifyInstance) {
   app.get('/api/admin/users', async (req) => {
     requireRole(req, 'admin');
     const rows = db.select({
-      id: users.id, username: users.username, displayName: users.displayName, role: users.role, createdAt: users.createdAt, disabledAt: users.disabledAt,
+      id: users.id, username: users.username, displayName: users.displayName, role: users.role, createdAt: users.createdAt, disabledAt: users.disabledAt, pendingAt: users.pendingAt, bannedAt: users.bannedAt, banReason: users.banReason,
       passkeys: sql<number>`(select count(*) from ${passkeys} where ${passkeys.userId} = ${users.id})`,
       lastSeenAt: sql<number | null>`(select max(${sessions.lastSeenAt}) from ${sessions} where ${sessions.userId} = ${users.id})`,
     }).from(users).orderBy(desc(users.createdAt)).all();
@@ -57,8 +57,57 @@ export async function adminUserRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string() }).parse(req.params);
     const u = target(id);
     if (u.role === 'admin' && me.role !== 'owner') throw forbidden();
+    if (u.bannedAt || u.pendingAt) throw badRequest('use_unban', u.bannedAt ? 'Lift the ban instead.' : 'Approve the request instead.');
     db.update(users).set({ disabledAt: null }).where(eq(users.id, id)).run();
     audit(req, 'user.enabled', id);
+    return { ok: true };
+  });
+
+  // ── Sign-up with approval, and bans ──
+  app.post('/api/admin/users/:id/approve', async (req) => {
+    requireRole(req, 'admin');
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (!u.pendingAt) throw badRequest('not_waiting', 'That account isn’t waiting for approval.');
+    db.update(users).set({ pendingAt: null, disabledAt: null }).where(eq(users.id, id)).run();
+    audit(req, 'signup.approved', id);
+    app.hive.bus.publish('member.joined', { id, displayName: u.displayName, role: u.role }, 'admins');
+    return { ok: true };
+  });
+  app.post('/api/admin/users/:id/decline', async (req) => {
+    requireRole(req, 'admin');
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (!u.pendingAt) throw badRequest('not_waiting', 'That account isn’t waiting for approval.');
+    db.delete(users).where(eq(users.id, id)).run();
+    audit(req, 'signup.declined', id, { username: u.username });
+    return { ok: true };
+  });
+  app.post('/api/admin/users/:id/ban', async (req) => {
+    const me = requireRole(req, 'admin');
+    requireStepUp(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { reason } = z.object({ reason: z.string().trim().max(200).default('') }).parse(req.body ?? {});
+    const u = target(id);
+    if (u.id === me.id) throw badRequest('self', 'You can’t ban yourself.');
+    if (u.role === 'owner' || (u.role === 'admin' && me.role !== 'owner')) throw forbidden();
+    const now = Date.now();
+    db.update(users).set({ bannedAt: now, banReason: reason || null, disabledAt: now, pendingAt: null }).where(eq(users.id, id)).run();
+    revokeUserSessions(req, id);
+    app.hive.bridges.disconnectUser(id, 'This account was banned.');
+    audit(req, 'user.banned', id, { reason: reason || null });
+    app.hive.bus.publish('member.disabled', { id }, 'admins');
+    return { ok: true };
+  });
+  app.post('/api/admin/users/:id/unban', async (req) => {
+    const me = requireRole(req, 'admin');
+    requireStepUp(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (u.role === 'owner' || (u.role === 'admin' && me.role !== 'owner')) throw forbidden();
+    if (!u.bannedAt) throw badRequest('not_banned', 'That account isn’t banned.');
+    db.update(users).set({ bannedAt: null, banReason: null, disabledAt: null }).where(eq(users.id, id)).run();
+    audit(req, 'user.unbanned', id);
     return { ok: true };
   });
 

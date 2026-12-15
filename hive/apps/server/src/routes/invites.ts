@@ -3,7 +3,8 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { invites, users } from '../db/schema.js';
 import { requireRole, requireStepUp, startSession } from '../auth/session.js';
-import { getSetting, setSetting } from '../lib/settings.js';
+import { checkHuman, MODES, setSignupMode, signupMode, turnstile } from '../auth/safety.js';
+import { markPending } from '../auth/pending.js';
 import { createUser, DisplayName, Password, Username } from '../auth/users.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
@@ -41,21 +42,31 @@ export async function inviteRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // Sign-up: invite only unless the owner opens it. Open sign-up makes members, never admins.
-  const signupOpen = () => getSetting<boolean>(db, 'signup.open') === true;
-  app.get('/api/signup', async () => ({ open: signupOpen() }));
+  // Sign-up: invite only unless the owner opens it, or opens it with approval. Sign-up makes members, never admins.
+  app.get('/api/signup', async () => {
+    const mode = signupMode(app.hive);
+    return { open: mode !== 'invite', mode, turnstile: turnstile(app.hive)?.siteKey ?? null };
+  });
   app.patch('/api/admin/signup', async (req) => {
     const me = requireRole(req, 'owner');
-    const { open } = z.object({ open: z.boolean() }).parse(req.body);
-    if (open) requireStepUp(req);
-    setSetting(db, 'signup.open', open);
-    audit(req, open ? 'signup.opened' : 'signup.closed', me.id);
-    return { open };
+    const b = z.object({ open: z.boolean().optional(), mode: z.enum(MODES).optional() }).parse(req.body);
+    const mode = b.mode ?? (b.open ? 'open' : 'invite');
+    if (mode !== 'invite') requireStepUp(req);
+    setSignupMode(app.hive, mode);
+    audit(req, mode === 'invite' ? 'signup.closed' : 'signup.opened', me.id, { mode });
+    return { open: mode !== 'invite', mode };
   });
   app.post('/api/signup', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
-    if (!signupOpen()) throw forbidden('This Hive is invite only. Ask the owner for an invite link.');
-    const body = z.object({ username: Username, displayName: DisplayName, password: Password }).parse(req.body);
+    const mode = signupMode(app.hive);
+    if (mode === 'invite') throw forbidden('This Hive is invite only. Ask the owner for an invite link.');
+    const body = z.object({ username: Username, displayName: DisplayName, password: Password, turnstile: z.string().max(4000).optional() }).parse(req.body);
+    await checkHuman(app.hive, body.turnstile, req.ip);
     const id = await createUser(app.hive, { username: body.username, displayName: body.displayName, password: body.password, role: 'member' });
+    if (mode === 'approval') {
+      markPending(app.hive, id, body.displayName);
+      audit(req, 'signup.requested', id, { role: 'member' }, id);
+      return { ok: true, pending: true };
+    }
     startSession(req, reply, id, 'signup', { stepUp: true });
     audit(req, 'signup.joined', id, { role: 'member' }, id);
     app.hive.bus.publish('member.joined', { id, displayName: body.displayName, role: 'member' }, 'admins');

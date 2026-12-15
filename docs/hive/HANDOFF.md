@@ -248,3 +248,20 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   HTML columns (honey worked, copper failed, 2 px gap) with a tooltip, keyboard focus and a Table view.
 - Demo seed adds 30 days of ledger rows for owner, dev, meera (failing lately) and sam.
 - Test: `server/test/usage.test.ts`.
+
+## Build-all, part 6: sign-up and safety (16 Dec 2026)
+- Plan: `docs/hive/SIGNUP-SAFETY-PLAN.md`. Migration 0018: `users.pending_at`, `banned_at`, `ban_reason`;
+  identity provider and challenge kind gain `github`.
+- `auth/safety.ts`: `signupMode` (setting `signup.mode`, old `signup.open` still read), `THROWAWAY` + admin extras
+  (`signup.safety`), `bannedEmail`, `emailProblem`, Turnstile keys sealed with the instance key and `checkHuman`
+  (`hive.fetch` to siteverify), `houseCap` (Hive free daily cap for new accounts; Hive free calls now go to the ledger
+  as provider `house`). `auth/pending.ts`: `markPending` (disabled + Inbox note to admins), `offMessage`.
+- `auth/github-signin.ts` + `routes/signin.ts`: both Google and GitHub end in one `finish()` (link, sign in, team join,
+  new account under the mode, ban, throwaway and bot-check rules). The bot check runs at `/start?human=token`.
+- Routes: `PATCH /api/admin/signup {mode}`, `PUT|DELETE /api/admin/signin/github|turnstile`,
+  `PUT /api/admin/signin/safety`, `POST /api/admin/users/:id/approve|decline|ban|unban`. CSP allows Cloudflare only
+  when Turnstile keys exist.
+- Web: `SignInSettings.tsx` (mode, Google, GitHub, bot check, new accounts), People shows the waiting list and Ban,
+  `ui/Turnstile.tsx`, GitHub buttons on sign-in/sign-up and in Settings, request-sent screens.
+- Demo: approval mode with Riya waiting, Sam banned, GitHub sign-in on with demo keys.
+- Test: `server/test/safety.test.ts` (fake GitHub and Turnstile).

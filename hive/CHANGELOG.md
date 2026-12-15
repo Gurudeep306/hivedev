@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Sign-up and safety.** Admin panel → Sign-in sets who can join: invite only, open, or open with approval (new
+  accounts wait until an admin approves them in People, and admins get an Inbox note). Admins can ban someone with a
+  reason; a banned person's email and linked Google or GitHub account can't sign up again. **Continue with GitHub**
+  works once the owner registers a free GitHub OAuth app. An optional free bot check (Cloudflare Turnstile) guards
+  sign-up once the owner adds its keys. Throwaway-inbox emails are refused (a built-in list plus your own domains),
+  and brand-new accounts get a small daily allowance on Hive free (30 messages a day for their first 7 days by
+  default); their own AIs are never limited.
 - **People & usage.** Admin panel → Usage shows requests per day for the last 30 days (worked and failed), which
   AIs and which people use Hive most, and everyone's last visit, connected AIs and Bridges. It shows counts only,
   never what anyone asked. A **Needs attention** list under the status strip points to what to fix: someone whose

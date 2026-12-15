@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useOutletContext, useSearchParams } from 'react-
 import { api, del, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
+import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { ActionTag, device, useLoad } from './Settings';
 import '../styles/control.css';
 import { Walkthrough } from '../ui/Walkthrough';
@@ -85,7 +85,7 @@ function VersionCard() {
   );
 }
 
-type User = { id: string; username: string; displayName: string; role: Me['user']['role']; createdAt: number; disabledAt: number | null; passkeys: number; lastSeenAt: number | null };
+type User = { id: string; username: string; displayName: string; role: Me['user']['role']; createdAt: number; disabledAt: number | null; pendingAt?: number | null; bannedAt?: number | null; banReason?: string | null; passkeys: number; lastSeenAt: number | null };
 type Inv = { id: string; role: string; note: string | null; createdBy: string; createdAt: number; expiresAt: number; status: string };
 export function Members() {
   const me = useOutletContext<Me>();
@@ -96,18 +96,31 @@ export function Members() {
   const [f, setF] = useState({ role: 'member', note: '', days: 7 });
   const [link, setLink] = useState<string>();
   const [manage, setManage] = useState<User>();
-  useLive(useCallback((t) => { if (t === 'member.joined') { users.reload(); invs.reload(); } }, [users.reload, invs.reload])); // eslint-disable-line react-hooks/exhaustive-deps
+  useLive(useCallback((t) => { if (t === 'member.joined' || t === 'member.waiting') { users.reload(); invs.reload(); } }, [users.reload, invs.reload])); // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast({ kind: 'done', title: done }); users.reload(); invs.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } };
   const roles = owner(me) ? ['admin', 'member', 'viewer'] : ['member', 'viewer'];
-  const signup = useLoad<{ open: boolean }>('/api/signup');
+  const signup = useLoad<{ open: boolean; mode: 'invite' | 'open' | 'approval' }>('/api/signup');
+  const waiting = users.data?.users.filter((u) => u.pendingAt) ?? [];
+  const people = users.data?.users.filter((u) => !u.pendingAt) ?? [];
+  const ban = (u: User) => { const reason = prompt(`Ban ${u.displayName}? They’re signed out everywhere, and their email can’t sign up again. Reason (optional, only admins see it):`, ''); if (reason !== null) void act(() => post(`/api/admin/users/${u.id}/ban`, { reason }), 'Banned'); };
 
   return (
     <div className="vstack">
-      {owner(me) && signup.data && (
-        <section className="card pad">
-          <div className="sec-h"><h2>Who can join</h2></div>
-          <Switch on={signup.data.open} label={signup.data.open ? 'Open sign-up: anyone can make an account (as a member, with their own AI subscriptions)' : 'Invite only: people join with an invite link you send'}
-            onChange={(v) => void act(() => patch('/api/admin/signup', { open: v }).then(() => signup.reload()), v ? 'Sign-up is open' : 'Invite only')} />
+      {signup.data && (
+        <section className="card pad mem-join">
+          <div><b>{signup.data.mode === 'open' ? 'Open sign-up' : signup.data.mode === 'approval' ? 'Open, with approval' : 'Invite only'}</b>
+            <small className="faint">{signup.data.mode === 'open' ? 'Anyone can make a member account.' : signup.data.mode === 'approval' ? 'Anyone can ask; you approve each account below.' : 'People join with an invite link you send or a team join code.'}</small></div>
+          <a className="btn quiet sm" href="#signin">Change</a>
+        </section>
+      )}
+      {waiting.length > 0 && (
+        <section className="card mem-wait" aria-labelledby="mem-wait-h">
+          <div className="sec-h pad-x"><h2 id="mem-wait-h">Waiting for approval <span className="faint">{waiting.length}</span></h2></div>
+          <ul className="rows">{waiting.map((u) => (
+            <li key={u.id}><Icon name="user" /><div className="grow"><b>{u.displayName}</b><small className="faint">@{u.username} · asked {ago(u.pendingAt)}</small></div>
+              <button className="btn primary sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/approve`), `${u.displayName} can sign in now`)}>Approve</button>
+              <button className="btn quiet sm" onClick={() => confirm(`Turn down ${u.displayName}? Their account is deleted.`) && void act(() => post(`/api/admin/users/${u.id}/decline`), 'Turned down')}>Turn down</button></li>
+          ))}</ul>
         </section>
       )}
       <section className="card">
@@ -115,7 +128,7 @@ export function Members() {
         {!users.data ? <HexLoad label="Loading people…" /> : (
           <table className="tbl">
             <thead><tr><th>Person</th><th>Role</th><th>Passkeys</th><th>Last active</th><th><span className="sr">Actions</span></th></tr></thead>
-            <tbody>{users.data.users.map((u) => {
+            <tbody>{people.map((u) => {
               const self = u.id === me.user.id, locked = u.role === 'owner' || self;
               return (
                 <tr key={u.id} className={u.disabledAt ? 'off' : ''}>
@@ -125,10 +138,12 @@ export function Members() {
                       {(owner(me) ? ['admin', 'member', 'viewer'] : u.role === 'admin' ? ['admin'] : ['member', 'viewer']).map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>)}</td>
                   <td className="num">{u.passkeys}</td>
-                  <td className="faint">{u.disabledAt ? 'Disabled' : ago(u.lastSeenAt)}</td>
-                  <td className="actions">{mayManage(me, u) && <button className="btn quiet sm" onClick={() => setManage(u)}>Manage</button>}{!locked && (u.disabledAt
+                  <td className="faint">{u.bannedAt ? <span className="bad-t" title={u.banReason ?? undefined}>Banned</span> : u.disabledAt ? 'Disabled' : ago(u.lastSeenAt)}</td>
+                  <td className="actions">{mayManage(me, u) && <button className="btn quiet sm" onClick={() => setManage(u)}>Manage</button>}{!locked && (u.bannedAt
+                    ? <button className="btn quiet sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/unban`), 'Ban lifted')}>Lift ban</button>
+                    : u.disabledAt
                     ? <button className="btn quiet sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/enable`), 'Enabled')}>Enable</button>
-                    : <button className="btn quiet sm danger" onClick={() => confirm(`Disable ${u.displayName}? They’re signed out everywhere.`) && void act(() => post(`/api/admin/users/${u.id}/disable`), 'Disabled')}>Disable</button>)}</td>
+                    : <button className="btn quiet sm danger" onClick={() => confirm(`Disable ${u.displayName}? They’re signed out everywhere.`) && void act(() => post(`/api/admin/users/${u.id}/disable`), 'Disabled')}>Disable</button>)}{!locked && !u.bannedAt && <button className="btn quiet sm danger" onClick={() => ban(u)}>Ban</button>}</td>
                 </tr>
               );
             })}</tbody>
