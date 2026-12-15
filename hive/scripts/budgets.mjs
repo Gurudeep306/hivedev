@@ -10,9 +10,11 @@ const KB = 1024;
 // Chat (15 Dec 2026): the Build pages and PowerPoint export now load on demand. What the first page load downloads
 // keeps the old 200 KB limit; everything, on-demand chunks included, may reach 400 KB (pptxgenjs alone is ~120 KB gz,
 // and it loads only when someone downloads a deck). CSS goes to 30 KB for the chat, panel and library styles.
+// Teams and the one-page Admin panel (15 Dec 2026): all chunks together ~410 KB gz and all CSS ~46 KB, so those limits go to 460 KB and 50 KB.
+// Nothing changes for the first load (still 200 KB) or for the largest chunk; these pages load only when opened.
 // CSS (15 Dec 2026): measured like JS. What the first load links stays under 30 KB; page styles that load with their
 // page (e.g. the AIs page) may bring everything to 45 KB.
-const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 400 * KB, webCssGz: 30 * KB, webAllCssGz: 45 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+const LIMITS = { webJsGz: 200 * KB, webAllJsGz: 460 * KB, webCssGz: 30 * KB, webAllCssGz: 50 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {

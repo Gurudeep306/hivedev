@@ -25,6 +25,7 @@ export async function api<T = any>(method: string, url: string, body?: unknown, 
 export const get = <T = any>(u: string) => api<T>('GET', u);
 export const post = <T = any>(u: string, b: unknown = {}) => api<T>('POST', u, b);
 export const patch = <T = any>(u: string, b: unknown = {}) => api<T>('PATCH', u, b);
+export const put = <T = any>(u: string, b: unknown = {}) => api<T>('PUT', u, b);
 export const del = <T = any>(u: string) => api<T>('DELETE', u);
 
 export type Me = { user: { id: string; username: string; displayName: string; role: 'owner' | 'admin' | 'member' | 'viewer'; theme: string; email: string | null; timeZone: string | null }; passkeys: number; oldPasskeys?: number; site?: string; hasPassword: boolean; recoveryCodesLeft: number; stepUpUntil: number | null };

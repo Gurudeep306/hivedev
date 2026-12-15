@@ -6,18 +6,18 @@ import { setTheme, useTheme } from '../theme';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { RecoveryCodes } from '../ui/RecoveryCodes';
+import { GoogleMark } from '../ui/GoogleMark';
+import { LINK_RESULT } from '../signin-errors';
 
-const ADMIN_TABS = ['admin', 'members', 'github', 'backups', 'audit', 'terms', 'instance'];
 export function SettingsLayout() {
   const me = useOutletContext<Me>();
   const admin = me.user.role === 'owner' || me.user.role === 'admin';
-  const adminPage = ADMIN_TABS.includes(useLocation().pathname.split('/')[2] ?? '');
   const link = (to: string, icon: string, label: string, end = false) => (
     <NavLink to={to} end={end}><Icon name={icon} size={16} />{label}</NavLink>
   );
   return (
     <>
-      <div className="page-h"><div><h1>{adminPage ? 'Admin panel' : 'Settings'}</h1><p className="lede">{adminPage ? 'Members, GitHub, backups, the audit log and the server, in the same place as your own settings.' : 'Your sign-in, Scout and notifications.'}</p></div></div>
+      <div className="page-h"><div><h1>Settings</h1><p className="lede">Your sign-in, Scout and notifications.</p></div></div>
       <div className="set-layout">
         <nav className="set-nav" aria-label="Settings sections">
           <div className="set-label">You</div>
@@ -30,13 +30,7 @@ export function SettingsLayout() {
           {admin && (
             <>
               <div className="set-label">Admin</div>
-              {link('/settings/admin', 'shield', 'Overview')}
-              {link('/settings/members', 'agents', 'Members')}
-              {link('/settings/github', 'github', 'GitHub')}
-              {me.user.role === 'owner' && link('/settings/backups', 'download', 'Backups')}
-              {link('/settings/audit', 'lock', 'Audit log')}
-              {link('/settings/terms', 'info', 'Terms cards')}
-              {link('/settings/instance', 'gear', 'Server')}
+              <NavLink to="/admin" className="set-admin"><Icon name="shield" size={16} />Admin panel<Icon name="arrow" size={14} /></NavLink>
             </>
           )}
         </nav>
@@ -59,6 +53,7 @@ export { useLoad };
 const ZONES = (() => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['UTC']; } })();
 
 type Passkey = { id: string; name: string; createdAt: number; lastUsedAt: number | null; backedUp: boolean; deviceType: string; site?: string; here?: boolean };
+type Ident = { id: string; provider: string; email: string | null; createdAt: number; lastUsedAt: number | null };
 type Sess = { id: string; current: boolean; createdAt: number; lastSeenAt: number; method: string; userAgent: string | null; ip: string | null };
 
 export const device = (ua: string | null) => {
@@ -77,12 +72,14 @@ export function Account() {
   const pk = useLoad<{ passkeys: Passkey[]; site?: string }>('/api/passkeys');
   const ss = useLoad<{ sessions: Sess[] }>('/api/sessions');
   const gha = useLoad<{ account: { login: string; connectedAt: number } | null; available: boolean }>('/api/github/account');
+  const ids = useLoad<{ google: boolean; identities: Ident[] }>('/api/auth/identities');
   const [busy, setBusy] = useState<string>();
   const [codes, setCodes] = useState<string[]>();
   const [name, setName] = useState(me.user.displayName);
   const [pwOpen, setPwOpen] = useState(false);
   const [pw, setPw] = useState('');
-  const refresh = () => { pk.reload(); ss.reload(); gha.reload(); revalidate(); };
+  const refresh = () => { pk.reload(); ss.reload(); gha.reload(); ids.reload(); revalidate(); };
+  const gcode = params.get('google');
   const run = async (key: string, fn: () => Promise<unknown>, done?: string) => {
     setBusy(key);
     try { await fn(); if (done) toast({ kind: 'done', title: done }); refresh(); return true; } catch (e) { toast({ kind: 'fail', title: message(e) }); return false; } finally { setBusy(undefined); }
@@ -91,6 +88,9 @@ export function Account() {
   return (
     <div className="vstack">
       {params.get('github') === 'connected' && <Banner kind="info" title="GitHub account connected">Copilot’s cloud agent can now work for you on runs you allow it to lead.</Banner>}
+      {gcode && (gcode === 'linked'
+        ? <Banner kind="info" title="Google account connected">You can now sign in with Google on the sign-in page.</Banner>
+        : <Banner kind="warn" title="Google didn’t connect">{LINK_RESULT(gcode)}</Banner>)}
       {params.get('recovered') && <Banner kind="warn" title="You signed in with a recovery code">Add a new passkey now and remove any you lost. {me.recoveryCodesLeft} codes left.</Banner>}
 
       <section className="card pad">
@@ -148,6 +148,25 @@ export function Account() {
             <button className="btn ghost sm" disabled={busy === 'codes'} onClick={() => void run('codes', async () => { const r = await post<{ recoveryCodes: string[] }>('/api/auth/recovery-codes'); setCodes(r.recoveryCodes); })}>Make new codes</button>
           </li>
         </ul>
+      </section>
+
+      <section className="card pad" aria-label="Google account">
+        <div className="sec-h"><h2>Google account</h2>
+          {ids.data?.google && <a className="btn ghost sm g-connect" href="/api/auth/google/start?link=1&next=%2Fsettings"><GoogleMark />{ids.data.identities.some((i) => i.provider === 'google') ? 'Connect another' : 'Connect Google'}</a>}
+        </div>
+        {!ids.data ? <HexLoad label="Loading linked accounts…" rows={1} /> : ids.data.identities.length === 0 ? (
+          <p className="empty">{ids.data.google ? 'Not connected. Connect your Google account to sign in with it.' : <>Google sign-in is off on this Hive.{me.user.role === 'owner' || me.user.role === 'admin' ? <> Turn it on in <NavLink to="/admin#signin">Settings → Sign-in</NavLink>.</> : ' The owner can turn it on.'}</>}</p>
+        ) : (
+          <ul className="rows">
+            {ids.data.identities.map((i) => (
+              <li key={i.id}>
+                <span className="g-ic"><GoogleMark /></span>
+                <div className="grow"><b>{i.email ?? 'Google account'}</b><small>Connected <When ms={i.createdAt} /> · last used <When ms={i.lastUsedAt} /></small></div>
+                <button className="btn quiet sm danger" disabled={busy === i.id} onClick={() => confirm(`Disconnect ${i.email ?? 'this Google account'}? You won’t be able to sign in with it.`) && void run(i.id, () => del(`/api/auth/identities/${i.id}`), 'Google account disconnected')}>Disconnect</button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="card pad" aria-label="GitHub account">

@@ -32,9 +32,9 @@ export const APP = [
   ['chat-new', '/'], ['chat', '/c/' + (process.env.HIVE_CHAT ?? 'none')], ['library', '/library'], ['radar', '/radar'], ['memory', '/settings/memory'], ['build', '/build'], ['inbox', '/inbox'], ['runs', '/runs'], ['run', '/runs/' + (process.env.HIVE_RUN ?? 'r1')],
   ['projects', '/projects'], ['work', '/work'], ['work-new', '/work/new'], ['playbooks', '/playbooks'], ['playbook-new', '/playbooks/new'],
   ['bridges', '/bridges'], ['agents', '/agents'], ['keyring', '/keyring'], ['fuel', '/fuel'],
-  ['settings', '/settings'], ['scout', '/settings/scout'], ['notifications', '/settings/notifications'], ['activity', '/settings/activity'],
-  ['advanced', '/settings/advanced'], ['admin', '/settings/admin'], ['members', '/settings/members'], ['github', '/settings/github'],
-  ['backups', '/settings/backups'], ['audit', '/settings/audit'], ['terms', '/settings/terms'], ['server', '/settings/instance'], ['not-found', '/no-such-page'],
+  ['teams', '/teams'], ['team', '/teams/acme'], ['settings', '/settings'], ['scout', '/settings/scout'], ['notifications', '/settings/notifications'], ['activity', '/settings/activity'],
+  ['advanced', '/settings/advanced'], ['admin', '/admin'], ['admin-people', '/admin#people'], ['admin-signin', '/admin#signin'], ['admin-github', '/admin#github'],
+  ['admin-backups', '/admin#backups'], ['admin-audit', '/admin#audit'], ['admin-terms', '/admin#terms'], ['admin-server', '/admin#server'], ['not-found', '/no-such-page'],
 ];
 
 /** Runs inside the page. Returns rule hits for the engineering rules that axe doesn't cover. */

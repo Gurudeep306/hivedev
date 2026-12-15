@@ -157,6 +157,23 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   cells fade back. Rules are in `DESIGN-SYSTEM.md` ("Premium pass").
 - "Keyring" is called "Your AIs" in the UI (route is still `/keyring`).
 
+## Sign-in, teams, one-page admin, folding menu (15 Dec 2026)
+- Sign-in (`pages/SignIn.tsx`, `ui/Art.tsx`, `ui/HoneyStrap.tsx`, `styles/auth.css`): the owner liked the old diagonal
+  honey **strap** and asked for it back, premium. `HoneyStrap` is its own component (glossy cells, wax caps, glow,
+  light sweep, bees topping up half-full cells, pointer bee). Personal | Team switch, Google (G mark; when off it says
+  who turns it on), passkey, password; Team finds a team by address (`/api/teams/lookup/:slug` answers
+  `{found:false}` for unknown addresses, not a 404); join codes. `?error=` codes are in `src/signin-errors.ts`.
+- Teams (`pages/Teams.tsx`, `styles/teams.css`): `/teams` and `/teams/:slug`. The demo seeds team `acme` (4 people,
+  domain acme.design) and `platform`.
+- The owner disliked the two-column admin inside Settings: the **Admin panel is now one page at `/admin`**
+  (`pages/Admin.tsx`, `styles/admin.css`), composed of the section components in `Control.tsx` plus
+  `SignInSettings.tsx`. Old `/settings/<admin tab>` and `/control/<tab>` addresses redirect to `/admin#section`.
+- The side menu folds into an icon rail with a honey-hex active marker and hover-peek (`ui/Shell.tsx`, end of
+  `hive.css`). Shortcut `[`.
+- Budgets: all-chunks JS 460 KB and all CSS 50 KB (first load unchanged: 200 KB JS, 30 KB CSS).
+- Owner to do: create the Google OAuth client (Admin panel → Sign-in walks through it), then try Settings → Account →
+  Connect Google.
+
 ## Next session: do this first
 1. Check that `curl https://hivedev.in/api/health` shows the latest commit.
 2. Slice 4 from `CHAT-PLAN.md`:

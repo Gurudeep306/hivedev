@@ -131,11 +131,22 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 ## 5. Layouts
 
 - **App frame:** side menu (groups with quiet sans labels; exactly one item lit) · glass top bar with breadcrumb · page.
+  The menu folds into a 64 px icon rail (button by the logo, or `[`; saved in `hive-rail`). In the rail the current
+  page sits on a lit honey hex, counts become small badges, and hovering (or focusing) peeks the full menu over the
+  page after 180 ms. Every label stays in the DOM (`.nl`), so links keep their names. Phones keep the drawer.
 - **Page header** (`.page-h`): eyebrow (group name, or a back link styled as eyebrow `p.back`) → h1 → lede; actions
   on the right. One h1 per page.
 - **Lists:** header → filters (if any) → card(s) with a table or `.rows`.
-- **Settings and Admin:** one page with a sticky section menu on the left (`.set-layout`, `.set-nav`), grouped under
-  "You" and "Admin". Phone: a scrolling row of chips.
+- **Settings:** one page with a sticky section menu on the left (`.set-layout`, `.set-nav`) for your own settings.
+- **Admin panel (`/admin`): one column, no second menu.** Header → live status strip (`.adm-status`, each tile jumps
+  to its section) → sticky bar with "Find a setting" (`/`) and section pills that follow the scroll → stacked
+  sections (`.adm-sec`: honey icon tile, h2, one line) whose bodies mount as they come near. Deep links are
+  `/admin#people`; the old `/settings/<tab>` admin addresses redirect there.
+- **Teams:** cards with the team's monogram on a honey hex (`.tm-mono`), a dashed "New team" card; a team's page is a
+  hero → 4-stat strip → people list + side column (invite, Google domain, leave or delete).
+- **Sign-in:** `AuthLayout` = `HoneyStrap` art (a diagonal strap of glossy honey; bees top up half-full cells that
+  stay full; one bee follows the pointer; a slow light sweep) + the form on a hairline card with a lit top edge.
+  Phones show the strap as a 168 px banner.
 - **Detail pages** (run, Work Order): header → `.run-track` (runs) → `.run-layout`: main column + 300 px sticky rail
   (`.run-rail`) with `Details` (`.rail-kv`) and the timeline / signature. Under 1100 px the rail drops below.
 - **Create and edit forms:** numbered cards on the left (`.step-n`) + sticky summary on the right (`.form-layout`,
@@ -162,7 +173,7 @@ Headings use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
 ### Premium pass (Dec 2026)
 - **Lit comb** (`HoneyLight`): faint bevelled cells, edges lit in honey near a centre, never solid bright honey.
   With `fly`, real bees fly curved paths, land and fill a cell with a soft glow that fades back in ~9 s, so the comb
-  never gets brighter over time. Used on the front page, the sign-in art and the Build hero. `LiveHive` is gone.
+  never gets brighter over time. Used on the front page and the Build hero (the sign-in art is `HoneyStrap`). `LiveHive` is gone.
 - **RestingBee** (empty states): a bee flies in once, fills the six cells one by one and settles in the middle.
 - **Once, not loops:** bars fill on load (`bar-in`), active tabs settle (`tab-in`), cells light up from the centre.
   No animation repeats forever except the loader (a hex filling) and `BusyBees` on things that are really running.

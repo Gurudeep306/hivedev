@@ -5,6 +5,10 @@ export const RELEASES: Release[] = [
   {
     version: '0.1.0', date: '2026-12-15', title: 'The first public release',
     items: [
+      'A new sign-in page: a strap of honey with bees on the left; Google, passkey or password on the right, plus a Team side and join codes.',
+      'Teams: make a team with its own sign-in address and join code, manage people and roles, and let your company’s Google accounts in by domain.',
+      'The Admin panel is one page now: a live status strip, a bar that follows your scroll, and press / to find any setting.',
+      'Fold the side menu into a slim rail of icons (press [). Hover it to peek it open.',
       'Control Room → Members: see anyone’s signed-in devices and sign them out, export their data, or delete them and hand their work to someone you choose.',
       'Break-glass now stops runs, pauses Playbooks and revokes pairing codes, the backup pull token and other people’s push subscriptions, then shows you what it did.',
       'A Version card on the Admin overview shows the version running and the newest one, and whether an update is on its way.',

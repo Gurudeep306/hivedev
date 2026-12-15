@@ -40,6 +40,9 @@ async function appLoader({ request }: LoaderFunctionArgs) {
     throw e;
   }
 }
+/** Old admin addresses (/settings/members, /control/github…) now open that section of the one-page Admin panel. */
+const ADMIN_AT: Record<string, string> = { admin: 'overview', members: 'people', signin: 'signin', github: 'github', backups: 'backups', audit: 'audit', terms: 'terms', instance: 'server' };
+const adminAt = (tab: string | undefined, request: Request) => `/admin${new URL(request.url).search}#${ADMIN_AT[tab ?? ''] ?? 'overview'}`;
 const adminLoader = async () => {
   const me = await get<Me>('/api/auth/me');
   if (me.user.role !== 'owner' && me.user.role !== 'admin') throw redirect('/');
@@ -87,20 +90,16 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
       { path: 'build', lazy: () => import('./pages/Home').then((m) => ({ Component: m.Home })) },
       { path: 'settings', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.SettingsLayout })), children: [
         { index: true, lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Account })) },
+        ...Object.keys(ADMIN_AT).map((tab) => ({ path: tab, loader: ({ request }: { request: Request }) => redirect(adminAt(tab, request)) })),
         { path: 'keys', element: <Navigate to="/keyring" replace /> },
         { path: 'memory', lazy: () => import('./pages/Memory').then((m) => ({ Component: m.Memory })) },
         { path: 'activity', lazy: () => import('./pages/Settings').then((m) => ({ Component: m.Activity })) },
         { path: 'notifications', lazy: () => import('./pages/Notifications').then((m) => ({ Component: m.Notifications })) },
-        { path: 'admin', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Overview })) },
-        { path: 'members', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Members })) },
-        { path: 'audit', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Audit })) },
-        { path: 'backups', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Backups })) },
-        { path: 'github', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.GitHub })) },
-        { path: 'instance', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Instance })) },
-        { path: 'terms', loader: adminLoader, lazy: () => import('./pages/Control').then((m) => ({ Component: m.Terms })) },
         { path: 'scout', lazy: () => import('./pages/ScoutSettings').then((m) => ({ Component: m.ScoutSettings })) },
         { path: 'advanced', lazy: () => import('./pages/ScoutSettings').then((m) => ({ Component: m.Advanced })) },
       ] },
+      { path: 'teams', lazy: () => import('./pages/Teams').then((m) => ({ Component: m.Teams })) },
+      { path: 'teams/:slug', lazy: () => import('./pages/Teams').then((m) => ({ Component: m.TeamPage })) },
       { path: 'keyring', lazy: () => import('./pages/Keyring').then((m) => ({ Component: m.Keyring })) },
       { path: 'keyring/openrouter', lazy: () => import('./pages/OpenRouterDone').then((m) => ({ Component: m.OpenRouterDone })) },
       { path: 'fuel', lazy: () => import('./pages/Fuel').then((m) => ({ Component: m.Fuel })) },
@@ -119,8 +118,9 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
       { path: 'playbooks/new', lazy: () => import('./pages/Playbooks').then((m) => ({ Component: m.NewPlaybook })) },
       { path: 'playbooks/:id', lazy: () => import('./pages/Playbooks').then((m) => ({ Component: m.PlaybookPage })) },
       // Old addresses of the admin pages, now tabs in Settings.
-      { path: 'control', loader: () => redirect('/settings/admin') },
-      { path: 'control/:tab', loader: ({ params, request }) => redirect(`/settings/${params.tab}${new URL(request.url).search}`) },
+      { path: 'admin', loader: adminLoader, lazy: () => import('./pages/Admin').then((m) => ({ Component: m.Admin })) },
+      { path: 'control', loader: () => redirect('/admin') },
+      { path: 'control/:tab', loader: ({ params, request }) => redirect(adminAt(params.tab, request)) },
       { path: '*', element: <NotFound /> },
     ],
   },

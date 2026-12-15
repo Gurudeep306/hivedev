@@ -392,3 +392,35 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 .lyr.l3::before { opacity: .6; }
 .banner.warn { background: oklch(0.7 0.14 52 / .065); }
 .banner.info { background: oklch(0.7 0.11 195 / .06); }
+
+/* The folded menu: a slim rail of icons (desktop). The current page sits on a lit honey hex; hovering peeks the menu open over the page. */
+.rail-btn { margin-left: auto; color: var(--text-3); }
+.ws:has(.ws-new) .rail-btn { margin-left: 0; }
+@media (min-width: 901px) {
+  .app { transition: grid-template-columns .3s var(--ease); }
+  .app.rail { grid-template-columns: 64px minmax(0, 1fr); }
+  .app.rail .side { position: relative; z-index: 30; width: 64px; padding: 12px 10px; background: var(--canvas); overflow: hidden; transition: width .26s var(--ease), box-shadow .26s var(--ease); }
+  .app.rail .side::after { content: ''; position: absolute; top: 12%; bottom: 12%; right: 0; width: 1px; background: linear-gradient(transparent, color-mix(in oklch, var(--honey) 45%, transparent), transparent); opacity: .5; pointer-events: none; }
+  .app.rail .side.peek { width: 248px; overflow: visible; box-shadow: 24px 0 48px -24px oklch(0 0 0 / .6), 1px 0 0 var(--line); }
+  .app.rail .side.peek::after { opacity: 0; }
+  .app.rail .side:not(.peek) :is(.nl, .ws-name, .ws-new, .rail-btn, .search kbd, .new-chat kbd, .chat-list, .bridge-card > span, .whatsnew .wn-l, .whatsnew .mono, .me > div, .me > .btn) { display: none; }
+  .app.rail .side:not(.peek) .nav-label { height: 1px; padding: 0; margin: 10px 8px; font-size: 0; background: var(--line); opacity: 1; }
+  .app.rail .side:not(.peek) .ws { justify-content: center; padding: 6px 0; }
+  .app.rail .side:not(.peek) :is(.search, .new-chat) { width: 44px; padding: 0; justify-content: center; margin-inline: auto; }
+  .app.rail .side:not(.peek) .nav a { width: 44px; height: 38px; padding: 0; justify-content: center; margin: 1px auto; background: none; box-shadow: none; isolation: isolate; }
+  .app.rail .side:not(.peek) .nav a::after { content: ''; position: absolute; inset: 0 2px; z-index: -1; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: transparent; transition: background .18s var(--ease), transform .25s var(--ease); }
+  .app.rail .side:not(.peek) .nav a:hover::after { background: var(--hover); }
+  .app.rail .side:not(.peek) .nav a.on::after { background: radial-gradient(circle at 50% 30%, color-mix(in oklch, var(--honey) 34%, transparent), color-mix(in oklch, var(--honey) 12%, transparent) 70%); transform: scale(1.04); }
+  .app.rail .side:not(.peek) .nav a.on::before { left: -10px; }
+  .app.rail .side:not(.peek) .nav a .i { transform: none; }
+  .app.rail .side:not(.peek) .nav a .count { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; display: grid; place-items: center; font-size: 10px; color: var(--on-honey, #2a1e05); background: var(--honey); }
+  .app.rail .side:not(.peek) .bridge-card { padding: 10px 0; justify-items: center; }
+  .app.rail .side:not(.peek) .bridge-card b { font-size: 0; gap: 0; }
+  .app.rail .side:not(.peek) .whatsnew { justify-content: center; padding: 0; }
+  .app.rail .side:not(.peek) .whatsnew:not(:has(.st))::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
+  .app.rail .side:not(.peek) .me { justify-content: center; padding: 6px 0; }
+  .app.rail .side.peek :is(.nl, .nav-label, .ws-name) { animation: rail-in .22s .06s var(--ease) both; }
+  @keyframes rail-in { from { opacity: 0; translate: -4px 0; } }
+}
+@media (max-width: 900px) { .rail-btn { display: none; } }
+@media (prefers-reduced-motion: reduce) { .app, .app.rail .side { transition: none; } .app.rail .side.peek :is(.nl, .nav-label, .ws-name) { animation: none; } }

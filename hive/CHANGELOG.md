@@ -11,6 +11,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   switch: Continue with Google (it says who turns it on when it is off), passkey, then password with show/hide and a
   Caps Lock warning. Team finds your team by its address and shows its ways in; "Have a join code?" lets you join with
   Google or a new account. On a phone the honey becomes a short banner above the form.
+- **Teams.** Make a team with a name and its own sign-in address (it tells you while you type whether the address is
+  free). A team's page shows its people and roles, the join code with copy, new code and turn off, the sign-in link,
+  a Google domain for company accounts (Hive admins), rename, leave and hold-to-delete. Teams is in the side menu (G T).
+- **Sign-in settings.** Admin panel → Sign-in turns on Continue with Google with your own free Google client: a
+  four-step guide with the exact origin and redirect address to copy. Settings → Account can connect and disconnect
+  Google accounts.
+- **A one-page Admin panel** at /admin. One column: a live status strip (server, disk, people, ₹0 guard, version), a
+  sticky bar of sections that follows your scroll, and a search that narrows the page (press /). Each section loads
+  as you reach it. Old /settings/… admin links open the right section.
+- **A foldable side menu.** Fold it into a slim rail of icons (the button by the logo, or press [); the page you're on
+  sits on a lit honey hex. Hover the rail to peek the full menu over the page. It remembers your choice.
 - **A new front page.** It opens on the chat: a live example window where an answer streams in and a chart opens
   beside it, a grid of what Hive does (each with a small working preview), Build side by side with a sample run, and
   plain answers to common questions.

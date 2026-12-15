@@ -919,3 +919,4 @@ time[title]:hover { text-decoration-color: var(--text-3); }
   -webkit-mask: radial-gradient(circle, transparent 3.2px, #000 3.7px); mask: radial-gradient(circle, transparent 3.2px, #000 3.7px); animation: spin-hex .9s linear infinite; }
 @keyframes spin-hex { to { --sa: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .meter i, .lim-bar i, .tabs a.active::after, .tabs a.on::after, .tabs button.on::after, .tabs a[aria-current]::after { animation: none; } }
+.g-connect svg, .g-ic svg { width: 16px; height: 16px; flex: none; } .g-ic { display: inline-grid; place-items: center; width: 20px; }

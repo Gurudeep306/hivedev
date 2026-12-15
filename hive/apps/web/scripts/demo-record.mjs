@@ -8,9 +8,9 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { const { execSync } = await import('node:child_process'); pw = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
 const BASE = process.env.HIVE_URL ?? 'http://localhost:4500';
 const USER = process.env.HIVE_USER ?? 'owner', PASS = process.env.HIVE_PASS ?? 'demo-password-123';
-const PAGES = ['/radar', '/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/fuel',
-  '/settings', '/settings/scout', '/settings/notifications', '/settings/activity', '/settings/advanced', '/settings/admin', '/settings/members',
-  '/settings/github', '/settings/backups', '/settings/audit', '/settings/terms', '/settings/instance'];
+const PAGES = ['/radar', '/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/fuel', '/teams', '/teams/acme',
+  '/settings', '/settings/scout', '/settings/notifications', '/settings/activity', '/settings/advanced', '/admin', '/admin#people', '/admin#signin',
+  '/admin#github', '/admin#backups', '/admin#audit', '/admin#terms', '/admin#server'];
 // Never put these in a public file, even from a sample Hive. (serverKey is the server’s public key: fine.)
 const SECRET = /(sk-[a-z]+-[\w-]{10,}|ghs_\w+|"(token|secret|password|setupCode)":\s*"[^"]+")/i;
 
@@ -38,7 +38,7 @@ for (const p of (await get('/api/projects')).projects ?? []) await visit(`/proje
 for (const p of (await get('/api/playbooks')).playbooks ?? []) await visit(`/playbooks/${p.id}`);
 for (const c of (await get('/api/chats')).chats ?? []) await visit(`/c/${c.id}`);
 // The Manage dialog of each person in Members, and a search.
-await visit('/settings/members');
+await visit('/admin#people');
 for (const b of await page.locator('button:has-text("Manage")').all()) { await b.click(); await page.waitForTimeout(400); await page.keyboard.press('Escape'); }
 await visit('/');
 await page.keyboard.press('Control+k'); await page.keyboard.type('discount'); await page.waitForTimeout(800);

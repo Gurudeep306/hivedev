@@ -33,7 +33,7 @@ export function GetStarted({ me, s, onChange }: { me: Me; s: SetupState; onChang
   };
   const steps = [
     { done: s.github, title: 'Connect GitHub', body: s.github ? 'Hive’s own GitHub App is connected. Install it on more repositories any time.' : owner ? 'One click: Hive creates its own private GitHub App, owned by you. Then pick the repositories it may work on.' : 'The owner connects GitHub once for everyone.',
-      action: s.github ? <Link className="btn quiet sm" to="/settings/github">Manage</Link> : owner ? <button className="btn primary sm" disabled={busy === 'gh'} onClick={() => void connectGithub()}>{busy === 'gh' ? <Spinner /> : <Icon name="github" />}Connect GitHub</button> : null },
+      action: s.github ? <Link className="btn quiet sm" to="/admin#github">Manage</Link> : owner ? <button className="btn primary sm" disabled={busy === 'gh'} onClick={() => void connectGithub()}>{busy === 'gh' ? <Spinner /> : <Icon name="github" />}Connect GitHub</button> : null },
     { done: s.bridgeOnline, title: 'Pair your laptop', body: s.bridgeOnline ? 'Your laptop is online. Its agents (Claude Code, Codex…) work with the plans you already pay for.' : s.bridge ? 'Paired, but not running. Start it on your laptop: node hive-bridge.mjs start' : 'Download one file, run one command. Your AI agents then work on your own machine, with your own logins.',
       action: <button className={`btn ${s.bridgeOnline ? 'quiet' : 'primary'} sm`} onClick={() => setPairing(true)}><Icon name="plug" />{s.bridge ? 'Show the steps' : 'Pair laptop'}</button> },
     { done: s.projects > 0, title: 'Add a project', body: s.projects ? `${s.projects} project${s.projects === 1 ? '' : 's'}. Scout picks the right one from what you write.` : 'Pick a GitHub repository and the folder on your laptop that holds it.',
@@ -76,11 +76,11 @@ export function AdminCard({ me }: { me: Me }) {
   const open = invs.data?.invites.filter((i) => i.status === 'open').length ?? 0;
   return (
     <section className="card pad" aria-label="Admin">
-      <div className="sec-h"><h2><Icon name="shield" />Admin</h2><Link className="faint" to="/settings/admin">Admin panel →</Link></div>
+      <div className="sec-h"><h2><Icon name="shield" />Admin</h2><Link className="faint" to="/admin">Admin panel →</Link></div>
       <div className="admin-tiles">
-        <Link to="/settings/members"><b>{people ?? '…'}</b><span>{people === 1 ? 'person' : 'people'}{open ? ` · ${open} invite${open === 1 ? '' : 's'} open` : ''}</span></Link>
-        {owner && <Link to="/settings/backups"><b>{backup ? ago(backup.at) : backup === null ? 'None yet' : '…'}</b><span>last backup</span></Link>}
-        <Link to="/settings/admin"><b className="row gap6 center-y"><St kind={alarm ? 'warn' : 'done'} />{!health.data ? '…' : alarm ? 'Needs a look' : 'Healthy'}</b><span>server</span></Link>
+        <Link to="/admin#people"><b>{people ?? '…'}</b><span>{people === 1 ? 'person' : 'people'}{open ? ` · ${open} invite${open === 1 ? '' : 's'} open` : ''}</span></Link>
+        {owner && <Link to="/admin#backups"><b>{backup ? ago(backup.at) : backup === null ? 'None yet' : '…'}</b><span>last backup</span></Link>}
+        <Link to="/admin"><b className="row gap6 center-y"><St kind={alarm ? 'warn' : 'done'} />{!health.data ? '…' : alarm ? 'Needs a look' : 'Healthy'}</b><span>server</span></Link>
       </div>
     </section>
   );

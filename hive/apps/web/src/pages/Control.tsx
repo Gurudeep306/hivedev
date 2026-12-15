@@ -48,7 +48,7 @@ export function Overview() {
       <div className="grid3">
         <div className="card pad"><div className="row between"><span className="l">₹0 guard</span>{data.cost.allowPaid ? <span className="chip warn"><St kind="warn" />Paid allowed</span> : <span className="chip ok"><St kind="done" />On</span>}</div><div className="big num">₹{data.cost.spentMonthInr.toLocaleString('en-IN')}</div><small className="faint">{data.cost.note} This month: ${data.cost.spentMonthUsd.toFixed(2)}.</small></div>
         <div className="card pad"><span className="l">Hosting</span>{h.daysLeft === null
-          ? <><div className="big unset">Not set</div><small className="faint"><Link to="/settings/instance">Add where Hive runs</Link> to get a reminder before free hosting ends.</small></>
+          ? <><div className="big unset">Not set</div><small className="faint"><Link to="/admin#server">Add where Hive runs</Link> to get a reminder before free hosting ends.</small></>
           : <><div className="big num">{h.daysLeft} <small>days</small></div><small className="faint">{h.provider || 'Hosting'} · free until {h.endsOn}</small></>}</div>
         <div className="card pad"><span className="l">Database</span><div className="big num">{bytes(data.db.bytes)}</div><small className="faint">{data.db.users} people · {data.db.sessions} sessions · {data.db.events} events</small></div>
       </div>

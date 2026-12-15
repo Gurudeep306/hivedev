@@ -5,43 +5,21 @@ import { passkeyError, passkeysSupported, signInWithPasskey } from '../passkey';
 import { AuthLayout } from '../ui/Art';
 import { Icon, Mark, St } from '../ui/icons';
 import { Field, Spinner } from '../ui/kit';
+import { SIGNIN_ERRORS } from '../signin-errors';
+import { GoogleMark } from '../ui/GoogleMark';
+export { SIGNIN_ERRORS };
 
 type Options = { google: boolean; signupOpen: boolean };
 type Team = { found: true; slug: string; name: string; google: { domain: string | null } | null; joinByCode: boolean };
 type Joined = { slug: string; name: string; signedIn: boolean; member: boolean };
 type Mode = 'personal' | 'team';
 
-/** What each ?error= from the Google round trip means, in plain words. */
-export const SIGNIN_ERRORS: Record<string, string> = {
-  google_off: 'Google sign-in isn’t turned on yet. The owner turns it on in Settings → Sign-in.',
-  google_expired: 'That Google sign-in took too long. Try again.',
-  google_cancelled: 'You cancelled the Google sign-in. Try again, or use another way below.',
-  google_failed: 'Google didn’t confirm who you are. Try again in a moment.',
-  no_account: 'No Hive account uses that Google account yet. Sign in another way, then connect Google in Settings.',
-  wrong_domain: 'That Google account isn’t at this team’s domain. Use your work account.',
-  code_invalid: 'That join code didn’t work. Ask your team for a new one.',
-  email_unverified: 'Google hasn’t verified that email address yet. Verify it with Google, then try again.',
-  account_off: 'This account is turned off. Ask an admin of this Hive.',
-  team_unknown: 'There’s no team at that address. Check the spelling with your team.',
-  sign_in_first: 'Sign in first, then connect Google in Settings.',
-};
 
 const SLUG = /^[a-z0-9-]{2,40}$/;
 const safeNext = (n: string | null) => (n?.startsWith('/') && !n.startsWith('//') ? n : '/');
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
-/** Google's own “G”, as its sign-in guidelines ask. */
-export function GoogleMark() {
-  return (
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </svg>
-  );
-}
 
 /** Continue with Google: a real link (Google needs a full page visit). When it's off, it says who turns it on. */
 function GoogleButton({ on, href, label = 'Continue with Google', note }: { on: boolean; href: string; label?: string; note?: string }) {

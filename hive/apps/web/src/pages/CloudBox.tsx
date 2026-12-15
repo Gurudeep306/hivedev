@@ -72,7 +72,7 @@ export function CloudBox({ canAdd, isAdmin }: { canAdd: boolean; isAdmin: boolea
       {error && <Banner kind="warn" title="GitHub didn’t answer">{error}</Banner>}
 
       {!available ? (
-        <p className="faint box-note">{isAdmin ? <>Turn cloud boxes on once for everyone in <Link to="/settings/github">Settings → GitHub</Link>.</> : 'Not turned on for this Hive yet. Ask an admin.'}</p>
+        <p className="faint box-note">{isAdmin ? <>Turn cloud boxes on once for everyone in <Link to="/admin#github">Admin panel → GitHub</Link>.</> : 'Not turned on for this Hive yet. Ask an admin.'}</p>
       ) : !github ? (
         <>
           <div className="learn">

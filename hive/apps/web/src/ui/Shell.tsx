@@ -1,5 +1,5 @@
 import { Palette } from './Palette';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { get, post, type Me } from '../api';
 import { connectLive, disconnectLive, useLive } from '../live';
@@ -12,12 +12,12 @@ import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
 import { DEMO } from '../demo/flag';
 import { ChatList } from '../chat/ChatList';
 
-const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', radar: 'Chat', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'AI', agents: 'AI', keyring: 'AI', fuel: 'AI', settings: 'Account', control: 'Admin' };
+const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', radar: 'Chat', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'AI', agents: 'AI', keyring: 'AI', fuel: 'AI', settings: 'Account', teams: 'Account', admin: 'Admin', control: 'Admin' };
 const SUB: Record<string, string> = { memory: 'Memory', scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
 /** g then a key: jump anywhere, like Linear and GitHub. */
-const GO: Record<string, [string, string]> = { h: ['/', 'New chat'], y: ['/library', 'Library'], m: ['/radar', 'Free-limit radar'], d: ['/build', 'Build'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Your AIs'], f: ['/fuel', 'Fuel'], s: ['/settings', 'Settings'] };
+const GO: Record<string, [string, string]> = { h: ['/', 'New chat'], y: ['/library', 'Library'], m: ['/radar', 'Free-limit radar'], d: ['/build', 'Build'], i: ['/inbox', 'Inbox'], r: ['/runs', 'Runs'], p: ['/projects', 'Projects'], w: ['/work', 'Work Orders'], l: ['/playbooks', 'Playbooks'], b: ['/bridges', 'Bridge'], a: ['/agents', 'Agents & Models'], k: ['/keyring', 'Your AIs'], f: ['/fuel', 'Fuel'], t: ['/teams', 'Teams'], s: ['/settings', 'Settings'] };
 const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], dialog[open]');
-const TITLES: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Library', radar: 'Free-limit radar', settings: 'Settings', control: 'Admin panel', keyring: 'Your AIs', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
+const TITLES: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Library', radar: 'Free-limit radar', settings: 'Settings', control: 'Admin panel', admin: 'Admin panel', keyring: 'Your AIs', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks', teams: 'Teams' };
 
 export function Shell({ me }: { me: Me }) {
   const nav = useNavigate();
@@ -31,6 +31,11 @@ export function Shell({ me }: { me: Me }) {
   const [pal, setPal] = useState(false);
   const [keys, setKeys] = useState(false);
   const [news, setNews] = useState(false);
+  // The side menu can fold into a slim rail of icons; it remembers, and peeks open while you hover it.
+  const [rail, setRail] = useState(() => { try { return localStorage.getItem('hive-rail') === '1'; } catch { return false; } });
+  const [peek, setPeek] = useState(false);
+  const peekT = useRef<number>(undefined);
+  const fold = useCallback((v: boolean) => { setRail(v); setPeek(false); try { localStorage.setItem('hive-rail', v ? '1' : '0'); } catch { /* private mode */ } }, []);
   const [newSeen, setNewSeen] = useState(seenLatest);
   const crumb = useCrumbLabel();
   useEffect(() => {
@@ -39,6 +44,7 @@ export function Shell({ me }: { me: Me }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setMenu(false); setPal((x) => !x); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
       if (e.key === '?') { e.preventDefault(); setKeys(true); return; }
+      if (e.key === '[') { e.preventDefault(); setRail((r) => { const v = !r; try { localStorage.setItem('hive-rail', v ? '1' : '0'); } catch { /* private mode */ } return v; }); setPeek(false); return; }
       if (e.key === '/') { e.preventDefault(); setPal(true); return; }
       if (e.key === 'c') { nav('/work/new'); return; }
       if (e.key === 'g') { g = Date.now(); return; }
@@ -52,7 +58,7 @@ export function Shell({ me }: { me: Me }) {
   // Accurate tab titles: the page, then Hive
   useEffect(() => {
     const sec = loc.pathname.split('/')[1] ?? '';
-    const admin = /^\/settings\/(admin|members|github|backups|audit|terms|instance)/.test(loc.pathname);
+    const admin = /^\/admin/.test(loc.pathname);
     const sub = SUB[loc.pathname.split('/')[2] ?? ''];
     document.title = `${crumb ?? (sub && sub !== 'New' ? sub : null) ?? (admin ? 'Admin panel' : TITLES[sec] ?? 'Hive')} · Hive`;
   }, [loc.pathname, crumb]);
@@ -90,35 +96,41 @@ export function Shell({ me }: { me: Me }) {
   const signOut = async () => { await post('/api/auth/logout'); disconnectLive(); nav('/sign-in'); };
   const section = loc.pathname.split('/')[1] ?? '';
   const chatMode = section === '' || section === 'c' || section === 'library' || section === 'radar';
-  const adminPage = /^\/settings\/(admin|members|github|backups|audit|terms|instance)/.test(loc.pathname);
+  const adminPage = /^\/admin/.test(loc.pathname);
   const item = (to: string, icon: string, label: string, extra?: React.ReactNode, soon = false) => (
     <NavLink to={to} end={to === '/'} className={({ isActive }) => ((to === '/settings' ? isActive && !adminPage : isActive || (to === '/runs' && section === 'review')) ? 'on' : undefined)} aria-disabled={soon || undefined} title={soon ? 'Arrives in a later phase' : undefined}>
-      <Icon name={icon} />{label}{extra}{soon && <span className="count soon">soon</span>}
+      <Icon name={icon} /><span className="nl">{label}</span>{extra}{soon && <span className="count soon">soon</span>}
     </NavLink>
   );
 
   return (
-    <div className={chatMode ? 'app chat-mode' : 'app'}>
-      <aside id="side" className={`side${menu ? ' open' : ''}`} aria-label="Main">
+    <div className={`app${chatMode ? ' chat-mode' : ''}${rail ? ' rail' : ''}`}>
+      <aside id="side" className={`side${menu ? ' open' : ''}${rail && peek ? ' peek' : ''}`} aria-label="Main"
+        onMouseEnter={() => { if (rail) { clearTimeout(peekT.current); peekT.current = window.setTimeout(() => setPeek(true), 180); } }}
+        onMouseLeave={() => { clearTimeout(peekT.current); setPeek(false); }}
+        onFocus={() => rail && setPeek(true)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPeek(false); }}>
         <button className="btn quiet icon-only side-close" aria-label="Close menu" onClick={() => setMenu(false)}><Icon name="x" /></button>
-        <div className="ws" title={location.host}><Mark size={24} build /><div className="ws-name">Hive</div>{chatMode && <Link to="/" className="btn quiet icon-only ws-new" aria-label="New chat" onClick={() => setMenu(false)}><Icon name="edit" /></Link>}</div>
-        {!chatMode && <button className="search" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span>Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>}
+        <div className="ws" title={location.host}><Mark size={24} build /><div className="ws-name">Hive</div>{chatMode && <Link to="/" className="btn quiet icon-only ws-new" aria-label="New chat" onClick={() => setMenu(false)}><Icon name="edit" /></Link>}
+          <button className="btn quiet icon-only rail-btn" aria-label={rail ? 'Keep the menu open' : 'Fold the menu into icons'} aria-pressed={rail} title={`${rail ? 'Keep open' : 'Fold'} ([)`} onClick={() => fold(!rail)}><Icon name="sidebar" size={16} /></button></div>
+        {!chatMode && <button className="search" aria-label="Search or ask" onClick={() => { setMenu(false); setPal(true); }}><Icon name="search" /><span className="nl">Search or ask</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button>}
         {chatMode ? (
           <>
-            <Link to="/" className="btn ghost new-chat" onClick={() => setMenu(false)}><Icon name="plus" />New chat<kbd>G H</kbd></Link>
+            <Link to="/" className="btn ghost new-chat" aria-label="New chat" onClick={() => setMenu(false)}><Icon name="plus" /><span className="nl">New chat</span><kbd>G H</kbd></Link>
             <ChatList onNavigate={() => setMenu(false)} />
             <nav className="nav nav-chat" aria-label="More">
               {item('/library', 'library', 'Library')}
               {item('/radar', 'radar', 'Free limits')}
               {item('/build', 'build', 'Build', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
               {item('/keyring', 'key', 'Your AIs')}
+              {item('/teams', 'team', 'Teams')}
               {item('/settings', 'gear', 'Settings')}
-              {admin && item('/settings/admin', 'shield', 'Admin panel')}
+              {admin && item('/admin', 'shield', 'Admin panel')}
             </nav>
           </>
         ) : (
         <nav className="nav">
-          <NavLink to="/" className="back-chat"><Icon name="chat" />Chats</NavLink>
+          <NavLink to="/" className="back-chat" aria-label="Chats"><Icon name="chat" /><span className="nl">Chats</span></NavLink>
           <div className="nav-label">Build</div>
           {item('/build', 'home', 'Overview')}
           {item('/inbox', 'inbox', 'Inbox', needs > 0 ? <span className="count" title="Needs you">{needs}</span> : null)}
@@ -133,8 +145,9 @@ export function Shell({ me }: { me: Me }) {
           {item('/keyring', 'key', 'Your AIs')}
           {item('/fuel', 'fuel', 'Fuel')}
           <div className="nav-label">{admin ? 'Account & admin' : 'Account'}</div>
+          {item('/teams', 'team', 'Teams')}
           {item('/settings', 'gear', 'Settings')}
-          {admin && item('/settings/admin', 'shield', 'Admin panel')}
+          {admin && item('/admin', 'shield', 'Admin panel')}
         </nav>
         )}
         <div className="side-foot">
@@ -162,7 +175,7 @@ export function Shell({ me }: { me: Me }) {
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
           <div className="crumbs">{loc.pathname === '/' ? null : (() => {
             // host / section / the thing you're looking at. Every crumb but the last is a link.
-            const top = chatMode && section !== 'library' && section !== 'radar' ? ['/', 'Chat'] : adminPage ? ['/settings/admin', 'Admin panel'] : section === 'review' ? ['/runs', 'Runs'] : [`/${section}`, TITLES[section] ?? section];
+            const top = chatMode && section !== 'library' && section !== 'radar' ? ['/', 'Chat'] : adminPage ? ['/admin', 'Admin panel'] : section === 'review' ? ['/runs', 'Runs'] : [`/${section}`, TITLES[section] ?? section];
             const seg = loc.pathname.split('/')[2];
             const leaf = crumb ?? (seg === 'new' ? `New ${top[1] === 'Work Orders' ? 'Work Order' : top[1] === 'Playbooks' ? 'Playbook' : ''}`.trim() : seg && seg !== 'admin' ? SUB[seg] : undefined);
             if (!adminPage && section !== 'review' && !TITLES[section]) return <b>{leaf ?? 'Hive'}</b>;

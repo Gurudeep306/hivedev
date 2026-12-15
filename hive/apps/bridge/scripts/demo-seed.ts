@@ -71,6 +71,15 @@ const userId = (await api('GET', '/api/auth/me')).user.id;
 await api('POST', '/api/keyring', { provider: 'claude', plan: 'Max 5x' });
 await api('POST', '/api/keyring', { provider: 'codex', plan: 'Plus' });
 await api('POST', '/api/keyring', { provider: 'kimi', secret: KIMI_KEY });
+// A team with a few people who joined with its code, and a Google domain for its company accounts.
+{
+  const { joinCode } = await api('POST', '/api/teams', { name: 'Acme Design', slug: 'acme' });
+  for (const [username, displayName] of [['ravi', 'Ravi Menon'], ['lena', 'Lena Ortiz'], ['kenji', 'Kenji Sato']]) await api('POST', '/api/teams/join/new', { code: joinCode, username, displayName, password: PASSWORD }, { cookie: '' });
+  await api('PATCH', '/api/teams/acme', { googleDomain: 'acme.design' });
+  const lena = (await api('GET', '/api/teams/acme')).members.find((m: { username: string }) => m.username === 'lena');
+  await api('PATCH', `/api/teams/acme/members/${lena.id}`, { role: 'admin' });
+  await api('POST', '/api/teams', { name: 'Platform', slug: 'platform' });
+}
 
 // The laptop: paired, two folders, two agents that passed the exam.
 const { code } = await api('POST', '/api/bridges/pair-code');
