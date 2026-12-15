@@ -33,19 +33,23 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
   - **Audit log:** from/to date inputs.
 - CI: fixed the bridge typecheck error that made `hive-ci` fail on 81bc994 and 9d1b2cc.
 
+- B3: done.
+  - `hive/Dockerfile`: one image holding the server, the web app and the Bridge file. It runs as a non-root user, keeps its data in `/data`, has a health check, and takes `HIVE_COMMIT` as a build arg.
+  - `hive/docker-compose.yml`: the `hive` service, plus an optional `https` profile with Caddy.
+  - `hive/deploy/test/docker.sh` builds the image and checks it end to end: 11/11 pass here. Run it with `CA_FILE=/root/.ccr/ca-bundle.crt` in a cloud container (start `dockerd` first).
+  - `.github/workflows/hive-image.yml` runs on a `v*` tag: an amd64 smoke test, then an amd64+arm64 push to `ghcr.io/<owner>/hive` using GITHUB_TOKEN. actionlint is clean.
+  - The Bridge npm package `@hivedev/bridge` is ready to publish: the bin is `hive-bridge`, it has no runtime dependencies (bundled), and it includes a README and an Apache-2.0 LICENSE. `test/package.test.ts` covers it, and `npm pack` plus a global install was tried here.
+
 ## Next, in order
-1. **B3: Docker.**
-   - Add a `Dockerfile` and `docker-compose.yml` for the server and web, plus a GitHub Actions workflow that builds the image on a tag (free).
-   - Make the Bridge npm package ready to publish; publishing needs the user's npm account, so leave that step to the user.
-2. **B5: release files.**
+1. **B5: release files.**
    - `LICENSE`: AGPL-3.0 for server and web, Apache-2.0 for Bridge and tokens.
    - `README`, `CONTRIBUTING`, `SECURITY`, `CODE_OF_CONDUCT`, `CHANGELOG`, and a "What's new" panel in the app.
    - CI budgets.
-3. **B4: docs and demo.**
+2. **B4: docs and demo.**
    - User docs.
    - A static demo build (`VITE_DEMO`).
    - A GitHub Pages workflow.
-4. **Final check.**
+3. **Final check.**
    - All test suites, the UI audit and the crawl.
    - Confirm the live site: `/api/health` on hivedev.in should show the pushed commit about 5 minutes after the push.
    - Screenshots of every page, and a report to the user.
@@ -66,5 +70,8 @@ Plan being followed: `docs/hive/FEATURES-FINAL-PLAN.md` (finishes part B of `doc
 - UI audit: `HIVE_URL=http://localhost:4100 HIVE_USER=owner HIVE_PASS=… node apps/web/scripts/ui-audit.mjs`, run against a built server seeded with an owner account.
 
 ## For the user
+- Publish the Bridge (needs your free npm account, plus a free npm organisation called `hivedev` for the `@hivedev` scope, or rename the package):
+  `cd hive/apps/bridge && npm login && npm publish`
+- First Docker image: `git tag v0.1.0 && git push origin v0.1.0`. GitHub Actions builds the image and publishes it as a package. Make the package public once in GitHub → Packages.
 - Release the AWS Elastic IP 13.50.86.2 and terminate the EC2 instance.
 - Enter your hosting provider in Admin → Server.
