@@ -8,6 +8,7 @@ import { Field, HexLoad, Spinner } from '../ui/kit';
 
 /** Sign up: open only when the owner allows it. Otherwise, paste the invite link you were sent. */
 export function SignUp() {
+  useEffect(() => { document.title = 'Sign up · Hive'; }, []);
   const nav = useNavigate();
   const [open, setOpen] = useState<boolean>();
   const [f, setF] = useState({ displayName: '', username: '', password: '' });

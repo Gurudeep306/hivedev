@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "true",
+    "ui:audit": "node scripts/ui-audit.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.3"
   }

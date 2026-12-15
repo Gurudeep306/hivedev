@@ -114,7 +114,7 @@ export function RunPage() {
           {r.prNumber != null && r.state !== 'done' && <Link className="btn primary" to={`/review/${r.id}`}>Open in Review Deck</Link>}
         </div>}
       </div>
-      <ol className={`run-track s-${r.state}`} aria-label="Stages" style={{ '--fill': `${fill}%` } as React.CSSProperties}>
+      <ol className={`run-track s-${r.state}`} aria-label="Stages" tabIndex={0} style={{ '--fill': `${fill}%` } as React.CSSProperties}>
         {STAGES.map(([k, label], i) => {
           const cls = i < reached || r.state === 'done' ? 'ok' : i === reached ? (r.state === 'failed' || r.state === 'cancelled' ? 'bad' : 'now') : '';
           return <li key={k} className={cls} aria-current={i === reached ? 'step' : undefined}>
@@ -157,7 +157,7 @@ export function RunPage() {
             <div className="sec-h"><h2>Timeline</h2></div>
             {data.steps.length === 0 ? <p className="faint" style={{ margin: 0 }}>Steps show here as they happen.</p> : <ul className="timeline">{data.steps.map((s) => (
               <li key={s.id}><St kind={s.status === 'ok' ? 'done' : s.status === 'running' ? 'live' : s.status === 'failed' ? 'fail' : s.status === 'waiting' ? 'need' : 'warn'} />
-                <div><b>{s.title}</b>{s.detail?.note && <div className="faint" style={{ fontSize: 12.5 }}>{s.detail.note}</div>}</div>
+                <div><b>{s.title}</b>{s.detail?.note && <div className="faint" style={{ fontSize: 13 }}>{s.detail.note}</div>}</div>
                 <span className="faint" style={{ fontSize: 12 }}>{s.endedAt ? `${Math.max(1, Math.round((s.endedAt - s.startedAt) / 1000))} s` : '…'}</span></li>
             ))}</ul>}
           </section>

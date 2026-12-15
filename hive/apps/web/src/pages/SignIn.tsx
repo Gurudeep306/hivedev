@@ -7,6 +7,7 @@ import { Icon, Mark } from '../ui/icons';
 import { Field, Spinner } from '../ui/kit';
 
 export function SignIn() {
+  useEffect(() => { document.title = 'Sign in · Hive'; }, []);
   const nav = useNavigate();
   const [params] = useSearchParams();
   const next = params.get('next')?.startsWith('/') && !params.get('next')!.startsWith('//') ? params.get('next')! : '/';

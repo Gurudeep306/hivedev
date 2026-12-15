@@ -67,7 +67,7 @@ export function Home() {
           {data.live.length > 0 && (
             <section className="card pad" aria-label="Running">
               <div className="sec-h"><h2>Running now</h2><Link className="faint" to="/runs">All runs →</Link></div>
-              <ul className="checklist">{data.live.map((r) => (
+              <ul className="checklist row-links">{data.live.map((r) => (
                 <li key={r.id}><span className="tick">{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />}</span>
                   <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small className="run-sub"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{pname(r.projectId)} · {STAGES.find(([k]) => k === r.stage)?.[1]} · {STATE_TEXT[r.state]}{r.note ? ` — ${r.note}` : ''}</small></div>
                   {r.stage === 'merge' && r.prNumber != null && <Link className="btn ghost sm" to={`/review/${r.id}`}>Review<Icon name="arrow" /></Link>}
@@ -78,7 +78,7 @@ export function Home() {
           <section className="card pad" aria-label="Since yesterday">
             <div className="sec-h"><h2>Since yesterday</h2></div>
             {data.ended.length === 0 && data.decisions.length === 0 ? <p className="faint" style={{ margin: 0 }}>Quiet. No runs ended in the last 24 hours.</p> : (
-              <ul className="checklist">
+              <ul className="checklist row-links">
                 {data.ended.map((r) => (
                   <li key={r.id}><span className="tick">{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />}</span>
                     <div><b><Link to={`/runs/${r.id}`}>{r.title}</Link></b><small>{pname(r.projectId)} · {STATE_TEXT[r.state]} {ago(r.endedAt)}{r.note ? ` — ${r.note}` : ''}</small></div></li>

@@ -67,9 +67,9 @@ export function Notifications() {
         <div className="row gap6" style={{ marginTop: 10, flexWrap: 'wrap' }}>
           <label className="faint" htmlFor="q-from">From</label><input id="q-from" className="input" type="time" value={q.from} onChange={(e) => void saveQuiet({ ...q, from: e.target.value })} disabled={!q.enabled} />
           <label className="faint" htmlFor="q-to">to</label><input id="q-to" className="input" type="time" value={q.to} onChange={(e) => void saveQuiet({ ...q, to: e.target.value })} disabled={!q.enabled} />
-          <span className="faint" style={{ fontSize: 12.5 }}>{q.tz}</span>
+          <span className="faint" style={{ fontSize: 13 }}>{q.tz}</span>
         </div>
-        <p className="faint" style={{ marginBottom: 0, fontSize: 12.5 }}>Nothing is lost: what comes in during quiet hours waits in your Inbox.</p>
+        <p className="faint" style={{ marginBottom: 0, fontSize: 13 }}>Nothing is lost: what comes in during quiet hours waits in your Inbox.</p>
       </section>
 
       <section className="card pad">

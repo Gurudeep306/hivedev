@@ -42,7 +42,7 @@ export function Projects() {
       ) : (
         <section className="card" style={{ padding: 0 }}>
           <div className="ledger-wrap"><table className="tbl">
-            <thead><tr><th>Project</th><th>Repository</th><th>Your clone</th><th>Rules</th><th /></tr></thead>
+            <thead><tr><th>Project</th><th>Repository</th><th>Your clone</th><th>Rules</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{list.map((p) => (
               <tr key={p.id}>
                 <td><Link to={`/projects/${p.id}`}><b>{p.name}</b></Link>{p.role !== 'owner' && <span className="chip">{p.role}</span>}</td>
@@ -159,7 +159,7 @@ function Overview({ p, reload }: { p: Project; reload: () => void }) {
         )}
       </section>
       <section className="card" style={{ padding: 0 }}>
-        <div className="card-h pad-x"><h2 className="h2">Runs</h2><Link className="faint" to={`/runs?project=${p.id}`} style={{ fontSize: 12.5 }}>All runs</Link></div>
+        <div className="card-h pad-x"><h2 className="h2">Runs</h2><Link className="faint" to={`/runs?project=${p.id}`} style={{ fontSize: 13 }}>All runs</Link></div>
         {!runs.data ? <HexLoad label="Loading runs…" /> : runs.data.runs.length === 0 ? <div className="pad"><p className="faint" style={{ margin: 0 }}>No runs yet. Write a Work Order to start one.</p></div> : (
           <div className="ledger-wrap"><table className="tbl runs-tbl proj-runs"><tbody>
             {runs.data.runs.slice(0, 8).map((r) => <tr key={r.id}><td><Link to={`/runs/${r.id}`}><b>{r.title}</b></Link></td><td><span className="stage-cell"><HexSteps at={STAGES.findIndex(([k]) => k === r.stage)} state={r.state} />{STAGES.find(([k]) => k === r.stage)?.[1] ?? r.stage}</span></td><td>{r.state === 'running' ? <BusyBees size={18} /> : <St kind={stateSt(r.state)} />} {STATE_TEXT[r.state] ?? r.state}</td><td className="faint mono">{r.prNumber ? `#${r.prNumber}` : ''}</td><td className="faint r">{ago(r.startedAt)}</td></tr>)}

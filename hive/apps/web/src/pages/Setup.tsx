@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { fieldError, message, post } from '../api';
 import { addPasskey, passkeyError, passkeysSupported } from '../passkey';
@@ -9,6 +9,7 @@ import { RecoveryCodes } from '../ui/RecoveryCodes';
 
 /** First run: claim this Hive with the setup code, save recovery codes, add a passkey. */
 export function Setup() {
+  useEffect(() => { document.title = 'Set up · Hive'; }, []);
   const nav = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [f, setF] = useState({ setupCode: '', displayName: '', username: '', password: '' });

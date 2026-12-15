@@ -7,6 +7,7 @@ import { Icon, Mark } from '../ui/icons';
 import { Field, HexLoad, Spinner } from '../ui/kit';
 
 export function Invite() {
+  useEffect(() => { document.title = 'Invite · Hive'; }, []);
   const { token } = useParams();
   const nav = useNavigate();
   const [inv, setInv] = useState<{ valid: boolean; role?: string; invitedBy?: string } | null>(null);

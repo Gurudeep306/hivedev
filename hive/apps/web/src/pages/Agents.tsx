@@ -85,7 +85,7 @@ export function Agents() {
             <div className="pad"><p className="faint" style={{ margin: 0 }}>No agents yet. <Link to="/bridges">Pair a Bridge</Link> on your machine; it reports the agents it can run.</p></div>
           ) : (
             <div className="ledger-wrap"><table className="tbl">
-              <thead><tr><th>Agent</th><th>Bridge</th><th>Signed in</th><th>Master exam</th><th /></tr></thead>
+              <thead><tr><th>Agent</th><th>Bridge</th><th>Signed in</th><th>Master exam</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>{rows.map(({ b, a }) => {
                 const e = latest(a.id, a.version), p = progress[a.id];
                 const running = p && !p.done;
@@ -112,7 +112,7 @@ export function Agents() {
 
         <section className="card pad">
           <div className="card-h"><h2 className="h2">Catalogue</h2><span className="faint" style={{ fontSize: 12 }}>{cat.data ? `${cat.data.agents.length} agents in the ACP registry · read ${ago(cat.data.at)}${cat.data.stale ? ' (couldn’t refresh)' : ''}` : ''}</span></div>
-          <p className="faint" style={{ margin: '0 0 12px', fontSize: 12.5 }}>Hive supports Claude Agent, Codex and Copilot first; others run the same way. Install one on your machine with <code className="mono">hive-bridge agents install &lt;id&gt;</code>.</p>
+          <p className="faint" style={{ margin: '0 0 12px', fontSize: 13 }}>Hive supports Claude Agent, Codex and Copilot first; others run the same way. Install one on your machine with <code className="mono">hive-bridge agents install &lt;id&gt;</code>.</p>
           <input className="input" placeholder="Filter agents" aria-label="Filter agents" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 12 }} />
           {cat.err ? <Banner kind="warn" title="Couldn’t read the registry">{cat.err}</Banner> : !cat.data ? <HexLoad label="Reading the ACP registry…" /> : (
             <div className="cat-grid agents-grid">
@@ -122,7 +122,7 @@ export function Agents() {
                   <div className="cat-item" key={a.id}>
                     <span className="logo-tile">{a.name.replace(/[^A-Za-z]/g, '').slice(0, 2)}</span>
                     <div className="grow" style={{ minWidth: 0 }}>
-                      <b>{a.name} <span className="faint mono" style={{ fontWeight: 400, fontSize: 11.5 }}>{a.version}</span></b>
+                      <b>{a.name} <span className="faint mono" style={{ fontWeight: 400, fontSize: 12 }}>{a.version}</span></b>
                       <small className="trunc" style={{ display: 'block' }} title={a.description ?? undefined}>{a.description ?? a.id}</small>
                       <div className="labels" style={{ marginTop: 4 }}>
                         <span className="tag mono">{a.id}</span>

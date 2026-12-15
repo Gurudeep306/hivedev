@@ -204,7 +204,7 @@ function AddSource({ providers, paidAllowed, onClose, onAdded }: { providers: Pr
                     <Field id="cap" label="Key credit cap (US$, optional)" hint="Prefilled on OpenRouter; you confirm it there."><input id="cap" className="input" inputMode="decimal" value={or.limitUsd} onChange={(e) => setOr({ ...or, limitUsd: e.target.value.replace(/[^\d.]/g, '') })} placeholder="No cap" /></Field>
                     <Field id="exp" label="Key expires"><select id="exp" className="input" value={or.expiration} onChange={(e) => setOr({ ...or, expiration: e.target.value })}>{['7-days', '30-days', '90-days', '180-days', '1-year', 'never'].map((x) => <option key={x} value={x}>{x.replace('-', ' ')}</option>)}</select></Field>
                   </div>
-                  <p className="faint" style={{ margin: 0, fontSize: 12.5 }}>You’ll sign in on OpenRouter and approve a new key for Hive. Paid models stay off until you allow them. <button className="linkish" onClick={() => setOr({ ...or, paste: true })}>Paste an existing key instead</button></p>
+                  <p className="faint" style={{ margin: 0, fontSize: 13 }}>You’ll sign in on OpenRouter and approve a new key for Hive. Paid models stay off until you allow them. <button className="linkish" onClick={() => setOr({ ...or, paste: true })}>Paste an existing key instead</button></p>
                 </>
               ) : (
                 <>
@@ -328,8 +328,8 @@ function PasskeyLock({ lock, passkeys, tz, onChange }: { lock: LockState; passke
             : open ? `This session can use your ${lock.lockedItems === 1 ? 'locked key' : `${lock.lockedItems} locked keys`}. Signing out, locking, or a server restart locks ${lock.lockedItems === 1 ? 'it' : 'them'} again.`
             : `${lock.lockedItems === 1 ? '1 key needs' : `${lock.lockedItems} keys need`} your passkey before this session can use ${lock.lockedItems === 1 ? 'it' : 'them'}. Runs skip locked keys.`}
         </p>
-        {prf === false && <p className="warn-text" style={{ fontSize: 12.5, margin: 0 }}>This browser can’t use the passkey lock (no PRF support). Recent Chrome, Edge and Safari can.</p>}
-        {!lock.setUp && passkeys === 0 && <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>Add a passkey in Settings → Security first.</p>}
+        {prf === false && <p className="warn-text" style={{ fontSize: 13, margin: 0 }}>This browser can’t use the passkey lock (no PRF support). Recent Chrome, Edge and Safari can.</p>}
+        {!lock.setUp && passkeys === 0 && <p className="faint" style={{ fontSize: 13, margin: 0 }}>Add a passkey in Settings → Security first.</p>}
       </div>
       <div className="row gap8 wrap">
         {!lock.setUp && <button className="btn ghost sm" disabled={passkeys === 0 || prf === false || !!busy} onClick={() => void run('set', enrollLock, 'Passkey lock is set up')}>{busy === 'set' && <Spinner />}Set up</button>}
@@ -412,7 +412,7 @@ function Secrets() {
   return (
     <section className="card pad">
       <div className="sec-h"><h2>Other secrets</h2>{me.user.role !== 'viewer' && <button className="btn ghost sm" onClick={() => { setF({ name: '', kind: 'token', secret: '' }); setOpen(true); }}><Icon name="plus" />Add</button>}</div>
-      <p className="faint" style={{ fontSize: 12.5 }}>Tokens and notes that aren’t AI sources. Sealed with your own key; showing one asks for your passkey.</p>
+      <p className="faint" style={{ fontSize: 13 }}>Tokens and notes that aren’t AI sources. Sealed with your own key; showing one asks for your passkey.</p>
       {!data ? <HexLoad label="Loading…" /> : items.length === 0 ? <p className="empty">None.</p> : (
         <ul className="rows">
           {items.map((i) => (

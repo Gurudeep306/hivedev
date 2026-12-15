@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { message, post } from '../api';
 import { AuthLayout } from '../ui/Art';
@@ -6,6 +6,7 @@ import { Mark } from '../ui/icons';
 import { Field, Spinner } from '../ui/kit';
 
 export function Recover() {
+  useEffect(() => { document.title = 'Recovery code · Hive'; }, []);
   const nav = useNavigate();
   const [username, setUsername] = useState('');
   const [code, setCode] = useState('');

@@ -58,7 +58,7 @@ export function Bridges() {
             </div>
             {b.agents.length > 0 && (
               <div className="ledger-wrap"><table className="tbl">
-                <thead><tr><th>Agent</th><th>Version</th><th>Signed in</th><th /></tr></thead>
+                <thead><tr><th>Agent</th><th>Version</th><th>Signed in</th><th><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>{b.agents.map((a) => (
                   <tr key={a.id}>
                     <td><b>{a.name}</b> <span className="faint mono" style={{ fontSize: 12 }}>{a.id}</span></td>

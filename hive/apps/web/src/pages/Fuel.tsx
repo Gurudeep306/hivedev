@@ -152,7 +152,7 @@ function Resets({ data, tz }: { data: FuelData; tz: string }) {
         {evs.map((e, i) => <span key={i} className={`ev ${e.x > 0.7 ? 'l' : ''}`} style={{ left: `${e.x * 100}%`, height: 40 + (i % 3) * 22 }}><b>{e.label}<small>{e.at}</small></b></span>)}
         <span className="now" data-label={`now ${clock(Date.now(), tz)}`} style={{ left: `${nowX * 100}%` }} />
       </div>
-      {evs.length === 0 && <p className="faint" style={{ margin: '8px 0 0', fontSize: 12.5 }}>No more resets today.</p>}
+      {evs.length === 0 && <p className="faint" style={{ margin: '8px 0 0', fontSize: 13 }}>No more resets today.</p>}
     </section>
   );
 }

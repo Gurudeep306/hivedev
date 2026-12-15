@@ -27,6 +27,12 @@ export function Shell({ me }: { me: Me }) {
     return () => window.removeEventListener('keydown', k);
   }, []);
   useEffect(() => setMenu(false), [loc.pathname]);
+  // Accurate tab titles: the page, then Hive
+  useEffect(() => {
+    const sec = loc.pathname.split('/')[1] ?? '';
+    const admin = /^\/settings\/(admin|members|github|backups|audit|terms|instance)/.test(loc.pathname);
+    document.title = `${admin ? 'Admin panel' : TITLES[sec] ?? 'Hive'} · Hive`;
+  }, [loc.pathname]);
   useEffect(() => {
     if (!menu) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
@@ -110,7 +116,7 @@ export function Shell({ me }: { me: Me }) {
       <div className="panel">
         <header className="bar">
           <button className="btn quiet icon-only menu-btn" aria-label="Open menu" aria-expanded={menu} aria-controls="side" onClick={() => setMenu(true)}><Icon name="menu" size={18} /></button>
-          <div className="crumbs">{location.host}<span>/</span><b>{TITLES[section] ?? section}</b></div>
+          <div className="crumbs"><span className="crumb-host">{location.host}</span><span className="crumb-sep">/</span><b>{TITLES[section] ?? section}</b></div>
           <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
         </header>
         <div className="scroll"><main className="page" id="main" key={section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>

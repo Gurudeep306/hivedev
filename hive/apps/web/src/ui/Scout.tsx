@@ -50,7 +50,7 @@ export function ScoutBox({ canAsk }: { canAsk: boolean }) {
     <section className="card pad scout" aria-label="Scout">
       <div className="sec-h">
         <h2><Icon name="agents" />Scout</h2>
-        <span className="faint" style={{ fontSize: 12.5 }}>{data.settings.on ? <><St kind="live" /> On · asks you before anything is merged</> : 'Off'} · <Link to="/settings/scout">Settings</Link></span>
+        <span className="faint" style={{ fontSize: 13 }}>{data.settings.on ? <><St kind="live" /> On · asks you before anything is merged</> : 'Off'} · <Link to="/settings/scout">Settings</Link></span>
       </div>
       {!data.settings.on && (
         <div className="scout-off">

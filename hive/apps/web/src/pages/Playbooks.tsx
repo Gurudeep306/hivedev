@@ -90,7 +90,7 @@ function PlaybookEditor({ start }: { start?: Playbook }) {
       <div className="col gap12">
         {!start && <Field id="pb-p" label="Project"><select id="pb-p" className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">Choose…</option>{pr.data?.projects.filter((p) => p.role !== 'viewer').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
         <Field id="pb-n" label="Name"><input id="pb-n" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Bump a dependency" /></Field>
-        <p className="faint" style={{ margin: 0, fontSize: 12.5 }}>Write <span className="mono">{'{{name}}'}</span> anywhere below for a value you fill in at each run.</p>
+        <p className="faint" style={{ margin: 0, fontSize: 13 }}>Write <span className="mono">{'{{name}}'}</span> anywhere below for a value you fill in at each run.</p>
         <Field id="pb-t" label="Work Order title"><input id="pb-t" className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="e.g. Bump {{pkg}} to {{version}}" /></Field>
         <Field id="pb-g" label="Goal"><textarea id="pb-g" className="input" rows={4} value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={8000} /></Field>
         <Field id="pb-a" label="Acceptance checks" hint="One per line."><textarea id="pb-a" className="input" rows={3} value={acc} onChange={(e) => setAcc(e.target.value)} /></Field>
@@ -102,7 +102,7 @@ function PlaybookEditor({ start }: { start?: Playbook }) {
         {used.length > 0 && (
           <div>
             <b style={{ fontSize: 13 }}>Values</b>
-            <p className="faint" style={{ margin: '2px 0 8px', fontSize: 12.5 }}>Rules keep runs safe without a new signature: a list of allowed values, or a pattern every value must match.</p>
+            <p className="faint" style={{ margin: '2px 0 8px', fontSize: 13 }}>Rules keep runs safe without a new signature: a list of allowed values, or a pattern every value must match.</p>
             {used.map((u) => (
               <div key={u} className="row gap6" style={{ marginBottom: 6, flexWrap: 'wrap' }}>
                 <span className="mono" style={{ minWidth: 110 }}>{`{{${u}}}`}</span>
@@ -124,7 +124,7 @@ function PlaybookEditor({ start }: { start?: Playbook }) {
             </div>
           )}
         </div>
-        <div className="row gap6"><button className="btn primary" disabled={busy || !project || !name.trim() || !title.trim() || goal.trim().length < 10} onClick={() => void save()}>{busy && <Spinner />}Save</button><span className="faint" style={{ fontSize: 12.5 }}>Saving a change takes the signature away until you sign again.</span></div>
+        <div className="row gap6"><button className="btn primary" disabled={busy || !project || !name.trim() || !title.trim() || goal.trim().length < 10} onClick={() => void save()}>{busy && <Spinner />}Save</button><span className="faint" style={{ fontSize: 13 }}>Saving a change takes the signature away until you sign again.</span></div>
       </div>
     </section>
     <aside className="form-aside">
@@ -136,8 +136,8 @@ function PlaybookEditor({ start }: { start?: Playbook }) {
           <li><span><b>Values must follow your rules.</b> A value outside the list or pattern stops the run.</span></li>
         </ol>
         <div className="aside-sep" />
-        <b style={{ fontSize: 12.5 }}>Values in this Playbook</b>
-        <div className="row gap6 wrap" style={{ marginTop: 8 }}>{used.length ? used.map((u) => <span key={u} className="chip mono">{`{{${u}}}`}</span>) : <span className="faint" style={{ fontSize: 12.5 }}>None yet. Type {'{{name}}'} in the title or goal.</span>}</div>
+        <b style={{ fontSize: 13 }}>Values in this Playbook</b>
+        <div className="row gap6 wrap" style={{ marginTop: 8 }}>{used.length ? used.map((u) => <span key={u} className="chip mono">{`{{${u}}}`}</span>) : <span className="faint" style={{ fontSize: 13 }}>None yet. Type {'{{name}}'} in the title or goal.</span>}</div>
       </section>
     </aside>
     </div>
@@ -178,8 +178,8 @@ export function PlaybookPage() {
           <h2 className="h2" style={{ marginTop: 0 }}>{p.template.title}</h2>
           <p style={{ whiteSpace: 'pre-wrap' }}>{p.template.goal}</p>
           {p.template.acceptance.length > 0 && <><b style={{ fontSize: 13 }}>Acceptance</b><ul>{p.template.acceptance.map((a, i) => <li key={i}>{a}</li>)}</ul></>}
-          {p.variables.length > 0 && <><b style={{ fontSize: 13 }}>Rules for values</b><ul className="mono" style={{ fontSize: 12.5 }}>{p.variables.map((v) => <li key={v.name}>{`{{${v.name}}}`} {v.values?.length ? `one of ${v.values.join(', ')}` : ''}{v.pattern ? `matches ${v.pattern}` : ''}{!v.values?.length && !v.pattern ? 'any text' : ''}</li>)}</ul></>}
-          <p className="faint" style={{ fontSize: 12.5, marginBottom: 0 }}>Budget: {p.template.budget.maxTurns} turns, {p.template.budget.maxMinutes} min. Hash <span className="mono">{p.hash.slice(0, 12)}</span>.</p>
+          {p.variables.length > 0 && <><b style={{ fontSize: 13 }}>Rules for values</b><ul className="mono" style={{ fontSize: 13 }}>{p.variables.map((v) => <li key={v.name}>{`{{${v.name}}}`} {v.values?.length ? `one of ${v.values.join(', ')}` : ''}{v.pattern ? `matches ${v.pattern}` : ''}{!v.values?.length && !v.pattern ? 'any text' : ''}</li>)}</ul></>}
+          <p className="faint" style={{ fontSize: 13, marginBottom: 0 }}>Budget: {p.template.budget.maxTurns} turns, {p.template.budget.maxMinutes} min. Hash <span className="mono">{p.hash.slice(0, 12)}</span>.</p>
         </section>
         <div className="vstack">
           <section className="card pad">

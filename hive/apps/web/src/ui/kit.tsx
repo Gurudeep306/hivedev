@@ -105,5 +105,5 @@ export function CountUp({ value, ms = 700 }: { value: number; ms?: number }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value, ms]);
-  return <span aria-label={String(value)}>{n}</span>;
+  return <span className="count-up" aria-label={String(value)}>{n}</span>;
 }

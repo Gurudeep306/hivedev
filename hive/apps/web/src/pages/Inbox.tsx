@@ -41,7 +41,7 @@ export function InboxCard({ item, onDone, focus }: { item: InboxItem; onDone: ()
             </div>
           </>
         )
-      ) : <p className="faint" style={{ margin: 0, fontSize: 12.5 }}>{item.state === 'answered' ? `Answered: ${item.options.find((o) => o.id === item.answer)?.label ?? item.answer}` : item.state === 'cancelled' ? `Closed without an answer${item.note ? ` (${item.note})` : ''}: counted as no.` : 'Read'}{item.note && item.state === 'answered' ? ` · “${item.note}”` : ''}</p>}
+      ) : <p className="faint" style={{ margin: 0, fontSize: 13 }}>{item.state === 'answered' ? `Answered: ${item.options.find((o) => o.id === item.answer)?.label ?? item.answer}` : item.state === 'cancelled' ? `Closed without an answer${item.note ? ` (${item.note})` : ''}: counted as no.` : 'Read'}{item.note && item.state === 'answered' ? ` · “${item.note}”` : ''}</p>}
     </article>
   );
 }

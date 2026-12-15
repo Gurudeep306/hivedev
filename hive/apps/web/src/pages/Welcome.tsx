@@ -85,6 +85,7 @@ function HiveDemo() {
 
 /** The public front page: what Hive is, before anyone signs in. */
 export function Welcome() {
+  useEffect(() => { document.title = 'Hive · The AIs you already pay for, building as one'; }, []);
   const [open, setOpen] = useState(false);
   useEffect(() => { get<{ open: boolean }>('/api/signup').then((r) => setOpen(r.open), () => undefined); }, []);
   const join = open ? 'Sign up free' : 'Join with an invite';
@@ -103,6 +104,7 @@ export function Welcome() {
         <Link to="/" className="wl-brand"><Mark size={24} build />Hive</Link>
         <nav><a href="#how">How it works</a><a href="#inside">Features</a><a href="#safe">Safety</a><a href="#faq">FAQ</a><Link className="btn quiet sm" to="/sign-in">Sign in</Link><Link className="btn primary sm" to="/sign-up">{open ? 'Sign up' : 'Join'}</Link></nav>
       </header>
+      <main id="main">
 
       <section className="wl-hero">
         <LiveHive bees={6} />
@@ -153,6 +155,7 @@ export function Welcome() {
         <p>{open ? 'Make a free account and connect the AIs you already have.' : 'This Hive is invite only. Ask the owner for an invite link, or sign in.'}</p>
         <div className="wl-cta"><Link className="btn primary lg" to="/sign-up">{open ? 'Sign up free' : 'I have an invite'}</Link><Link className="btn ghost lg" to="/sign-in">Sign in</Link></div>
       </section>
+      </main>
       <footer className="wl-foot"><span className="row gap6 center-y"><Mark size={16} />{location.host}</span><span><a href="https://github.com/gurudeep306/hivedev" target="_blank" rel="noopener noreferrer">Source</a> · AGPL-3.0</span></footer>
     </div>
   );

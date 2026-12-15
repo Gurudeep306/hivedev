@@ -135,7 +135,7 @@ function Editor({ project, start, head }: { project: Project; start?: WOVersion;
           <Field id="wo-t" label="Title"><input id="wo-t" className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} /></Field>
           <Field id="wo-g" label="Goal" hint="What should exist when this is done."><textarea id="wo-g" className="input" rows={5} value={b.goal} onChange={(e) => setB({ ...b, goal: e.target.value })} maxLength={8000} /></Field>
           {list('acceptance', 'Acceptance checks', 'e.g. total() applies a 10% code')}
-          <p className="faint" style={{ margin: 0, fontSize: 12.5 }}>{project.rules.ciRequired ? 'CI must also pass (project rule).' : 'This project doesn’t require CI.'}</p>
+          <p className="faint" style={{ margin: 0, fontSize: 13 }}>{project.rules.ciRequired ? 'CI must also pass (project rule).' : 'This project doesn’t require CI.'}</p>
           {list('risks', 'Risks', 'e.g. rounding of prices')}
         </div>
       </section>
@@ -202,7 +202,7 @@ function Editor({ project, start, head }: { project: Project; start?: WOVersion;
           </>
         )}
         <div className="row gap6" style={{ marginTop: 12 }}><button className="btn primary" disabled={busy || !title.trim() || body.goal.length < 10} onClick={() => void save()}>{busy && <Spinner />}{start ? 'Save as a new version' : 'Save Work Order'}</button></div>
-        <p className="faint" style={{ margin: '10px 0 0', fontSize: 12.5 }}>Saving doesn’t run anything. You sign it on the next page.</p>
+        <p className="faint" style={{ margin: '10px 0 0', fontSize: 13 }}>Saving doesn’t run anything. You sign it on the next page.</p>
       </section>
     </aside>
     </div>
