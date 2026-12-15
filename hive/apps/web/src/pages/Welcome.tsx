@@ -119,30 +119,30 @@ export function Welcome() {
       </section>
 
       <section className="wl-sec wl-see" id="see">
-        <div className="wl-sec-h"><h2>One ask. A finished pull request.</h2><p>This is what a run looks like. You write one line; the bees do the rest and come back when it’s ready.</p></div>
+        <div className="wl-sec-h"><span className="wl-label">01 · A run</span><h2>One ask. <span>A finished pull request, checked twice.</span></h2><p>You write one line. The bees plan, build, test and review it, and come back when it’s ready.</p></div>
         <HiveDemo />
       </section>
 
       <section className="wl-sec" id="how">
-        <div className="wl-sec-h"><h2>How it works</h2></div>
+        <div className="wl-sec-h"><span className="wl-label">02 · How it works</span><h2>Three steps. <span>You only do the first and the last.</span></h2></div>
         <ol className="wl-steps">{STEPS.map(([icon, t, b], i) => <li key={t}><span className="wl-n"><Icon name={icon} /></span><span className="faint mono">0{i + 1}</span><b>{t}</b><p>{b}</p></li>)}</ol>
-        <div className="wl-works"><span className="faint">Works with</span>{['Claude Code', 'Codex', 'Gemini CLI', 'GitHub Copilot', 'Free models on OpenRouter'].map((x) => <span key={x} className="wl-chip">{x}</span>)}</div>
+        <div className="wl-works"><span className="wl-works-h">Works with the AI you already have</span><div className="wl-logos">{['Claude Code', 'Codex', 'Gemini CLI', 'GitHub Copilot', 'OpenRouter'].map((x) => <span key={x}>{x}</span>)}</div></div>
       </section>
 
       <section className="wl-sec" id="inside">
-        <div className="wl-sec-h"><h2>Everything in one place</h2></div>
+        <div className="wl-sec-h"><span className="wl-label">03 · Inside</span><h2>Everything in one place. <span>Nothing to stitch together.</span></h2></div>
         <div className="wl-grid">{FEATURES.map(([icon, t, b]) => <div key={t} className="card pad"><span className="wl-ico"><Icon name={icon} /></span><b>{t}</b><p>{b}</p></div>)}</div>
       </section>
 
       <section className="wl-sec wl-safe" id="safe">
         <div className="wl-safe-in card">
-          <div><h2>You stay in charge</h2><p>Hive works on its own, but some things always come back to you.</p></div>
+          <div><span className="wl-label">04 · Safety</span><h2>You stay in charge.</h2><p>Hive works on its own, but some things always come back to you.</p></div>
           <ul>{SAFE.map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
         </div>
       </section>
 
       <section className="wl-sec" id="faq">
-        <div className="wl-sec-h"><h2>Questions</h2></div>
+        <div className="wl-sec-h"><span className="wl-label">05 · Questions</span><h2>Good questions. <span>Straight answers.</span></h2></div>
         <div className="wl-faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}<Icon name="down" /></summary><p>{a}</p></details>)}</div>
       </section>
 

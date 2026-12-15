@@ -8,6 +8,7 @@ import { useToast } from './kit';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
 
+const GROUPS: Record<string, string> = { '': 'Today', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'Your AI', agents: 'Your AI', keyring: 'Your AI', fuel: 'Your AI', settings: 'Account', control: 'Admin' };
 const TITLES: Record<string, string> = { '': 'Home', settings: 'Settings', control: 'Admin panel', keyring: 'Keyring', fuel: 'Fuel', agents: 'Agents & Models', bridges: 'Bridges', projects: 'Projects', work: 'Work Orders', runs: 'Runs', inbox: 'Inbox', review: 'Review Deck', playbooks: 'Playbooks' };
 
 export function Shell({ me }: { me: Me }) {
@@ -111,7 +112,7 @@ export function Shell({ me }: { me: Me }) {
           <div className="crumbs">{location.host}<span>/</span><b>{TITLES[section] ?? section}</b></div>
           <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{me.passkeys === 0 && <NavLink to="/settings" className="pill need"><St kind="need" />{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</NavLink>}</div>
         </header>
-        <div className="scroll"><main className="page" id="main" key={section}><Outlet context={me} /></main></div>
+        <div className="scroll"><main className="page" id="main" key={section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">
           {([['/', 'home', 'Home'], ['/inbox', 'inbox', 'Inbox'], ['/runs', 'runs', 'Runs'], ['/projects', 'folder', 'Projects']] as const).map(([to, icon, label]) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)}>

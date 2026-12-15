@@ -1,3 +1,4 @@
+import { BeeDefs } from './ui/Bees';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, redirect, useLoaderData, useRouteError, type LoaderFunctionArgs } from 'react-router';
@@ -124,6 +125,7 @@ const router = createBrowserRouter([
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <BeeDefs />
     <Toasts><RouterProvider router={router} /></Toasts>
   </StrictMode>,
 );

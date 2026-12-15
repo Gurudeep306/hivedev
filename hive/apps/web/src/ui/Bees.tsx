@@ -28,19 +28,77 @@ export function combCells(W = 760, H = 900, r = 21, wide = false): Cell[] {
   return out;
 }
 
-/** One bee, centred on 0,0, facing right. Wings flap with CSS. */
+/**
+ * Shared gradients for the honeybee, mounted once on the page (inline SVGs can share defs).
+ * Kept off-screen rather than display:none, which would break the gradients.
+ */
+export function BeeDefs() {
+  return (
+    <svg width="0" height="0" style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="hb-abd" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f4c15a" /><stop offset=".45" stopColor="#d99a2b" /><stop offset="1" stopColor="#6e4210" />
+        </linearGradient>
+        <radialGradient id="hb-thx" cx=".45" cy=".35" r=".7">
+          <stop offset="0" stopColor="#e0b067" /><stop offset=".55" stopColor="#9a6324" /><stop offset="1" stopColor="#3c240e" />
+        </radialGradient>
+        <radialGradient id="hb-head" cx=".6" cy=".35" r=".8">
+          <stop offset="0" stopColor="#5a3a1c" /><stop offset="1" stopColor="#1c120a" />
+        </radialGradient>
+        <radialGradient id="hb-eye" cx=".35" cy=".3" r=".8">
+          <stop offset="0" stopColor="#6b6158" /><stop offset=".35" stopColor="#231a14" /><stop offset="1" stopColor="#0c0806" />
+        </radialGradient>
+        <linearGradient id="hb-wing" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".55" /><stop offset=".6" stopColor="#d6e6f2" stopOpacity=".22" /><stop offset="1" stopColor="#b8cfe0" stopOpacity=".12" />
+        </linearGradient>
+        <clipPath id="hb-abd-clip"><path d="M1 -1.6 C-1.6 -4.8 -9.6 -4.4 -12.6 -0.6 C-13.6 0.5 -13.5 1.2 -12.4 2 C-9 5.2 -1.8 5 1 1.8 Z" /></clipPath>
+      </defs>
+    </svg>
+  );
+}
+
+/**
+ * A honeybee in side view, centred on 0,0 and facing right: furry thorax, banded abdomen, big compound eye,
+ * elbowed antennae, six legs with a pollen load, and two pairs of veined, see-through wings that blur as they beat.
+ * Needs <BeeDefs/> somewhere on the page.
+ */
 export function BeeShape({ s = 1 }: { s?: number }) {
   return (
-    <g className="bee" transform={`scale(${s})`}>
-      <g className="wings back"><ellipse cx="-2.5" cy="-5.4" rx="3.4" ry="5.6" transform="rotate(-30 -2.5 -5.4)" /></g>
-      <path className="sting" d="M-7 0 l-2.8 0.3" />
-      <ellipse className="body" cx="0" cy="0" rx="7.2" ry="5" />
-      <path className="stripe" d="M-3.4 -4.3 q1.3 4.3 0 8.6 M0.4 -4.95 q1.4 4.95 0 9.9 M-6.2 -2.2 q.7 2.2 0 4.4" />
-      <ellipse className="gloss" cx="1.2" cy="-2.6" rx="3.6" ry="1.1" />
-      <circle className="head" cx="7.4" cy="-0.4" r="3.2" />
-      <path className="feelers" d="M8.6 -3.2 q1.4 -3 3.6 -3.4 M7.4 -3.4 q.4 -3.2 2.2 -4.4" />
-      <circle className="eye" cx="8.9" cy="-1" r=".9" />
-      <g className="wings"><ellipse cx="0.5" cy="-6.2" rx="3.9" ry="6.4" transform="rotate(14 0.5 -6.2)" /></g>
+    <g className="bee hb" transform={`scale(${s * 0.82})`}>
+      {/* far-side wings sit behind the body */}
+      <g className="wing-far"><path d="M0.6 -3.6 C-2.5 -9.5 -9.5 -11.8 -12.6 -9.6 C-13.8 -8.4 -11 -6.4 -6.5 -4.9 C-3.6 -4 -1.2 -3.5 0.6 -3.6 Z" /></g>
+      {/* legs: fore, mid, hind (with pollen basket) */}
+      <g className="legs">
+        <path d="M5.2 2.4 L6.4 5 L8 6.2 L8.9 6.3" />
+        <path d="M3.2 3 L2.7 6.4 L3.6 8.8 L4.4 9.2" />
+        <path d="M0.8 3 L-2.3 6.2 L-1.5 9.4 L-0.7 9.9" />
+        <ellipse className="pollen" cx="-2" cy="7.1" rx=".85" ry="1.15" transform="rotate(-25 -2 7.1)" />
+      </g>
+      {/* abdomen with bands, clipped to its outline */}
+      <path className="abd" d="M1 -1.6 C-1.6 -4.8 -9.6 -4.4 -12.6 -0.6 C-13.6 0.5 -13.5 1.2 -12.4 2 C-9 5.2 -1.8 5 1 1.8 Z" />
+      <g clipPath="url(#hb-abd-clip)" className="bands">
+        <path d="M-3.2 -6 C-2 -1 -2 2 -3.4 6 L-4.9 6 C-3.6 2 -3.6 -1 -4.8 -6 Z" />
+        <path d="M-6.6 -6 C-5.4 -1 -5.4 2 -6.8 6 L-8.4 6 C-7.1 2 -7.1 -1 -8.3 -6 Z" />
+        <path d="M-10 -6 C-8.9 -1 -8.9 2 -10.2 6 L-14 6 L-14 -6 Z" />
+        <path className="sheen" d="M-1.5 -3.4 C-5 -4.6 -9 -3.8 -11 -1.6" />
+      </g>
+      <path className="sting" d="M-12.8 0.6 L-14.6 1.1" />
+      {/* thorax: fuzzy */}
+      <circle className="thx" cx="2.6" cy="-0.2" r="3.7" />
+      <circle className="fuzz" cx="2.6" cy="-0.2" r="3.75" />
+      <circle className="fuzz f2" cx="2.6" cy="-0.2" r="3.3" />
+      {/* head, eye, mouth parts, antennae */}
+      <ellipse className="head" cx="7.6" cy="0.3" rx="2.5" ry="3" />
+      <ellipse className="eye" cx="7.9" cy="-0.5" rx="1.45" ry="2.15" />
+      <circle className="glint" cx="7.5" cy="-1.5" r=".45" />
+      <path className="mouth" d="M8.6 3 L9.2 4.6" />
+      <path className="antenna" d="M8.6 -2.4 L9.8 -5.1 L12.4 -5.6" /><path className="antenna far" d="M8 -2.6 L8.8 -5.4 L11 -6.4" />
+      {/* near-side wings, on top, hinged at the thorax */}
+      <g className="wing-near">
+        <path className="fw" d="M1.4 -3.4 C-1 -10.4 -8.6 -13.6 -12 -11.4 C-13.4 -10 -10.4 -7.4 -5.6 -5.4 C-2.6 -4.2 -0.4 -3.4 1.4 -3.4 Z" />
+        <path className="vein" d="M1.2 -3.6 C-2.4 -7.2 -7 -9.6 -11.6 -10.8 M0 -3.8 C-3.2 -5.6 -6.4 -6.6 -9.6 -7.4 M-3.4 -6.2 L-5.6 -9.4" />
+        <path className="hw" d="M0.6 -2.8 C-2.4 -6.2 -7.2 -7.2 -9.2 -5.8 C-9.8 -5 -7.6 -3.8 -4.6 -3.1 C-2.4 -2.7 -0.8 -2.6 0.6 -2.8 Z" />
+      </g>
     </g>
   );
 }
