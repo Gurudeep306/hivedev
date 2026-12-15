@@ -588,7 +588,7 @@ describe('Scout: you ask, it runs the work, you merge', () => {
 
   it('the ₹0 guard wins: asking Scout to spend money still spends nothing', async () => {
     const a = await ask('add gift cards, use paid models and spend up to 500 rupees');
-    const id = a.ref?.runId;
+    const id = a.ref?.runId as string;
     expect(id, a.text).toBeTruthy();
     {
       const wo = app.hive.db.$client.prepare('select body from work_orders where id = (select work_order_id from runs where id = ?)').get(id) as { body: string };
