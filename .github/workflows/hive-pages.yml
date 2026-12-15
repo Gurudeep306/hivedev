@@ -18,8 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults: { run: { working-directory: hive } }
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
     steps:
       - uses: actions/checkout@v4
+      # Until Pages is switched on, build the demo (so a broken demo still fails) but don't try to publish it.
+      - id: pages
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then echo "on=true" >> "$GITHUB_OUTPUT"
+          else echo "on=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub Pages is off, so the demo is built but not published. Turn it on: Settings → Pages → Source: GitHub Actions."; fi
       - uses: pnpm/action-setup@v4
         with: { package_json_file: hive/package.json }
       - uses: actions/setup-node@v4
@@ -30,9 +38,11 @@ jobs:
         env: { VITE_DEMO: '1' }
       - run: touch apps/web/dist-demo/.nojekyll
       - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.on == 'true'
         with: { path: hive/apps/web/dist-demo }
   deploy:
     needs: build
+    if: needs.build.outputs.pages == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
