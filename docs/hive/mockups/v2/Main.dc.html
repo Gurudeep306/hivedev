@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hive main screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="background: {{t.bg}}; color: {{t.text}}; font-family: Nunito, system-ui, sans-serif; min-height: 1000px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><ellipse cx="11" cy="10" rx="7" ry="5" fill="none" stroke="{{t.muted}}" stroke-width="2"></ellipse><ellipse cx="23" cy="10" rx="7" ry="5" fill="none" stroke="{{t.muted}}" stroke-width="2"></ellipse><ellipse cx="17" cy="21" rx="9" ry="10" fill="{{t.accent}}"></ellipse><path d="M9 19h16M9 24h16" stroke="{{t.bg}}" stroke-width="3"></path></svg>
+      <span style="font-weight: 900; font-size: 22px">Hive v2 · main screen</span>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap" role="group" aria-label="Colour theme">
+      <sc-for list="{{themes}}" as="th" hint-placeholder-count="3">
+        <button onClick="{{th.pick}}" style="{{th.btn}}"><span style="display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: {{th.accent}}; margin-right: 8px; vertical-align: -2px"></span>{{th.name}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; border-radius: 22px; overflow: hidden; border: 1px solid {{t.line}}; background: {{t.surface}}; min-height: 880px">
+    <!-- icon rail -->
+    <nav aria-label="Workspaces" style="width: 64px; background: {{t.bg}}; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 0; border-right: 1px solid {{t.line}}">
+      <a href="#" aria-label="Personal space" style="width: 42px; height: 42px; border-radius: 14px; background: {{t.accent}}; color: {{t.onAccent}}; display: grid; place-items: center; font-weight: 900; text-decoration: none; font-size: 13px">Me</a>
+      <a href="#" aria-label="Team Acme" style="position: relative; width: 42px; height: 42px; border-radius: 14px; background: {{t.surface2}}; display: grid; place-items: center; font-weight: 800; text-decoration: none">AC<span style="position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: {{t.accent}}; border: 2px solid {{t.bg}}"></span></a>
+      <a href="#" aria-label="Create or join workspace" style="width: 42px; height: 42px; border-radius: 14px; border: 2px dashed {{t.line}}; display: grid; place-items: center; text-decoration: none; color: {{t.muted}}; font-size: 22px">+</a>
+      <div style="flex: 1"></div>
+      <a href="#" aria-label="Admin panel" style="width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: {{t.muted}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg></a>
+    </nav>
+
+    <!-- sidebar -->
+    <aside style="width: 250px; padding: 16px 14px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid {{t.line}}; box-sizing: border-box">
+      <div style="font-weight: 900; font-size: 17px">Personal ▾</div>
+      <button style="border: 0; border-radius: 14px; padding: 11px 14px; background: {{t.accent}}; color: {{t.onAccent}}; font-weight: 800; font-size: 15px; text-align: left">+ New chat</button>
+      <div style="background: {{t.surface2}}; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 12px; font-weight: 800; color: {{t.accent}}; letter-spacing: .06em">NEEDS YOU · 2</div>
+        <div style="font-size: 14px">Merge “Dark checkout”?</div>
+        <div style="font-size: 14px">Codex bee hit a hard stop</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px">
+        <div style="font-size: 12px; font-weight: 800; color: {{t.muted}}; letter-spacing: .06em; margin-bottom: 4px">TODAY</div>
+        <div style="padding: 8px 10px; border-radius: 12px; background: {{t.surface2}}; font-weight: 700">Dark mode for checkout</div>
+        <div style="padding: 8px 10px">Fix flaky cart test</div>
+        <div style="font-size: 12px; font-weight: 800; color: {{t.muted}}; letter-spacing: .06em; margin: 10px 0 4px">PROJECTS</div>
+        <div style="padding: 6px 10px">shop-web</div>
+        <div style="padding: 6px 10px">blog</div>
+        <div style="font-size: 12px; font-weight: 800; color: {{t.muted}}; letter-spacing: .06em; margin: 10px 0 4px">LIVE BEES</div>
+        <div style="padding: 6px 10px; display: flex; gap: 8px; align-items: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{t.ok}}"></span>Claude bee · testing</div>
+        <div style="padding: 6px 10px; display: flex; gap: 8px; align-items: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{t.accent}}"></span>Codex bee · coding</div>
+      </div>
+      <div style="flex: 1"></div>
+      <div style="font-size: 13px; color: {{t.muted}}; display: flex; gap: 8px; align-items: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{t.ok}}"></span>Laptop online</div>
+      <div style="font-size: 13px; display: flex; flex-direction: column; gap: 6px">
+        <span style="color: {{t.muted}}">Nectar · 62% left</span>
+        <div style="height: 10px; border-radius: 6px; background: {{t.surface2}}"><div style="width: 62%; height: 100%; border-radius: 6px; background: {{t.accent}}"></div></div>
+      </div>
+    </aside>
+
+    <!-- center chat -->
+    <main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid {{t.line}}">
+        <div style="flex: 1; min-width: 200px; background: {{t.surface2}}; border-radius: 12px; padding: 9px 14px; color: {{t.muted}}; font-size: 14px">Search or jump…  <span style="float: right; font-family: JetBrains Mono, monospace; font-size: 12px">⌘K</span></div>
+        <button aria-label="Notifications" style="background: none; border: 0; color: {{t.text}}; position: relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"></path></svg></button>
+        <div style="display: flex; gap: 6px" aria-label="Nectar per bee">
+          <span style="width: 16px; height: 22px; border-radius: 5px 5px 7px 7px; border: 2px solid {{t.line}}; background: linear-gradient(to top, {{t.accent}} 70%, transparent 70%)"></span>
+          <span style="width: 16px; height: 22px; border-radius: 5px 5px 7px 7px; border: 2px solid {{t.line}}; background: linear-gradient(to top, {{t.accent}} 35%, transparent 35%)"></span>
+          <span style="width: 16px; height: 22px; border-radius: 5px 5px 7px 7px; border: 2px solid {{t.line}}; background: linear-gradient(to top, {{t.accent}} 90%, transparent 90%)"></span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 4px; padding: 8px 18px 0; font-size: 13px">
+        <span style="padding: 7px 14px; border-radius: 12px 12px 0 0; background: {{t.surface2}}; font-weight: 800">Dark mode for checkout</span>
+        <span style="padding: 7px 14px; color: {{t.muted}}">Fix flaky cart test</span>
+        <span style="padding: 7px 14px; color: {{t.muted}}">+</span>
+      </div>
+      <div style="flex: 1; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; background: {{t.surface2}}">
+        <div style="align-self: flex-end; max-width: 70%; background: {{t.accent}}; color: {{t.onAccent}}; padding: 12px 16px; border-radius: 20px 20px 6px 20px; font-size: 15px; font-weight: 600">Add a dark mode to the checkout page of shop-web, same colours as the home page.</div>
+        <div style="display: flex; gap: 12px; align-items: flex-start; max-width: 82%">
+          <div aria-hidden="true" style="flex: none; width: 38px; height: 38px; border-radius: 50%; background: {{t.claude}}; display: grid; place-items: center; font-weight: 900; color: #fff">C</div>
+          <div style="background: {{t.surface}}; padding: 14px 16px; border-radius: 6px 20px 20px 20px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.5">
+            <div><b>Claude bee</b> <span style="color: {{t.muted}}; font-size: 13px">· picked by Scout</span></div>
+            <div>Buzzing on it! I'll match the home page tokens and add tests.</div>
+            <div style="display: flex; flex-direction: column; gap: 5px; font-size: 14px">
+              <span style="color: {{t.ok}}">✓ Read checkout and theme files</span>
+              <span style="color: {{t.ok}}">✓ Wrote dark styles (4 files)</span>
+              <span style="color: {{t.ok}}">✓ Added 6 tests</span>
+              <span style="color: {{t.accent}}; font-weight: 700">● Running tests — 38 passed · 0 failed</span>
+              <span style="color: {{t.muted}}">○ Second bee review (Gemini)</span>
+              <span style="color: {{t.muted}}">○ Pull request → merge</span>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <div style="width: 180px; height: 104px; border-radius: 12px; background: #f3f1ea; color: #333; display: grid; place-items: center; font-size: 12px; font-weight: 700">Before</div>
+              <div style="width: 180px; height: 104px; border-radius: 12px; background: #15130f; color: #ddd; border: 1px solid {{t.line}}; display: grid; place-items: center; font-size: 12px; font-weight: 700">After · desktop + phone</div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: center; margin-left: 50px">
+          <div style="width: 74px; height: 64px; clip-path: polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); background: {{t.accent}}; color: {{t.onAccent}}; display: grid; place-items: center; font-weight: 900; font-size: 13px">#14</div>
+          <div style="font-size: 14px"><b>Task #14 · Buzzing</b><br><span style="color: {{t.muted}}">shop-web · branch hive/dark-checkout · 4m 12s · 3% nectar</span></div>
+        </div>
+      </div>
+      <div style="padding: 14px 18px">
+        <div style="border-radius: 20px; background: {{t.surface2}}; border: 1px solid {{t.line}}; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <span style="color: {{t.muted}}; font-size: 15px">Ask the bees…  type / for commands, @ for a bee, # for a file</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700">
+            <span style="padding: 6px 12px; border-radius: 999px; background: {{t.surface}}">Scout picks ▾</span>
+            <span style="padding: 6px 12px; border-radius: 999px; background: {{t.surface}}">shop-web ▾</span>
+            <span style="padding: 6px 12px; border-radius: 999px; background: {{t.surface}}">Attach</span>
+            <span style="padding: 6px 12px; border-radius: 999px; background: {{t.surface}}">Voice</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- live panel -->
+    <section aria-label="Live work" style="flex: 1 1 340px; max-width: 400px; border-left: 1px solid {{t.line}}; display: flex; flex-direction: column">
+      <div style="display: flex; gap: 4px; padding: 12px; font-size: 13px; font-weight: 800; border-bottom: 1px solid {{t.line}}">
+        <span style="padding: 7px 12px; border-radius: 10px; background: {{t.accent}}; color: {{t.onAccent}}">Steps</span>
+        <span style="padding: 7px 12px">Code</span>
+        <span style="padding: 7px 12px">Terminal</span>
+        <span style="padding: 7px 12px">Preview</span>
+      </div>
+      <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; font-family: JetBrains Mono, monospace; color: {{t.muted}}">
+        <span>12:01  read  src/checkout/Page.tsx</span>
+        <span>12:01  read  src/theme/tokens.css</span>
+        <span style="color: {{t.text}}">12:02  edit  src/checkout/Page.tsx  +42 −8</span>
+        <span style="color: {{t.text}}">12:02  edit  src/checkout/dark.css  +118</span>
+        <span>12:03  run   pnpm test checkout</span>
+        <span style="color: {{t.ok}}">12:04  ✓ 38 passed</span>
+        <span>12:04  shot  /checkout  1440 + 390</span>
+        <span style="color: {{t.accent}}">12:05  ask   Gemini bee to review…</span>
+      </div>
+      <div style="margin: 6px 16px; border-radius: 16px; background: {{t.bg}}; padding: 12px; font-family: JetBrains Mono, monospace; font-size: 12px; line-height: 1.6">
+        <div style="color: {{t.muted}}">$ pnpm test checkout</div>
+        <div style="color: {{t.ok}}">✓ dark toggle keeps cart (12ms)</div>
+        <div style="color: {{t.ok}}">✓ contrast ≥ 4.5 on totals (8ms)</div>
+      </div>
+      <div style="flex: 1"></div>
+      <div style="display: flex; gap: 8px; padding: 14px 16px; border-top: 1px solid {{t.line}}">
+        <button style="flex: 1; border: 0; border-radius: 12px; padding: 10px; background: {{t.surface2}}; color: {{t.text}}; font-weight: 800">Pause</button>
+        <button style="flex: 1; border: 0; border-radius: 12px; padding: 10px; background: {{t.surface2}}; color: {{t.text}}; font-weight: 800">Stop</button>
+        <button style="flex: 1; border: 0; border-radius: 12px; padding: 10px; background: {{t.surface2}}; color: {{t.text}}; font-weight: 800">Undo</button>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["golden","amber","midnight"],"default":"golden"},"$preview":{"width":1440,"height":1000}}'>
+const HIVE_THEMES = {
+  golden:   { name: 'Golden',   bg: '#0F0E0B', surface: '#1A1813', surface2: '#23201A', line: '#3A3528', text: '#F7F3E8', muted: '#B8AE98', accent: '#F5B700', onAccent: '#1A1400', ok: '#6FD39A', claude: '#C8643F' },
+  amber:    { name: 'Amber',    bg: '#120F0C', surface: '#1D1813', surface2: '#28211A', line: '#41372B', text: '#FBF1E6', muted: '#C2AE98', accent: '#FF9F1C', onAccent: '#1F1100', ok: '#7AD7A4', claude: '#C8643F' },
+  midnight: { name: 'Midnight', bg: '#0B1020', surface: '#131A30', surface2: '#1B2340', line: '#2D375A', text: '#EEF1FA', muted: '#A3ADC8', accent: '#FFC93C', onAccent: '#1A1400', ok: '#7BDCB5', claude: '#C8643F' }
+};
+class Component extends DCLogic {
+  renderVals() {
+    const key = (this.state && this.state.theme) || this.props.theme || 'golden';
+    const t = HIVE_THEMES[key];
+    const themes = Object.keys(HIVE_THEMES).map((k) => {
+      const v = HIVE_THEMES[k];
+      const on = k === key;
+      return {
+        name: v.name, accent: v.accent,
+        btn: 'border-radius: 999px; padding: 9px 16px; font-weight: 800; font-size: 14px; border: 2px solid ' + (on ? t.accent : t.line) + '; background: ' + (on ? t.surface2 : 'transparent') + '; color: ' + t.text,
+        pick: () => this.setState({ theme: k })
+      };
+    });
+    return { t, themes };
+  }
+}
+</script>
+</body>
+</html>
