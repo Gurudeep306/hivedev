@@ -277,3 +277,16 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   (tested in `server/test/chat.test.ts`).
 - CSS budget: all pages sit at the 50 KB line; duplicate rules were merged and dead ones pruned to make room.
 - Demo: the slides chat shows every layout; a Pomodoro web-page chat was added.
+
+## Build-all, part 8: final check (15 Dec 2026)
+- `bash hive/scripts/ci-local.sh`: all passed (same checks as GitHub; 182+ server tests, bridge, tokens, budgets).
+- UI audit against the demo: 188 page views, 0 blocking, 0 warnings. The audit's theme script now tolerates sandboxed
+  frames (web-page previews have no storage).
+- Crawl (every internal link, signed out and signed in as the owner): 5 public pages and 74 app pages, no broken links,
+  no server errors, no console errors.
+- Screenshots of every page in dark, light and phone: `shots/final/` (not committed).
+- Live site: hivedev.in runs d3e9f1e (Part 7), answers on every public page over HTTPS with HSTS, CSP and frame-deny headers, and updates
+  itself from this branch within ~5 minutes of a green push.
+- Still owner-only: Google OAuth client, GitHub OAuth app (also for GitHub sign-in), Turnstile keys, GitHub Pages and
+  private vulnerability reporting, npm publish of the Bridge and tag v0.1.0, releasing the old AWS Elastic IP and
+  instance, the hosting provider in Admin → Server, and the outside-site clips.
