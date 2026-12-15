@@ -41,7 +41,10 @@ describe('Google sign-in and teams', () => {
     expect(made.json.joinCode).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
     expect((await c.patch('/api/teams/acme', { googleDomain: 'gmail.com' })).status).toBe(400);
     expect((await c.patch('/api/teams/acme', { googleDomain: 'acme.in' })).status).toBe(200);
-    expect((await new Client(t.app).get('/api/teams/lookup/acme')).json).toMatchObject({ name: 'Acme', google: { domain: 'acme.in' } });
+    expect((await new Client(t.app).get('/api/teams/lookup/acme')).json).toMatchObject({ found: true, name: 'Acme', google: { domain: 'acme.in' } });
+    const miss = await new Client(t.app).get('/api/teams/lookup/no-such-team');
+    expect(miss.status).toBe(200);
+    expect(miss.json).toMatchObject({ found: false });
 
     // Sign-up closed: a stranger can't get in through plain Google…
     expect((await roundTrip(new Client(t.app))).body).toContain('error=no_account');

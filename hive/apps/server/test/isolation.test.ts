@@ -49,6 +49,7 @@ const OPEN_2XX: Record<string, string> = {
   'GET /api/auth/options': 'which ways in the sign-in page shows (Google on or off)',
   'GET /api/auth/google/start': 'starts the Google round trip (a small page or a redirect)',
   'GET /api/auth/google/callback': 'ends the Google round trip with a small page that moves on',
+  'GET /api/teams/lookup/:slug': 'a team\'s name and ways in for the Team sign-in (found: false for an unknown address, rate-limited)',
 }
 
 function fill(url: string) {

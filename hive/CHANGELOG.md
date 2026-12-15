@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **A new sign-in page.** A strap of glossy honey runs across the comb, lit from behind; bees land on its edge and top
+  up half-full cells, which stay full, and one bee follows your pointer. The form sits on a card with a Personal | Team
+  switch: Continue with Google (it says who turns it on when it is off), passkey, then password with show/hide and a
+  Caps Lock warning. Team finds your team by its address and shows its ways in; "Have a join code?" lets you join with
+  Google or a new account. On a phone the honey becomes a short banner above the form.
 - **A new front page.** It opens on the chat: a live example window where an answer streams in and a chart opens
   beside it, a grid of what Hive does (each with a small working preview), Build side by side with a sample run, and
   plain answers to common questions.

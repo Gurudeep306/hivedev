@@ -13,12 +13,7 @@ import { setTheme } from './theme';
 import { Toasts } from './ui/kit';
 import { Shell } from './ui/Shell';
 import { Mark } from './ui/icons';
-import { SignIn } from './pages/SignIn';
-import { Recover } from './pages/Recover';
-import { Setup } from './pages/Setup';
-import { Invite } from './pages/Invite';
 const Welcome = lazy(() => import('./pages/Welcome').then((m) => ({ default: m.Welcome })));
-import { SignUp } from './pages/SignUp';
 import { Chat } from './pages/Chat';
 import { NotFound } from './pages/NotFound';
 
@@ -50,10 +45,16 @@ const adminLoader = async () => {
   if (me.user.role !== 'owner' && me.user.role !== 'admin') throw redirect('/');
   return null;
 };
-async function publicLoader() {
+async function publicLoader({ request }: { request: Request }) {
   const st = await setupState();
   if (st.needsSetup) throw redirect('/setup');
-  if (st.signedIn) throw redirect('/');
+  if (st.signedIn) {
+    // Already signed in: a team link goes to that team, a join code to the Teams page to join.
+    const q = new URL(request.url).searchParams, team = q.get('team'), join = q.get('join');
+    if (team && /^[a-z0-9-]{2,40}$/.test(team)) throw redirect(`/teams/${team}`);
+    if (join) throw redirect(`/teams?join=${encodeURIComponent(join.slice(0, 20))}`);
+    throw redirect('/');
+  }
   return null;
 }
 const setupLoader = async () => ((await needsSetup()) ? null : redirect('/'));
@@ -70,12 +71,12 @@ function Failure() {
 
 // The static demo lives under a sub-path on GitHub Pages with no server to send every address to index.html.
 const router = (DEMO ? createHashRouter : createBrowserRouter)([
-  { path: '/setup', loader: setupLoader, element: <Setup />, errorElement: <Failure /> },
-  { path: '/sign-in', loader: publicLoader, element: <SignIn />, errorElement: <Failure /> },
-  { path: '/recover', loader: publicLoader, element: <Recover />, errorElement: <Failure /> },
-  { path: '/sign-up', loader: publicLoader, element: <SignUp />, errorElement: <Failure /> },
+  { path: '/setup', loader: setupLoader, lazy: () => import('./pages/Setup').then((m) => ({ Component: m.Setup })), errorElement: <Failure /> },
+  { path: '/sign-in', loader: publicLoader, lazy: () => import('./pages/SignIn').then((m) => ({ Component: m.SignIn })), errorElement: <Failure /> },
+  { path: '/recover', loader: publicLoader, lazy: () => import('./pages/Recover').then((m) => ({ Component: m.Recover })), errorElement: <Failure /> },
+  { path: '/sign-up', loader: publicLoader, lazy: () => import('./pages/SignUp').then((m) => ({ Component: m.SignUp })), errorElement: <Failure /> },
   { path: '/s/:token', lazy: () => import('./pages/Shared').then((m) => ({ Component: m.Shared })), errorElement: <Failure /> },
-  { path: '/invite/:token', element: <Invite />, errorElement: <Failure /> },
+  { path: '/invite/:token', lazy: () => import('./pages/Invite').then((m) => ({ Component: m.Invite })), errorElement: <Failure /> },
   {
     id: 'app', path: '/', loader: appLoader, element: <AppRoot />, errorElement: <Failure />, shouldRevalidate: () => true,
     children: [

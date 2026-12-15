@@ -32,8 +32,9 @@ export async function teamRoutes(app: FastifyInstance) {
   app.get('/api/teams/lookup/:slug', lookupLimit, async (req) => {
     const { slug } = z.object({ slug: z.string().max(40) }).parse(req.params);
     const t = Slug.safeParse(slug).success ? teamBySlug(hive, slug) : undefined;
-    if (!t) throw notFound('No team at that address. Check the spelling, or ask your team for its address.');
-    return { slug: t.slug, name: t.name, google: googleClient(hive) ? { domain: t.googleDomain } : null, joinByCode: !!t.joinCodeHash };
+    // An unknown address is a normal answer while someone types, so it is not a 404.
+    if (!t) return { found: false as const, slug };
+    return { found: true as const, slug: t.slug, name: t.name, google: googleClient(hive) ? { domain: t.googleDomain } : null, joinByCode: !!t.joinCodeHash };
   });
 
   /** Checks a join code before you pick how to sign in. */

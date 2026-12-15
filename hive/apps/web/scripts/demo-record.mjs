@@ -26,7 +26,6 @@ page.on('response', async (r) => {
 const visit = async (path) => { await page.goto(BASE + path, { waitUntil: 'networkidle' }); await page.waitForTimeout(400); };
 
 await page.goto(BASE + '/sign-in', { waitUntil: 'networkidle' });
-await page.getByText('Use password instead').click();
 await page.fill('#u', USER); await page.fill('input[type="password"]', PASS);
 await page.click('button:has-text("Sign in")');
 await page.waitForURL((u) => !u.pathname.startsWith('/sign-in'));

@@ -202,20 +202,6 @@ table.ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ledger td.mono { font-size: 12px; color: var(--text-2); }
 
 /* ── sign in ─────────────────────────── */
-.signin { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); height: 100vh; }
-.art { position: relative; margin: 10px 0 10px 10px; border-radius: var(--r-xl); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
-.art svg.field { position: absolute; inset: 0; width: 100%; height: 100%; }
-.field .cell { fill: url(#hx-face); stroke: url(#hx-edge); stroke-width: 1; stroke-linejoin: round; }
-.field .cell.f { fill: url(#hx-honey); stroke: url(#hx-honey); stroke-linejoin: round; }
-.field .cell.t { fill: var(--teal); stroke: none; }
-.art .brand { position: absolute; top: 28px; left: 32px; display: flex; align-items: center; gap: 10px; font: 640 18px/1 var(--sans); letter-spacing: -0.02em; }
-.art .brand .mark { color: var(--honey); }
-.art .claim { position: absolute; left: 32px; bottom: 32px; right: 32px; }
-.art .claim h2 { font: 620 40px/44px var(--sans); letter-spacing: -0.04em; max-width: 520px; }
-.art .claim h2 span { color: var(--text-3); }
-.art .claim p { margin-top: 14px; color: var(--text-2); font-size: 14px; display: flex; gap: 18px; }
-.art .claim p span { display: inline-flex; align-items: center; gap: 8px; }
-.form-side { display: grid; place-items: center; position: relative; }
 .form { width: 360px; display: grid; gap: 12px; }
 .form .mark { color: var(--honey); margin-bottom: 14px; }
 .form h1 { font: 640 26px/32px var(--sans); letter-spacing: -0.03em; }
@@ -228,7 +214,6 @@ table.ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
 label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 .fine { color: var(--text-3); font-size: 12px; line-height: 18px; margin-top: 18px; }
 .fine a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
-.form-foot { position: absolute; bottom: 24px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; color: var(--text-3); font-size: 12px; }
 
 /* ── design system page ───────────────── */
 .page:has(.ds) { max-width: 1260px; padding-top: 28px; }

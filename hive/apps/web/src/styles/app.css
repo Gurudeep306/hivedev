@@ -115,8 +115,6 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 @keyframes hex { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 
 /* Auth pages */
-.signin { min-height: 100vh; height: auto; }
-.form-side { padding: 48px 24px 72px; }
 .form > .col { display: grid; gap: 12px; }
 .form .err[role=alert] { font-size: 13px; margin: 0; }
 .form code { font: 500 13px var(--mono); padding: 1px 5px; border-radius: 4px; background: var(--sunken); }
@@ -182,8 +180,6 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 .ledger td { padding-right: 14px; } .ledger th { padding-right: 14px; }
 
 @media (max-width: 900px) {
-  .signin { grid-template-columns: 1fr; }
-  .art { display: none; }
   .app { grid-template-columns: 1fr; }
   .side { position: fixed; z-index: 40; inset: 0 auto 0 0; width: min(300px, 86vw); background: var(--canvas); box-shadow: var(--shadow); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; overflow-y: auto; }
   .side.open { transform: none; visibility: visible; transition: transform .22s ease; }
@@ -441,7 +437,6 @@ dialog.palette[open] { display: flex; }
 @keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.75); opacity: .6; } }
 .empty-ring { padding: 44px 24px; }
 .empty-ring b { font-size: 15px; }
-.art .claim h2 span { color: var(--honey-text); }
 
 /* round 2: progress as comb cells, working bees, run stages */
 .hex-steps { flex: none; overflow: visible; }

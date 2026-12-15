@@ -27,7 +27,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/
 const only = args.only?.split(',');
 
 /** Public pages first, then pages behind sign-in. Keep this list in step with main.tsx. */
-export const PUBLIC = [['welcome', '/'], ['sign-in', '/sign-in'], ['sign-up', '/sign-up'], ['recover', '/recover']];
+export const PUBLIC = [['welcome', '/'], ['sign-in', '/sign-in'], ['sign-in-team', '/sign-in?team=acme'], ['sign-up', '/sign-up'], ['recover', '/recover']];
 export const APP = [
   ['chat-new', '/'], ['chat', '/c/' + (process.env.HIVE_CHAT ?? 'none')], ['library', '/library'], ['radar', '/radar'], ['memory', '/settings/memory'], ['build', '/build'], ['inbox', '/inbox'], ['runs', '/runs'], ['run', '/runs/' + (process.env.HIVE_RUN ?? 'r1')],
   ['projects', '/projects'], ['work', '/work'], ['work-new', '/work/new'], ['playbooks', '/playbooks'], ['playbook-new', '/playbooks/new'],
@@ -124,7 +124,6 @@ for (const theme of ['dark', 'light']) {
     for (const [n, p] of PUBLIC) await visit(n, p);
     if (process.env.HIVE_USER) {
       await page.goto(BASE + '/sign-in', { waitUntil: 'networkidle' });
-      await page.getByText('Use password instead').click();
       await page.fill('#u', process.env.HIVE_USER);
       await page.fill('input[type="password"]', process.env.HIVE_PASS ?? '');
       await page.keyboard.press('Enter');
