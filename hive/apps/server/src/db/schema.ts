@@ -632,7 +632,11 @@ export type ChatMeta = { source?: string; model?: string; entryId?: string | nul
   /** Set when the AI that answered can't see pictures, so it only got their names. */
   blind?: boolean;
   /** Links in the question that were read (web pages, YouTube transcripts). */
-  links?: { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string }[]; };
+  links?: { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string }[];
+  /** The AI's own reasoning as its provider sent it, and how long it thought (ms). Only when the AI sent some. */
+  thinking?: { text: string; ms: number };
+  /** The real steps taken for this answer, in order, each with how long it took (ms). */
+  steps?: { k: 'search' | 'read' | 'docs' | 'memory' | 'skill' | 'skip' | 'ask' | 'think' | 'check' | 'remember' | 'wake'; label: string; ms?: number }[]; };
 
 /** Living catalogs: providers, models and extensions read from public registries, refreshed daily. */
 export const catalogs = sqliteTable('catalogs', {

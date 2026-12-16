@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- **See how an answer was made.** When an AI reasons before answering (reasoning models on Groq, OpenRouter and others, or
+  Claude Code and Codex through your Bridge), its own thinking streams live in a Thinking card with a timer, then folds
+  away as "Thought for 12 s". Every answer also lists the real steps behind it: memory used, project notes and files
+  searched, web search with how many results, links read, AIs skipped and why, who answered and how long it took, the
+  second opinion and anything saved to memory. Hive never writes thoughts of its own; AIs that send none show only the steps.
+
 ### Changed
 - **Sign-in is simpler.** Google, GitHub, or your email (or username) and password; the Team tab and join codes stay.
   Passkeys are no longer offered at sign-in or pushed anywhere (still optional in Settings → Security, e.g. for locking keys).

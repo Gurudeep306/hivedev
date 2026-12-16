@@ -6,7 +6,7 @@ export type Target = { def: ProviderDef; secret: string; baseUrl: string };
 export type CheckResult = { ok: true } | { ok: false; reason: 'rejected' | 'unreachable'; status?: number; detail: string };
 export type Model = { id: string; free: boolean; context?: number };
 export type ChatResult = {
-  ok: boolean; status: number; text: string; model: string; tokensIn: number; tokensOut: number; tokensCached: number;
+  ok: boolean; status: number; text: string; thinking?: string; model: string; tokensIn: number; tokensOut: number; tokensCached: number;
   costUsd: number | null; headers: Headers; latencyMs: number; error?: string;
 };
 

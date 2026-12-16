@@ -2,7 +2,7 @@
 export const GOOD = 'sk-good-key-1234567890';
 export type Call = { url: string; method: string; body?: any; auth?: string };
 
-export function fakeProviders(opts: { orKey?: Partial<Record<string, unknown>>; chatStatus?: number; groqRemaining?: number; statusFor?: Record<string, number>; reply?: string; respond?: (body: any, url: string) => string | undefined; models?: string[]; refuseModel?: Record<string, number> } = {}) {
+export function fakeProviders(opts: { reasoning?: string; orKey?: Partial<Record<string, unknown>>; chatStatus?: number; groqRemaining?: number; statusFor?: Record<string, number>; reply?: string; respond?: (body: any, url: string) => string | undefined; models?: string[]; refuseModel?: Record<string, number> } = {}) {
   const calls: Call[] = [];
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
   const state = { orKey: { label: 'sk-or-v1-...234', limit: 10, limit_reset: 'monthly', limit_remaining: 7.5, usage: 2.5, usage_daily: 0.5, usage_weekly: 1, usage_monthly: 2.5, is_free_tier: false, expires_at: null, free_model_daily_requests: { used: 400, limit: 1000, remaining: 600 }, ...opts.orKey }, groqRemaining: opts.groqRemaining ?? 14000 };
@@ -17,7 +17,7 @@ export function fakeProviders(opts: { orKey?: Partial<Record<string, unknown>>; 
       return body?.code === 'good-code' && body?.code_verifier && body?.code_challenge_method === 'S256' ? json(200, { key: 'sk-or-v1-fromoauth-abcd1234' }) : json(400, { error: { message: 'bad code' } });
     }
     const custom = (model: string) => { const t = opts.respond?.(body, url); return t === undefined ? undefined : new Response(`data: ${JSON.stringify({ model, choices: [{ delta: { content: t } }] })}\n\ndata: [DONE]\n\n`, { status: 200, headers: { 'content-type': 'text/event-stream' } }); };
-    const sse = (model: string) => custom(model) ?? new Response(['Hel', 'lo ', 'from ', model].map((d) => `data: ${JSON.stringify({ model, choices: [{ delta: { content: d } }] })}\n\n`).join('') + (opts.reply ? `data: ${JSON.stringify({ choices: [{ delta: { content: opts.reply } }] })}\n\n` : '') + 'data: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    const sse = (model: string) => custom(model) ?? new Response((opts.reasoning ? opts.reasoning.match(/[\s\S]{1,7}/g)!.map((r) => `data: ${JSON.stringify({ model, choices: [{ delta: { reasoning: r } }] })}\n\n`).join('') : '') + ['Hel', 'lo ', 'from ', model].map((d) => `data: ${JSON.stringify({ model, choices: [{ delta: { content: d } }] })}\n\n`).join('') + (opts.reply ? `data: ${JSON.stringify({ choices: [{ delta: { content: opts.reply } }] })}\n\n` : '') + 'data: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
     const forced = Object.entries(opts.statusFor ?? {}).find(([host]) => url.includes(host))?.[1];
     if (url === 'https://text.pollinations.ai/openai' && body?.max_tokens) return json(400, { error: { message: 'Invalid model or alias' } });
     if (url === 'https://text.pollinations.ai/openai') return forced ? json(forced, { error: { message: 'busy' } }) : sse('house');

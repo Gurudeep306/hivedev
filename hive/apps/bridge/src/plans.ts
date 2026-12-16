@@ -245,7 +245,7 @@ export function saveLimits(id: string, fresh: PlanLimit[], now = Date.now()) {
 }
 
 /** Pulls answer text out of each program's JSON lines. Unknown lines are skipped, never run. */
-export function readAskLine(cli: PlanCli, line: string): { delta?: string; final?: string; error?: string; limits?: PlanLimit[] } | null {
+export function readAskLine(cli: PlanCli, line: string): { delta?: string; think?: string; final?: string; error?: string; limits?: PlanLimit[] } | null {
   const l = line.trim();
   if (!l) return null;
   let o: Record<string, any>;
@@ -254,12 +254,16 @@ export function readAskLine(cli: PlanCli, line: string): { delta?: string; final
   if (limits) return { limits };
   if (cli === 'claude') {
     if (o.type === 'stream_event' && o.event?.type === 'content_block_delta' && o.event.delta?.type === 'text_delta') return { delta: String(o.event.delta.text ?? '') };
+    // Extended thinking, streamed by the program itself.
+    if (o.type === 'stream_event' && o.event?.type === 'content_block_delta' && o.event.delta?.type === 'thinking_delta') return { think: String(o.event.delta.thinking ?? '') };
     if (o.type === 'result') return o.is_error ? { error: String(o.result ?? o.subtype ?? 'Claude Code stopped.') } : { final: String(o.result ?? '') };
     return null;
   }
   if (cli === 'codex') {
     const item = o.item ?? o.msg;
     if (o.type === 'item.completed' && item?.type === 'agent_message') return { delta: String(item.text ?? '') };
+    if (o.type === 'item.completed' && item?.type === 'reasoning' && item.text) return { think: `${String(item.text)}\n\n` };
+    if (o.msg?.type === 'agent_reasoning' && o.msg.text) return { think: `${String(o.msg.text)}\n\n` };
     if (o.msg?.type === 'agent_message') return { delta: String(o.msg.message ?? '') };
     if (o.type === 'error' || o.type === 'turn.failed' || o.msg?.type === 'error') return { error: String(o.message ?? o.error?.message ?? o.msg?.message ?? 'Codex stopped.') };
     return null;
@@ -268,12 +272,13 @@ export function readAskLine(cli: PlanCli, line: string): { delta?: string; final
   const text = o.delta?.text ?? o.text ?? o.content ?? o.message?.content;
   if (o.type === 'result' || o.type === 'final') return o.is_error || o.error ? { error: String(o.error?.message ?? o.error ?? o.result) } : { final: String(o.result ?? text ?? '') };
   if (o.type === 'error') return { error: String(o.message ?? o.error ?? 'Antigravity stopped.') };
+  if (typeof text === 'string' && /thought|thinking|reasoning/i.test(String(o.type ?? ''))) return { think: text };
   if (typeof text === 'string' && /delta|chunk|assistant|message|text/i.test(String(o.type ?? 'text'))) return { delta: text };
   return null;
 }
 
 /** One answer from one account. Runs in an empty folder with editing tools off: chat only. */
-export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d: string) => void, signal?: AbortSignal, onLimits?: (l: PlanLimit[]) => void): Promise<{ ok: boolean; text: string; error?: string; limitHit?: PlanLimit }> {
+export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d: string) => void, signal?: AbortSignal, onLimits?: (l: PlanLimit[]) => void, onThink?: (d: string) => void): Promise<{ ok: boolean; text: string; error?: string; limitHit?: PlanLimit }> {
   const dir = join(accountDir(a.id), 'chat');
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const how = SPECS[a.cli].ask(prompt.slice(0, 100_000));
@@ -290,6 +295,7 @@ export function planAsk(cfg: Config, a: PlanAccount, prompt: string, onDelta: (d
       while ((i = buf.indexOf('\n')) >= 0) {
         const r = readAskLine(a.cli, buf.slice(0, i)); buf = buf.slice(i + 1);
         if (r?.delta) { text += r.delta; onDelta(r.delta); }
+        if (r?.think) onThink?.(r.think);
         if (r?.final !== undefined) final = r.final;
         if (r?.error) error = r.error;
         if (r?.limits) { onLimits?.(r.limits); reported = reported.concat(r.limits); }

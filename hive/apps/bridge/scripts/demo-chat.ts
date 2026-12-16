@@ -401,11 +401,22 @@ export function demoStream(body: { model?: string; messages?: { role: string; co
   const last = users.at(-1) ?? '';
   const text = demoAnswer(last, body.messages?.find((m) => m.role === 'system')?.content ?? '', body.model ?? '', users[0] ?? '');
   const parts = text.match(/[\s\S]{1,24}/g) ?? [];
+  // The demo AI "thinks" first for real chat questions, as reasoning models stream it (the demo never calls any AI).
+  const sys = String(body.messages?.find((m) => m.role === 'system')?.content ?? '');
+  const ask = last.replace(/^\u0000pic /, '').replace(/\n\n<file[\s\S]*$/, '').replace(/\s+/g, ' ').trim();
+  const thought = sys.startsWith('You are Scout') && ask && !/^\/\w/.test(ask)
+    ? `The question is: “${ask.slice(0, 140)}”.\n\nFirst, what does the person actually need? A clear answer they can use right away, not a lecture.\n\nI'll lead with the direct answer, then add the one or two details that matter, and keep it short.${/web results/i.test(sys) ? '\n\nThere are web results with it. I should use them for the facts and cite each one I use.' : ''}`
+    : '';
+  const thinks = thought.match(/[\s\S]{1,9}/g) ?? [];
   // Swarm bees write slowly enough to watch the comb fill.
   const pause = (body.messages?.[0]?.content ?? '').startsWith('You are one bee') ? 450 + Math.random() * 300 : 12;
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(c) {
+      for (const r of thinks) {
+        c.enqueue(enc.encode(`data: ${JSON.stringify({ model: body.model || 'demo', choices: [{ delta: { reasoning: r } }] })}\n\n`));
+        await new Promise((res) => setTimeout(res, 28));
+      }
       for (const p of parts) {
         c.enqueue(enc.encode(`data: ${JSON.stringify({ model: body.model || 'demo', choices: [{ delta: { content: p } }] })}\n\n`));
         await new Promise((r) => setTimeout(r, pause));

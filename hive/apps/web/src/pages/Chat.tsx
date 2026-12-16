@@ -1,3 +1,4 @@
+import { Thinking, type Step } from '../chat/Thinking';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { del, get, patch, post, type Me } from '../api';
@@ -22,14 +23,15 @@ const isBig = (t: string) => /\b(full|complete|detailed|comprehensive|in-depth|i
 type Src = { title: string; url: string };
 type Link1 = { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string };
 type Progress = { topic: string; step: number; of: number };
-type Meta = { source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; images?: { id: string; name: string }[]; blind?: boolean; links?: Link1[]; study?: boolean; progress?: Progress; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm' | 'teamup'; teamup?: string; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
+type Meta = { thinking?: { text: string; ms: number }; steps?: Step[]; source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; images?: { id: string; name: string }[]; blind?: boolean; links?: Link1[]; study?: boolean; progress?: Progress; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm' | 'teamup'; teamup?: string; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; meta: Meta; at: number };
 type Source = { id: string; name: string; model: string; free: boolean; house: boolean };
 type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'waking'; source: string } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string }
   | { t: 'cands'; list: { i: number; source: string; model: string }[] } | { t: 'cdelta'; i: number; d: string } | { t: 'cdone'; i: number; ok: boolean; text: string; note?: string }
   | { t: 'checking'; source: string } | { t: 'check'; check: Check | null } | { t: 'swarm'; tasks: Task[] }
   | { t: 'limit'; source: string; label: string; resetsAt: number | null; switchTo: { id: string; name: string }[] }
-  | { t: 'reading'; urls: string[] } | { t: 'read'; items: Link1[] };
+  | { t: 'reading'; urls: string[] } | { t: 'read'; items: Link1[] }
+  | { t: 'think'; d: string } | { t: 'step'; step: Step };
 type Mode = 'all';
 const MODES: Record<Mode, { icon: string; label: string; hint: string }> = {
   all: { icon: 'cards', label: 'Ask every AI', hint: 'Each AI answers; you pick the best' },
@@ -63,7 +65,7 @@ export function Chat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!id);
-  const [live, setLive] = useState<{ text: string; source?: string; model?: string; notes: string[]; searching?: boolean; reading?: number; links?: Link1[]; waking?: string; sources?: Src[]; searchNote?: string; cands?: Cand[]; checking?: string; check?: Check | null; swarm?: Task[] } | null>(null);
+  const [live, setLive] = useState<{ think?: string; thinkAt?: number; steps?: Step[]; text: string; source?: string; model?: string; notes: string[]; searching?: boolean; reading?: number; links?: Link1[]; waking?: string; sources?: Src[]; searchNote?: string; cands?: Cand[]; checking?: string; check?: Check | null; swarm?: Task[] } | null>(null);
   const [limit, setLimit] = useState<Extract<Ev, { t: 'limit' }> | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [answered, setAnswered] = useState(0);
@@ -259,8 +261,10 @@ export function Chat() {
           else if (e.t === 'read') setLive((x) => (x ? { ...x, reading: undefined, links: e.items } : x));
           else if (e.t === 'waking') setLive((x) => (x ? { ...x, waking: e.source } : x));
           else if (e.t === 'sources') setLive((x) => (x ? { ...x, searching: false, sources: e.hits, searchNote: e.note } : x));
-          else if (e.t === 'source') setLive((x) => ({ ...x, text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model, waking: undefined }));
+          else if (e.t === 'source') setLive((x) => ({ ...x, text: '', notes: e.note ? [...(x?.notes ?? []), e.note] : x?.notes ?? [], source: e.source, model: e.model, waking: undefined, think: undefined, thinkAt: undefined }));
           else if (e.t === 'delta') setLive((x) => (x ? { ...x, text: x.text + e.d } : x));
+          else if (e.t === 'think') setLive((x) => (x ? { ...x, think: (x.think ?? '') + e.d, thinkAt: x.thinkAt ?? Date.now() } : x));
+          else if (e.t === 'step') setLive((x) => (x ? { ...x, steps: [...(x.steps ?? []), e.step] } : x));
           else if (e.t === 'cands') setLive((x) => (x ? { ...x, cands: e.list.map((c) => ({ source: c.source, model: c.model, text: '', ok: false })) } : x));
           else if (e.t === 'cdelta') setLive((x) => (x?.cands ? { ...x, cands: x.cands.map((c, i) => (i === e.i ? { ...c, text: c.text + e.d } : c)) } : x));
           else if (e.t === 'cdone') setLive((x) => (x?.cands ? { ...x, cands: x.cands.map((c, i) => (i === e.i ? { ...c, text: e.ok ? e.text : '', ok: e.ok, done: true, note: e.note } : c)) } : x));
@@ -463,11 +467,12 @@ export function Chat() {
                     {live.searchNote && <p className="msg-note">{live.searchNote}</p>}
                     {live.swarm && <SwarmHive tasks={live.swarm} />}
                     {live.cands && <VoteCards cands={live.cands} live />}
+                    <Thinking live text={live.think} since={live.thinkAt} steps={live.steps} writing={!!live.text} />
                     {live.text ? <Body text={live.text} id="live" open={open} onOpen={setOpen} streaming sources={live.sources} /> : null}
                     {(live.checking || live.check) && <CheckNote check={live.check} checking={live.checking} />}
                     <div className="working" role="status">
                       {live.source ? <Logo of={live.source === 'Hive free' ? 'house' : [live.model, live.source]} size={24} working /> : <BusyBees size={20} />}
-                      <span>{live.reading ? `Reading ${live.reading === 1 ? 'the link' : `${live.reading} links`}…` : live.searching ? 'Searching the web…' : live.waking && !live.text ? 'Waking your cloud box… (up to 2 minutes)' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
+                      <span>{live.reading ? `Reading ${live.reading === 1 ? 'the link' : `${live.reading} links`}…` : live.searching ? 'Searching the web…' : live.waking && !live.text ? 'Waking your cloud box… (up to 2 minutes)' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : live.think && !live.text ? 'Thinking…' : !live.text ? 'Waiting for the first words…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
                       {live.source && <span className="faint">· {live.source}</span>}
                     </div>
                     {live.notes.length > 0 && <p className="msg-note">{live.notes.at(-1)}, so trying the next one.</p>}
@@ -663,7 +668,7 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
           <p className="vote-ask">{m.meta.candidates.filter((c) => c.ok).length} AIs answered. Pick the best one; the chat goes on from it.</p>
           <VoteCards cands={m.meta.candidates} onPick={async (i) => { try { const r = await post<{ message: Msg }>(`/api/chats/${chatId}/messages/${m.id}/pick`, { index: i }); onPicked(r.message); } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); } }} />
         </>
-      ) : <Body text={m.text} id={m.id} open={open} onOpen={onOpen} sources={m.meta?.sources} />}
+      ) : <><Thinking text={m.meta?.thinking?.text} ms={m.meta?.thinking?.ms} steps={m.meta?.steps} /><Body text={m.text} id={m.id} open={open} onOpen={onOpen} sources={m.meta?.sources} /></>}
       {m.meta?.candidates && m.meta.picked != null && (
         <div className="trick-more">
           <button className="btn quiet sm" aria-expanded={showAll} onClick={() => setShowAll((x) => !x)}><Icon name="cards" size={14} />Picked from {m.meta.candidates.length} answers<Icon name="down" size={12} /></button>

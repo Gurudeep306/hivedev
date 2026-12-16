@@ -550,3 +550,30 @@ kbd.mp-n { padding: 1px 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(-
 .br-tag { flex: none; font-size: 12px; color: var(--honey-text); } .br-n { flex: none; font-size: 12px; }
 .lib-view { margin-bottom: 16px; }
 .pr-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text-2) !important; margin: 2px 0; }
+
+/* Thinking: the AI's own reasoning and the real steps behind an answer. */
+.think { align-self: stretch; border: 1px solid var(--line); border-radius: var(--r-lg); background: linear-gradient(180deg, var(--sunken), transparent 160%); overflow: hidden; transition: border-color var(--dur-base) var(--ease); }
+.think.open, .think.live { border-color: var(--line-2); }
+.think-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-height: 40px; cursor: pointer; font-size: 13px; color: var(--text-3); }
+.think-head:focus-visible { outline: 2px solid var(--honey); outline-offset: -2px; }
+.think-head:hover { background: var(--hover); }
+.think-head > svg:last-child { margin-left: auto; color: var(--text-3); transition: transform var(--dur-base) var(--ease); }
+.think.open .think-head > svg:last-child { transform: rotate(180deg); }
+.think-glyph, .ts-dot { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--honey-soft); color: var(--honey-text); }
+.think.live .think-glyph::after { content: ""; position: absolute; inset: -3px; border-radius: 9px; border: 1px solid var(--honey-line); animation: think-ring 1.6s var(--ease-in-out) infinite; }
+@keyframes think-ring { from { opacity: .9; transform: scale(.9); } to { opacity: 0; transform: scale(1.25); } }
+.think-title { font-weight: 500; color: var(--text); }
+.think.live .think-title { background: linear-gradient(90deg, var(--text-2), var(--honey-text), var(--text-2)) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: think-sheen 2.2s linear infinite; }
+@keyframes think-sheen { to { background-position: -220% 0; } }
+.ts-ms { font: 12px var(--mono); color: var(--text-3); }
+.think-body { display: grid; gap: 12px; padding: 2px 14px 14px; animation: think-in var(--dur-base) var(--ease); }
+@keyframes think-in { from { opacity: 0; transform: translateY(-4px); } }
+.ts-ask .ts-dot { color: var(--honey-text); border-color: var(--honey-line); }
+.ts-check .ts-dot, .ts-remember .ts-dot { color: var(--sage); }
+.think-steps { list-style: none; margin: 0; padding: 0; }
+.think-steps li { position: relative; display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; color: var(--text-2); }
+.think-steps li + li::before { content: ""; position: absolute; left: 11px; top: -6px; height: 12px; border-left: 1px solid var(--line-2); }
+.ts-dot { border-radius: 50%; border: 1px solid var(--line-2); background: none; color: var(--text-3); }
+.think-steps .ts-ms { margin-left: auto; }
+.think-text { max-height: 300px; overflow-y: auto; padding-left: 14px; border-left: 2px solid var(--honey-line); font-size: 13.5px; line-height: 1.65; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.think-caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; border-radius: 2px; background: var(--honey); animation: blink 1s steps(2) infinite; }

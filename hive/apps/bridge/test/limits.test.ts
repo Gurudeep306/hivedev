@@ -30,6 +30,12 @@ describe('plan account limits', () => {
     expect(r?.delta).toBeUndefined();
     expect(r?.limits?.[0]?.label).toBe('Weekly limit');
   });
+  it('keeps a plan program’s thinking apart from its answer', () => {
+    expect(readAskLine('claude', JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'Weigh both.' } } }))).toEqual({ think: 'Weigh both.' });
+    expect(readAskLine('claude', JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Yes.' } } }))).toEqual({ delta: 'Yes.' });
+    expect(readAskLine('codex', JSON.stringify({ type: 'item.completed', item: { type: 'reasoning', text: 'Check the docs.' } }))?.think).toContain('Check the docs.');
+    expect(readAskLine('antigravity', JSON.stringify({ type: 'thought', text: 'Hmm.' }))).toEqual({ think: 'Hmm.' });
+  });
   it('reads a hit limit and when it lifts from error text', () => {
     expect(limitFromError('Claude AI usage limit reached|1765800000', NOW)).toMatchObject({ status: 'hit', resetsAt: 1765800000 * 1000 });
     expect(limitFromError('You’ve hit your usage limit. Try again in 2 hours 5 minutes.', NOW)?.resetsAt).toBe(NOW + 125 * 60_000);

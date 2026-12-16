@@ -477,3 +477,16 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   their pages, and the AI is told to cite them. Up to 5 per chat, 3 per message, 6M characters each. Browser reads up to 500 pages.
 - **Voice:** read aloud uses the best free voice on the device (neural/natural first). No AI voice: the only one on a supported key is paid (Groq, ~$22 per million characters), which the ₹0 rule rules out. Round 3 is complete.
 - **Budget:** all CSS ~63.3 / 64 KB gzipped: new screens must reuse existing classes.
+
+## Chat overhaul, part 1: real thinking and steps
+
+- Server `chat/chat.ts`: `stream()` reads `delta.reasoning_content` / `reasoning` / `thinking` and a leading `<think>` block
+  (`thinkSplitter`), returns `ChatResult.thinking`. New stream events `think` and `step`; `meta.thinking {text, ms}` and
+  `meta.steps [{k, label, ms}]` are stored with each answer (steps are only things Hive really did).
+- Bridge `plans.ts` `readAskLine` returns `think` for Claude Code `thinking_delta`, Codex `reasoning` items and Antigravity
+  thought lines; `link.ts` sends them as `text` events with `thought: true`; `askPlan` routes them to `onThink`.
+- Web `chat/Thinking.tsx`: the Thinking card (live sheen and clock, step timeline, reasoning with a honey rule).
+- Tests: `server/test/thinking.test.ts`, bridge `limits.test.ts`. The demo AI streams a short reasoning for chat questions.
+- The owner raised the all-pages CSS budget to 72 KB for the chat overhaul (first load stays 30 KB).
+- Next parts: deep research, study quiz/flashcards, Team up board, pictures draft→full, answer look + attachments + panel.
+  After the chat: sign-in bees that all follow the cursor and light the cells under it (owner asked).

@@ -215,7 +215,8 @@ export class Link {
         const ctl = new AbortController();
         this.planAsks.set(askId, ctl);
         // Answers can take a while: accept now, stream through events, end with stop or error.
-        planAsk(this.cfg, acc, String(a.prompt ?? ''), (d) => this.event({ kind: 'text', sessionId: askId, text: d.slice(0, 20_000), thought: false }), ctl.signal, (l) => this.limitsChanged(acc.id, l))
+        planAsk(this.cfg, acc, String(a.prompt ?? ''), (d) => this.event({ kind: 'text', sessionId: askId, text: d.slice(0, 20_000), thought: false }), ctl.signal, (l) => this.limitsChanged(acc.id, l),
+          (d) => this.event({ kind: 'text', sessionId: askId, text: d.slice(0, 20_000), thought: true }))
           .then((r) => this.event(r.ok ? { kind: 'stop', sessionId: askId, stopReason: 'end_turn' } : { kind: 'error', sessionId: askId, message: (r.error ?? 'No answer came back.').slice(0, 1000) }))
           .finally(() => this.planAsks.delete(askId));
         return { accepted: true };
