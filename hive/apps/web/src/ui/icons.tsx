@@ -64,6 +64,9 @@ const P: Record<string, string> = {
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   build: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  make: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9.5 12.5 7 15l2.5 2.5M14.5 12.5 17 15l-2.5 2.5"/>',
+  branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-11.2 8.5"/>',
+  pointer: '<path d="M5 3l14 7-6 2-2 6z"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
 };
 export function Icon({ name, size = 16 }: { name: keyof typeof P | string; size?: number }) {

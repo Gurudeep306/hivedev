@@ -13,6 +13,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
 
 ### Added
+- **Builder: make a site, app or script by chatting.** (Builder in the side menu.)
+  - Start four ways: describe it, a template, a GitHub repository, or files and folders from your device.
+  - Templates: a website or landing page, a web app with sign-in and a database, an installable app (PWA), and a
+    Python script that reads a CSV, with tests.
+  - Three panes: files | project chat | preview, code, map and timeline. On a phone, one pane at a time.
+  - The live preview runs in a sandbox at desktop, tablet or phone width. Errors on the page show with an "Ask to
+    fix" button.
+  - Point at things in the chat: type @ to name a file, press Pick and click a part of the page, select lines of
+    code, or drop, paste or attach a screenshot.
+  - The file tree marks added (A) and changed (M) files, shows who wrote each file (you, the template or an AI's
+    logo), ticks files that have a test, and searches names and contents.
+  - The map is drawn from the files themselves (what loads, imports or calls what). Click a box to open the file.
+  - Each ask starts a task on its own branch; every change is a checkpoint. Keep a task to merge it, drop it to go
+    back, or open a pull request on GitHub (one per task, updated when you push again). The timeline shows what
+    changed in each checkpoint, line by line, and can go back to any of them.
+  - Download the whole project as a zip. Anything that needs a server (the web app's server.js, Python) runs on your
+    computer through Bridge or in your free cloud box; the preview says so.
 - **Team up: many AIs on one big job.**
   - Press Team up in the chat box, or say yes when Hive offers it for a big ask.
   - A plan splits the job into parts, and 2–3 of your AIs write each part at once.

@@ -3,6 +3,7 @@ import { PassThrough } from 'node:stream';
 import { and, desc, eq, gte, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { makePreview, readPreview, withShim } from '../lib/previews.js';
 import { audit } from '../lib/audit.js';
 import { dailyBlock } from '../lib/policy.js';
 import { requireUser } from '../auth/session.js';
@@ -166,27 +167,16 @@ export async function chatRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // The preview runs in a sandbox with no origin, where localStorage throws. Many small apps save state there, so give
-  // them an in-memory stand-in: the page works, and nothing is kept once the preview closes.
-  const STORE_SHIM = '<script>(()=>{for(const k of["localStorage","sessionStorage"]){try{window[k].length}catch{const m=new Map();Object.defineProperty(window,k,{configurable:true,value:{getItem:(x)=>m.has(String(x))?m.get(String(x)):null,setItem:(x,v)=>void m.set(String(x),String(v)),removeItem:(x)=>void m.delete(String(x)),clear:()=>m.clear(),key:(i)=>[...m.keys()][i]??null,get length(){return m.size}}})}}})()</script>';
-  // After <head> (or the doctype), so the page keeps standards mode.
-  const withShim = (h: string) => { const m = /<head(?:\s[^>]*)?>/i.exec(h) ?? /<!doctype[^>]*>/i.exec(h); return m ? h.slice(0, m.index + m[0].length) + STORE_SHIM + h.slice(m.index + m[0].length) : STORE_SHIM + h; };
-  // Live previews of web pages Scout made: kept in memory for an hour, shown only to the person who made them.
-  const previews = new Map<string, { userId: string; html: string; at: number }>();
   app.post('/api/previews', async (req) => {
     const u = requireUser(req);
     const b = z.object({ html: z.string().min(1).max(1_000_000) }).parse(req.body);
-    const now = Date.now();
-    for (const [k, v] of previews) if (now - v.at > 3600_000 || previews.size > 300) previews.delete(k);
-    const token = randomBytes(18).toString('base64url');
-    previews.set(token, { userId: u.id, html: b.html, at: now });
-    return { url: `/preview/${token}` };
+    return { url: makePreview(u.id, b.html) };
   });
   app.get<{ Params: { token: string } }>('/preview/:token', async (req, reply) => {
     const u = requireUser(req);
-    const p = previews.get(req.params.token);
-    if (!p || p.userId !== u.id) return reply.code(404).type('text/html').send('<p style="font:14px sans-serif;color:#888">This preview has expired. Open it again from the chat.</p>');
-    return reply.type('text/html; charset=utf-8').send(withShim(p.html));
+    const html = readPreview(u.id, req.params.token);
+    if (html === null) return reply.code(404).type('text/html').send('<p style="font:14px sans-serif;color:#888">This preview has expired. Open it again.</p>');
+    return reply.type('text/html; charset=utf-8').send(withShim(html));
   });
 
   // Ask-all: you pick the winning vote card; its answer becomes the reply the chat continues from.

@@ -711,3 +711,68 @@ export const teamUps = sqliteTable('team_ups', {
   updatedAt: integer('updated_at').notNull(),
   finishedAt: integer('finished_at'),
 }, (t) => [index('team_ups_user').on(t.userId, t.createdAt)]);
+
+/** Builder: a small site, app or script you make by chatting. Files live in Hive; checkpoints are full snapshots. */
+export type BuildKind = 'site' | 'app' | 'pwa' | 'python' | 'blank';
+export const builds = sqliteTable('builds', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  kind: text('kind').$type<BuildKind>().notNull(),
+  /** Where it started: a chat description, a template, a GitHub repository or files from your device. */
+  source: text('source', { enum: ['chat', 'template', 'github', 'upload'] }).notNull(),
+  /** owner/name on GitHub, when it came from or goes to a repository. */
+  repo: text('repo'),
+  installationId: integer('installation_id'),
+  defaultBranch: text('default_branch'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [index('builds_user').on(t.userId, t.updatedAt)]);
+
+export const buildFiles = sqliteTable('build_files', {
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  path: text('path').notNull(),
+  content: text('content').notNull(),
+  /** Who wrote it last: 'you', or the AI's name and logo key. */
+  by: text('by').notNull(),
+  byKey: text('by_key'),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.buildId, t.path] })]);
+
+/** One task: its own branch. Kept tasks merge into main; dropped ones roll back to where they started. */
+export const buildTasks = sqliteTable('build_tasks', {
+  id: text('id').primaryKey(),
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  branch: text('branch').notNull(),
+  state: text('state', { enum: ['open', 'kept', 'dropped'] }).notNull(),
+  /** The checkpoint the task started from. */
+  baseId: text('base_id'),
+  prUrl: text('pr_url'),
+  createdAt: integer('created_at').notNull(),
+  closedAt: integer('closed_at'),
+}, (t) => [index('build_tasks_build').on(t.buildId, t.createdAt)]);
+
+/** A checkpoint: like a commit. `files` is the whole project at that moment. */
+export const buildCheckpoints = sqliteTable('build_checkpoints', {
+  id: text('id').primaryKey(),
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  taskId: text('task_id'),
+  message: text('message').notNull(),
+  by: text('by').notNull(),
+  byKey: text('by_key'),
+  files: text('files', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+  stat: text('stat', { mode: 'json' }).$type<{ added: string[]; changed: string[]; removed: string[] }>().notNull(),
+  at: integer('at').notNull(),
+}, (t) => [index('build_cp_build').on(t.buildId, t.at)]);
+
+export type BuildRef = { kind: 'file' | 'element' | 'code'; path?: string; text: string; lines?: [number, number] };
+export const buildMessages = sqliteTable('build_messages', {
+  id: text('id').primaryKey(),
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  taskId: text('task_id'),
+  role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+  text: text('text').notNull(),
+  meta: text('meta', { mode: 'json' }).$type<{ refs?: BuildRef[]; pic?: string; source?: string; model?: string; byKey?: string; checkpointId?: string; changed?: string[]; error?: boolean }>(),
+  at: integer('at').notNull(),
+}, (t) => [index('build_msgs_build').on(t.buildId, t.at)]);

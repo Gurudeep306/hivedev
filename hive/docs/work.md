@@ -1,5 +1,19 @@
 # Getting work done
 
+## Builder
+
+**Builder** (side menu) makes a website, app or script by chatting. Start by describing it, from a template (site,
+web app with sign-in, installable app, Python report), from a GitHub repository, or from files on your device.
+
+- The screen has three parts: your **files**, the **project chat**, and **preview / code / map / timeline**.
+- In the chat, type **@** to name a file, press **Pick** in the preview and click a part of the page, select lines in
+  the code, or drop in a screenshot. The AI writes whole files; you watch them appear.
+- Each ask starts a **task** on its own branch, and every change is a **checkpoint**. **Keep** merges the task,
+  **Drop** goes back to where it started, and **Open PR** sends it to GitHub as one pull request.
+- The **timeline** shows each checkpoint's changes line by line, and **Go back here** restores any of them.
+- Web pages run in a sandboxed preview. Servers and Python run on your computer through Bridge or in your free cloud
+  box; **Download** gives you the whole project as a zip.
+
 ## Work Orders
 
 **Work Orders → New Work Order.** Say what you want built. You can start from a one-line idea and let Hive draft it.

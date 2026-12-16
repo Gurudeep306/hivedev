@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { const { execSync } = await import('node:child_process'); pw = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
 const BASE = process.env.HIVE_URL ?? 'http://localhost:4500';
 const USER = process.env.HIVE_USER ?? 'owner', PASS = process.env.HIVE_PASS ?? 'demo-password-123';
-const PAGES = ['/privacy', '/terms', '/models', '/models/demo-large', '/models/orion-pro', '/models/compare?keys=demo-large,kimi-k2,gemini-flash', '/settings/security', '/settings/chat', '/settings/appearance', '/radar', '/team-ups', '/study', '/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/extensions', '/fuel', '/teams', '/teams/acme',
+const PAGES = ['/privacy', '/terms', '/models', '/models/demo-large', '/models/orion-pro', '/models/compare?keys=demo-large,kimi-k2,gemini-flash', '/settings/security', '/settings/chat', '/settings/appearance', '/radar', '/team-ups', '/make', '/study', '/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/extensions', '/fuel', '/teams', '/teams/acme',
   '/settings', '/settings/scout', '/settings/notifications', '/settings/activity', '/settings/advanced', '/admin', '/admin#people', '/admin#usage', '/admin#signin',
   '/admin#github', '/admin#catalogs', '/admin#backups', '/admin#audit', '/admin#terms', '/admin#server', '/admin#announce', '/admin#limits', '/admin#reports', '/admin#retention'];
 // Never put these in a public file, even from a sample Hive. (serverKey is the server’s public key: fine.)
@@ -37,6 +37,7 @@ for (const w of (await get('/api/work-orders')).workOrders ?? []) await visit(`/
 for (const p of (await get('/api/projects')).projects ?? []) await visit(`/projects/${p.id}`);
 for (const p of (await get('/api/playbooks')).playbooks ?? []) await visit(`/playbooks/${p.id}`);
 for (const c of (await get('/api/chats')).chats ?? []) await visit(`/c/${c.id}`);
+for (const b of (await get('/api/builds')).builds ?? []) { await visit(`/make/${b.id}`); const d = await get(`/api/builds/${b.id}`); for (const c of d.checkpoints ?? []) await get(`/api/builds/${b.id}/checkpoints/${c.id}`).then((x) => { fixtures[`/api/builds/${b.id}/checkpoints/${c.id}`] = x; }); }
 // The Manage dialog of each person in Members, and a search.
 await visit('/admin#people');
 for (const b of await page.locator('button:has-text("Manage")').all()) { await b.click(); await page.waitForTimeout(400); await page.keyboard.press('Escape'); }

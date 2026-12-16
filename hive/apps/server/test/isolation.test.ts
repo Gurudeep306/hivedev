@@ -111,6 +111,8 @@ beforeAll(async () => {
   t.app.hive.db.insert(teamUps).values({ id: 'tu_owner', userId: me, chatId: tchat, ask: `${MARK} plan`, how: 'step', state: 'plan', parts: [{ title: `${MARK} part`, state: 'wait', cands: [] }], createdAt: now, updatedAt: now }).run();
   ids['teamups/id'] = 'tu_owner';
   ids['recipes/rid'] = (await owner.post('/api/teamups/recipes', { name: `${MARK} recipe`, parts: ['a', 'b'] })).json.recipe.id;
+  ids['builds/id'] = (await owner.post('/api/builds', { from: 'upload', name: `${MARK} build`, files: { 'index.html': `<p>${MARK}</p>` } })).json.id;
+  ids['checkpoints/cid'] = (await owner.get(`/api/builds/${ids['builds/id']}`)).json.checkpoints[0].id;
   ids['members/userId'] = me;
   ids['admin/users/id'] = me; ids['users/id'] = me;
   for (const [k, v] of Object.entries(ids)) if (!v) throw new Error(`setup: no id for ${k}`);

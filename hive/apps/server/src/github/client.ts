@@ -93,6 +93,22 @@ export class GitHub {
   }
   getRepo = () => this.call('GET', this.r());
   branchSha = async (branch: string) => String((await this.call('GET', `${this.r()}/git/ref/heads/${encodeURIComponent(branch)}`)).object.sha);
+  /** Every file on a branch (blobs only), for importing a repository into the Builder. */
+  readTree = async (ref: string) => ((await this.call('GET', `${this.r()}/git/trees/${encodeURIComponent(ref)}?recursive=1`)).tree as any[])
+    .filter((e) => e.type === 'blob').map((e) => ({ path: String(e.path), sha: String(e.sha), size: Number(e.size ?? 0) }));
+  readBlob = async (sha: string) => Buffer.from(String((await this.call('GET', `${this.r()}/git/blobs/${sha}`)).content ?? ''), 'base64');
+  /** One commit with these files on `branch` (made from `base` when it doesn't exist yet). Returns the new commit's sha. */
+  async commitFiles(base: string, branch: string, files: Record<string, string>, removed: string[], message: string) {
+    const head = await this.branchSha(branch).catch(() => null);
+    const parent = head ?? await this.branchSha(base);
+    const baseTree = String((await this.call('GET', `${this.r()}/git/commits/${parent}`)).tree.sha);
+    const tree = [...Object.entries(files).map(([path, content]) => ({ path, mode: '100644', type: 'blob', content })), ...removed.map((path) => ({ path, mode: '100644', type: 'blob', sha: null }))];
+    const t = await this.call('POST', `${this.r()}/git/trees`, { base_tree: baseTree, tree });
+    const c = await this.call('POST', `${this.r()}/git/commits`, { message, tree: t.sha, parents: [parent] });
+    if (head) await this.call('PATCH', `${this.r()}/git/refs/heads/${encodeURIComponent(branch)}`, { sha: c.sha, force: true });
+    else await this.call('POST', `${this.r()}/git/refs`, { ref: `refs/heads/${branch}`, sha: c.sha });
+    return String(c.sha);
+  }
   createPull = (p: { title: string; head: string; base: string; body: string }) => this.call('POST', `${this.r()}/pulls`, { ...p, maintainer_can_modify: false });
   getPull = (n: number) => this.call('GET', `${this.r()}/pulls/${n}`);
   updatePull = (n: number, p: { body?: string; state?: 'closed' | 'open' }) => this.call('PATCH', `${this.r()}/pulls/${n}`, p);

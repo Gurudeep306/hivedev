@@ -242,6 +242,20 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
   app.hive.db.insert(teamUps).values({ id: 'tu_demo_review', userId: me, chatId: c2.id, ask: ask2, how: 'step', state: 'review', parts: review, merge: null, createdAt: now - 3600_000, updatedAt: now - 3500_000 }).run();
   await api('POST', '/api/teamups/recipes', { name: 'Business plan', parts: ['Market and customers', 'Costs and pricing', 'Launch steps'] });
 }
+let buildId = '';
+// Builder: a bakery site the AI is working on (an open task), plus a Python report and a web app.
+{
+  const wait = async (id: string) => { for (let i = 0; i < 400; i++) { if (!(await api('GET', `/api/builds/${id}`)).live) return; await new Promise((r) => setTimeout(r, 25)); } };
+  await api('POST', '/api/builds', { from: 'template', kind: 'python', name: 'Sales report' });
+  await api('POST', '/api/builds', { from: 'template', kind: 'app', name: 'Notes app' });
+  const { id } = await api('POST', '/api/builds', { from: 'template', kind: 'site', name: 'Crumb & Co. bakery' });
+  buildId = id;
+  await api('POST', `/api/builds/${id}/ask`, { text: 'Make this a site for my home bakery Crumb & Co. in Baner: a menu with prices, hours and an order form', refs: [] });
+  await wait(id);
+  await api('POST', `/api/builds/${id}/ask`, { text: 'Add an order total with ₹40 delivery under ₹500, and a test for it', refs: [{ kind: 'element', path: 'section#order', text: '<section id="order" class="contact">…</section>' }] });
+  await wait(id);
+  await api('PATCH', `/api/builds/${id}`, { repo: 'acme/docs', installationId: gh.installations[0]!.id });
+}
 // 30 days of usage for Admin → Usage (counts only; a fixed pattern so screenshots don't change).
 {
   const ids = Object.fromEntries(app.hive.db.select({ id: users.id, u: users.username }).from(users).all().map((r) => [r.u, r.id]));
@@ -273,4 +287,4 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
 }
 await api('PATCH', `/api/chats/${chatIds[2]}`, { folder: 'Biology class' });
 await api('PATCH', `/api/chats/${chatIds[1]}`, { folder: 'Biology class' });
-console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question) · chats: ${chatIds.join(', ')}`);
+console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question) · build: ${buildId} · chats: ${chatIds.join(', ')}`);

@@ -406,3 +406,32 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
     web app;
   - `pages/TeamUps.tsx` at `/team-ups`.
 - Demo: two seeded Team ups (`tu_demo_done`, `tu_demo_review`) plus a recipe. The demo judge answers in JSON.
+
+## Models plan, part 5: Builder
+
+- Tables `builds`, `build_files`, `build_tasks`, `build_checkpoints`, `build_messages` (migration `0020_builder.sql`).
+  A checkpoint keeps the whole project as JSON (`files`); the newest 60 are kept, plus every task's starting point.
+- `server/src/build/builder.ts` `Builder` (`hive.builder`):
+  - `BUILD_PROMPT` asks for whole files between `=== FILE: path ===` and `=== END ===`, and `=== DELETE: path ===`.
+    `readEdits` reads them (strips a stray code fence) and `cleanPath` refuses absolute paths, `..` and odd names.
+  - `ask()` runs in the background (one at a time per project); `liveOf()` holds the text being written, which the web
+    app polls. The best-scored coder goes first; with a screenshot, AIs that can see.
+  - Tasks: the first ask (or edit) opens a task with branch `hive/<n>-<slug>` and `baseId` = the newest checkpoint.
+    `keep` closes it; `drop` restores `baseId`; `marks()` compares the files with `baseId`.
+  - `pullRequest()` commits the task's changed files to its branch through the Git data API
+    (`GitHub.commitFiles`: tree, commit, ref) and opens one pull request; later pushes update the same branch.
+  - `importRepo()` reads text files from a repository the GitHub App can reach (300 files, 2 MB, no build output).
+  - `bundle()` inlines a page's CSS, scripts and small pictures, and adds a small script for Pick (element picking),
+    page links and error reports (`postMessage` to the parent, checked against the iframe's window).
+- Limits: 300 files, 400 KB a file, 2 MB a project.
+- Previews moved to `lib/previews.ts` (shared by chat artifacts and the Builder). Builder previews are served from
+  `/preview/b/<token>`, whose sandbox also allows forms (`form-action 'none'` still blocks sending them anywhere);
+  chat previews keep the stricter sandbox.
+- Templates: `server/src/build/templates.ts` (site, app, pwa, python), all plain files with no build step.
+- Routes (`routes/builds.ts`, your own projects only): `GET/POST /api/builds`, `/templates`, `/:id` (GET, PATCH,
+  DELETE), `/:id/files` (PUT), `/ask`, `/stop`, `/restore`, `/checkpoints/:cid`, `/keep`, `/drop`, `/pr`, `/preview`.
+- Web: `pages/Builder.tsx` (`/make`) and `build/Workspace.tsx` (`/make/:id`, full height like the chat) with
+  `build/Panes.tsx` (preview, code, map, timeline) and `build/lib.ts` (map graph, test ticks, line diff, highlighter,
+  zip). `?view=code|map|timeline&file=path` opens a pane directly. Styles: `styles/builder.css` (lazy).
+- Demo: three projects; "Crumb & Co. bakery" has an open task with two AI changes and is linked to `acme/docs`. The
+  demo AI answers builder asks with whole files. The demo now reports the model it was asked for.

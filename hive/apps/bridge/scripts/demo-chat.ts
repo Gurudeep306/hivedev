@@ -263,10 +263,94 @@ function studyAnswer(topicAsk: string, last: string): string | null {
   return `${body}\n<progress topic="${topic}" step="${step}" of="${s.of}"/>`;
 }
 
+// The Builder: a site turned into a home bakery's page, then an order total with a test.
+const BAKERY_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crumb & Co.</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="menu.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#">Crumb & Co.</a>
+    <nav><a href="#menu">Menu</a><a href="#hours">Hours</a><a class="cta" href="#order">Order</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Home bakery · Baner, Pune</p>
+      <h1>Bread and cakes, baked this morning.</h1>
+      <p class="lede">Sourdough, croissants and celebration cakes from a small kitchen. Order by 8 pm for the next day.</p>
+      <div class="row"><a class="cta big" href="#order">Order for tomorrow</a><a class="ghost" href="#menu">See the menu</a></div>
+    </section>
+    <section id="menu" class="menu">
+      <h2>Menu</h2>
+      <ul class="items">
+        <li><span>Sourdough loaf</span><b>₹220</b></li>
+        <li><span>Butter croissant</span><b>₹90</b></li>
+        <li><span>Cinnamon roll</span><b>₹110</b></li>
+        <li><span>Chocolate cake, 500 g</span><b>₹650</b></li>
+      </ul>
+    </section>
+    <section id="hours" class="price">
+      <h2>Hours</h2>
+      <p class="faint">Tuesday to Sunday, 8 am to 1 pm. Pick up from Baner, or delivery within 5 km for ₹40.</p>
+    </section>
+    <section id="order" class="contact">
+      <h2>Order</h2>
+      <form id="contact-form">
+        <label>Your name <input name="name" required></label>
+        <label>Phone <input name="phone" type="tel" required></label>
+        <label>What would you like? <textarea name="msg" rows="3"></textarea></label>
+        <button type="submit">Send order</button>
+        <p id="thanks" class="thanks" hidden>Thanks. We’ll confirm on WhatsApp tonight.</p>
+      </form>
+    </section>
+  </main>
+  <footer>© Crumb & Co.</footer>
+  <script src="script.js"></script>
+</body>
+</html>`;
+const MENU_CSS = `.menu { padding: 6vh 6vw; border-top: 1px solid var(--line); }
+.items { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; max-width: 560px; }
+.items li { display: flex; justify-content: space-between; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.items b { color: var(--accent); }
+.total { margin-top: 14px; font-weight: 600; }`;
+const ORDER_JS = `// Adds up an order: prices in rupees, delivery ₹40 under ₹500.
+function orderTotal(items) {
+  const sum = items.reduce((s, i) => s + i.price * i.qty, 0);
+  return sum > 0 && sum < 500 ? sum + 40 : sum;
+}
+if (typeof module !== 'undefined') module.exports = { orderTotal };`;
+const ORDER_TEST = `// Run with: node --test
+const test = require('node:test');
+const assert = require('node:assert');
+const { orderTotal } = require('./order.js');
+
+test('adds delivery under ₹500', () => {
+  assert.equal(orderTotal([{ price: 90, qty: 2 }]), 220);
+});
+test('free delivery from ₹500', () => {
+  assert.equal(orderTotal([{ price: 650, qty: 1 }]), 650);
+});`;
+const SCRIPT_JS = `// The order form: shows a thank-you note and the total.
+document.getElementById('contact-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  document.getElementById('thanks').hidden = false;
+  e.target.reset();
+});`;
+export function builderAnswer(last: string) {
+  if (/test|total/i.test(last)) return `Added an order total that charges ₹40 delivery under ₹500, and two tests for it. The page loads it before the form script.\n\n=== FILE: order.js ===\n${ORDER_JS}\n=== END ===\n=== FILE: order.test.js ===\n${ORDER_TEST}\n=== END ===\n=== FILE: index.html ===\n${BAKERY_HTML.replace('<script src="script.js"></script>', '<script src="order.js"></script>\n  <script src="script.js"></script>')}\n=== END ===\n=== FILE: script.js ===\n${SCRIPT_JS}\n=== END ===`;
+  return `Turned the page into Crumb & Co.'s: a bakery hero, a menu with prices, opening hours and an order form. The menu styles are in their own file.\n\n=== FILE: index.html ===\n${BAKERY_HTML}\n=== END ===\n=== FILE: menu.css ===\n${MENU_CSS}\n=== END ===`;
+}
+
 export function demoAnswer(last: string, system = '', model = '', first = ''): string {
   if (system.includes('Study mode is on')) { const a = studyAnswer(first || last, last); if (a) return a; }
   if (/You can't see pictures|^What is in this picture/.test(last) || last.startsWith('\u0000pic')) return 'It’s a digital illustration of honeycomb: a diagonal band of glossy golden cells across a dark hexagon grid, with a few honeybees working along it. Some cells are full and some are only half filled, which gives it depth.\n\nWant me to describe the colours for a design brief, or turn it into a mood board?';
   const t = last.replace(/\n\n\(Make (this|a picture)[\s\S]*$/, '').toLowerCase();
+  if (system.startsWith('You are the builder')) return builderAnswer(last);
   if (system.startsWith('You check')) return 'AGREE';
   if (system.startsWith('Split')) return PLAN_PARTS;
   if (system.startsWith('You are one bee')) return BEE(last.split('Your part: ')[1] ?? 'This part');
@@ -302,7 +386,7 @@ export function demoStream(body: { model?: string; messages?: { role: string; co
   const stream = new ReadableStream({
     async start(c) {
       for (const p of parts) {
-        c.enqueue(enc.encode(`data: ${JSON.stringify({ model: 'demo', choices: [{ delta: { content: p } }] })}\n\n`));
+        c.enqueue(enc.encode(`data: ${JSON.stringify({ model: body.model || 'demo', choices: [{ delta: { content: p } }] })}\n\n`));
         await new Promise((r) => setTimeout(r, pause));
       }
       c.enqueue(enc.encode('data: [DONE]\n\n'));
