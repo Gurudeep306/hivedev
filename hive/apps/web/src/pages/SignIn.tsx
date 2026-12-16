@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { get, message, post } from '../api';
-import { passkeyError, passkeysSupported, signInWithPasskey } from '../passkey';
 import { AuthLayout } from '../ui/Art';
 import { Icon, Mark, St } from '../ui/icons';
 import { Field, Spinner } from '../ui/kit';
@@ -38,7 +37,7 @@ export function GitHubButton({ href, label = 'Continue with GitHub' }: { href: s
   return <a className="btn lg google gh" href={href}><Icon name="github" size={18} />{label}</a>;
 }
 
-/** Username and password, with a show-password button and a Caps Lock warning. */
+/** Email or username and a password, with a show-password button and a Caps Lock warning. */
 function PasswordForm({ onDone, busy, setBusy, setErr, autoFocus }: { onDone: () => void; busy: boolean; setBusy: (b: boolean) => void; setErr: (e?: string) => void; autoFocus?: boolean }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -51,7 +50,7 @@ function PasswordForm({ onDone, busy, setBusy, setErr, autoFocus }: { onDone: ()
   const key = (e: React.KeyboardEvent) => setCaps(e.getModifierState?.('CapsLock') ?? false);
   return (
     <form className="col gap12" onSubmit={submit}>
-      <Field id="u" label="Username"><div className="ic-wrap"><Icon name="user" size={16} /><input id="u" className="input" autoComplete="username webauthn" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus={autoFocus} /></div></Field>
+      <Field id="u" label="Email or username"><div className="ic-wrap"><Icon name="user" size={16} /><input id="u" className="input" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus={autoFocus} /></div></Field>
       <Field id="p" label="Password">
         <div className="pw-wrap ic-wrap">
           <Icon name="lock" size={16} />
@@ -84,18 +83,6 @@ export function SignIn() {
   useEffect(() => { get<Options>('/api/auth/options').then(setOpts, () => setOpts({ google: false, signupOpen: false })); }, []);
 
   const finish = (to: string) => nav(to, { replace: true });
-  // Passkey autofill: the browser offers saved passkeys right in the username field.
-  useEffect(() => {
-    if (!passkeysSupported()) return;
-    let live = true;
-    signInWithPasskey(true).then(() => live && finish(next)).catch(() => {});
-    return () => { live = false; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const passkey = async (to: string) => {
-    setBusy(true); setErr(undefined);
-    try { await signInWithPasskey(); finish(to); } catch (e) { setErr(passkeyError(e)); } finally { setBusy(false); }
-  };
   const pick = (m: Mode) => { setMode(m); setErr(undefined); store.set('hive-signin-mode', m); };
   const arrows = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -127,27 +114,26 @@ export function SignIn() {
             {urlErr === 'bot_check' && opts?.turnstile && <Turnstile siteKey={opts.turnstile} onToken={setHuman} />}
             <GoogleButton on={!!opts?.google} href={`/api/auth/google/start?next=${encodeURIComponent(next)}${human ? `&human=${encodeURIComponent(human)}` : ''}`} />
             {opts?.github && <GitHubButton href={`/api/auth/github/start?next=${encodeURIComponent(next)}${human ? `&human=${encodeURIComponent(human)}` : ''}`} />}
-            <button className="btn lg alt" onClick={() => void passkey(next)} disabled={busy}>{busy ? <Spinner /> : <Icon name="passkey" />}Continue with passkey</button>
-            <div className="or">or with a password</div>
+            <div className="or">or with your email</div>
             <PasswordForm onDone={() => finish(next)} busy={busy} setBusy={setBusy} setErr={setErr} />
           </div>
         ) : (
-          <TeamPane initial={urlTeam} join={urlJoin} opts={opts} busy={busy} setBusy={setBusy} setErr={setErr} passkey={passkey} finish={finish} />
+          <TeamPane initial={urlTeam} join={urlJoin} opts={opts} busy={busy} setBusy={setBusy} setErr={setErr} finish={finish} />
         )}
 
         <p className="fine">
-          Lost your passkey? <Link to="/recover">Use a recovery code</Link>.{' '}
+          Can’t sign in? <Link to="/recover">Use a recovery code</Link>.{' '}
           {opts?.signupOpen && <>New here? <Link to="/sign-up">{opts.mode === 'approval' ? 'Ask for an account' : 'Make an account'}</Link> · </>}<Link to="/">About Hive</Link>
         </p>
-        <div className="auth-trust"><span><Icon name="lock" size={13} />Hashed passwords</span><span><Icon name="shield" size={13} />Phish-proof passkeys</span></div>
+        <div className="auth-trust"><span><Icon name="lock" size={13} />Hashed passwords</span><span><Icon name="shield" size={13} />Bot-checked sign-up</span></div>
       </div>
     </AuthLayout>
   );
 }
 
 /** Team sign-in: find the team by its address, show its ways in, or join one with a code. */
-function TeamPane({ initial, join, opts, busy, setBusy, setErr, passkey, finish }: {
-  initial: string; join: string; opts?: Options; busy: boolean; setBusy: (b: boolean) => void; setErr: (e?: string) => void; passkey: (to: string) => Promise<void>; finish: (to: string) => void;
+function TeamPane({ initial, join, opts, busy, setBusy, setErr, finish }: {
+  initial: string; join: string; opts?: Options; busy: boolean; setBusy: (b: boolean) => void; setErr: (e?: string) => void; finish: (to: string) => void;
 }) {
   const [addr, setAddr] = useState(initial || store.get('hive-last-team') || '');
   const [team, setTeam] = useState<Team | null>();
@@ -183,8 +169,8 @@ function TeamPane({ initial, join, opts, busy, setBusy, setErr, passkey, finish 
         <>
           <div className="team-tile"><span className="mono-tile" aria-hidden="true">{initials(team.name)}</span><div><b>{team.name}</b><small>{location.host}/{team.slug}</small></div></div>
           {team.google && <GoogleButton on href={`/api/auth/google/start?team=${team.slug}&next=${encodeURIComponent(to)}`} note={team.google.domain ? `Only @${team.google.domain} accounts.` : undefined} />}
-          <button className="btn lg alt" onClick={() => void passkey(to)} disabled={busy}>{busy ? <Spinner /> : <Icon name="passkey" />}Continue with passkey</button>
-          {pw ? <PasswordForm onDone={() => finish(to)} busy={busy} setBusy={setBusy} setErr={setErr} autoFocus /> : <button className="btn ghost lg" onClick={() => setPw(true)}>Use a password</button>}
+          {opts?.github && <GitHubButton href={`/api/auth/github/start?next=${encodeURIComponent(to)}`} />}
+          {pw ? <PasswordForm onDone={() => finish(to)} busy={busy} setBusy={setBusy} setErr={setErr} autoFocus /> : <button className="btn ghost lg" onClick={() => setPw(true)}>Use email and password</button>}
         </>
       )}
       <JoinCode initial={join} opts={opts} busy={busy} setBusy={setBusy} setErr={setErr} finish={finish} />
@@ -231,7 +217,7 @@ function JoinCode({ initial, opts, busy, setBusy, setErr, finish }: { initial: s
               <form className="col gap12" onSubmit={(e) => void create(e)}>
                 <Field id="j-name" label="Your name"><input id="j-name" className="input" autoComplete="name" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required maxLength={60} /></Field>
                 <Field id="j-user" label="Username" hint="2–32 letters, numbers, dots, dashes or underscores."><input id="j-user" className="input" autoComplete="username" autoCapitalize="none" spellCheck={false} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} required maxLength={32} /></Field>
-                <Field id="j-pass" label="Password" hint="At least 12 characters. You can add a passkey right after."><input id="j-pass" className="input" type="password" autoComplete="new-password" minLength={12} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></Field>
+                <Field id="j-pass" label="Password" hint="At least 12 characters."><input id="j-pass" className="input" type="password" autoComplete="new-password" minLength={12} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></Field>
                 <button className="btn primary lg" disabled={busy}>{busy && <Spinner />}Join {found.name}</button>
               </form>
             </>

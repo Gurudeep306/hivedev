@@ -23,7 +23,6 @@ export function Home() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const steps: { done: boolean; title: string; body: string; to: string; cta: string; show: boolean }[] = [
-    { done: me.passkeys > 0, title: 'Add a passkey', body: 'Sign in with your fingerprint or face. Nothing to leak.', to: '/settings/security', cta: 'Add passkey', show: true },
     { done: me.recoveryCodesLeft >= 5, title: 'Keep recovery codes', body: `${me.recoveryCodesLeft} of 10 left. Make new ones if you used some.`, to: '/settings/security', cta: 'Open settings', show: true },
   ];
   const ready = steps.filter((s) => s.show && !s.done);

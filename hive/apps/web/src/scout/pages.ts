@@ -17,7 +17,7 @@ const P: [RegExp, PageHelp][] = [
   [/^\/settings\/appearance/, { name: 'Appearance', what: 'How Hive looks: dark or light, text size and motion.', can: ['Turn off motion here or in your system settings.'] }],
   [/^\/settings\/memory/, { name: 'Memory', what: 'What AIs remember about you between chats. Nothing is kept unless you allow it.', can: ['Read, edit or delete anything remembered.'] }],
   [/^\/settings\/scout/, { name: 'Scout settings', what: 'What Scout may do in your code projects: whether it starts runs by itself, and how many at a time or per day.', can: ['Turn Scout’s code work on or off.', 'The bee on every page has her own options: open her and press the menu. Ctrl + . hides or brings her back.'] }],
-  [/^\/settings/, { name: 'Settings', what: 'Your account, security, chat defaults and how Hive looks.', can: ['Add a passkey under Security for the safest sign-in.'] }],
+  [/^\/settings/, { name: 'Settings', what: 'Your account, security, chat defaults and how Hive looks.', can: ['Set your default AI, answer length and language under Chat & AI.'] }],
   [/^\/admin/, { name: 'Admin', what: 'Run this Hive: people, limits, which AIs are allowed, usage and the audit log.', can: ['Set a daily limit per person.', 'Post an announcement for everyone.'] }],
   [/^\/inbox/, { name: 'Inbox', what: 'Things that need you: questions from running work, reminders and scheduled answers.', can: ['Answer straight from here.'] }],
   [/^\/build/, { name: 'Build with agents', what: 'Bigger code work on your own repositories, run by coding agents on your laptop or on GitHub.', can: ['Write a Work Order, start a run, and review before anything is merged.'] }],

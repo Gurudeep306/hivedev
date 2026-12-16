@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+- **Sign-in is simpler.** Google, GitHub, or your email (or username) and password; the Team tab and join codes stay.
+  Passkeys are no longer offered at sign-in or pushed anywhere (still optional in Settings → Security, e.g. for locking keys).
+- **Sign-in art.** Bees are larger and cast soft shadows that follow how high they fly; golden sparks rise when one fills a
+  cell; a honey light travels slowly round the sign-in card.
+
 ### Fixed
 - **The bottom of the page no longer hides below the screen.** On a laptop the sidebar made the whole page scroll, so
   your name, theme switch and the bottom of the page only showed after scrolling; now the sidebar scrolls by itself with

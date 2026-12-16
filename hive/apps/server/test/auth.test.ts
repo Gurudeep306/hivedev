@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { sessions } from '../src/db/schema.js';
+import { eq } from 'drizzle-orm';
+import { sessions, users } from '../src/db/schema.js';
 import { SoftPasskey } from './authenticator.js';
 import { Client, invite, makeApp, ORIGIN, PASSWORD, setupOwner } from './helpers.js';
 
@@ -56,6 +57,20 @@ describe('passwords and sessions', () => {
     await c.post('/api/auth/logout');
     expect((await c.get('/api/auth/me')).status).toBe(401);
   });
+  it('signs in with an email too, never when two accounts share it', async () => {
+    const { c: owner } = await setupOwner(t);
+    const db = t.app.hive.db;
+    db.update(users).set({ email: 'Owner@Example.test' }).where(eq(users.username, 'owner')).run();
+    const c = new Client(t.app);
+    expect((await c.post('/api/auth/login', { username: 'owner@example.test', password: 'wrong password here' })).status).toBe(401);
+    expect((await c.post('/api/auth/login', { username: ' OWNER@example.test ', password: PASSWORD })).status).toBe(200);
+    // A second account with the same email: neither signs in by email; usernames still work.
+    const m = await invite(owner, 'member', 'maya');
+    db.update(users).set({ email: 'owner@example.test' }).where(eq(users.id, m.id)).run();
+    expect((await new Client(t.app).post('/api/auth/login', { username: 'owner@example.test', password: PASSWORD })).status).toBe(401);
+    expect((await new Client(t.app).post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  });
+
   it('rate-limits password guessing', async () => {
     await setupOwner(t);
     const c = new Client(t.app);

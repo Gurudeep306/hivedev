@@ -42,13 +42,21 @@
 @keyframes hs-pour { from { transform: scale(var(--from)) translateY(4%); opacity: .7; } }
 .honey-strap .ring { fill: none; stroke: var(--honey); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; animation: hs-ring 1.2s var(--ease) both; }
 @keyframes hs-ring { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
-@media (prefers-reduced-motion: reduce) { .honey-strap .hy-g, .honey-strap .hy.part, .honey-strap .hy-pour, .honey-strap .ring { animation: none; } .honey-strap .sheen { display: none; } }
+.honey-strap .bshadow { fill: oklch(0.12 0.03 60); filter: blur(3px); }
+.honey-strap .spark { fill: oklch(0.95 0.08 90); opacity: 0; animation: hs-spark 1.2s var(--sd) cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes hs-spark { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; translate: var(--sx) var(--sy); } }
+@media (prefers-reduced-motion: reduce) { .honey-strap .hy-g, .honey-strap .hy.part, .honey-strap .hy-pour, .honey-strap .ring, .honey-strap .spark { animation: none; } .honey-strap .sheen { display: none; } }
 
 /* The form side: a soft honey light at the top, the form on a hairline card with a lit top edge */
 .form-side { background: radial-gradient(70% 45% at 50% -8%, var(--honey-soft), transparent 70%); }
 .auth-card { position: relative; padding: 36px 36px 30px; border-radius: 22px; background: linear-gradient(180deg, oklch(1 0 0 / .025), transparent 40%), var(--panel);
   box-shadow: 0 0 0 1px var(--line), 0 1px 0 oklch(1 0 0 / .04) inset, 0 30px 80px -30px oklch(0 0 0 / .55), 0 12px 24px -16px oklch(0 0 0 / .4); animation: auth-in .5s var(--ease) both; }
-.auth-card::before { content: ''; position: absolute; top: -1px; left: 18%; right: 18%; height: 1px; background: linear-gradient(90deg, transparent, var(--honey), transparent); opacity: .7; }
+/* A thin honey light that travels slowly round the card's edge. */
+@property --sweep { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.auth-card::before { content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none; background: conic-gradient(from var(--sweep), transparent 0 62%, color-mix(in oklch, var(--honey) 35%, transparent) 76%, var(--honey) 86%, transparent 94%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: auth-sweep 7s linear infinite; }
+@keyframes auth-sweep { to { --sweep: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .auth-card::before { animation: none; } }
 [data-theme='light'] .auth-card { box-shadow: 0 0 0 1px var(--line), 0 30px 70px -34px oklch(0.4 0.05 70 / .35), 0 10px 20px -14px oklch(0.4 0.05 70 / .2); }
 .auth-card .form { width: min(360px, 100%); }
 .ic-wrap { position: relative; }

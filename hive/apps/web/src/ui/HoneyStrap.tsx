@@ -10,7 +10,7 @@ import { BeeShape, ease, hexPts, reduced } from './Bees';
  */
 
 type Cell = { id: string; x: number; y: number; k: number; cap: boolean; i: number };
-type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: Cell; a: number; bank: number };
+type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: Cell; a: number; bank: number; alt: number };
 
 const W = 900, H = 1100, R = 24;
 const FULL = 0.55, EDGE = 0.24, SPILL = 0.06;
@@ -44,7 +44,7 @@ function Honey({ c, hr }: { c: Cell; hr: number }) {
   );
 }
 
-export const HoneyStrap = memo(function HoneyStrap({ fly = 4, beeSize = 1.7 }: { fly?: number; beeSize?: number }) {
+export const HoneyStrap = memo(function HoneyStrap({ fly = 4, beeSize = 2.1 }: { fly?: number; beeSize?: number }) {
   const cells = useMemo(comb, []);
   const hr = R * 0.9;
   const full = useMemo(() => cells.filter((c) => c.k >= FULL), [cells]);
@@ -57,6 +57,7 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 4, beeSize = 1.7 }: {
   const svg = useRef<SVGSVGElement>(null);
   const glow = useRef<SVGCircleElement>(null);
   const beeEls = useRef<(SVGGElement | null)[]>([]);
+  const shadowEls = useRef<(SVGEllipseElement | null)[]>([]);
   const trailEls = useRef<(SVGPathElement | null)[]>([]);
   const pointer = useRef({ x: 0, y: 0, on: false });
   const done = useRef(new Set<string>());
@@ -77,7 +78,7 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 4, beeSize = 1.7 }: {
       Object.assign(f, { fx: f.x, fy: f.y, tx, ty, target: t, t0: now, dur: 1500 + dist * 6 + Math.random() * 700, rest: 0, cx: (f.x + tx) / 2 - (dy / dist) * bend, cy: (f.y + ty) / 2 + (dx / dist) * bend });
     };
     const now0 = performance.now();
-    const fl: Flight[] = start.map((c, i) => { const f = { x: c.x, y: c.y, a: 0, bank: 0 } as Flight; plan(f, now0 - i * 600, pick()); return f; });
+    const fl: Flight[] = start.map((c, i) => { const f = { x: c.x, y: c.y, a: 0, bank: 0, alt: 1 } as Flight; plan(f, now0 - i * 600, pick()); return f; });
     const trails: [number, number][][] = fl.map(() => []);
 
     const tick = (now: number) => {
@@ -117,6 +118,10 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 4, beeSize = 1.7 }: {
         if (tr.length > 22) tr.shift();
         trailEls.current[i]?.setAttribute('d', tr.length > 1 ? 'M' + tr.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L') : '');
         g.classList.toggle('resting', !flying);
+        // A soft shadow on the comb: it drifts away and fades as the bee climbs, and tucks in under it when it lands.
+        f.alt += ((flying ? 1 : 0) - f.alt) * Math.min(1, dt / 260);
+        shadowEls.current[i]?.setAttribute('transform', `translate(${(f.x + 4 + f.alt * 16).toFixed(1)} ${(f.y + 7 + f.alt * 24).toFixed(1)}) scale(${(1 + f.alt * 0.45).toFixed(2)})`);
+        shadowEls.current[i]?.setAttribute('opacity', (0.5 - f.alt * 0.26).toFixed(2));
         const flip = Math.abs((((f.a % 360) + 360) % 360) - 180) < 90;
         g.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)}) scale(1 ${((flip ? -1 : 1) * (1 - f.bank * 0.3)).toFixed(3)})`);
       });
@@ -173,8 +178,12 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 4, beeSize = 1.7 }: {
         <g key={c.id} className="hy-pour" style={{ '--from': level(c.k).toFixed(2), transformOrigin: `${c.x}px ${c.y}px` } as React.CSSProperties}>
           <Honey c={{ ...c, cap: false }} hr={hr} />
           <polygon points={hexPts(c.x, c.y, hr)} className="ring" />
+          {/* a few golden sparks rise from the cell as it fills */}
+          {[0, 1, 2, 3, 4, 5].map((k) => <circle key={k} className="spark" cx={c.x + (k - 2.5) * hr * 0.28} cy={c.y} r={1.4 + (k % 3) * 0.5} style={{ '--sd': `${k * 70}ms`, '--sy': `${-28 - (k % 3) * 14}px`, '--sx': `${(k - 2.5) * 5}px` } as React.CSSProperties} />)}
         </g>
       ))}
+      {sitters.map((c, i) => <ellipse key={'ss' + i} className="bshadow" cx={c.x + 3} cy={c.y + 5} rx="13" ry="5.5" opacity=".5" />)}
+      {!still && start.map((_, i) => <ellipse key={'sh' + i} ref={(n) => { shadowEls.current[i] = n; }} className="bshadow" rx="13" ry="5.5" opacity="0" />)}
       {sitters.map((c, i) => <g key={'s' + i} className="sitter" transform={`translate(${c.x - 3} ${c.y - 2}) rotate(${i ? 200 : -24})${i ? ' scale(1 -1)' : ''}`}><BeeShape s={1.5} /></g>)}
       {!still && start.map((_, i) => <path key={'t' + i} ref={(n) => { trailEls.current[i] = n; }} className="trail" />)}
       {!still && start.map((c, i) => <g key={'f' + i} ref={(n) => { beeEls.current[i] = n; }} transform={`translate(${c.x} ${c.y})`} className="flyer"><BeeShape s={beeSize} /></g>)}

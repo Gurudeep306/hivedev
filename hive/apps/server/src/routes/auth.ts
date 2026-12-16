@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { passkeys, recoveryCodes, sessions, users } from '../db/schema.js';
 import { otherSite } from '../auth/sites.js';
@@ -32,8 +32,10 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post('/api/auth/login', limited, async (req, reply) => {
-    const body = z.object({ username: z.string().trim().toLowerCase().max(64), password: z.string().max(200) }).parse(req.body);
-    const u = db.select().from(users).where(eq(users.username, body.username)).get();
+    const body = z.object({ username: z.string().trim().toLowerCase().max(254), password: z.string().max(200) }).parse(req.body);
+    // Email or username. An email shared by more than one account signs none of them in (use the username then).
+    const byEmail = body.username.includes('@') ? db.select().from(users).where(sql`lower(${users.email}) = ${body.username}`).limit(2).all() : [];
+    const u = byEmail.length ? (byEmail.length === 1 ? byEmail[0] : undefined) : db.select().from(users).where(eq(users.username, body.username)).get();
     const ok = await verifyPassword(body.password, u?.passwordHash);
     if (u && ok && u.disabledAt && offMessage(u)) { audit(req, 'auth.login_failed', u.id, { username: body.username, method: 'password', why: u.pendingAt ? 'pending' : 'banned' }, null); throw forbidden(offMessage(u)!); }
     if (!u || !ok || u.disabledAt) { audit(req, 'auth.login_failed', u?.id ?? null, { username: body.username, method: 'password' }, null); throw failed(); }
