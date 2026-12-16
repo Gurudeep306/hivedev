@@ -205,7 +205,7 @@ export default function ScoutDock({ canAct }: { canAct: boolean }) {
       {open && (
         <section id="scout-panel" className={`scout-panel side-${pos.side}${sheet ? ' sheet' : ''}`} role="dialog" aria-modal={sheet || undefined} aria-labelledby="scout-h"
           style={sheet ? undefined : { bottom: Math.max(EDGE, Math.min(pos.bottom, innerHeight - 640)), [pos.side === 'l' ? 'left' : 'right']: EDGE + BEE + 8 }}>
-          <header className="sp-h">
+          <div className="sp-h">
             <span className="sp-av" aria-hidden="true"><Queen size={26} /></span>
             <div className="sp-t"><b id="scout-h">Scout</b><small>{showLog ? 'What I did for you' : `On ${page.name}`}</small></div>
             <button type="button" className={`btn quiet sm sp-logbtn${showLog ? ' on' : ''}`} aria-pressed={showLog} onClick={() => setShowLog((v) => !v)}><Icon name={showLog ? 'chat' : 'layers'} size={15} />{showLog ? 'Chat' : 'Log'}</button>
@@ -219,7 +219,7 @@ export default function ScoutDock({ canAct }: { canAct: boolean }) {
                 <button type="button" onClick={hide}>Hide Scout<span><kbd>Ctrl</kbd><kbd>.</kbd></span></button>
               </div>
             )}
-          </header>
+          </div>
           {showLog ? <Log onGo={(to) => { if (sheet) setOpen(false); nav(to); }} /> : (
             <>
               <div ref={thread} className="sp-thread" role="log" aria-live="polite" aria-label="Chat with Scout">
