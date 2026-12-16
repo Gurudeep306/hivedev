@@ -9,6 +9,7 @@ import { chatBranches, chatFiles, chatMessages, chats, ledger, type ChatMeta } f
 import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { sourcesPrompt, webSearch, type Hit } from './search.js';
+import { quotes, research, researchPrompt, type Depth, type Found } from './research.js';
 import { findLinks, readLink, readsPrompt, type Read } from './read.js';
 import { canOpen } from '../lib/lock.js';
 import { skillsFor } from '../extensions/ext.js';
@@ -442,7 +443,7 @@ export class ChatService {
     return 'ok';
   }
 
-  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; docs?: { name: string; text: string; pages?: number }[]; images?: { name: string; mime: string; data: string }[]; retry?: boolean; mode?: 'single' | 'all' | 'swarm'; check?: boolean; study?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
+  async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; docs?: { name: string; text: string; pages?: number }[]; images?: { name: string; mime: string; data: string }[]; retry?: boolean; mode?: 'single' | 'all' | 'swarm'; check?: boolean; study?: boolean; research?: Depth; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
     const db = this.hive.db;
     let chat = this.get(userId, chatId)!;
     let history = this.messages(chatId);
@@ -460,8 +461,8 @@ export class ChatService {
         .filter((p) => p.data.length > 0 && p.data.length <= 5 * 1024 * 1024 && picOk(p.data, p.mime));
       for (const p of images) db.insert(chatFiles).values({ id: p.id, chatId, userId, name: p.name, mime: p.mime, data: p.data }).run();
       const named = [...docs.map((d) => d.name), ...files.map((f) => f.name)];
-      const meta: ChatMeta | null = req.tool || named.length || images.length || req.web || req.study
-        ? { tool: req.tool, files: named.length ? named : undefined, images: images.length ? images.map((p) => ({ id: p.id, name: p.name })) : undefined, web: req.web || undefined, study: req.study || undefined } : null;
+      const meta: ChatMeta | null = req.tool || named.length || images.length || req.web || req.study || req.research
+        ? { tool: req.tool, files: named.length ? named : undefined, images: images.length ? images.map((p) => ({ id: p.id, name: p.name })) : undefined, web: req.web || req.research ? true : undefined, research: req.research, study: req.study || undefined } : null;
       const m = db.insert(chatMessages).values({ id: newId('cm_'), chatId, role: 'user', text: body.slice(0, 200_000), meta, at: Date.now() }).returning().get();
       history.push(m);
       emit({ t: 'user', message: m });
@@ -506,12 +507,29 @@ export class ChatService {
     const skill = called ? skillsFor(this.hive, userId).find((s) => s.name === called) : undefined;
     if (skill) step('skill', `Followed your skill /${skill.name}`);
     if (skill) system += `\n\nThe person called the installed skill "/${skill.name}" (${skill.description.slice(0, 200)}). Follow its instructions for this reply, as far as they fit a chat. Ignore any part that asks for tools you don't have.\n<skill name="${skill.name}">\n${skill.body.slice(0, 24_000)}\n</skill>`;
-    let hits: Hit[] = [], searchNote: string | undefined;
-    if (req.web ?? lastUser?.meta?.web) {
+    let hits: Hit[] = [], searchNote: string | undefined, found: Found[] = [];
+    const depth = req.retry ? lastUser?.meta?.research : req.research;
+    if (depth) {
+      // Research: plan searches, run them, read the best pages; the AI then writes with numbered sources.
+      emit({ t: 'searching' });
+      const helpers = (await sourcesFor(this.hive, userId, req.sessionId)).filter((x) => x.kind !== 'plan');
+      const r = await research(this.hive, userId, {
+        ask, depth, signal: req.signal, sessionId: req.sessionId,
+        think: async (sys, user) => (await this.firstAnswer(helpers, [{ role: 'system', content: sys }, { role: 'user', content: user }], 0, req.sessionId, req.signal))?.text ?? null,
+        step: (k, label, ms) => step(k, label, ms),
+        found: (list) => emit({ t: 'sources', hits: list.map((f) => ({ title: f.title, url: f.url, snippet: f.snippet })), via: '' }),
+      });
+      found = r.sources;
+      hits = found.map((f) => ({ title: f.title, url: f.url, snippet: f.snippet }));
+      searchNote = r.note;
+      if (r.note) emit({ t: 'sources', hits: [], via: '', note: r.note });
+      system += `\n\n${researchPrompt(found, ask, depth)}`;
+    } else if (req.web ?? lastUser?.meta?.web) {
       emit({ t: 'searching' });
       const at = Date.now();
       const r = await webSearch(this.hive, userId, lastUser?.text.replace(/\n\n<file[\s\S]*$/, '') ?? req.text, req.sessionId);
       hits = r.hits;
+      found = r.hits.map((h) => ({ ...h }));
       searchNote = r.hits.length ? undefined : 'Couldn’t search the web this time.';
       emit({ t: 'sources', hits: r.hits, via: r.via, note: searchNote });
       step('search', r.hits.length ? `Searched the web with ${r.via}: ${r.hits.length} ${r.hits.length === 1 ? 'result' : 'results'}` : 'Couldn’t search the web this time', Date.now() - at);
@@ -566,7 +584,7 @@ export class ChatService {
       emit({ t: 'error', message: req.source && req.source !== 'auto' ? 'That AI can’t answer right now. Pick another or use Auto.' : 'No AI is connected yet. Add a free key in Your AIs (Groq or Gemini take a minute).' });
       return;
     }
-    const base: ChatMeta = { sources: hits.length ? hits.map((h) => ({ title: h.title, url: h.url })) : undefined, searchNote, links: reads.length ? reads.map(({ text: _t, ...r }) => r) : undefined, steps };
+    const base: ChatMeta = { sources: hits.length ? hits.map((h) => ({ title: h.title, url: h.url })) : undefined, research: depth, searchNote, links: reads.length ? reads.map(({ text: _t, ...r }) => r) : undefined, steps };
 
     // Ask every AI at once: one vote card each, you pick the winner.
     if (req.mode === 'all') {
@@ -582,7 +600,7 @@ export class ChatService {
       }));
       const first = outs.findIndex((o) => o.ok);
       if (first < 0) { emit({ t: 'error', message: 'None of your AIs answered this time. Try again in a minute.' }); return; }
-      this.finish(userId, chatId, outs[first]!.text, { ...base, mode: 'all', candidates: outs, source: outs[first]!.source, model: outs[first]!.model }, emit);
+      this.finish(userId, chatId, outs[first]!.text, { ...base, mode: 'all', candidates: outs, source: outs[first]!.source, model: outs[first]!.model }, emit, found);
       return;
     }
 
@@ -637,7 +655,7 @@ export class ChatService {
           if (meta.check) step('check', `${checker.name} checked it: ${meta.check.agree ? 'agrees' : 'has a doubt'}`, Date.now() - at);
         }
       }
-      this.finish(userId, chatId, text, meta, emit);
+      this.finish(userId, chatId, text, meta, emit, found);
       return;
     }
     emit({ t: 'error', message: `Every AI is busy or out right now (${notes.join('; ')}). Try again in a minute, or add another free key in Your AIs.` });
@@ -696,8 +714,13 @@ export class ChatService {
     return add;
   }
 
-  private finish(userId: string, chatId: string, raw: string, meta: ChatMeta, emit: (e: Event) => void) {
+  private finish(userId: string, chatId: string, raw: string, meta: ChatMeta, emit: (e: Event) => void, found?: Found[]) {
     const { text, progress } = takeProgress(raw);
+    // Each cited source keeps the line from it that best supports what the answer said beside [n].
+    if (meta.sources?.length && found?.length) {
+      const q = quotes(text, found);
+      meta.sources = meta.sources.map((s, i) => (q[i] ? { ...s, quote: q[i]!.slice(0, 300) } : s));
+    }
     if (!meta.steps?.length) delete meta.steps;
     if (progress) { meta.progress = progress; this.track(userId, chatId, progress); }
     const m = this.hive.db.insert(chatMessages).values({ id: newId('cm_'), chatId, role: 'assistant', text, meta, at: Date.now() }).returning().get();

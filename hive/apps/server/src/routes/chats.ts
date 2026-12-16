@@ -410,6 +410,35 @@ export async function chatRoutes(app: FastifyInstance) {
       .header('content-security-policy', "default-src 'none'; sandbox").type(f.mime).send(f.data);
   });
 
+  // A site's small logo for source cards, fetched by Hive from one icon service so your browser never contacts the sites.
+  const icons = new Map<string, { at: number; type: string; data: Buffer } | null>();
+  app.get<{ Querystring: { host?: string } }>('/api/favicon', { config: { rateLimit: { max: 240, timeWindow: '1 minute' } } }, async (req, reply) => {
+    requireUser(req);
+    const host = String(req.query.host ?? '').toLowerCase();
+    if (!/^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) throw notFound('No such site.');
+    let hit = icons.get(host);
+    if (hit === undefined || (hit && Date.now() - hit.at > 86_400_000)) {
+      hit = null;
+      try {
+        const r = await hive.fetch(`https://icons.duckduckgo.com/ip3/${host}.ico`, { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'hive-server' } });
+        const type = (r.headers.get('content-type') ?? '').split(';')[0]!.trim();
+        const data = Buffer.from(await r.arrayBuffer());
+        if (r.ok && /^image\/(x-icon|vnd\.microsoft\.icon|png|gif|webp|jpeg)$/.test(type) && data.length > 0 && data.length <= 64 * 1024) hit = { at: Date.now(), type, data };
+      } catch { /* no logo: the card shows the site's first letter */ }
+      if (icons.size > 2000) icons.delete(icons.keys().next().value!);
+      icons.set(host, hit);
+    }
+    // No logo: a quiet letter tile, so cards stay even and the browser logs no error.
+    if (!hit) {
+      const parts = host.split('.');
+      const letter = (parts.length > 1 ? parts[parts.length - 2]! : host).charAt(0).toUpperCase();
+      return reply.header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff').type('image/svg+xml')
+        .send(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#3a3326"/><text x="16" y="21.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="600" fill="#f2c14e">${letter}</text></svg>`);
+    }
+    return reply.header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff')
+      .header('content-security-policy', "default-src 'none'; sandbox").type(hit.type).send(hit.data);
+  });
+
   const PIC = z.object({ name: z.string().max(200), mime: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']), data: z.string().max(7_000_000).regex(/^[A-Za-z0-9+/=]+$/) });
   app.post<{ Params: { id: string } }>('/api/chats/:id/send', { bodyLimit: 40 * 1024 * 1024, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const u = requireUser(req);
@@ -426,6 +455,7 @@ export async function chatRoutes(app: FastifyInstance) {
       mode: z.enum(['single', 'all', 'swarm']).optional(),
       check: z.boolean().optional(),
       study: z.boolean().optional(),
+      research: z.enum(['quick', 'standard', 'deep']).optional(),
     }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0 || (x.images?.length ?? 0) > 0 || (x.docs?.length ?? 0) > 0, 'Write a message.').parse(req.body);
     const capped = dailyBlock(hive, u.id);
     if (capped) throw new HttpError(429, 'daily_limit', capped);

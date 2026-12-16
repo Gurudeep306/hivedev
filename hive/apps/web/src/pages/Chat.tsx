@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Thinking, type Step } from '../chat/Thinking';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
@@ -20,10 +21,10 @@ const TeamPanel = lazy(() => import('../chat/TeamPanel'));
 /** Big, many-part jobs: Team up is offered first (the same test the server uses). */
 const isBig = (t: string) => /\b(full|complete|detailed|comprehensive|in-depth|in depth|thorough|entire|whole)\b/i.test(t) && /\b(report|plan|guide|course|curriculum|research|analysis|handbook|itinerary|syllabus|proposal|ebook|book|study plan|business plan)\b/i.test(t);
 
-type Src = { title: string; url: string };
+type Src = { title: string; url: string; quote?: string };
 type Link1 = { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string };
 type Progress = { topic: string; step: number; of: number };
-type Meta = { thinking?: { text: string; ms: number }; steps?: Step[]; source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; images?: { id: string; name: string }[]; blind?: boolean; links?: Link1[]; study?: boolean; progress?: Progress; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm' | 'teamup'; teamup?: string; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
+type Meta = { research?: Depth; thinking?: { text: string; ms: number }; steps?: Step[]; source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; images?: { id: string; name: string }[]; blind?: boolean; links?: Link1[]; study?: boolean; progress?: Progress; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm' | 'teamup'; teamup?: string; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; meta: Meta; at: number };
 type Source = { id: string; name: string; model: string; free: boolean; house: boolean };
 type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'waking'; source: string } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string }
@@ -32,6 +33,13 @@ type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: st
   | { t: 'limit'; source: string; label: string; resetsAt: number | null; switchTo: { id: string; name: string }[] }
   | { t: 'reading'; urls: string[] } | { t: 'read'; items: Link1[] }
   | { t: 'think'; d: string } | { t: 'step'; step: Step };
+type Depth = 'quick' | 'standard' | 'deep';
+/** How deep the web search goes. The numbers are what the server really does (research.ts). */
+export const DEPTH: Record<Depth, { label: string; hint: string; chip: string }> = {
+  quick: { label: 'Quick', hint: '1 search, reads up to 2 pages', chip: 'Web search' },
+  standard: { label: 'Standard', hint: '3 planned searches, reads up to 4 pages', chip: 'Research' },
+  deep: { label: 'Deep', hint: '5 searches, reads up to 10 pages, writes a report', chip: 'Deep research' },
+};
 type Mode = 'all';
 const MODES: Record<Mode, { icon: string; label: string; hint: string }> = {
   all: { icon: 'cards', label: 'Ask every AI', hint: 'Each AI answers; you pick the best' },
@@ -70,6 +78,8 @@ export function Chat() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [answered, setAnswered] = useState(0);
   const [web, setWeb] = useState(() => localStorage.getItem('hive.chat.web') === '1');
+  const [depth, setDepth] = useState<Depth>(() => (['quick', 'standard', 'deep'].includes(localStorage.getItem('hive.chat.depth') ?? '') ? localStorage.getItem('hive.chat.depth') as Depth : 'standard'));
+  const dm = useMenu<HTMLSpanElement>(); const [depthOpen, setDepthOpen] = [dm.open, dm.setOpen];
   const [share, setShare] = useState<ShareState>({ url: null, expiresAt: null, locked: false }); const shared = share.url;
   const [sharing, setSharing] = useState(false);
   const ex = useMenu<HTMLSpanElement>();
@@ -129,6 +139,7 @@ export function Chat() {
   }, [params, setParams]);
   useEffect(() => { localStorage.setItem('hive.chat.source', source); }, [source]);
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
+  useEffect(() => { localStorage.setItem('hive.chat.depth', depth); }, [depth]);
   useEffect(() => {
     setOpen(null); setFull(false);
     if (!id) { setMsgs([]); setTitle(null); setShare({ url: null, expiresAt: null, locked: false }); setLoading(false); setStudy(params.get('study') === '1'); setTimeout(() => box.current?.focus(), 0); return; }
@@ -242,7 +253,7 @@ export function Chat() {
       const res = await fetch(`/api/chats/${chatId}/send`, {
         method: 'POST', credentials: 'same-origin', signal: ctl.signal,
         headers: { 'x-hive': '1', 'content-type': 'application/json' },
-        body: JSON.stringify({ text: body, source: opts.source ?? source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry || !files.some((f) => !f.big) ? undefined : files.filter((f) => !f.big).map(({ name, text: tx }) => ({ name, text: tx })), docs: opts.retry || !files.some((f) => f.big) ? undefined : files.filter((f) => f.big).map(({ name, text: tx, pages }) => ({ name, text: tx, pages })), images: opts.retry || !pics.length ? undefined : pics.map(({ name, mime, data }) => ({ name, mime, data })), retry: opts.retry || undefined, mode: md ?? 'single', study: study || undefined }),
+        body: JSON.stringify({ text: body, source: opts.source ?? source, web: opts.retry ? undefined : web || undefined, research: opts.retry || !web ? undefined : depth, tool: t ?? undefined, files: opts.retry || !files.some((f) => !f.big) ? undefined : files.filter((f) => !f.big).map(({ name, text: tx }) => ({ name, text: tx })), docs: opts.retry || !files.some((f) => f.big) ? undefined : files.filter((f) => f.big).map(({ name, text: tx, pages }) => ({ name, text: tx, pages })), images: opts.retry || !pics.length ? undefined : pics.map(({ name, mime, data }) => ({ name, mime, data })), retry: opts.retry || undefined, mode: md ?? 'single', study: study || undefined }),
       });
       if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); throw new Error(j.message ?? 'Couldn’t send. Try again.'); }
       if (opts.retry) setMsgs((m) => (m.at(-1)?.role === 'assistant' ? m.slice(0, -1) : m));
@@ -287,7 +298,7 @@ export function Chat() {
       setLive(null); stop.current = null; justMade.current = null; chatsChanged(); setAnswered((n) => n + 1);
       setTimeout(() => box.current?.focus(), 0);
     }
-  }, [text, tool, files, pics, reading, study, live, id, nav, source, toast, web, mode, team, startTeam]);
+  }, [text, tool, files, pics, reading, study, live, id, nav, source, toast, web, depth, mode, team, startTeam]);
 
   // Started from the Study page (or a link): ask straight away.
   const asked = useRef(false);
@@ -409,7 +420,21 @@ export function Chat() {
           <input ref={fileIn} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
         </div>
         <ModelPicker value={source} onChange={setSource} tick={answered} />
-        <button type="button" className={`cp-toggle${web ? ' on' : ''}`} aria-pressed={web} onClick={() => setWeb((x) => !x)} title="Search the web and show sources"><Icon name="globe" size={16} /><span>Search</span></button>
+        <span className={`cp-search${web ? ' on' : ''}`} ref={dm.ref}>
+          <button type="button" className={`cp-toggle${web ? ' on' : ''}`} aria-pressed={web} onClick={() => setWeb((x) => !x)} title={`Search the web and show sources · ${DEPTH[depth].label}: ${DEPTH[depth].hint}`}><Icon name="globe" size={16} /><span>{web && depth !== 'quick' ? DEPTH[depth].chip : 'Search'}</span></button>
+          <button type="button" className="cp-toggle cp-depth" aria-label={`How deep to search: ${DEPTH[depth].label}`} aria-haspopup="menu" aria-expanded={depthOpen} onClick={() => setDepthOpen((x) => !x)}><Icon name="down" size={12} /></button>
+          {depthOpen && (
+            <span className="cp-menu" role="menu" aria-label="How deep to search">
+              {(Object.keys(DEPTH) as Depth[]).map((k) => (
+                <button key={k} type="button" role="menuitemradio" aria-checked={depth === k} className="dp-item" onClick={() => { setDepth(k); setWeb(true); setDepthOpen(false); box.current?.focus(); }}>
+                  <span className={`dp-bars d-${k}`} aria-hidden="true"><i /><i /><i /></span>
+                  <span className="dp-txt"><b>{DEPTH[k].label}</b><small>{DEPTH[k].hint}</small></span>
+                  {depth === k && <Icon name="check" size={14} />}
+                </button>
+              ))}
+            </span>
+          )}
+        </span>
         <button type="button" className={`cp-toggle${study ? ' on' : ''}`} aria-pressed={study} onClick={() => setStudy((x) => !x)} title="Study mode: Scout teaches step by step and asks you questions"><Icon name="study" size={16} /><span>Study</span></button>
         <button type="button" className={`cp-toggle${team ? ' on' : ''}`} aria-pressed={team} onClick={() => setTeam((x) => !x)} title="Team up: several AIs write each part, a judge picks the best, one answer comes back"><Icon name="hex" size={16} /><span>Team up</span></button>
         <span className="grow" />
@@ -534,16 +559,41 @@ export function Chat() {
 /** Hides <remember> lines and turns [1] into a link to that source. */
 export const tidy = (md: string, sources?: Src[]) => {
   let t = md.replace(/<remember>[\s\S]*?(<\/remember>|$)/gi, '');
-  if (sources?.length) t = t.replace(/\[(\d{1,2})\](?!\()/g, (m, n) => { const s = sources[Number(n) - 1]; return s ? `[[${n}]](${s.url})` : m; });
+  // [n] becomes a small numbered link; hovering it shows the source (see Body).
+  if (sources?.length) t = t.replace(/\[(\d{1,2})\](?!\()/g, (m, n) => { const s = sources[Number(n) - 1]; return s ? `[${n}](${s.url.replace(/[()\s]/g, encodeURIComponent)} "Source ${n}")` : m; });
   return t;
 };
-export function Sources({ list }: { list: Src[] }) {
+const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+/** A site's logo, fetched through Hive; its first letter when it has none. */
+export function Fav({ url, size = 16 }: { url: string; size?: number }) {
+  const host = hostOf(url);
+  const [bad, setBad] = useState(false);
+  return bad || !/\./.test(host)
+    ? <span className="fav letter" style={{ width: size, height: size, fontSize: Math.round(size * 0.62) }} aria-hidden="true">{(host.split('.').at(-2) ?? host).charAt(0).toUpperCase()}</span>
+    : <img className="fav" src={`/api/favicon?host=${encodeURIComponent(host)}`} width={size} height={size} alt="" loading="lazy" onError={() => setBad(true)} />;
+}
+export function SourceCard({ s, n }: { s: Src; n: number }) {
   return (
-    <ol className="cites" aria-label="Sources">
-      {list.map((s, i) => { let host = s.url; try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch { /* keep it */ } return (
-        <li key={i}><a href={s.url} target="_blank" rel="noopener noreferrer" title={s.title}><span className="src-n">{i + 1}</span><span className="src-t">{s.title}</span><span className="src-h">{host}</span></a></li>
-      ); })}
-    </ol>
+    <a className="src-card" href={s.url} target="_blank" rel="noopener noreferrer">
+      <span className="sc-top"><Fav url={s.url} /><span className="sc-host">{hostOf(s.url)}</span><span className="sc-n">{n}</span></span>
+      <b className="sc-t">{s.title}</b>
+      {s.quote && <q className="sc-q">{s.quote}</q>}
+    </a>
+  );
+}
+/** The sources an answer used: logo, title, and the exact line each one supported. */
+export function Sources({ list }: { list: Src[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, 4);
+  return (
+    <section className="srcs" aria-label="Sources">
+      <div className="srcs-h">
+        <span className="srcs-favs" aria-hidden="true">{list.slice(0, 4).map((x) => <Fav key={x.url} url={x.url} size={18} />)}</span>
+        <b>{list.length} {list.length === 1 ? 'source' : 'sources'}</b>
+        {list.length > 4 && <button type="button" className="btn quiet sm" aria-expanded={all} onClick={() => setAll((x) => !x)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
+      </div>
+      <ol className="src-grid">{shown.map((x, i) => <li key={x.url}><SourceCard s={x} n={i + 1} /></li>)}</ol>
+    </section>
   );
 }
 
@@ -589,8 +639,24 @@ function StudyStrip({ msgs, onSay }: { msgs: Msg[]; onSay: (t: string) => void }
 
 export function Body({ text, id, open, onOpen, streaming, sources }: { text: string; id: string; open: string | null; onOpen: (k: string) => void; streaming?: boolean; sources?: Src[] }) {
   const segs = useMemo(() => split(tidy(text, sources), id), [text, id, sources]);
+  const [cite, setCite] = useState<{ n: number; x: number; y: number; up: boolean } | null>(null);
+  const hide = useRef<number>(0);
+  const show = (e: React.SyntheticEvent) => {
+    const a = (e.target as HTMLElement).closest?.('a[title^="Source "]');
+    if (!a || !sources?.length) return;
+    clearTimeout(hide.current);
+    const r = a.getBoundingClientRect();
+    const up = r.bottom + 220 > innerHeight;
+    setCite({ n: Number(a.getAttribute('title')!.slice(7)), x: Math.max(12, Math.min(r.left - 20, innerWidth - 340)), y: up ? r.top - 8 : r.bottom + 8, up });
+  };
+  const later = () => { clearTimeout(hide.current); hide.current = window.setTimeout(() => setCite(null), 180); };
+  const src = cite && sources?.[cite.n - 1];
   return (
-    <>
+    <div className="md-wrap" onMouseOver={show} onFocus={show} onMouseOut={later} onBlur={later}>
+      {src && cite && createPortal(
+        <div className={`cite-pop${cite.up ? ' up' : ''}`} role="tooltip" style={{ left: cite.x, top: cite.y }} onMouseEnter={() => clearTimeout(hide.current)} onMouseLeave={later}>
+          <SourceCard s={src} n={cite.n} />
+        </div>, document.body)}
       {segs.map((s, i) => s.type === 'md'
         ? (s.text.trim() ? <Markdown key={i} text={s.text} /> : null)
         : (
@@ -600,7 +666,7 @@ export function Body({ text, id, open, onOpen, streaming, sources }: { text: str
             <span className="ac-open">{open === s.art.key ? 'Open' : 'View'}</span>
           </button>
         ))}
-    </>
+    </div>
   );
 }
 
@@ -634,6 +700,7 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
           </div>
         )}
         {m.meta?.study && <span className="msg-tool"><Icon name="study" size={12} />Study</span>}
+        {m.meta?.research && m.meta.research !== 'quick' && <span className="msg-tool"><Icon name="globe" size={12} />{DEPTH[m.meta.research].chip}</span>}
         {m.meta?.mode === 'teamup' && <span className="msg-tool"><Icon name="hex" size={12} />Team up</span>}
         {(m.meta?.files?.length ?? 0) > 0 && <div className="msg-files">{m.meta!.files!.map((f) => <span key={f} className="cp-chip"><Icon name="doc" size={14} />{f}</span>)}</div>}
         {m.meta?.tool && <span className="msg-tool"><Icon name={KIND_ICON[m.meta.tool]} size={12} />{KIND_LABEL[m.meta.tool]}</span>}

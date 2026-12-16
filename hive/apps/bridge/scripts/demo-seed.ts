@@ -18,7 +18,7 @@ import { fakeModel } from '../test/fake-model.js';
 import { Link } from '../src/link.js';
 import type { Config } from '../src/config.js';
 
-import { demoSearch, demoStream } from './demo-chat.js';
+import { DEMO_PAGES, demoSearch, demoStream } from './demo-chat.js';
 import { demoCatalog, nextDay } from './demo-catalogs.js';
 const PORT = Number(process.env.PORT ?? 4500), PASSWORD = 'demo-password-123';
 const FAKE = fileURLToPath(new URL('../test/fake-agent.mjs', import.meta.url));
@@ -49,7 +49,9 @@ const registry = () => new Response(JSON.stringify({ agents: [
 
 const origin = `http://localhost:${PORT}`;
 const app = await buildApp(loadConfig({ HIVE_ORIGIN: origin, HIVE_DATA_DIR: join(dir, 'data'), HIVE_RP_ID: 'localhost' } as NodeJS.ProcessEnv, { githubApi: GH_API, gitBase: gh.gitBase, githubWeb: GH_API }),
-  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => demoCatalog(String(u)) ?? (String(u) === REGISTRY ? registry() : String(u).startsWith('https://api.groq.com/openai/v1/models') ? groqModels() : String(u).startsWith('https://lite.duckduckgo.com/') ? demoSearch() : (String(u) === 'https://text.pollinations.ai/openai' || JSON.parse(typeof i?.body === 'string' ? i.body : '{}').stream) ? demoStream(JSON.parse(String(i?.body ?? '{}'))) : (await kimi.fetch(u, i)) ?? gh.fetch(u, i))) as typeof fetch });
+  { logger: false, fetch: (async (u: RequestInfo | URL, i?: RequestInit) => demoCatalog(String(u)) ?? (String(u) === REGISTRY ? registry() : String(u).startsWith('https://api.groq.com/openai/v1/models') ? groqModels() : String(u).startsWith('https://lite.duckduckgo.com/') ? demoSearch() : DEMO_PAGES[String(u)] ? new Response(DEMO_PAGES[String(u)], { headers: { 'content-type': 'text/html' } }) : (String(u) === 'https://text.pollinations.ai/openai' || JSON.parse(typeof i?.body === 'string' ? i.body : '{}').stream) ? demoStream(JSON.parse(String(i?.body ?? '{}'))) : (await kimi.fetch(u, i)) ?? gh.fetch(u, i))) as typeof fetch });
+// Demo pages are "public" without asking real DNS (the demo never reaches the internet).
+(app.hive as unknown as { lookup: () => Promise<string[]> }).lookup = async () => ['93.184.216.34'];
 await app.listen({ port: PORT, host: '127.0.0.1' });
 gh.connect(app);
 

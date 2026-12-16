@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Research mode with Quick, Standard and Deep.** The arrow on the Search button picks how deep to go. Standard plans 3
+  searches and reads up to 4 pages; Deep runs 5 searches, reads up to 10 pages, looks for gaps and writes a report with
+  sections, a table and key takeaways. Each search and page read shows live in the steps.
+- **Rich source cards.** Every source shows its site's logo, title and the exact line from it that the answer used
+  (picked from the page's own text, never written by the AI). Hover or focus a citation number to see its source.
 - **See how an answer was made.** When an AI reasons before answering (reasoning models on Groq, OpenRouter and others, or
   Claude Code and Codex through your Bridge), its own thinking streams live in a Thinking card with a timer, then folds
   away as "Thought for 12 s". Every answer also lists the real steps behind it: memory used, project notes and files

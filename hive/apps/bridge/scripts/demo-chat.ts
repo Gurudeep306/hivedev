@@ -367,6 +367,28 @@ export function builderAnswer(last: string) {
   return `Turned the page into Crumb & Co.'s: a bakery hero, a menu with prices, opening hours and an order form. The menu styles are in their own file.\n\n=== FILE: index.html ===\n${BAKERY_HTML}\n=== END ===\n=== FILE: menu.css ===\n${MENU_CSS}\n=== END ===${extra}`;
 }
 
+const REPORT = `Honeybees talk about food mostly by dancing on the comb, and the dance carries both direction and distance. Scent and sound add to it, so recruits know what to look for once they get there.
+
+## The waggle dance
+A forager that found good flowers runs a figure-eight on the comb. The angle of the straight run, compared with straight up, matches the angle between the sun and the food [1]. The longer the waggle run lasts, the farther away the food is [1].
+
+## Near food: the round dance
+For flowers close to the hive, bees use a simpler round dance that only says the food is nearby, without a direction [2].
+
+## Scent and sound
+Foragers carry the floral scent on their bodies, and recruits use it to find the same flowers [3].
+
+| Signal | What it tells | Range |
+|---|---|---|
+| Waggle dance | Direction and distance | far from the hive |
+| Round dance | Food is near | close to the hive |
+| Floral scent | Which flowers | any |
+
+## Key takeaways
+- Direction comes from the angle of the waggle run, relative to the sun [1]
+- Distance comes from how long the run lasts [1]
+- Scent tells recruits which flowers to look for [3]`;
+
 export function demoAnswer(last: string, system = '', model = '', first = ''): string {
   if (system.includes('Study mode is on')) { const a = studyAnswer(first || last, last); if (a) return a; }
   if (/You can't see pictures|^What is in this picture/.test(last) || last.startsWith('\u0000pic')) return 'It’s a digital illustration of honeycomb: a diagonal band of glossy golden cells across a dark hexagon grid, with a few honeybees working along it. Some cells are full and some are only half filled, which gives it depth.\n\nWant me to describe the colours for a design brief, or turn it into a mood board?';
@@ -383,6 +405,9 @@ export function demoAnswer(last: string, system = '', model = '', first = ''): s
   if (/^compare|vs\.? /.test(t)) return COMPARE;
   if (/revise|revision/.test(t)) return model === 'openai' ? REVISE_B : REVISE_A;
   if (/waggle dance means|von frisch/.test(t)) return FRISCH;
+  if (system.startsWith('You plan web research')) return 'honeybee waggle dance meaning\nround dance vs waggle dance\nhow bees use flower scent to recruit';
+  if (system.startsWith('You review web research')) return 'NONE';
+  if (system.includes('Web research (done just now')) return REPORT;
   if (system.includes('Web results (searched')) return WEB;
   if (/i['’]m |i am |my name/.test(t)) return ME;
   if (/slide|deck|present/.test(t)) return SLIDES;
@@ -429,6 +454,13 @@ export function demoStream(body: { model?: string; messages?: { role: string; co
 }
 
 /** DuckDuckGo's lite page, as the demo answers it. */
+/** The pages behind the demo search results, so research can read them (the demo never reaches the internet). */
+export const DEMO_PAGES: Record<string, string> = {
+  'https://en.wikipedia.org/wiki/Waggle_dance': '<html><title>Waggle dance - Wikipedia</title><body><p>The waggle dance is a figure-eight dance of the honey bee. The angle of the straight run, relative to vertical, matches the angle between the sun and the food source. The duration of the waggle run tells the distance to the food, so a longer waggle means food farther away.</p></body></html>',
+  'https://www.britannica.com/animal/honeybee': '<html><title>Honeybee | Britannica</title><body><p>Honeybees communicate food sources by dances. Round dances signal food near the hive without giving a direction; waggle dances signal food farther away.</p></body></html>',
+  'https://www.nature.com/scitable/honeybee-communication': '<html><title>How honeybees communicate</title><body><p>Foragers carry floral scent on their bodies, and recruits use that scent to find the same flowers after following a dance.</p></body></html>',
+};
+
 export function demoSearch(): Response {
   const r = (url: string, title: string, snip: string) => `<tr><td><a rel="nofollow" href="${url}" class='result-link'>${title}</a></td></tr><tr><td class='result-snippet'>${snip}</td></tr>`;
   const html = `<table>${r('https://en.wikipedia.org/wiki/Waggle_dance', 'Waggle dance - Wikipedia', 'The waggle dance is a figure-eight dance of the honey bee that shares the direction and distance of flowers.')}${r('https://www.britannica.com/animal/honeybee', 'Honeybee | Britannica', 'Round dances signal food near the hive; waggle dances signal food farther away.')}${r('https://www.nature.com/scitable/honeybee-communication', 'How honeybees communicate | Nature Education', 'Foragers carry floral scent that recruits use to find the same flowers.')}</table>`;

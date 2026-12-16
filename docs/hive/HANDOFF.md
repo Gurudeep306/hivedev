@@ -490,3 +490,13 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - The owner raised the all-pages CSS budget to 72 KB for the chat overhaul (first load stays 30 KB).
 - Next parts: deep research, study quiz/flashcards, Team up board, pictures draft→full, answer look + attachments + panel.
   After the chat: sign-in bees that all follow the cursor and light the cells under it (owner asked).
+
+## Chat overhaul, part 2: research and source cards
+
+- Server `chat/research.ts`: `research()` (plan queries with the user's free AIs → `webSearch` per query, two at a time →
+  `merge` → `readLink` best pages → deep: one gap round), `researchPrompt` (BM25 passages per page via docs.ts), and
+  `quotes()` (the source sentence with the most word overlap with the answer's sentences citing [n]; none if under 3 words).
+  `send()` takes `research: 'quick'|'standard'|'deep'`; meta keeps `research` and `sources[].quote`. Plain web search gets quotes too.
+- `GET /api/favicon?host=` fetches from DuckDuckGo's icon service (cached a day, 64 KB max, image types only), else a letter SVG.
+- Web: depth menu on Search (`DEPTH` in Chat.tsx), `Sources`/`SourceCard`/`Fav`, citation popover in `Body` (portal).
+- Demo: research prompts, `DEMO_PAGES`, demo lookup is public. Tests: `server/test/research.test.ts`.

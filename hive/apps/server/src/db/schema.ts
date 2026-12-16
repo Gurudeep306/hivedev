@@ -615,7 +615,9 @@ export const chatDocs = sqliteTable('chat_docs', {
   parts: text('parts', { mode: 'json' }).notNull().$type<{ p: string; t: string }[]>(),
   createdAt: createdAt(),
 }, (t) => [index('chat_docs_chat').on(t.chatId)]);
-export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[];
+export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string; quote?: string }[];
+  /** Research mode: how deep the web research went. */
+  research?: 'quick' | 'standard' | 'deep'; searchNote?: string; memory?: string[];
   /** Ask-all: every AI's answer as a vote card; `picked` is the winner you chose. */
   edited?: boolean;
   mode?: 'all' | 'swarm' | 'teamup'; candidates?: { source: string; model: string; text: string; ok: boolean }[]; picked?: number;
@@ -636,7 +638,7 @@ export type ChatMeta = { source?: string; model?: string; entryId?: string | nul
   /** The AI's own reasoning as its provider sent it, and how long it thought (ms). Only when the AI sent some. */
   thinking?: { text: string; ms: number };
   /** The real steps taken for this answer, in order, each with how long it took (ms). */
-  steps?: { k: 'search' | 'read' | 'docs' | 'memory' | 'skill' | 'skip' | 'ask' | 'think' | 'check' | 'remember' | 'wake'; label: string; ms?: number }[]; };
+  steps?: { k: 'plan' | 'search' | 'read' | 'docs' | 'memory' | 'skill' | 'skip' | 'ask' | 'think' | 'check' | 'remember' | 'wake'; label: string; ms?: number }[]; };
 
 /** Living catalogs: providers, models and extensions read from public registries, refreshed daily. */
 export const catalogs = sqliteTable('catalogs', {
