@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Sign-in bees never sit still.** The two bees that used to rest on the honey now fly with the swarm (nine in all).
+  A bee working a cell fans its wings and dips into the honey, the cell glows under it, and each bee takes its own
+  cell, so they spread along the strap. Golden dust drifts up through the honey light.
 - **Maths and diagrams in answers.** Formulas are typeset like a textbook (inline and on their own line, readable by
   screen readers), and prices like $5 stay plain text. Flowcharts, sequence diagrams, timelines, mind maps and other
   Mermaid diagrams are drawn in Hive's colours, with Source, Copy and SVG download, and redraw when you switch theme.

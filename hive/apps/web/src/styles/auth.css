@@ -129,3 +129,7 @@
 .auth-trust span { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 640px), (pointer: coarse) { .team-addr input, .team-addr span { font-size: 16px; } .team-addr { height: 44px; } .auth-seg button { height: 40px; } .auth details.join summary { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .auth-card, .auth-pane, .team-tile { animation: none; } .auth-seg .thumb { transition: none; } }
+.art .honey-strap .flyer.resting .hb :is(.wing-near, .wing-far) { animation: hs-fan .06s linear infinite alternate; }
+@keyframes hs-fan { from { transform: rotate(6deg); } to { transform: rotate(-16deg); } }
+.honey-strap .mote { fill: #fff3c4; opacity: 0; animation: hs-mote var(--mt) var(--md) linear infinite; }
+@keyframes hs-mote { 15% { opacity: .7; } to { opacity: 0; translate: var(--mx) -150px; } }
