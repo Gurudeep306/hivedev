@@ -50,6 +50,27 @@ describe('Chat', () => {
     expect((await m.get('/api/chat/prefs')).json.language).toBe('');
   });
 
+  it('picks a big general chat model and moves to the next one when a model is refused', async () => {
+    const { c } = await start({ models: ['whisper-large-v3-turbo', 'moonshotai/kimi-k2-instruct', 'llama-3.3-70b-versatile', 'openai/gpt-oss-120b'], refuseModel: { 'openai/gpt-oss-120b': 413 } });
+    await c.post('/api/keyring', { provider: 'groq', secret: GOOD });
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi' }));
+    expect(ev.at(-1).message.text).toBe('Hello from llama-3.3-70b-versatile');
+    const asked = fake.calls.filter((x) => x.url.includes('groq.com') && x.url.endsWith('/chat/completions')).map((x) => x.body.model);
+    expect(asked).toEqual(['openai/gpt-oss-120b', 'llama-3.3-70b-versatile']);
+    expect(fake.calls.find((x) => x.url.includes('groq.com') && x.body?.max_tokens)?.body.max_tokens).toBe(4096);
+    // Next message goes straight to the model that works.
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'again' });
+    expect(fake.calls.filter((x) => x.url.includes('groq.com') && x.url.endsWith('/chat/completions')).at(-1)!.body.model).toBe('llama-3.3-70b-versatile');
+  });
+
+  it('Hive free is asked without a reply budget (its streaming refuses one)', async () => {
+    const { c } = await start();
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi', source: 'house' }));
+    expect(ev.at(-1).message.text).toBe('Hello from house');
+  });
+
   it('Auto uses your free key first and moves on when it is out, saying so', async () => {
     const { c } = await start({ statusFor: { 'groq.com': 429 } });
     await addKey(c, 'groq', 'g-chat');
@@ -60,7 +81,7 @@ describe('Chat', () => {
     const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'Make slides about bees', tool: 'slides' }));
     const done = ev.at(-1);
     expect(done.message.text).toBe('Hello from gm-flash');
-    expect(done.message.meta.note).toMatch(/Groq is out for now, so Gemini/);
+    expect(done.message.meta.note).toMatch(/Groq is out for now.*, so Gemini/);
     const last = fake.calls.filter((x) => x.url.endsWith('/chat/completions')).at(-1)!;
     expect(last.body.messages.at(-1).content).toContain('```slides');
   });

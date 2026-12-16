@@ -144,4 +144,4 @@
 .set-ctl, .set-lang { width: auto; max-width: 260px; }
 .set-ins { height: auto; min-height: 120px; padding: 10px 12px; resize: vertical; line-height: 22px; }
 .set-preview { display: grid; gap: 12px; margin-top: 16px; padding: 16px; border-radius: var(--r-md); background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); }
-@media (max-width: 760px) { .set .rows > li { flex-wrap: wrap; } .set-ctl { max-width: none; flex: 1 1 100%; } .set .rows > li > .grow { flex-basis: calc(100% - 40px); } }
+@media (max-width: 760px) { :is(.set, .adm) .rows > li { flex-wrap: wrap; } .set-ctl { max-width: none; flex: 1 1 100%; } :is(.set, .adm) .rows > li > .grow { flex-basis: calc(100% - 40px); } }

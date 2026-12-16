@@ -3,7 +3,8 @@ import { and, eq, lt } from 'drizzle-orm';
 import { sessions, users, type Role } from '../db/schema.js';
 import { sha256, token } from '../lib/ids.js';
 import { lockSession } from '../lib/lock.js';
-import { forbidden, stepUpRequired, unauthorized } from '../lib/errors.js';
+import { forbidden, HttpError, stepUpRequired, unauthorized } from '../lib/errors.js';
+import { passkeyOnly } from '../lib/policy.js';
 
 export const SESSION_DAYS = 30;
 export const IDLE_DAYS = 14;
@@ -53,6 +54,11 @@ export function requireUser(req: FastifyRequest): SessionUser {
 export function requireRole(req: FastifyRequest, role: Role): SessionUser {
   const u = requireUser(req);
   if (RANK[u.role] < RANK[role]) throw forbidden();
+  // When the owner turns on passkey-only admin access, admin powers need a passkey sign-in (the owner may also use a recovery code).
+  if (RANK[role] >= RANK.admin && passkeyOnly(req.server.hive)) {
+    const m = req.session?.method;
+    if (m !== 'passkey' && !(u.role === 'owner' && m === 'recovery')) throw new HttpError(403, 'passkey_required', 'Admin tools need a passkey sign-in on this Hive. Sign out, then sign in with your passkey.');
+  }
   return u;
 }
 export const atLeast = (have: Role, want: Role) => RANK[have] >= RANK[want];

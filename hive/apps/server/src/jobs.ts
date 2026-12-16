@@ -10,6 +10,9 @@ import { runBackup, verifyBackup } from './lib/backup.js';
 import { syncAll } from './catalog/sync.js';
 import { weeklyNote } from './catalog/news.js';
 import { updateTools } from './extensions/ext.js';
+import { retentionJob, weeklyJob } from './lib/policy.js';
+import { eraseUser } from './lib/erase.js';
+import { aiName } from './routes/admin-policy.js';
 
 const NIGHTLY_HOUR = 2.5; // 02:30 server time
 const RESTORE_TEST_DAYS = 30;
@@ -27,6 +30,8 @@ export function startJobs(app: FastifyInstance) {
     pruneUnlocks(app.hive);
     expiryReminders(app.hive);
     weeklyNote(app.hive);
+    retentionJob(app.hive, (id, to) => eraseUser(app.hive, id, to, null));
+    weeklyJob(app.hive, aiName);
   });
 
   /** Fuel: read every source that has a free usage API (OpenRouter) and refresh Hive's own counts. */

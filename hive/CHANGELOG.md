@@ -5,7 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+- **Hive free answered "Invalid model or alias".** Its streaming now refuses a reply-length limit, so Hive no longer sends one there.
+- **A free key said "out for now" when only one model was refused.** Hive now picks a big general chat model, and when a
+  model is refused (too large for the free tier, used up, retired) it tries the key's next model before giving up.
+  The message now says why the AI refused.
+- **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
+
 ### Added
+- **Limits.** Admins can cap how many requests members and viewers make a day and pick which AIs they may use, for
+  everyone or one person. Today's count shows next to each person. Admins and the owner are never limited.
+- **Announcements.** One message (notice or warning) at the top of every page for everyone, for 1, 3 or 7 days or
+  until removed. Each person can hide it.
+- **Data retention.** The owner can have old unpinned chats and long-disabled accounts deleted by themselves once a
+  day (30 days, 90 days or 1 year), see what is due now, and run it at once. Bans are kept.
+- **Admin access.** "Admins must sign in with a passkey": admin tools refuse a password sign-in. It can only be turned
+  on from a passkey sign-in, so it can't lock the owner out.
+- **Sign out everywhere** for one person, from Manage in People.
+- **Audit log:** a kind-of-action menu, click a name to see only them, "Load older", and CSV export up to 1,000 rows.
+- **Reports:** usage as CSV by person, day or AI for 7, 30 or 90 days, and a weekly summary in every admin's Inbox.
 - **Admin panel in five tabs.** Overview, People, AI & usage, Data & safety and Server, in place of one long page.
   Search still finds a setting in any tab and shows how many match in each. Old links such as /admin#signin open the right tab.
 - **New Settings layout.** One column with a search box and tabs on top, like the Admin panel: Account, Security,

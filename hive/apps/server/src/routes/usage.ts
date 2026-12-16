@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { backups, bridges, catalogs, keyringEntries, ledger, sessions, users } from '../db/schema.js';
 import { requireRole } from '../auth/session.js';
 import { provider } from '../providers/catalog.js';
+import { audit } from '../lib/audit.js';
 
 const DAY = 864e5;
 /** Who asked: the person themself, or a teammate using a key shared with them. */
@@ -18,9 +19,9 @@ export async function usageRoutes(app: FastifyInstance) {
   const hive = app.hive;
   const { db } = hive;
 
-  app.get('/api/admin/usage', async (req) => {
+  app.get('/api/admin/usage', async (req, reply) => {
     requireRole(req, 'admin');
-    const { days } = z.object({ days: z.coerce.number().int().min(7).max(90).default(30) }).parse(req.query ?? {});
+    const { days, format, by } = z.object({ days: z.coerce.number().int().min(7).max(90).default(30), format: z.enum(['json', 'csv']).default('json'), by: z.enum(['person', 'day', 'ai']).default('person') }).parse(req.query ?? {});
     const now = Date.now();
     const start = Math.floor(now / DAY) * DAY - (days - 1) * DAY; // whole UTC days, today included
     const since = gte(ledger.at, start);
@@ -63,6 +64,17 @@ export async function usageRoutes(app: FastifyInstance) {
     if (idle) attention.push({ level: 'low', title: `${idle} account${idle === 1 ? '' : 's'} unused for 60 days`, body: 'Consider disabling accounts nobody uses.', section: 'people' });
     const order = { high: 0, mid: 1, low: 2 };
     attention.sort((a, b) => order[a.level] - order[b.level]);
+
+    if (format === 'csv') {
+      // Counts only, as on screen. Cells that look like formulas are quoted so a spreadsheet won't run them.
+      const cell = (v: unknown) => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t; };
+      const iso = (ms: number | null) => (ms ? new Date(ms).toISOString() : '');
+      const table: unknown[][] = by === 'day' ? [['day', 'requests', 'failed'], ...daysOut.map((d) => [iso(d.day).slice(0, 10), d.requests, d.errors])]
+        : by === 'ai' ? [['ai', 'requests', 'failed', 'cost_usd'], ...byAi.map((a) => [a.name, a.requests, a.errors, a.costUsd])]
+        : [['name', 'username', 'role', 'requests', 'failed', 'last_seen', 'ais', 'bridges', 'disabled'], ...rows.map((p) => [p.displayName, p.username, p.role, p.requests, p.errors, iso(p.lastSeenAt), p.ais, p.bridges, p.disabledAt ? 'yes' : ''])];
+      audit(req, 'usage.exported', null, { by, days });
+      return reply.type('text/csv').header('Content-Disposition', `attachment; filename="hive-usage-${by}-${days}d.csv"`).send(table.map((r) => r.map(cell).join(',')).join('\n') + '\n');
+    }
 
     const total = daysOut.reduce((n, d) => n + d.requests, 0);
     const errs = daysOut.reduce((n, d) => n + d.errors, 0);

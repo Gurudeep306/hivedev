@@ -4,7 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 
 import { get, post, type Me } from '../api';
 import { connectLive, disconnectLive, useLive } from '../live';
 import { Icon, Mark, St } from './icons';
-import { Dialog, useToast } from './kit';
+import { Banner, Dialog, useToast } from './kit';
 import { useCrumbLabel } from './crumb';
 import { StepUpGate } from './StepUp';
 import { setTheme, useTheme } from '../theme';
@@ -186,6 +186,7 @@ export function Shell({ me }: { me: Me }) {
           })()}</div>
           <div className="right"><button className="btn quiet icon-only pal-btn" aria-label="Search or ask" title="Search or ask (Ctrl K)" onClick={() => setPal(true)}><Icon name="search" size={18} /></button>{DEMO ? <a className="pill demo-pill" href="https://github.com/gurudeep306/hivedev/tree/claude/youthful-darwin-wijb7u/hive#run-it" title="Sample data recorded from a real Hive. Nothing you do here is saved."><span className="pill-long">Demo · sample data · Install Hive</span><span className="pill-short">Demo</span></a> : me.passkeys === 0 && <NavLink to="/settings/security" className="pill need quiet"><St kind="need" /><span className="pill-long">{me.oldPasskeys ? `Add a passkey for ${me.site}` : 'Add a passkey'}</span><span className="pill-short">Passkey</span></NavLink>}</div>
         </header>
+        <Announcement />
         <div className={chatMode && !['library', 'study', 'radar'].includes(section) ? 'scroll chat-host' : 'scroll'}><main className={chatMode && !['library', 'study', 'radar'].includes(section) ? 'page chat-page' : 'page'} id="main" key={chatMode && !['library', 'study', 'radar'].includes(section) ? 'chat' : section} style={{ '--eyebrow': `"${GROUPS[section] ?? 'Hive'}"` } as React.CSSProperties}><Outlet context={me} /></main></div>
         <nav className="tabbar" aria-label="Quick">
           {([['/', 'chat', 'Chat'], ['/build', 'build', 'Build'], ['/inbox', 'inbox', 'Inbox'], ['/settings', 'gear', 'Settings']] as const).map(([to, icon, label]) => (
@@ -222,6 +223,23 @@ export function Shell({ me }: { me: Me }) {
         <p className="faint release-more">Every change is in <a href="https://github.com/gurudeep306/hivedev/blob/claude/youthful-darwin-wijb7u/hive/CHANGELOG.md" target="_blank" rel="noopener">the changelog</a>.</p>
       </Dialog>
       <StepUpGate hasPasskey={me.passkeys > 0} hasPassword={me.hasPassword} />
+    </div>
+  );
+}
+
+type Ann = { id: string; text: string; tone: 'info' | 'warn'; until: number | null };
+/** The admins' announcement, on top of every page until it ends or you hide it (hidden per announcement, on this device). */
+function Announcement() {
+  const [a, setA] = useState<Ann | null>(null);
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('hive-ann-hidden'); } catch { return null; } });
+  const load = useCallback(() => { get<{ announcement: Ann | null }>('/api/announcement').then((r) => setA(r.announcement), () => {}); }, []);
+  useEffect(load, [load]);
+  useLive(useCallback((t) => { if (t === 'announcement') load(); }, [load]));
+  if (!a || hidden === a.id) return null;
+  const hide = () => { try { localStorage.setItem('hive-ann-hidden', a.id); } catch { /* private mode */ } setHidden(a.id); };
+  return (
+    <div role="status" style={{ padding: '10px 16px 0' }}>
+      <Banner kind={a.tone} title={a.text} action={<button className="btn quiet sm icon-only" aria-label="Hide this announcement" onClick={hide}><Icon name="x" size={16} /></button>} />
     </div>
   );
 }

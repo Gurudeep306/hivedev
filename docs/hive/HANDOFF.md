@@ -302,3 +302,16 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
     device in localStorage `hive-look`, applied before paint by `public/theme.js`).
 - **Admin** (`web/src/pages/Admin.tsx`): five tabs (`GROUPS`). Each section has a `group`. A `#hash` names either a tab
   or a section; a section opens its tab and scrolls to it.
+
+## Admin policies
+
+- `server/src/lib/policy.ts` holds limits, the announcement, passkey-only, retention and the weekly summary. Each is a
+  row in `settings`: `admin.limits`, `admin.announce`, `admin.passkeyOnly`, `admin.retention`, `admin.weekly`.
+- Routes are in `server/src/routes/admin-policy.ts`, tested in `test/admin-policy.test.ts`.
+- Limits:
+  - the daily cap is checked in `POST /api/chats/:id/send` (429 `daily_limit`);
+  - the AI allow-list filters `sourcesFor` (ids: provider, `house`, `plan:<program>`).
+- Passkey-only is checked in `requireRole` for admin and above (owner may also use a recovery code).
+- Retention and the weekly summary run from the hourly job; each does its work at most once a day or week.
+- Account deletion is shared: `server/src/lib/erase.ts` (Admin → Delete and retention).
+- Web: `web/src/pages/AdminPolicy.tsx`; the announcement banner is `Announcement` in `ui/Shell.tsx`.

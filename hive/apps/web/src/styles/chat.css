@@ -293,7 +293,7 @@
 .sw-cell.s-work .sw-honey { opacity: .28; transform: scale(.55); }
 .sw-cell.s-done .sw-honey { opacity: .9; transform: scale(1); }
 .sw-cell.s-fail .sw-wall { stroke: var(--copper); stroke-dasharray: 3 3; }
-.sw-n { font: 600 11px var(--font-mono); fill: var(--text-3); }
+.sw-n { font: 600 11px var(--mono); fill: var(--text-3); }
 .sw-cell.s-done .sw-n { fill: #3a2606; }
 @keyframes sw-glow { 50% { stroke: var(--honey); } }
 .sw-bee { animation: sw-fly 2.8s var(--ease-in-out) infinite; }
@@ -302,7 +302,7 @@
 @keyframes sw-bob { to { translate: 0 -1.5px; } }
 .sw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .sw-list li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; font-size: 13px; }
-.sw-i { font: 600 11px var(--font-mono); color: var(--text-3); text-align: right; }
+.sw-i { font: 600 11px var(--mono); color: var(--text-3); text-align: right; }
 .sw-t { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-s { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .sw-list li.s-work .sw-s { color: var(--honey-text); }
@@ -311,7 +311,7 @@
 @media (prefers-reduced-motion: reduce) { .sw-bee, .sw-bob, .sw-cell.s-work .sw-wall, .v-dots i { animation: none; } .sw-bee { transform: translate(var(--x), var(--y)); } }
 @media (max-width: 760px) { .swarm { grid-template-columns: 1fr; } .sw-comb { max-width: 200px; justify-self: center; } }
 
-.radar-meter { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px; border-radius: var(--r-sm); font: 500 12px var(--font-mono); color: var(--text-3); text-decoration: none; }
+.radar-meter { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px; border-radius: var(--r-sm); font: 500 12px var(--mono); color: var(--text-3); text-decoration: none; }
 .radar-meter:hover { background: var(--hover); color: var(--text); }
 .rm-track { fill: none; stroke: var(--active); stroke-width: 2.5; }
 .rm-fill { fill: none; stroke: var(--honey); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease); }
@@ -326,7 +326,7 @@
 .radar-row + .radar-row { border-top: 1px solid var(--line); }
 .radar-row.next { box-shadow: inset 3px 0 0 var(--honey); }
 .radar-row.out { opacity: .7; }
-.rr-order { font: 600 12px var(--font-mono); color: var(--text-3); }
+.rr-order { font: 600 12px var(--mono); color: var(--text-3); }
 .rr-who b { display: block; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .rr-gauge { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; }

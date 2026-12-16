@@ -4,11 +4,12 @@ import { and, desc, eq, gte, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../lib/audit.js';
+import { dailyBlock } from '../lib/policy.js';
 import { requireUser } from '../auth/session.js';
 import { chatFiles, chatMessages, chats, ledger } from '../db/schema.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { badRequest, HttpError, notFound } from '../lib/errors.js';
 const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
 import { memoryOf, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, studyOf, TOOLS } from '../chat/chat.js';
 
@@ -267,6 +268,8 @@ export async function chatRoutes(app: FastifyInstance) {
       check: z.boolean().optional(),
       study: z.boolean().optional(),
     }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0 || (x.images?.length ?? 0) > 0, 'Write a message.').parse(req.body);
+    const capped = dailyBlock(hive, u.id);
+    if (capped) throw new HttpError(429, 'daily_limit', capped);
     const out = new PassThrough();
     const stop = new AbortController();
     reply.raw.on('close', () => { if (!reply.raw.writableFinished) stop.abort(); });

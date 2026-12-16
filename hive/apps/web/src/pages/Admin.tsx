@@ -7,6 +7,7 @@ import { Audit, Backups, GitHub, Instance, Members, Overview, Terms } from './Co
 import { SignInSettings } from './SignInSettings';
 import { Catalogs } from './AdminCatalogs';
 import { Attention, UsageSection } from './AdminUsage';
+import { AdminAccess, Announce, Limits, Reports, Retention } from './AdminPolicy';
 import { useLoad } from './Settings';
 import '../styles/admin.css';
 
@@ -16,23 +17,28 @@ import '../styles/admin.css';
  */
 
 type Group = 'overview' | 'people' | 'ai' | 'data' | 'server';
-type Sec = { id: string; group: Group; title: string; icon: string; blurb: string; words: string; owner?: boolean; body: () => ReactNode };
+type Sec = { id: string; group: Group; title: string; icon: string; blurb: string; words: string; owner?: boolean; body: (me: Me) => ReactNode };
 const GROUPS: { id: Group; title: string; icon: string; lede: string }[] = [
-  { id: 'overview', title: 'Overview', icon: 'radar', lede: 'How the server is doing and what needs you.' },
-  { id: 'people', title: 'People', icon: 'agents', lede: 'Who is on this Hive, the teams they’re in and how they sign in.' },
-  { id: 'ai', title: 'AI & usage', icon: 'chart', lede: 'What people use, where the lists of AIs come from and each provider’s terms.' },
-  { id: 'data', title: 'Data & safety', icon: 'lock', lede: 'Backups of everything and a record of every change.' },
+  { id: 'overview', title: 'Overview', icon: 'radar', lede: 'How the server is doing, what needs you, and a message for everyone.' },
+  { id: 'people', title: 'People', icon: 'agents', lede: 'Who is on this Hive, their limits, the teams they’re in and how they sign in.' },
+  { id: 'ai', title: 'AI & usage', icon: 'chart', lede: 'What people use, reports to download, where the lists of AIs come from and each provider’s terms.' },
+  { id: 'data', title: 'Data & safety', icon: 'lock', lede: 'Backups, a record of every change, how long data is kept and who may use admin tools.' },
   { id: 'server', title: 'Server', icon: 'gear', lede: 'This Hive’s name, address and hosting, and its GitHub App.' },
 ];
 const SECTIONS: Sec[] = [
   { id: 'overview', group: 'overview', title: 'Server health', icon: 'radar', blurb: 'CPU, memory, disk, the ₹0 guard, hosting and the running version.', words: 'cpu memory ram disk storage cost rupees guard hosting version update uptime database', body: () => <Overview /> },
   { id: 'people', group: 'people', title: 'People & invites', icon: 'agents', blurb: 'Who is on this Hive, their roles, invite links, requests to join and bans.', words: 'members users roles invite link signup sign-up disable passkeys admin viewer', body: () => <Members /> },
+  { id: 'announce', group: 'overview', title: 'Announcement', icon: 'info', blurb: 'One message at the top of every page for everyone, such as planned downtime.', words: 'announcement banner message notice maintenance downtime broadcast everyone', body: () => <Announce /> },
+  { id: 'limits', group: 'people', title: 'Limits', icon: 'chart', blurb: 'How many requests members can make a day, and which AIs they can use. For everyone or one person.', words: 'limit cap quota daily requests allow block ais models restrict per person', body: () => <Limits /> },
   { id: 'usage', group: 'ai', title: 'Usage', icon: 'chart', blurb: 'Requests and failures over 30 days, by AI and by person. Counts only, never what anyone asked.', words: 'usage requests errors failed activity last seen active people chart stats analytics ais bridges', body: () => <UsageSection /> },
+  { id: 'reports', group: 'ai', title: 'Reports', icon: 'download', blurb: 'Usage as spreadsheet files, and a weekly summary in your Inbox.', words: 'report export csv download spreadsheet weekly summary inbox email', body: () => <Reports /> },
   { id: 'teams', group: 'people', title: 'Teams', icon: 'team', blurb: 'Groups with their own sign-in address, join code and Google domain.', words: 'team group join code domain workspace', body: () => <TeamsBrief /> },
   { id: 'signin', group: 'people', title: 'Sign-in', icon: 'passkey', blurb: 'Who can join, Google and GitHub sign-in, the bot check and limits for new accounts.', words: 'google github oauth login client id secret redirect sso signup sign-up approval invite open turnstile bot captcha throwaway disposable email ban new account limit', body: () => <SignInSettings /> },
   { id: 'github', group: 'server', title: 'GitHub', icon: 'github', blurb: 'The Hive GitHub App, the repositories it can reach and the cloud box.', words: 'github app repository repo install codespace cloud box copilot', body: () => <GitHub /> },
   { id: 'catalogs', group: 'ai', title: 'Catalogs', icon: 'library', blurb: 'Where Hive’s lists of AIs, free models, extensions, agents and skills come from, and what’s new.', words: 'catalog models providers free openrouter extensions mcp registry agents skills sync refresh new updates models.dev', body: () => <Catalogs /> },
   { id: 'backups', group: 'data', title: 'Backups', icon: 'download', blurb: 'Encrypted backups of the database, with a restore test.', words: 'backup restore download export database', owner: true, body: () => <Backups /> },
+  { id: 'retention', group: 'data', title: 'Data retention', icon: 'trash', blurb: 'Delete old chats and long-disabled accounts by themselves, once a day.', words: 'retention delete old chats purge cleanup disabled accounts keep days privacy gdpr', body: (me) => <Retention me={me} /> },
+  { id: 'access', group: 'data', title: 'Admin access', icon: 'passkey', blurb: 'Require a passkey sign-in for admin tools.', words: 'passkey only admin security sign-in mfa 2fa require', body: (me) => <AdminAccess me={me} /> },
   { id: 'audit', group: 'data', title: 'Audit log', icon: 'lock', blurb: 'Every sign-in and every change anyone made, newest first.', words: 'audit log history events security who changed', body: () => <Audit /> },
   { id: 'terms', group: 'ai', title: 'Terms cards', icon: 'info', blurb: 'What each AI provider’s terms allow, shown before people connect them.', words: 'terms tos provider rules cards policy', body: () => <Terms /> },
   { id: 'server', group: 'server', title: 'Server', icon: 'gear', blurb: 'This Hive’s name, address, hosting provider and free-hosting reminder.', words: 'instance name origin address hosting provider azure reminder settings', body: () => <Instance /> },
@@ -93,7 +99,15 @@ export function Admin() {
     return () => document.removeEventListener('keydown', k, true);
   }, []);
   // /admin#signin opens People and scrolls to Sign-in; the back button moves between tabs too.
-  const reach = (id: string) => requestAnimationFrame(() => { if (SECTIONS.some((s) => s.id === id && s.group !== id)) document.getElementById(`adm-${id}`)?.scrollIntoView({ block: 'start' }); });
+  // Sections above it load their data after the jump and grow, so keep it in place for a moment unless you scroll yourself.
+  const reach = (id: string) => {
+    if (!SECTIONS.some((s) => s.id === id && s.group !== id)) return;
+    let moved = false;
+    const mine = () => { moved = true; };
+    const opts = { once: true, passive: true } as const;
+    addEventListener('wheel', mine, opts); addEventListener('touchstart', mine, opts); addEventListener('keydown', mine, opts);
+    for (const ms of [0, 250, 700, 1500]) setTimeout(() => { if (!moved) document.getElementById(`adm-${id}`)?.scrollIntoView({ block: 'start' }); }, ms);
+  };
   useEffect(() => { reach(loc.hash.slice(1)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = () => { const id = location.hash.slice(1); setQ(''); setTab(groupOf(id)); reach(id); };
@@ -150,7 +164,7 @@ export function Admin() {
             <span className="adm-ic"><Icon name={s.icon} size={18} /></span>
             <div><h2 id={`adm-${s.id}-h`}>{s.title}{found && <span className="chip">{GROUPS.find((x) => x.id === s.group)!.title}</span>}</h2><p>{s.blurb}</p></div>
           </header>
-          <div className="adm-body">{s.body()}</div>
+          <div className="adm-body">{s.body(me)}</div>
         </section>
       ))}
     </div>

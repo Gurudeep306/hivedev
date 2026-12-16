@@ -12,6 +12,7 @@ import { findLinks, readLink, readsPrompt, type Read } from './read.js';
 import { canOpen } from '../lib/lock.js';
 import { skillsFor } from '../extensions/ext.js';
 import { houseCap } from '../auth/safety.js';
+import { limitFor } from '../lib/policy.js';
 import type { SessionEvent } from '../bridge/protocol.js';
 import { bridgePlans, bridges, vaultItems } from '../db/schema.js';
 import { inArray, isNull } from 'drizzle-orm';
@@ -146,16 +147,23 @@ export type Event =
 const modelCache = new Map<string, { model: string; at: number }>();
 const SKIP = /embed|whisper|tts|guard|moderation|rerank|image|vision-only|audio|transcri|dall|imagen|veo|sora|search|realtime|computer|codex/i;
 
+/** Size in billions of parameters when a model's id says it (…-70b…), else 0. Bigger general models answer better. */
+const sizeOf = (id: string) => { const m = /(?:^|[-_/:])(\d{1,3})b(?:$|[-_.:])/i.exec(id); const n = m ? Number(m[1]) : 0; return n <= 200 ? n : 0; };
+/** Models that just refused (too large for the free tier, used up, retired): skipped for an hour. */
+const refused = new Map<string, number>();
+const isRefused = (entryId: string, model: string) => (refused.get(`${entryId}|${model}`) ?? 0) > Date.now();
+
 /** The model a source answers chat with: the one you picked for it, else a sensible chat model from its list. */
 async function chatModel(hive: Hive, e: Entry, t: () => Target): Promise<string | null> {
   if (e.model) return e.model;
   if (e.provider === 'openrouter') return 'openrouter/free';
   const hit = modelCache.get(e.id);
-  if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.model;
+  if (hit && Date.now() - hit.at < 6 * 3600_000 && !isRefused(e.id, hit.model)) return hit.model;
   try {
-    const models = (await listModels(hive, t())).filter((m) => !SKIP.test(m.id) && (e.provider !== 'openrouter' || m.free));
-    const rank = (id: string) => (/flash|versatile|instruct|chat|turbo|mini/i.test(id) ? 0 : 1) + (/preview|exp|beta/i.test(id) ? 1 : 0);
-    const pick = models.sort((a, b) => rank(a.id) - rank(b.id) || b.id.localeCompare(a.id))[0]?.id;
+    const models = (await listModels(hive, t())).filter((m) => !SKIP.test(m.id) && !isRefused(e.id, m.id) && (e.provider !== 'openrouter' || m.free));
+    // General chat models first, finished before preview, then the biggest.
+    const rank = (id: string) => (/flash|versatile|instruct|chat|turbo|mini|\d+b\b/i.test(id) ? 0 : 1) + (/preview|exp|beta/i.test(id) ? 1 : 0);
+    const pick = models.sort((a, b) => rank(a.id) - rank(b.id) || sizeOf(b.id) - sizeOf(a.id) || b.id.localeCompare(a.id))[0]?.id;
     if (pick) modelCache.set(e.id, { model: pick, at: Date.now() });
     return pick ?? null;
   } catch { return null; }
@@ -193,8 +201,13 @@ export async function sourcesFor(hive: Hive, userId: string, sessionId?: string)
     out.push({ kind: 'house', name: HOUSE.name, model: HOUSE.model, free: true, askedBy: userId, ...(cap && cap.used >= cap.limit ? { capped: cap } : {}) });
   }
   out.push(...planSources(hive, userId));
-  return out;
+  // An admin may limit which AIs this person can use.
+  const ais = limitFor(hive, userId)?.ais;
+  return ais ? out.filter((s) => ais.includes(aiKey(s))) : out;
 }
+
+/** The id limits use for a source: its provider, `house` or `plan:<program>`. */
+export const aiKey = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === 'plan' ? `plan:${s.cli}` : s.entry.provider);
 
 export const sourceId = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === 'plan' ? `plan:${s.bridgeId}:${s.accountId}` : s.entry.id);
 
@@ -229,7 +242,7 @@ function withPics(msgs: Msg[], pics: Pic[] | undefined, see: boolean): Wire[] {
 }
 
 /** One streaming request. Calls onDelta as text arrives; resolves with the outcome, like client.chat. */
-async function stream(hive: Hive, url: string, headers: Record<string, string>, model: string, messages: Wire[], onDelta: (d: string) => void, signal?: AbortSignal): Promise<ChatResult> {
+async function stream(hive: Hive, url: string, headers: Record<string, string>, model: string, messages: Wire[], onDelta: (d: string) => void, signal?: AbortSignal, maxTokens?: number): Promise<ChatResult> {
   const started = Date.now();
   const base = { model, tokensIn: 0, tokensOut: 0, tokensCached: 0, costUsd: null };
   let r: Response;
@@ -237,7 +250,7 @@ async function stream(hive: Hive, url: string, headers: Record<string, string>, 
     r = await hive.fetch(url, {
       method: 'POST', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
       headers: { 'User-Agent': 'hive-server', 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ model, messages, stream: true, max_tokens: 8000 }),
+      body: JSON.stringify({ model, messages, stream: true, ...(maxTokens ? { max_tokens: maxTokens } : {}) }),
     });
   } catch {
     return { ...base, ok: false, status: 0, text: '', headers: new Headers(), latencyMs: Date.now() - started, error: 'Couldn’t reach it.' };
@@ -284,7 +297,8 @@ async function stream(hive: Hive, url: string, headers: Record<string, string>, 
 }
 
 const retryable = (r: ChatResult) => !r.text && (r.status === 0 || r.status === 429 || r.status === 402 || r.status === 401 || r.status === 403 || r.status >= 500 || r.status === 404);
-const why = (r: ChatResult) => r.status === 429 || r.status === 402 ? 'is out for now' : r.status === 401 || r.status === 403 ? 'rejected its key' : 'didn’t answer';
+const reason = (r: ChatResult) => (r.error ? `: ${r.error.replace(/\s+/g, ' ').slice(0, 140)}` : '');
+const why = (r: ChatResult) => (r.status === 429 || r.status === 402 ? 'is out for now' : r.status === 401 || r.status === 403 ? 'rejected its key' : 'didn’t answer') + reason(r);
 
 export class ChatService {
   constructor(private hive: Hive) {}
@@ -462,9 +476,19 @@ export class ChatService {
       if (s.capped) return { ok: false, blocked: `Hive free: today’s ${s.capped.limit} messages for new accounts are used; more at ${new Date(s.capped.resetsAt).toISOString().slice(11, 16)} UTC. Add a free key in Your AIs to keep going` };
       url = HOUSE.baseUrl; headers = {};
     }
-    const res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal);
+    let res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal, s.kind === 'entry' ? 4096 : undefined);
     if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', res, { by: s.askedBy });
     else if (s.askedBy) this.hive.db.insert(ledger).values({ userId: s.askedBy, provider: 'house', model: s.model, purpose: 'chat', status: res.ok ? 'ok' : 'error', latencyMs: res.latencyMs ?? null, costUsd: 0 }).run();
+    // A model this key can't use right now (too big for the free tier, used up, retired): try the next one on the same key.
+    for (let tries = 0; s.kind === 'entry' && !s.entry.model && !res.ok && !res.text && !signal?.aborted && [400, 404, 413, 429].includes(res.status) && tries < 2; tries++) {
+      refused.set(`${s.entry.id}|${s.model}`, Date.now() + 3600_000);
+      const entry = s.entry, shared = !!s.sharedBy;
+      const next = await chatModel(this.hive, entry, () => targetFor(this.hive, entry, shared ? undefined : sessionId));
+      if (!next || next === s.model) break;
+      s = { ...s, model: next };
+      res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal, 4096);
+      recordRequest(this.hive, s.entry, s.model, 'chat', res, { by: s.askedBy });
+    }
     return { ok: res.ok && !!res.text, res };
   }
 

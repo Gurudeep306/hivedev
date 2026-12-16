@@ -227,6 +227,12 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
   }
   if (rows.length) app.hive.db.insert(ledger).values(rows).run();
 }
+// Admin policies: a daily cap for members, a tighter one for one person, and a year of chats kept.
+{
+  const ids = Object.fromEntries(app.hive.db.select({ id: users.id, u: users.username }).from(users).all().map((r) => [r.u, r.id]));
+  await api('PUT', '/api/admin/limits', { all: { daily: 200, ais: null }, people: { [ids.meera!]: { daily: 50 }, [ids.sam!]: { ais: ['house', 'groq'] } } });
+  await api('PUT', '/api/admin/retention', { chatsDays: 365, disabledDays: 90 });
+}
 await api('PATCH', `/api/chats/${chatIds[2]}`, { folder: 'Biology class' });
 await api('PATCH', `/api/chats/${chatIds[1]}`, { folder: 'Biology class' });
 console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question) · chats: ${chatIds.join(', ')}`);

@@ -263,7 +263,7 @@ export function Activity() {
 }
 
 /** A small set of buttons where one is chosen. */
-function Seg<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: [T, string, string?][]; onPick: (v: T) => void }) {
+export function Seg<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: [T, string, string?][]; onPick: (v: T) => void }) {
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
       {options.map(([v, text, icon]) => <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onPick(v)}>{icon && <Icon name={icon} />}{text}</button>)}
@@ -271,7 +271,7 @@ function Seg<T extends string>({ label, value, options, onPick }: { label: strin
   );
 }
 /** One setting: what it is on the left, its control on the right. */
-function Row({ icon, title, hint, children }: { icon: string; title: string; hint: string; children: React.ReactNode }) {
+export function Row({ icon, title, hint, children }: { icon: string; title: string; hint: string; children: React.ReactNode }) {
   return <li><Icon name={icon} /><div className="grow"><b>{title}</b><small>{hint}</small></div>{children}</li>;
 }
 

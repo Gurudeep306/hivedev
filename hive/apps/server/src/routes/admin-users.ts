@@ -5,6 +5,7 @@ import { passkeys, sessions, users } from '../db/schema.js';
 import { requireRole, requireStepUp, revokeUserSessions } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
+import { eraseUser } from '../lib/erase.js';
 
 export async function adminUserRoutes(app: FastifyInstance) {
   const { db } = app.hive;
@@ -135,6 +136,20 @@ export async function adminUserRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  /** Sign this person out on every device at once (a lost phone, a shared computer, a password that leaked). */
+  app.post('/api/admin/users/:id/sessions/end-all', async (req) => {
+    const me = requireRole(req, 'admin');
+    requireStepUp(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (u.id === me.id) throw badRequest('self', 'Use Settings → Security to sign yourself out elsewhere.');
+    if (!mayManage(me, u)) throw forbidden();
+    const n = db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, id)).all().length;
+    revokeUserSessions(req, id);
+    audit(req, 'user.signed_out_everywhere', id, { sessions: n });
+    return { ok: true, ended: n };
+  });
+
   // ── Export: everything one person owns, as JSON. Secrets are named, never included. ──
   const HIDDEN = /^(password_hash|webauthn_id|sealed|wrapped|token_hash|code_hash|public_key|p256dh|auth|endpoint)$/;
   const PERSONAL = ['users', 'sessions', 'passkeys', 'vault_items', 'keyring_entries', 'fuel_readings', 'fuel_alerts', 'ledger', 'bridges', 'exam_results', 'projects', 'project_members', 'work_orders', 'runs', 'playbooks', 'inbox_items', 'dossier_entries', 'push_subscriptions', 'scout_messages', 'audit_log'];
@@ -169,38 +184,8 @@ export async function adminUserRoutes(app: FastifyInstance) {
     if (!mayManage(me, u)) throw forbidden();
     const heir = target(handTo);
     if (heir.id === id || heir.disabledAt || heir.role === 'viewer') throw badRequest('handTo', 'Pick an active member or admin to take over their projects and runs.');
-    // Stop their active runs first: their agents and keys go with them.
-    for (const r of app.hive.db.$client.prepare("select id from runs where user_id = ? and state in ('running','waiting','paused') and ended_at is null").all(id) as { id: string }[]) {
-      const run = app.hive.engine.get(r.id); if (run) app.hive.engine.cancel(run, me.id, 'Stopped: the person who started it was removed');
-    }
     revokeUserSessions(req, id);
-    app.hive.bridges.disconnectUser(id, 'This account was deleted.');
-    const c = db.$client;
-    const moved = c.transaction(() => {
-      const n = (sqlText: string, ...a: unknown[]) => c.prepare(sqlText).run(...a).changes;
-      const out = {
-        projects: n('update projects set owner_id = ? where owner_id = ?', handTo, id),
-        workOrders: n('update work_orders set user_id = ? where user_id = ?', handTo, id),
-        runs: n('update runs set user_id = ? where user_id = ?', handTo, id),
-        // A Playbook was signed by them: it moves, unsigned and off, until the new person signs it.
-        playbooks: n('update playbooks set user_id = ?, signed_at = null, enabled = 0, next_run_at = null where user_id = ?', handTo, id),
-      };
-      n('update work_orders set signed_by = ? where signed_by = ?', handTo, id);
-      n('update dossier_entries set user_id = ? where user_id = ?', handTo, id);
-      // The new person joins each moved project (as its owner where they took it over).
-      for (const p of c.prepare('select project_id, role from project_members where user_id = ?').all(id) as { project_id: string; role: string }[]) {
-        n("insert into project_members (project_id, user_id, role, added_at) values (?, ?, ?, ?) on conflict do update set role = case when excluded.role = 'owner' then 'owner' else project_members.role end", p.project_id, handTo, p.role, Date.now());
-      }
-      n('update invites set used_by = null where used_by = ?', id);
-      n('update invites set created_by = ? where created_by = ?', handTo, id);
-      n('delete from challenges where user_id = ?', id);
-      n('delete from settings where key = ?', `scout.${id}`);
-      n('delete from settings where key = ?', `memory.${id}`);
-      n('delete from settings where key = ?', `chat.prefs.${id}`);
-      n('delete from settings where key in (?, ?)', `box.${id}`, `box.gh.${id}`); // cloud box record and GitHub sign-in (the box itself is in their GitHub account)
-      n('delete from users where id = ?', id);
-      return out;
-    })();
+    const moved = eraseUser(app.hive, id, handTo, me.id);
     audit(req, 'user.deleted', id, { username: u.username, handedTo: heir.username, ...moved });
     app.hive.bus.publish('member.deleted', { id }, 'admins');
     return { ok: true, handedTo: heir.username, ...moved };

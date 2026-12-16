@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
-import { api, del, ensureStepUp, message, patch, post, type Me } from '../api';
+import { api, del, get, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
@@ -229,7 +229,9 @@ function ManagePerson({ person: u, people, onClose, onDeleted }: { person: User;
       <div className="col gap16">
         <p className="faint">@{u.username} · <span style={{ textTransform: 'capitalize' }}>{u.role}</span> · joined <When ms={u.createdAt} />{u.disabledAt ? ' · disabled' : ''}</p>
         <section>
-          <div className="sec-h"><h2>Signed-in devices</h2></div>
+          <div className="sec-h"><h2>Signed-in devices</h2>
+            {(ss.data?.sessions.length ?? 0) > 1 && <button className="btn ghost sm" disabled={busy === 'all'} onClick={() => void run('all', async () => { const r = await post<{ ended: number }>(`/api/admin/users/${u.id}/sessions/end-all`); toast({ kind: 'done', title: `Signed out of ${r.ended} device${r.ended === 1 ? '' : 's'}` }); ss.reload(); })}>{busy === 'all' ? <Spinner /> : <Icon name="logout" />}Sign out everywhere</button>}
+          </div>
           {ss.err ? <Banner kind="warn" title="Couldn’t load their devices">{ss.err}</Banner> : !ss.data ? <HexLoad label="Loading devices…" rows={2} /> : ss.data.sessions.length === 0 ? <p className="empty">Not signed in anywhere.</p> : (
             <ul className="rows">
               {ss.data.sessions.map((s) => (
@@ -258,35 +260,48 @@ function ManagePerson({ person: u, people, onClose, onDeleted }: { person: User;
 }
 
 type Entry = { id: number; at: number; action: string; target: string | null; ip: string | null; actor: string | null; detail: string | null };
+const KINDS: [string, string][] = [['', 'Everything'], ['auth.', 'Sign-ins'], ['user.', 'People'], ['admin.', 'Admin settings'], ['invite', 'Invites'], ['keyring.', 'Keys'], ['backup', 'Backups'], ['retention', 'Retention'], ['ext', 'Extensions']];
 export function Audit() {
   const [action, setAction] = useState('');
   const [actor, setActor] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [more, setMore] = useState<Entry[]>([]);
+  const [next, setNext] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
   const day = /^\d{4}-\d{2}-\d{2}$/;
   const q = new URLSearchParams({ limit: '100', ...(action && { action }), ...(actor && { actor }), ...(day.test(from) && { from }), ...(day.test(to) && { to }) }).toString();
-  const { data, reload } = useLoad<{ entries: Entry[] }>(`/api/admin/audit?${q}`);
+  const { data, reload } = useLoad<{ entries: Entry[]; next: number | null }>(`/api/admin/audit?${q}`);
+  useEffect(() => { setMore([]); setNext(data?.next ?? null); }, [data]);
   useLive(useCallback((t) => { if (t === 'audit') reload(); }, [reload]));
+  const loadMore = async () => { if (!next) return; setLoading(true); try { const r = await get<{ entries: Entry[]; next: number | null }>(`/api/admin/audit?${q}&before=${next}`); setMore((m) => [...m, ...r.entries]); setNext(r.next); } finally { setLoading(false); } };
+  const rows = [...(data?.entries ?? []), ...more];
+  const known = KINDS.some(([k]) => k === action);
   return (
     <section className="card">
       <div className="sec-h pad-x"><h2>Audit log</h2><span className="faint">Everything anyone did, newest first. It can’t be edited.</span></div>
       <div className="filters pad-x">
+        <select className="input sm" aria-label="Kind of action" value={known ? action : '*'} onChange={(e) => setAction(e.target.value === '*' ? action : e.target.value)}>
+          {KINDS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          {!known && <option value="*">Starts with “{action}”</option>}
+        </select>
         <input className="input sm" placeholder="Action starts with…" aria-label="Filter by action" value={action} onChange={(e) => setAction(e.target.value)} />
         <input className="input sm" placeholder="Username" aria-label="Filter by person" value={actor} onChange={(e) => setActor(e.target.value)} autoCapitalize="none" spellCheck={false} />
         <span className="date-range">
         <label className="date-f"><span>From</span><input type="date" className="input sm" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="date-f"><span>To</span><input type="date" className="input sm" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
-        {(from || to) && <button className="btn quiet sm" onClick={() => { setFrom(''); setTo(''); }}>Clear</button>}
+        {(from || to || action || actor) && <button className="btn quiet sm" onClick={() => { setFrom(''); setTo(''); setAction(''); setActor(''); }}>Clear</button>}
         </span>
         <span className="grow" />
-        <a className="btn ghost sm" href={`/api/admin/audit?${q}&format=csv`}><Icon name="download" />Export CSV</a>
+        <a className="btn ghost sm" href={`/api/admin/audit?${q.replace('limit=100', 'limit=1000')}&format=csv`}><Icon name="download" />Export CSV</a>
       </div>
-      {!data ? <HexLoad label="Loading audit log…" /> : data.entries.length === 0 ? <p className="empty pad">Nothing matches.</p> : (
+      {!data ? <HexLoad label="Loading audit log…" /> : rows.length === 0 ? <p className="empty pad">Nothing matches.</p> : (<>
         <table className="tbl">
           <thead><tr><th>When</th><th>Who</th><th>What</th><th>Target</th><th>From</th></tr></thead>
-          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}><When ms={e.at} /></td><td>{e.actor ?? <span className="faint">system</span>}</td><td><ActionTag a={e.action} /></td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
+          <tbody>{rows.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}><When ms={e.at} /></td><td>{e.actor ? <button className="btn quiet sm" style={{ padding: '0 6px', margin: '-8px -6px', height: 'auto', minHeight: 40, minWidth: 40 }} title={`Only ${e.actor}`} onClick={() => setActor(e.actor!)}>{e.actor}</button> : <span className="faint">system</span>}</td><td><ActionTag a={e.action} /></td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
         </table>
-      )}
+        <div className="adm-foot"><span className="faint" style={{ fontSize: 13 }}>{rows.length} shown</span>{next && <button className="btn ghost sm" disabled={loading} onClick={() => void loadMore()}>{loading ? <Spinner /> : null}Load older</button>}</div>
+      </>)}
     </section>
   );
 }

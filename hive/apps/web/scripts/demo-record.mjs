@@ -10,7 +10,7 @@ const BASE = process.env.HIVE_URL ?? 'http://localhost:4500';
 const USER = process.env.HIVE_USER ?? 'owner', PASS = process.env.HIVE_PASS ?? 'demo-password-123';
 const PAGES = ['/privacy', '/terms', '/settings/security', '/settings/chat', '/settings/appearance', '/radar', '/study', '/', '/build', '/inbox', '/runs', '/projects', '/work', '/work/new', '/playbooks', '/playbooks/new', '/bridges', '/agents', '/keyring', '/extensions', '/fuel', '/teams', '/teams/acme',
   '/settings', '/settings/scout', '/settings/notifications', '/settings/activity', '/settings/advanced', '/admin', '/admin#people', '/admin#usage', '/admin#signin',
-  '/admin#github', '/admin#catalogs', '/admin#backups', '/admin#audit', '/admin#terms', '/admin#server'];
+  '/admin#github', '/admin#catalogs', '/admin#backups', '/admin#audit', '/admin#terms', '/admin#server', '/admin#announce', '/admin#limits', '/admin#reports', '/admin#retention'];
 // Never put these in a public file, even from a sample Hive. (serverKey is the server’s public key: fine.)
 const SECRET = /(sk-[a-z]+-[\w-]{10,}|ghs_\w+|"(token|secret|password|setupCode)":\s*"[^"]+")/i;
 
