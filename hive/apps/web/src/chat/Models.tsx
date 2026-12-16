@@ -3,6 +3,11 @@ import { Link, useNavigate } from 'react-router';
 import { get, put } from '../api';
 import { useLive } from '../live';
 import { Icon } from '../ui/icons';
+import { Logo } from '../ui/Logo';
+/** A model's logo: its maker, with a small badge for where it runs. */
+export const ModelLogo = ({ m, size = 22, working }: { m: Pick<Model, 'model' | 'maker' | 'provider' | 'access'>; size?: number; working?: boolean }) => (
+  <Logo of={m.access === 'house' ? 'house' : [m.model, m.maker, m.provider]} badge={m.access === 'house' ? null : m.provider} size={size} working={working} />
+);
 
 /*
  * The model picker in the chat box and the "Your models" list in the side bar.
@@ -115,10 +120,10 @@ export function ModelPicker({ value, onChange, tick }: { value: string; onChange
   const row = (m: Model) => (
     <li key={m.id} className={`mp-row${m.status === 'out' ? ' out' : ''}${m.id === value ? ' on' : ''}`}>
       <button type="button" className="mp-pick" aria-current={m.id === value || undefined} title={describe(m)} onClick={() => pick(m.id)}>
-        {n(m.id)}<Ring m={m} />
+        {n(m.id)}<ModelLogo m={m} size={28} />
         <span className="mp-name"><b>{m.name}</b><small>{m.model}</small></span>
         <span className="mp-can">{m.sees && <Icon name="image" size={14} />}{m.tools && <Icon name="wand" size={14} />}</span>
-        <span className="mp-left">{leftText(m)}</span>
+        <span className="mp-left"><Ring m={m} size={14} />{leftText(m)}</span>
       </button>
       <button type="button" className={`mp-star${m.star ? ' on' : ''}`} aria-pressed={m.star} aria-label={`${m.star ? 'Unstar' : 'Star'} ${m.name}`} onClick={() => void star(m.id, !m.star)}><Icon name="star" size={14} /></button>
     </li>
@@ -127,7 +132,7 @@ export function ModelPicker({ value, onChange, tick }: { value: string; onChange
   return (
     <div className="mp" ref={box} onKeyDown={open ? keys : undefined}>
       <button type="button" className="mp-btn" aria-haspopup="dialog" aria-expanded={open} title={ringOf ? describe(ringOf) : 'Which AI answers'} onClick={() => setOpen((o) => !o)}>
-        <Ring m={ringOf} /><span className="mp-l">{label}</span><Icon name="down" size={14} />
+        {ringOf ? <ModelLogo m={ringOf} size={20} /> : <Logo of="house" size={20} />}<span className="mp-l">{label}</span><Ring m={ringOf} size={14} /><Icon name="down" size={14} />
       </button>
       {open && (
         <div className="mp-pop" role="dialog" aria-label="Pick the AI that answers" style={place}>
@@ -141,7 +146,7 @@ export function ModelPicker({ value, onChange, tick }: { value: string; onChange
             {!q && (
               <ul><li className={`mp-row${value === 'auto' ? ' on' : ''}`}>
                 <button type="button" className="mp-pick" aria-current={value === 'auto' || undefined} onClick={() => pick('auto')}>
-                  {n('auto')}<Icon name="hex" size={16} />
+                  {n('auto')}<Logo of="house" size={28} />
                   <span className="mp-name"><b>Auto</b><small className="mp-auto">{next ? `Best free AI with limit left · now ${next.name}` : 'Best free AI with limit left'}</small></span>
                   <span className="mp-left">Moves on by itself</span>
                 </button>
@@ -182,8 +187,8 @@ export function ModelsPanel({ onNavigate }: { onNavigate?: () => void }) {
           {list.map((m) => (
             <li key={m.id}>
               <button type="button" className={m.status === 'out' ? 'out' : undefined} title={describe(m)} onClick={() => { onNavigate?.(); nav(`/?ai=${encodeURIComponent(m.id)}`); }}>
-                <i className={`dot s-${m.status}`} aria-hidden="true" /><Ring m={m} size={14} />
-                <span className="mp-sn">{m.star && <Icon name="star" size={12} />}{m.name}</span>
+                <i className={`dot s-${m.status}`} aria-hidden="true" /><ModelLogo m={m} size={20} />
+                <span className="mp-sn">{m.star && <Icon name="star" size={12} />}{m.name}</span><Ring m={m} size={14} />
                 <span className="mono faint">{m.today.requests || ''}</span>
                 <span className="sr-only">{describe(m)}</span>
               </button>

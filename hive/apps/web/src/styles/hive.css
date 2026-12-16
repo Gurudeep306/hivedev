@@ -424,3 +424,22 @@ label.l { font-weight: 500; font-size: 13px; color: var(--text-2); }
 }
 @media (max-width: 900px) { .rail-btn { display: none; } }
 @media (prefers-reduced-motion: reduce) { .app, .app.rail .side { transition: none; } .app.rail .side.peek :is(.nl, .nav-label, .ws-name) { animation: none; } }
+
+/* Logos: a maker's or source's real logo in a small dark tile (the same in both themes, like an app icon). */
+.lgo { position: relative; display: inline-grid; flex: none; width: var(--s); height: var(--s); vertical-align: middle; }
+.lg-tile { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: calc(var(--s) * .28); background: linear-gradient(160deg, #24201a, #131110); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .09), 0 1px 2px oklch(0 0 0 / .25); }
+.lg-tile > img { width: 66%; height: 66%; object-fit: contain; }
+.lg-tile > img.lg-pic { width: 100%; height: 100%; object-fit: cover; }
+.lg-m { display: block; width: 66%; height: 66%; background: #EEE8DD; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.lg-mono { font: 650 10px/1 var(--sans); letter-spacing: .02em; color: #E9C77A; }
+.lg-tile .mark { color: var(--honey); }
+.lg-badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: calc(var(--s) * .5); height: calc(var(--s) * .5); min-width: 10px; min-height: 10px; border-radius: calc(var(--s) * .16); background: #1a1714; box-shadow: 0 0 0 1.5px var(--panel); overflow: hidden; }
+.lg-badge > img, .lg-badge > .lg-m { width: 72%; height: 72%; }
+.lg-badge .lg-mono { font-size: 7px; }
+/* A bee circles the tile while that model is working, then is gone. */
+.lg-bee { position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 1.9); height: calc(var(--s) * 1.9); translate: -50% -50%; overflow: visible; pointer-events: none; }
+.lg-glow { fill: none; stroke: var(--honey); stroke-opacity: .35; stroke-width: .8; filter: drop-shadow(0 0 2px var(--honey)); animation: lg-breathe 2.4s ease-in-out infinite; }
+.lg-orbit { animation: orbit 2.6s linear infinite; }
+.lgo.working .lg-tile { box-shadow: inset 0 0 0 1px var(--honey-line), 0 0 10px -2px var(--honey); }
+@keyframes lg-breathe { 50% { stroke-opacity: .12; } }
+@media (prefers-reduced-motion: reduce) { .lg-orbit, .lg-glow { animation: none; } }

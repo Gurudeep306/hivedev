@@ -9,6 +9,7 @@ import { Icon, Mark } from '../ui/icons';
 import { Dialog, useToast } from '../ui/kit';
 import { useCrumb } from '../ui/crumb';
 import { resetText } from '../ui/limits';
+import { Logo } from '../ui/Logo';
 import { ACCEPT, readFile, type PicFile, type TextFile } from '../chat/files';
 import { ModelPicker } from '../chat/Models';
 import { CheckNote, SwarmHive, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
@@ -353,7 +354,7 @@ export function Chat() {
                     {live.text ? <Body text={live.text} id="live" open={open} onOpen={setOpen} streaming sources={live.sources} /> : null}
                     {(live.checking || live.check) && <CheckNote check={live.check} checking={live.checking} />}
                     <div className="working" role="status">
-                      <BusyBees size={20} />
+                      {live.source ? <Logo of={live.source === 'Hive free' ? 'house' : [live.model, live.source]} size={24} working /> : <BusyBees size={20} />}
                       <span>{live.reading ? `Reading ${live.reading === 1 ? 'the link' : `${live.reading} links`}…` : live.searching ? 'Searching the web…' : live.waking && !live.text ? 'Waking your cloud box… (up to 2 minutes)' : live.cands ? `Asking ${live.cands.length} AIs at once…` : live.swarm && !live.text ? `A swarm of ${live.swarm.length} bees is on it…` : live.checking && !live.check ? 'Getting a second opinion…' : !live.text ? 'Scout is thinking…' : liveArt && !liveArt.done ? `Making ${KIND_LABEL[liveArt.kind].toLowerCase()}…` : 'Writing…'}</span>
                       {live.source && <span className="faint">· {live.source}</span>}
                     </div>
@@ -535,7 +536,7 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
               {turning && <span className="cp-menu up end" role="menu">{TURN.filter((k) => k.id !== made?.art.kind || made?.type !== 'art').map((k) => <button key={k.id} role="menuitem" onClick={() => { setTurning(false); onFollow(`Turn ${made?.type === 'art' ? `the ${KIND_LABEL[made.art.kind].toLowerCase()} “${made.art.title}”` : 'your answer above'} into ${k.label.toLowerCase()}.`, k.id); }}>{k.label}</button>)}</span>}
             </span>
           )}
-          {m.meta?.source && !(m.meta.candidates && m.meta.picked == null) && <span className="msg-by" title={m.meta.model}>{m.meta.source}</span>}
+          {m.meta?.source && !(m.meta.candidates && m.meta.picked == null) && <span className="msg-by" title={m.meta.model}><Logo of={m.meta.source === 'Hive free' ? 'house' : [m.meta.model, m.meta.source]} size={16} />{m.meta.source}</span>}
         </div>
       )}
       {last && made?.type === 'art' && !m.meta?.error && (

@@ -8,6 +8,7 @@ import { ActionTag, device, useLoad } from './Settings';
 import '../styles/control.css';
 import { Walkthrough } from '../ui/Walkthrough';
 import { boxAppSteps, githubAppSteps } from '../guides/guides';
+import { Logo } from '../ui/Logo';
 
 const owner = (me: Me) => me.user.role === 'owner';
 
@@ -583,7 +584,7 @@ export function Terms() {
         <table className="tbl">
           <thead><tr><th>Source</th><th>Status</th><th>Checked</th><th>Summary</th></tr></thead>
           <tbody>{data.providers.map((p) => (
-            <tr key={p.id}><td><div className="row gap8 center-y"><span className="logo-tile sm">{p.mono}</span><b>{p.name}</b></div></td>
+            <tr key={p.id}><td><div className="row gap8 center-y"><Logo of={[p.id, p.name]} size={24} /><b>{p.name}</b></div></td>
               <td><span className={`chip ${p.terms?.status === 'ok' ? 'ok' : 'warn'}`}>{p.terms?.status ?? 'none'}</span></td>
               <td className="faint" style={{ whiteSpace: 'nowrap' }}>{p.terms?.checkedOn ?? 'Never'}{p.terms?.stale ? ' · re-check' : ''}</td>
               <td className="terms-sum">{p.terms?.summary}</td></tr>

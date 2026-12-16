@@ -5,6 +5,7 @@ import { useRadar, type RadarSource } from '../chat/Tricks';
 import { RestingBee } from '../ui/Bees';
 import { Icon } from '../ui/icons';
 import { HexLoad, Spinner, useToast } from '../ui/kit';
+import { Logo } from '../ui/Logo';
 
 const until = (ms: number) => {
   const d = ms - Date.now();
@@ -57,8 +58,9 @@ function Row({ s, next }: { s: RadarSource; next: boolean }) {
     <li className={`radar-row${next ? ' next' : ''}${left === 0 ? ' out' : ''}`}>
       <span className="rr-order">{s.order + 1}</span>
       <div className="rr-who">
-        <b>{s.name}</b>
-        <small className="faint mono">{s.model}{s.free ? '' : ' · paid'}</small>
+        <Logo of={s.house ? 'house' : [s.model, s.name]} badge={s.house ? null : s.name} size={28} />
+        <span><b>{s.name}</b>
+        <small className="faint mono">{s.model}{s.free ? '' : ' · paid'}</small></span>
       </div>
       <div className="rr-gauge">
         {left == null

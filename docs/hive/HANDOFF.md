@@ -348,3 +348,31 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Web: `pages/Models.tsx` (list, `ModelPage`, `Compare`, `PublicModels` frame for signed-out visitors),
   `styles/models.css`. `/keyring?add=<provider>` opens the add form; `/?q=` fills the chat box.
 - The demo (`apps/bridge/scripts/demo-catalogs.ts`) serves a sample leaderboard, downloads and rate.
+
+## Models plan, part 3: logos everywhere and the working bee
+
+- Logos: `apps/web/public/logos/*.svg`, from the LobeHub icon set (MIT). `LICENSE` is in the same folder.
+  - They're served from Hive itself, so no visitor's browser calls another site.
+  - Colour files use a fixed light tone in place of `currentColor`, because the tile is always dark.
+- `ui/Logo.tsx`:
+  - `logoId(...names)` maps a model, maker, provider or plan name to a file. The `RULES` regex list is checked in order.
+  - `<Logo of=[…] size badge working src label />` draws a dark tile.
+    - One-colour logos are drawn with a mask (the `MONO` set).
+    - With no known logo it shows a monogram; `house` shows the Hive mark.
+    - `badge` adds the provider's logo in the corner.
+    - `src` uses a picture and falls back to the monogram if it fails to load.
+  - `working`: a bee circles the tile while that model works, with a soft honey ring. Both stop with reduced motion.
+- CSS classes are `.lgo` and `.lg-*` in `hive.css`. Don't use `.lg`: it's the large-button size.
+- Where logos are used:
+  - chat: the model picker, Your models, the live "working" row (with the bee) and each reply's footer;
+  - Models: list, detail (40 px), compare and the paid-route rows;
+  - Your AIs: entries, Start free, catalog, shared keys;
+  - Plans, Fuel, Free limits, Agents and the admin provider table;
+  - Extensions: cards and the Manage dialog. While installing, the bee circles the card's logo.
+- Extension and plugin pictures come through `GET /api/extensions/icon?kind=&ref=` (signed in, rate-limited).
+  - Source: the extension's own icon (MCP registry `icons[0]`), else its GitHub owner's avatar.
+  - Fetching: `extensions/icon.ts` uses `checkUrl` on every hop, https only and picture types only.
+  - Limits and safety: at most 200 KB, and SVGs with scripts or event handlers are refused.
+  - Cache: kept in memory for 7 days, and a miss for 1 day.
+  - No picture: the route answers 204, so the page shows the monogram with no console error.
+  - In the list, `pic` holds the route's address; the raw icon address is never sent to the browser.

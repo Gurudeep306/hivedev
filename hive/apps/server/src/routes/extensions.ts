@@ -7,12 +7,13 @@ import { readCatalog, recent, type CatExtension, type CatPlugin, type CatSkill }
 import {
   blocked, dropSecrets, installsFor, needed, pluginSpec, plainLine, readSecrets, saveSecrets, skillSpec, specHash, toolSpec, touches, tryAsking, type Kind,
 } from '../extensions/ext.js';
+import { iconFor, iconFrom } from '../extensions/icon.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.js';
 import { newId } from '../lib/ids.js';
 
 const KIND = z.enum(['tool', 'skill', 'plugin']);
-type Entry = { kind: Kind; ref: string; title: string; description: string; version: string; source?: string; openSource: boolean; category?: string; author?: string; new?: boolean; oauth?: boolean; inlineMcp?: boolean; lsp?: boolean; canOpen?: boolean };
+type Entry = { kind: Kind; ref: string; title: string; description: string; version: string; source?: string; icon?: string; openSource: boolean; category?: string; author?: string; new?: boolean; oauth?: boolean; inlineMcp?: boolean; lsp?: boolean; canOpen?: boolean };
 
 export async function extensionRoutes(app: FastifyInstance) {
   const hive = app.hive;
@@ -22,7 +23,7 @@ export async function extensionRoutes(app: FastifyInstance) {
     if (kind === 'tool') {
       const fresh = new Set(recent(hive, 'extensions').map((x) => x.id));
       return (readCatalog<CatExtension[]>(hive, 'extensions') ?? []).map((e) => ({
-        kind, ref: e.name, title: e.title, description: e.description, version: e.version, source: e.repo ?? e.website,
+        kind, ref: e.name, title: e.title, description: e.description, version: e.version, source: e.repo ?? e.website, icon: e.icon,
         openSource: !!e.repo && /github\.com|gitlab\.com|codeberg\.org/.test(e.repo), new: fresh.has(e.name) || undefined, oauth: e.oauth,
       }));
     }
@@ -32,7 +33,7 @@ export async function extensionRoutes(app: FastifyInstance) {
     }
     const fresh = new Set(recent(hive, 'plugins').map((x) => x.id));
     return (readCatalog<CatPlugin[]>(hive, 'plugins') ?? []).map((p) => ({
-      kind, ref: p.id, title: p.name, description: p.description, version: 'latest', source: p.homepage ?? (p.src ? `https://github.com/${p.src.repo}` : undefined),
+      kind, ref: p.id, title: p.name, description: p.description, version: 'latest', source: p.homepage ?? (p.src ? `https://github.com/${p.src.repo}` : undefined), icon: p.src && /^[\w.-]+\//.test(p.src.repo) ? `https://github.com/${p.src.repo.split('/')[0]}.png?size=96` : undefined,
       openSource: !!p.src, category: p.category, author: p.author, new: fresh.has(p.id) || undefined, inlineMcp: p.inlineMcp, lsp: p.lsp, canOpen: !!p.src,
     }));
   };
@@ -59,6 +60,20 @@ export async function extensionRoutes(app: FastifyInstance) {
     return { me, i, manage: i.userId === me.id || (i.userId === null && atLeast(me.role, 'admin')) };
   };
 
+  /** An extension's picture, through Hive (its own icon, else its GitHub owner's avatar). */
+  app.get('/api/extensions/icon', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (req, reply) => {
+    requireUser(req);
+    const q = z.object({ kind: KIND, ref: z.string().min(1).max(300) }).safeParse(req.query);
+    if (!q.success) throw badRequest('bad_query', 'Say which extension.');
+    const e = find(q.data.kind, q.data.ref);
+    const url = e && iconFrom(e);
+    // No picture: an empty answer, so the page shows its own monogram without a console error.
+    const got = url ? await iconFor(hive, `${q.data.kind}:${q.data.ref}`, url) : null;
+    if (!got) return reply.code(204).header('Cache-Control', 'private, max-age=3600').send();
+    return reply.header('Content-Type', got.type).header('Cache-Control', 'private, max-age=86400').header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox").send(got.body);
+  });
+
   app.get('/api/extensions', async (req) => {
     const me = requireUser(req);
     const q = z.object({ kind: KIND.default('tool'), q: z.string().max(80).optional(), only: z.enum(['all', 'installed', 'new']).default('all'), offset: z.coerce.number().int().min(0).max(100_000).default(0), limit: z.coerce.number().int().min(1).max(100).default(48) }).parse(req.query);
@@ -81,7 +96,7 @@ export async function extensionRoutes(app: FastifyInstance) {
       const spec = e.kind === 'tool' ? toolSpec(readCatalog<CatExtension[]>(hive, 'extensions')!.find((x) => x.name === e.ref)!) : undefined;
       const b = blocks.get(e.ref);
       return {
-        ...e, line: plainLine(e.kind, e.title, e.description), try: tryAsking(e.kind, e.title, e.description),
+        ...e, icon: undefined, pic: iconFrom(e) ? `/api/extensions/icon?kind=${e.kind}&ref=${encodeURIComponent(e.ref)}` : null, line: plainLine(e.kind, e.title, e.description), try: tryAsking(e.kind, e.title, e.description),
         touches: touches(e.kind, { servers: spec?.servers, oauth: e.oauth, lsp: e.lsp, inlineMcp: e.inlineMcp }),
         runnable: e.kind !== 'tool' || !!spec?.servers.length, users: users_.get(e.ref) ?? 0,
         blocked: b ? { reason: b.reason } : null, installed: i ? view(i, me.id) : null,

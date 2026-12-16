@@ -41,12 +41,7 @@
 .ext-credit { margin: 0; text-align: center; font-size: 12px; color: var(--text-3); }
 
 /* The fingerprint: seven cells, filled one by one when it's installed */
-.comb-print { flex: none; overflow: visible; }
-.cp-cell { fill: var(--honey); fill-opacity: calc(.06 + var(--o) * .16); stroke: var(--honey); stroke-opacity: calc(.18 + var(--o) * .3); stroke-width: .8;
-  transition: fill-opacity .5s cubic-bezier(.23, 1, .32, 1); transition-delay: calc(var(--i) * 70ms); }
-.comb-print.lit .cp-cell { fill-opacity: calc(.32 + var(--o) * .5); stroke-opacity: .7; }
-.ext-card:hover .cp-cell { fill-opacity: calc(.12 + var(--o) * .26); }
-.ext-card.on:hover .comb-print.lit .cp-cell, .ext-card .comb-print.lit .cp-cell { fill-opacity: calc(.32 + var(--o) * .5); }
+.ext-card.on .lg-tile { box-shadow: inset 0 0 0 1px var(--honey-line), 0 0 16px -6px var(--honey); }
 
 /* Manage dialog */
 .ext-man { display: grid; gap: 18px; }
@@ -83,5 +78,4 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ext-card { animation: none; }
-  .cp-cell { transition: none; }
 }

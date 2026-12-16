@@ -5,6 +5,7 @@ import { fakeProviders } from './fake-provider.js';
 import { catalogs, extensionApprovals, extensionInstalls, vaultItems } from '../src/db/schema.js';
 import { mcpFor, noteSessionTools, plainLine, tryAsking, updateTools } from '../src/extensions/ext.js';
 import { pluginSource } from '../src/catalog/sync.js';
+import { githubOwner, resetIcons } from '../src/extensions/icon.js';
 import type { CatExtension } from '../src/catalog/sync.js';
 
 let t: Awaited<ReturnType<typeof makeApp>>;
@@ -93,6 +94,45 @@ describe('extensions', () => {
     expect(pl.skills.map((s: { name: string }) => s.name)).toEqual(['standup']);
     expect(pl.skipped.join(' ')).toMatch(/local: needs the plugin’s own files/);
     expect(pl.needs[0]).toMatchObject({ name: 'TRACKER_KEY', required: true });
+  });
+
+  it('shows each one’s picture through Hive: its own icon, else its GitHub owner’s, and nothing unsafe', async () => {
+    resetIcons();
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    const asked: string[] = [];
+    const f = fakes();
+    const fetch = (async (input: string | URL, init?: RequestInit) => {
+      const u = String(input); asked.push(u);
+      if (u === 'https://github.com/acme.png?size=96') return new Response(null, { status: 302, headers: { location: 'https://avatars.githubusercontent.com/u/1?v=4' } });
+      if (u.startsWith('https://avatars.githubusercontent.com/')) return new Response(PNG, { headers: { 'content-type': 'image/png' } });
+      if (u === 'https://prices.example/icon.svg') return new Response('<svg onload="alert(1)"/>', { headers: { 'content-type': 'image/svg+xml' } });
+      return f.fetch(input, init);
+    }) as typeof globalThis.fetch;
+    t = await makeApp({}, { fetch });
+    (t.app.hive as unknown as { lookup: (h: string) => Promise<string[]> }).lookup = async () => ['93.184.216.34'];
+    const { c } = await setupOwner(t);
+    seed();
+    const db = t.app.hive.db;
+    db.update(catalogs).set({ data: [NOTES, { ...PRICES, icon: 'https://prices.example/icon.svg' }] }).where(eq(catalogs.id, 'extensions')).run();
+    const items = (await c.get('/api/extensions?kind=tool')).json.items;
+    const notes = items.find((i: { ref: string }) => i.ref === NOTES.name);
+    expect(notes.pic).toBe(`/api/extensions/icon?kind=tool&ref=${encodeURIComponent(NOTES.name)}`);
+    expect(notes.icon).toBeUndefined();
+    const r = await c.get(notes.pic);
+    expect(r.status).toBe(200);
+    expect(r.res.headers['content-type']).toBe('image/png');
+    expect(r.res.rawPayload).toEqual(PNG);
+    await c.get(notes.pic); // kept: not fetched again
+    expect(asked.filter((u) => u.includes('avatars')).length).toBe(1);
+    // An SVG that could run code is refused.
+    expect((await c.get(`/api/extensions/icon?kind=tool&ref=${encodeURIComponent(PRICES.name)}`)).status).toBe(204);
+    // Plugins and skills: their GitHub owner.
+    expect((await c.get('/api/extensions?kind=plugin')).json.items[0].pic).toMatch(/kind=plugin/);
+    expect((await c.get('/api/extensions/icon?kind=skill&ref=acme%2Fskills%2Ftidy-notes')).status).toBe(200);
+    // Signed out: nothing.
+    expect((await new (c.constructor as new (a: unknown) => typeof c)(t.app).get(notes.pic)).status).toBe(401);
+    expect(githubOwner('https://github.com/orgs/x')).toBeNull();
+    expect(githubOwner('https://gitlab.com/acme/x')).toBeNull();
   });
 
   it('admins block an extension or install it for everyone; members can’t', async () => {

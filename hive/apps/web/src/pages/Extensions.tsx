@@ -5,6 +5,7 @@ import { Icon, St } from '../ui/icons';
 import { Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
 import { RestingBee } from '../ui/Bees';
 import '../styles/extensions.css';
+import { Logo } from '../ui/Logo';
 
 type Kind = 'tool' | 'skill' | 'plugin';
 type Server = { name: string; how: 'computer' | 'online'; command?: string; status: 'unchecked' | 'checked' | 'approved' | 'changed'; tools: { name: string; description: string }[] };
@@ -13,7 +14,7 @@ type Install = {
   skipped: string[]; skills: { name: string; description: string }[]; needs: { name: string; secret: boolean; required: boolean; description?: string; set: boolean }[]; servers: Server[];
 };
 type Item = {
-  kind: Kind; ref: string; title: string; description: string; version: string; source?: string; openSource: boolean; category?: string; author?: string; new?: boolean;
+  kind: Kind; ref: string; title: string; description: string; version: string; source?: string; pic?: string | null; openSource: boolean; category?: string; author?: string; new?: boolean;
   line: string; try: string; touches: string[]; runnable: boolean; users: number; blocked: { reason: string | null } | null; installed: Install | null;
 };
 type Page = { items: Item[]; total: number; counts: Record<Kind, number>; installed: number; admin: boolean };
@@ -23,22 +24,6 @@ const KINDS: { id: Kind; label: string; about: string }[] = [
   { id: 'skill', label: 'Skills', about: 'Ways of working written as a SKILL.md. Type /name in a chat to use one.' },
   { id: 'plugin', label: 'Plugins', about: 'Bundles from open plugin marketplaces. Hive installs the tools and skills inside them.' },
 ];
-
-/** A small honeycomb drawn from the extension's name: seven cells, a different pattern and shade for each one. */
-export function CombPrint({ seed, size = 44, lit }: { seed: string; size?: number; lit?: boolean }) {
-  const cells = useMemo(() => {
-    let h = 2166136261;
-    for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-    const pts = [[0, 0], [0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]];
-    return pts.map(([x, y], i) => ({ x: 22 + x! * 13.2, y: 22 + y! * 13.2, o: i === 0 ? 1 : ((h >>> (i * 3)) & 7) / 7, i }));
-  }, [seed]);
-  const hex = (cx: number, cy: number, r = 7.2) => Array.from({ length: 6 }, (_, k) => { const a = Math.PI / 3 * k; return `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`; }).join(' ');
-  return (
-    <svg className={`comb-print${lit ? ' lit' : ''}`} width={size} height={size} viewBox="0 0 44 44" aria-hidden="true">
-      {cells.map((c) => <polygon key={c.i} points={hex(c.x, c.y)} className="cp-cell" style={{ '--o': c.o.toFixed(2), '--i': c.i } as React.CSSProperties} />)}
-    </svg>
-  );
-}
 
 export function Extensions() {
   const me = useOutletContext<{ role: string } | undefined>();
@@ -50,7 +35,6 @@ export function Extensions() {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<Item | null>(null);
-  const [justIn, setJustIn] = useState<string | null>(null);
   const seq = useRef(0);
 
   const load = useCallback(async (offset = 0) => {
@@ -69,8 +53,6 @@ export function Extensions() {
     try {
       const r = await post<{ install: Install }>('/api/extensions/install', { kind: it.kind, ref: it.ref, everyone });
       refreshOne(r.install, it.ref);
-      setJustIn(it.ref);
-      setTimeout(() => setJustIn(null), 2400);
       const next = r.install.needs.some((n) => n.required && !n.set) || r.install.servers.length;
       toast({ kind: 'done', title: `${it.title} installed${everyone ? ' for everyone' : ''}`, body: next ? 'Add its keys and check its tools to finish.' : it.kind === 'skill' ? `Type /${it.title} in a chat to use it.` : undefined });
       if (next) setOpen({ ...it, installed: r.install });
@@ -111,7 +93,7 @@ export function Extensions() {
             {data.items.map((it, i) => (
               <li key={it.ref} className={`card ext-card${it.installed ? ' on' : ''}${it.blocked ? ' blocked' : ''}`} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
                 <div className="ext-top">
-                  <CombPrint seed={it.ref} lit={!!it.installed || justIn === it.ref} />
+                  <Logo of={[it.title, it.author]} src={it.pic} size={40} working={busy === it.ref} />
                   <div className="ext-name">
                     <b title={it.title}>{it.title}</b>
                     <small title={it.ref}>{it.author ? `by ${it.author}` : it.kind === 'tool' ? it.ref : it.ref.split('/').slice(0, -1).join('/')}{it.category ? ` · ${it.category}` : ''}</small>
@@ -181,7 +163,7 @@ function Manage({ item, admin, onClose, onChange, onInstall, onBlock }: { item: 
   return (
     <Dialog open title={item.title} onClose={onClose} wide footer={<button className="btn ghost" onClick={onClose}>Done</button>}>
       <div className="ext-man">
-        <div className="ext-man-head"><CombPrint seed={item.ref} size={56} lit={!!i} /><div><p className="ext-line">{item.line}</p><small className="faint">{item.ref}{i ? ` · v${i.version.slice(0, 12)}` : ''}</small></div></div>
+        <div className="ext-man-head"><Logo of={[item.title, item.author]} src={item.pic} size={56} /><div><p className="ext-line">{item.line}</p><small className="faint">{item.ref}{i ? ` · v${i.version.slice(0, 12)}` : ''}</small></div></div>
 
         {!i && !item.blocked && admin && (
           <section className="ext-sec"><h3>Install</h3>

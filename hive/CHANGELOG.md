@@ -13,6 +13,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
 
 ### Added
+- **Real logos everywhere.** Each model, maker, provider, plan and agent shows its own logo in a small dark tile:
+  - in the model picker, Your models, chat replies, the Models pages, Your AIs, Plans, Fuel, Free limits, Agents and
+    admin;
+  - the provider appears as a small corner badge;
+  - with no known logo, a neat monogram.
+- **A bee circles the logo while a model works.** It goes when the answer is done. Turn on "reduce motion" to stop it.
+- **Extension, skill and plugin pictures:** their own icon, else their GitHub owner's picture. Hive fetches and keeps
+  them, so your browser never calls those sites.
 - **Models page** (`/models`, open without signing in):
   - every AI model with a public API or score, read daily from models.dev, OpenRouter, LMArena and Hugging Face;
   - a Hive score (0–100) blended from LMArena and Artificial Analysis, plus coding, reasoning, maths and writing scores;

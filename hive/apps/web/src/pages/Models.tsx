@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
 import { get, message } from '../api';
 import { RestingBee } from '../ui/Bees';
+import { Logo } from '../ui/Logo';
 import { Icon, Mark } from '../ui/icons';
 import { Banner, HexLoad, Spinner, When } from '../ui/kit';
 import '../styles/models.css';
@@ -186,8 +187,9 @@ export function Models() {
                     <tr key={m.key} className={pick.includes(m.key) ? 'picked' : undefined}>
                       <td className="mdl-pick"><label><input type="checkbox" checked={pick.includes(m.key)} disabled={!pick.includes(m.key) && pick.length >= 4} onChange={() => toggle(m.key)} aria-label={`Compare ${m.name}`} /></label></td>
                       <td className="mdl-name">
-                        <Link to={`/models/${m.key}`}><b>{m.name}</b></Link>
-                        <small className="faint">{m.maker}{m.isNew && <span className="tag new">New</span>}{m.expires && <span className="tag warn">Retiring</span>}</small>
+                        <span className="mdl-nm"><Logo of={[m.name, m.maker]} size={24} />
+                        <span><Link to={`/models/${m.key}`}><b>{m.name}</b></Link>
+                        <small className="faint">{m.maker}{m.isNew && <span className="tag new">New</span>}{m.expires && <span className="tag warn">Retiring</span>}</small></span></span>
                       </td>
                       {shown.map((c) => <td key={c} className={`mdl-c-${c}`}>{cell(c, m, data.inr)}</td>)}
                     </tr>
@@ -255,7 +257,9 @@ export function ModelPage() {
     <>
       <Back />
       <div className="page-h">
-        <div>
+        <div className="mdl-hero">
+          <Logo of={[m.name, m.maker]} size={40} />
+          <div>
           <h1>{m.name}</h1>
           <p className="lede mdl-tags">
             <span>{m.maker}</span>
@@ -263,6 +267,7 @@ export function ModelPage() {
             {m.vision && <span className="tag">Sees pictures</span>}{m.tools && <span className="tag">Tools</span>}{m.reasoning && <span className="tag">Thinks first</span>}
             {m.isNew && <span className="tag new">New</span>}{m.expires && <span className="tag warn">Retiring {new Date(m.expires).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>}
           </p>
+          </div>
         </div>
         <Link className="btn ghost sm" to={`/models/compare?keys=${m.key}`}><Icon name="cards" size={14} />Compare</Link>
       </div>
@@ -312,7 +317,7 @@ export function ModelPage() {
               <ul className="mdl-where">
                 {paid.slice(0, 4).map((w) => (
                   <li key={w.provider + w.model}>
-                    <span className="grow"><b>{w.name}</b><small className="faint">{inr(w.in, d.inr)} in / {inr(w.out ?? 0, d.inr)} out per million tokens</small></span>
+                    <Logo of={[w.provider, w.name]} size={24} /><span className="grow"><b>{w.name}</b><small className="faint">{inr(w.in, d.inr)} in / {inr(w.out ?? 0, d.inr)} out per million tokens</small></span>
                     {d.have?.includes(w.provider) ? <Link className="btn quiet sm" to="/keyring">You have it</Link> : w.inHive ? <Link className="btn ghost sm" to={add(w)}>Add<span className="sr-only"> {w.name}</span></Link> : w.keyUrl ? <a className="btn ghost sm" href={w.keyUrl} target="_blank" rel="noreferrer noopener">Site<span className="sr-only"> of {w.name} (opens in a new tab)</span></a> : null}
                   </li>
                 ))}
@@ -420,7 +425,7 @@ export function Compare() {
             <table className="tbl mdl-cmp">
               <caption className="sr-only">Comparison of {d.models.map((m) => m.name).join(', ')}</caption>
               <thead><tr><th scope="col"><span className="sr-only">Measure</span></th>{d.models.map((m) => (
-                <th key={m.key} scope="col"><span className="mdl-cmp-h"><Link to={`/models/${m.key}`}><b>{m.name}</b></Link><button type="button" className="btn quiet icon-only sm" aria-label={`Remove ${m.name}`} onClick={() => setKeys(keys.filter((x) => x !== m.key))}><Icon name="x" size={14} /></button></span><small className="faint">{m.maker}</small></th>
+                <th key={m.key} scope="col"><span className="mdl-cmp-h"><Logo of={[m.name, m.maker]} size={24} /><Link to={`/models/${m.key}`}><b>{m.name}</b></Link><button type="button" className="btn quiet icon-only sm" aria-label={`Remove ${m.name}`} onClick={() => setKeys(keys.filter((x) => x !== m.key))}><Icon name="x" size={14} /></button></span><small className="faint">{m.maker}</small></th>
               ))}</tr></thead>
               <tbody>
                 {CMP.map(([label, show, val]) => {

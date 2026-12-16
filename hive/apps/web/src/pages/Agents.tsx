@@ -5,6 +5,7 @@ import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
 import { ago, Banner, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { useLoad } from './Settings';
+import { Logo } from '../ui/Logo';
 
 export type BAgent = { id: string; name: string; version: string | null; installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; detail: string | null; checkedAt: number };
 export type Bridge = { id: string; name: string; os: string; version: string; online: boolean; lastSeenAt: number | null; createdAt: number; agents: BAgent[]; folders: { id: string; label: string }[] };
@@ -120,7 +121,7 @@ export function Agents() {
                 const on = where(a.id);
                 return (
                   <div className="cat-item" key={a.id}>
-                    <span className="logo-tile">{a.name.replace(/[^A-Za-z]/g, '').slice(0, 2)}</span>
+                    <Logo of={[a.id, a.name]} size={32} />
                     <div className="grow" style={{ minWidth: 0 }}>
                       <b>{a.name} <span className="faint mono" style={{ fontWeight: 400, fontSize: 12 }}>{a.version}</span></b>
                       <small className="trunc" style={{ display: 'block' }} title={a.description ?? undefined}>{a.description ?? a.id}</small>

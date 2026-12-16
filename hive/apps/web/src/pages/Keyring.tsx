@@ -14,6 +14,7 @@ import { CloudBox } from './CloudBox';
 import { Walkthrough } from '../ui/Walkthrough';
 import { keySteps } from '../guides/guides';
 import '../styles/keyring.css';
+import { Logo } from '../ui/Logo';
 
 export type Terms = { status: 'ok' | 'caution' | 'blocked'; checkedOn: string | null; summary: string; privacy?: string | null; sources: { label: string; url: string }[]; stale: boolean };
 export type Provider = { id: string; name: string; mono: string; group: string; cost: string; auth: 'bridge' | 'api-key' | 'oauth'; fuel: string; training: string; keyUrl?: string; note?: string; aka?: string[]; freeTier: boolean; costsMoney: boolean; terms: Terms | null; new?: boolean };
@@ -112,7 +113,7 @@ export function Keyring() {
               return (
                 <li key={e.id} className={`ktag${e.enabled ? '' : ' off'}`}>
                   <span className="hole" aria-hidden="true">{i + 1}</span>
-                  <span className="logo-tile">{e.mono}</span>
+                  <Logo of={[e.provider, e.name]} size={32} />
                   <div className="grow">
                     <div className="row gap8 center-y wrap"><b>{e.name}</b><span className="faint">· {e.label}</span>{!e.enabled && <span className="chip">Off</span>}</div>
                     <small className="faint">
@@ -150,7 +151,7 @@ export function Keyring() {
             <ul className="sk-list">
               {shared.data!.shared.map((x) => (
                 <li key={x.id}>
-                  <span className="logo-tile">{x.mono}</span>
+                  <Logo of={[x.provider, x.name]} size={32} />
                   <span className="grow"><b>{x.name}</b><span className="faint"> · {x.label}</span><small className="faint">Shared by {x.by} with {x.team}</small></span>
                   <span className="state"><St kind={STATUS[x.status].st} />{STATUS[x.status].text}</span>
                 </li>
@@ -203,7 +204,7 @@ function StartFree({ providers, entries, onPick }: { providers: Provider[]; entr
         {list.map(({ p, line }) => (
           <li key={p.id}>
             <button type="button" className="sf-card" disabled={have.has(p.id)} onClick={() => onPick(p)}>
-              <span className="logo-tile">{p.mono}</span>
+              <Logo of={[p.id, p.name]} size={32} />
               <span className="sf-txt"><b>{p.name}</b><small>{line}</small></span>
               {have.has(p.id) ? <span className="sf-done"><Icon name="check" size={14} />Added</span> : <span className="sf-go">Add<Icon name="arrow" size={14} /></span>}
             </button>
@@ -304,7 +305,7 @@ function AddSource({ providers, paidAllowed, onClose, onAdded, initial }: { prov
                   <div className="cat-grid">
                     {list.map((x) => (
                       <button key={x.id} className="cat-item" onClick={() => setP(x)} disabled={x.terms?.status === 'blocked'}>
-                        <span className="logo-tile">{x.mono}</span>
+                        <Logo of={[x.id, x.name]} size={28} />
                         <span className="grow"><b>{x.name}</b><small>{COST_LABEL[x.cost]}{x.terms?.status === 'caution' ? ' · check terms' : ''}</small></span>
                         {x.new && <span className="tag new">New</span>}
                         {x.costsMoney ? <span className="tag cost">Costs money</span> : x.freeTier || x.group === 'openrouter' ? <span className="tag free">Free</span> : null}

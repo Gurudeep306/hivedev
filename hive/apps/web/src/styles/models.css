@@ -125,3 +125,7 @@
   .mdl-bars li { grid-template-columns: 100px minmax(0, 1fr) 48px; }
   .mdl-dl { grid-template-columns: 110px minmax(0, 1fr); }
 }
+.mdl-nm { display: flex; align-items: center; gap: 10px; }
+.mdl-nm > span { display: flex; flex-direction: column; min-width: 0; }
+.mdl-hero { display: flex; align-items: center; gap: 14px; }
+.mdl-cmp-h a { flex: 1; }

@@ -105,7 +105,7 @@
 .msg-acts { display: flex; align-items: center; gap: 2px; margin-left: -8px; min-height: 28px; }
 .msg-acts .btn.sm { height: 28px; color: var(--text-3); gap: 6px; }
 .msg-acts .btn.sm:hover { color: var(--text); }
-.msg-by { margin-left: 8px; font: 500 11px/14px var(--mono); color: var(--text-3); letter-spacing: .02em; }
+.msg-by { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font: 500 11px/14px var(--mono); color: var(--text-3); letter-spacing: .02em; }
 .msg-switch { position: relative; }
 .msg-switch .cp-menu { left: 0; right: auto; }
 .follow { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -314,6 +314,8 @@
 .radar-row.next { box-shadow: inset 3px 0 0 var(--honey); }
 .radar-row.out { opacity: .7; }
 .rr-order { font: 600 12px var(--mono); color: var(--text-3); }
+.rr-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rr-who > span:last-child { min-width: 0; }
 .rr-who b { display: block; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .rr-gauge { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; }
@@ -451,7 +453,7 @@ kbd.mp-n { padding: 1px 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(-
 .mp-name small.mp-auto { font-family: var(--sans); }
 .mp-name small, .mp-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mp-name small { font: 12px var(--mono); color: var(--text-3); }
 .mp-can { display: inline-flex; gap: 4px; color: var(--text-3); }
-.mp-left { flex: none; min-width: 84px; text-align: right; font: 500 12px var(--sans); color: var(--text-2); }
+.mp-left { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 84px; text-align: right; font: 500 12px var(--sans); color: var(--text-2); }
 .mp-pop .seg button { font-size: 13px; height: 30px; }
 .mp-row.out .mp-left { color: var(--copper); }
 .mp-star { flex: none; width: 36px; height: 36px; margin-right: 4px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
