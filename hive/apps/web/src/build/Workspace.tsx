@@ -80,7 +80,7 @@ export function BuildPage() {
           {([['files', 'Files'], ['chat', 'Chat'], ['right', right === 'preview' ? 'Preview' : right === 'code' ? 'Code' : right === 'map' ? 'Map' : 'Timeline']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={pane === k} className={pane === k ? 'on' : undefined} onClick={() => setPane(k)}>{l}</button>)}
         </div>
         <div className="bd-head-r">
-          <button className="btn ghost sm" onClick={download}><Icon name="download" size={14} /><span className="bd-hide-s">Download</span></button>
+          <button className="btn ghost sm" onClick={download} aria-label="Download the project as a zip"><Icon name="download" size={14} /><span className="bd-hide-s">Download</span></button>
           <button className="btn ghost sm icon-only" aria-label="Project settings" onClick={() => setSettings(true)}><Icon name="gear" /></button>
         </div>
       </header>

@@ -15,8 +15,8 @@ export type Marks = { added: string[]; changed: string[]; removed: string[] };
 
 /** Who wrote something: your initials, or the AI's logo. */
 export function By({ by, byKey, size = 16 }: { by: string; byKey: string | null; size?: number }) {
-  if (by === 'you') return <span className="bd-you" style={{ width: size, height: size }} title="You" aria-label="You">Y</span>;
-  if (by === 'template' || by === 'github') return <span className="bd-you" style={{ width: size, height: size }} title={by === 'github' ? 'From GitHub' : 'From the template'} aria-label={by === 'github' ? 'From GitHub' : 'From the template'}><Icon name={by === 'github' ? 'github' : 'hex'} size={Math.round(size * 0.62)} /></span>;
+  if (by === 'you') return <span className="bd-you" role="img" style={{ width: size, height: size }} title="You" aria-label="You">Y</span>;
+  if (by === 'template' || by === 'github') return <span className="bd-you" role="img" style={{ width: size, height: size }} title={by === 'github' ? 'From GitHub' : 'From the template'} aria-label={by === 'github' ? 'From GitHub' : 'From the template'}><Icon name={by === 'github' ? 'github' : 'hex'} size={Math.round(size * 0.62)} /></span>;
   return <Logo of={[byKey, by]} size={size} label={by} />;
 }
 
