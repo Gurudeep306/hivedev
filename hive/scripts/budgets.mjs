@@ -20,7 +20,13 @@ const LIBS = /^(pdf|pptxgen\.es)-[\w-]+\.js$/;
 // Models, Team up, project builder and Scout (16 Dec 2026): the owner raised all CSS to 64 KB; first load stays 30 KB.
 // Chat overhaul (16 Dec 2026): the owner raised all CSS to 72 KB for the premium chat (lazy styles); first load stays 30 KB.
 // Chat overhaul (16 Dec 2026): thinking, research, quiz/flashcards and the Team up board bring app chunks to ~462 KB gz, so 480 KB.
-const LIMITS = { webLibsGz: 300 * KB, webJsGz: 200 * KB, webAllJsGz: 480 * KB, webCssGz: 30 * KB, webAllCssGz: 72 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+// Maths and diagrams (16 Dec 2026): the owner asked for KaTeX and Mermaid and to raise the budget. They load only when an
+// answer has maths or a ```mermaid block, never on first load. Everything reached only through chat/maths.ts or
+// chat/diagrams.ts (their own code, KaTeX, Mermaid, its parsers and per-diagram chunks, and their CSS) is measured as
+// one on-demand group. A diagram loads only its own kind's chunks (a flowchart ~330 KB gz), but the group counts all
+// kinds (~1060 KB gz today). Mermaid's optional ELK layout (~450 KB gz) is left out of the build (apps/web/vite.config.ts).
+const DG_ENTRY = /^(maths|diagrams)-[\w-]+\.js$/;
+const LIMITS = { webDgGz: 1200 * KB, webLibsGz: 300 * KB, webJsGz: 200 * KB, webAllJsGz: 480 * KB, webCssGz: 30 * KB, webAllCssGz: 72 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {
@@ -33,16 +39,26 @@ const assets = 'apps/web/dist/assets';
 // The first load: scripts and module preloads named in index.html. The rest loads on demand.
 const html = readFileSync('apps/web/dist/index.html', 'utf8');
 const first = new Set([...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.(?:js|css))"/g)].map((m) => m[1]));
-let js = 0, all = 0, libs = 0, css = 0, allCss = 0, chunk = 0;
+// Chunks reached from the first load without passing through the maths and diagram entries; the rest is that group.
+const imports = (f) => [...readFileSync(join(assets, f), 'utf8').matchAll(/["'`]\.\/([\w.-]+\.js)["'`]/g)].map((m) => m[1]);
+const reach = new Set(), queue = [...first].filter((f) => f.endsWith('.js'));
+while (queue.length) { const f = queue.pop(); if (reach.has(f) || DG_ENTRY.test(f)) continue; reach.add(f); queue.push(...imports(f)); }
+const dgCss = (f) => /^(maths|diagrams)-[\w-]+\.css$/.test(f);
+let js = 0, all = 0, libs = 0, css = 0, allCss = 0, chunk = 0, dg = 0;
 for (const f of readdirSync(assets)) {
   if (!/\.(js|css)$/.test(f)) continue;
   const gz = gzipSync(readFileSync(join(assets, f)), { level: 9 }).length;
-  if (f.endsWith('.js')) { if (LIBS.test(f) && !first.has(f)) libs += gz; else all += gz; if (first.has(f)) js += gz; chunk = Math.max(chunk, gz); } else { allCss += gz; if (first.has(f)) css += gz; }
+  if (f.endsWith('.js')) {
+    chunk = Math.max(chunk, gz);
+    if (!reach.has(f)) dg += gz; else if (LIBS.test(f) && !first.has(f)) libs += gz; else all += gz;
+    if (first.has(f)) js += gz;
+  } else if (dgCss(f)) dg += gz; else { allCss += gz; if (first.has(f)) css += gz; }
 }
 if (!first.size) fails.push('index.html names no script: the first-load budget can’t be measured');
 check('web JavaScript, first load, gzipped', js, LIMITS.webJsGz);
 check('web JavaScript, app chunks, gzipped', all, LIMITS.webAllJsGz);
 check('web file libraries (on demand), gzipped', libs, LIMITS.webLibsGz);
+check('web maths & diagrams (on demand), gzipped', dg, LIMITS.webDgGz);
 check('web largest chunk, gzipped', chunk, LIMITS.webChunkGz);
 check('web CSS, first load, gzipped', css, LIMITS.webCssGz);
 check('web CSS, all pages, gzipped', allCss, LIMITS.webAllCssGz);

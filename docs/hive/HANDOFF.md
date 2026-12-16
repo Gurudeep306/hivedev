@@ -541,8 +541,23 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Code: `chat/code.ts` (lazy, with `styles/code.css`) — `highlight()` is a small tokenizer (comments, strings, numbers,
   keywords, calls; diff lines); `decorate()` wraps each `<pre>` in `figure.md-code` with a header (language, lines, Wrap,
   Copy). Not `.code`: that name is a global style in hive.css.
-- Maths and diagrams (KaTeX ~70 KB gz, Mermaid ~500 KB gz) are NOT added: app chunks are at ~471/480 KB and the budget
-  only lists pdf.js and pptxgenjs as on-demand libraries. Adding them needs the owner to agree a library budget for them.
+- Maths and diagrams (the owner asked for them and for a bigger budget, 16 Dec 2026):
+  - `chat/mathmark.ts` (a marked extension, always loaded, tiny) marks `$…$`, `\(…\)`, `$$…$$` and `\[…\]` as
+    `span.math` / `div.math-block` with `data-tex`. Prices stay text: TeX between dollars may not start or end with a
+    space and the closing `$` may not be followed by a digit; code spans and `\$` are left alone.
+  - `chat/maths.ts` (lazy) typesets with KaTeX (HTML + MathML, `trust: false`); a formula that fails shows as mono text.
+    Styles: `styles/math.css` plus KaTeX's CSS. KaTeX is pinned to Mermaid's version (0.18) so there is one copy.
+  - `chat/diagrams.ts` (lazy) draws ```` ```mermaid ```` blocks in a `figure.md-diagram` card (kind, Source, Copy, SVG),
+    with `securityLevel: 'strict'`, Hive's colours (oklch tokens turned into rgb through a 1-px canvas, as Mermaid can't
+    read oklch) and a redraw when the theme changes. While the block is still streaming it shows "Drawing diagram…"
+    (`pre.dg-wait`, in chat.css). Wide diagrams keep a readable width on phones and scroll in their card.
+  - `vite.config.ts` leaves out Mermaid's optional ELK layout (~450 KB gz; a diagram asking for it shows its source)
+    and never inlines fonts as data: URLs (the CSP's `font-src 'self'` blocks them).
+  - Budget: `scripts/budgets.mjs` measures everything reached only through `maths-*.js` / `diagrams-*.js` as one
+    on-demand group ("web maths & diagrams", ~1056 KB gz today for all diagram kinds, limit 1200 KB). One flowchart
+    loads only its own chunks. First load and the app-chunk limits are unchanged.
+  - The demo answers "Explain compound interest with a formula and a diagram" (chat 17); the audit view is `chat-maths`
+    (`HIVE_MATHS`). Maths glyphs are exempt from the audit's type-scale rule (TeX sizes scripts at 70%), not the 11 px floor.
 - Pictures: `chat/Viewer.tsx` (lazy, a `<dialog>`; styles at the end of panel.css). "Ask about a part" crops on a canvas
   from the natural size and returns a `PicFile` via `picFrom()` (files.ts). Only for sent pictures (same-origin
   `/api/chat-files/…`).
