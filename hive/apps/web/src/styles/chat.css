@@ -656,75 +656,18 @@ kbd.mp-n { padding: 1px 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(-
 .pic-card-foot small { font-size: 10.5px; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .pic-card img, .pic-card-grain { animation: none; } }
 
-/* ---- new chat: starter ideas and recent chats (Starters.tsx) ---- */
-.ce-starters { width: 100%; max-width: 760px; margin: 16px auto 0; }
-.ce-topics { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.ce-topic { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px 0 12px; border-radius: 999px; font: 500 13px/18px var(--sans); color: var(--text-2);
-  background: color-mix(in oklch, var(--raised) 60%, transparent); box-shadow: inset 0 0 0 1px var(--line);
-  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
-.ce-topic .i { color: var(--text-3); transition: color var(--dur-fast) var(--ease); }
-.ce-topic:hover { background: var(--hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
-.ce-topic:hover .i, .ce-topic.on .i { color: var(--honey-text); }
-.ce-topic:active { transform: scale(.97); }
-.ce-topic.on { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--honey-line), inset 0 1px 0 oklch(1 0 0 / .05); }
-/* The four ideas: a raised card that rises in, one row at a time */
-.ce-ideas { margin-top: 12px; overflow: hidden; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 oklch(1 0 0 / .05), 0 18px 40px -24px oklch(0 0 0 / .5); animation: cp-in 220ms var(--ease); }
-.ce-ideas-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px 6px; font: 520 12px/16px var(--sans); color: var(--text-3); }
-.ce-ideas-h small { font-size: 12px; text-align: right; }
-.ce-ideas-h a { display: inline-flex; align-items: center; min-height: 24px; color: var(--honey-text); }
-.ce-ideas ul { list-style: none; margin: 0; padding: 0 6px 6px; }
-.ce-ideas li + li { border-top: 1px solid var(--line); }
-.ce-ideas li { animation: ce-row 200ms var(--ease) backwards; animation-delay: calc(var(--i) * 30ms); }
-.ce-ideas button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px; border-radius: 10px; text-align: left; font-size: 14px; line-height: 20px; color: var(--text-2); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
-.ce-ideas button:hover { background: var(--hover); color: var(--text); }
-.ce-ideas button > .i { flex: none; color: var(--text-3); opacity: 0; transform: translateX(-4px); transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
-.ce-ideas button:hover > .i, .ce-ideas button:focus-visible > .i { opacity: 1; transform: none; color: var(--honey-text); }
-.ci-t { flex: 1; min-width: 0; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.ci-tag { flex: none; padding: 1px 7px; border-radius: 6px; font: 520 11px/16px var(--sans); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line-2); }
-@keyframes ce-row { from { opacity: 0; transform: translateY(3px); } }
-
-/* Pick up where you left off: pinned first, then recent, three cards in a ruled row */
-.ce-recent { width: 100%; max-width: 760px; margin: 40px auto 0; }
-.ce-recent-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 10px; }
-.ce-recent-h h2, .ce-recent-h > span { margin: 0; font: 520 12px/16px var(--sans); color: var(--text-3); }
-.ce-recent-h small { font-size: 12px; color: var(--text-3); }
-.ce-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.ce-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 112px; padding: 14px 16px; border-radius: 14px; background: color-mix(in oklch, var(--panel) 80%, transparent);
-  box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 oklch(1 0 0 / .04); transition: box-shadow var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-  animation: ce-row 240ms var(--ease) backwards; animation-delay: calc(var(--i, 0) * 50ms); }
-.ce-card:hover { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-2), inset 0 1px 0 oklch(1 0 0 / .06), 0 14px 30px -22px oklch(0 0 0 / .55); }
-.ce-card:active { transform: scale(.985); }
-.ce-card:focus-within { box-shadow: inset 0 0 0 1px var(--line-2), 0 0 0 2px var(--honey-line); }
-.cc-top { display: flex; align-items: center; gap: 8px; min-width: 0; font: 520 12px/16px var(--sans); color: var(--text-3); }
-.cc-where { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cc-ico { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--text-3); background: var(--hover); }
-.cc-ico.pin { color: var(--honey-text); background: var(--honey-soft); }
-.cc-title { font: 560 14px/20px var(--sans); color: var(--text); text-decoration: none; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.cc-title:focus-visible { outline: none; }
-.cc-title::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.cc-when { margin-top: auto; font-size: 12px; line-height: 16px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.ce-cards.skel .ce-card { display: block; animation: none; background: color-mix(in oklch, var(--hover) 50%, transparent); }
-
+/* ---- new chat: one quiet row of ideas and the chat to pick up again (Starters.tsx) ---- */
+.ce-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; max-width: 760px; margin: 14px auto 0; transition: opacity var(--dur-fast) var(--ease); }
+.ce-starters.gone { opacity: 0; pointer-events: none; }
+.ce-idea { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 0 12px; border-radius: 999px; font: 450 13px/18px var(--sans); color: var(--text-3); text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.ce-idea:hover { background: var(--hover); color: var(--text); }
+.ce-last { position: relative; margin-left: 8px; }
+.ce-last::before { content: ''; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 1px; background: var(--line-2); }
+.ce-last span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 220px; }
 @media (max-width: 760px) {
-  .chat-empty h1 { margin-bottom: 20px; }
-  /* Thumb first: ideas and recent chats sit above the box, which stays at the bottom */
-  .chat-empty .ce-recent { order: -2; margin: 0 0 20px; }
-  .chat-empty .ce-mark, .chat-empty h1 { order: -3; }
-  .ce-starters { order: -1; margin: 0 0 12px; }
-  .ce-topics { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
-  .ce-topic { flex: none; }
-  .ce-ideas { margin-top: 10px; }
-  .chat-empty:has(.ce-ideas) .ce-recent { display: none; }
-  .ce-ideas-h small { display: none; }
-  .ce-cards { grid-template-columns: minmax(0, 1fr); gap: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); background: color-mix(in oklch, var(--panel) 80%, transparent); }
-  .ce-card { flex-direction: row; align-items: center; min-height: 52px; padding: 8px 12px; gap: 10px; background: none; box-shadow: none; border-radius: 0; }
-  .ce-card + .ce-card { border-top: 1px solid var(--line); }
-  .ce-card:hover { background: var(--hover); box-shadow: none; }
-  .ce-card:first-child { border-radius: 14px 14px 0 0; } .ce-card:last-child { border-radius: 0 0 14px 14px; }
-  .cc-top .cc-where { display: none; }
-  .cc-title { flex: 1; min-width: 0; -webkit-line-clamp: 1; }
-  .cc-when { margin: 0; flex: none; }
-  .ce-cards.skel .ce-card { height: 52px; min-height: 0; }
+  .ce-starters { order: -1; margin: 0 0 10px; }
+  .chat-empty .ce-mark, .chat-empty h1 { order: -2; }
+  .ce-last { display: none; }
 }
-@media (pointer: coarse) { .ce-topic { min-height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .ce-ideas, .ce-ideas li, .ce-card { animation: none; } }
+@media (pointer: coarse) { .ce-idea { min-height: 40px; } }
