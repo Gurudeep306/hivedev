@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Ask about any words in an answer.** Select text in an answer and a small bar offers *Ask about this* (the words sit
+  above the box as a quote and go with your question), *Explain* (asks at once) and *Copy*. Sent quotes show above your
+  message.
+- **Chat map.** Long chats get a slim rail on the right with one mark per question; the one you're reading glows honey.
+  Hover it to see every question and click to jump there.
 - **Sign-in bees never sit still.** The two bees that used to rest on the honey now fly with the swarm (nine in all).
   A bee working a cell fans its wings and dips into the honey, the cell glows under it, and each bee takes its own
   cell, so they spread along the strap. Golden dust drifts up through the honey light.

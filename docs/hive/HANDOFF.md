@@ -581,3 +581,11 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   (shadows are radial gradients; wing blur and drop-shadow are off for the strap's flyers). Measured in headless
   Chromium without a GPU: moving the pointer costs nothing over idle (~36 fps there, the sandbox's ceiling).
 
+
+## Chat reading aids (16 Dec 2026)
+- `chat/Reading.tsx` (lazy, with `styles/reading.css`): `SelectAsk` shows a floating bar for a selection inside an answer
+  (`.msg.bot .md`): Ask about this → `quote` state in Chat.tsx, shown as `.cp-quote` above the box and sent as `> …` lines
+  before the message; Explain → sends at once; Copy. `ChatMap` (3+ questions, ≥1180 px wide, hidden with the side panel)
+  lists the questions (`#m-<id>` on `.msg.you`), marks the one in view and scrolls to it.
+- A user message that starts with `> ` lines shows them as `.you-q` above the bubble; Edit keeps the quote.
+- Budgets: the owner raised all CSS to 80 KB and app chunks to 500 KB for this; first load is unchanged.

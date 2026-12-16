@@ -3,7 +3,7 @@ name: hive-pages
 # Free for public repositories. One-time setup: repository Settings → Pages → Source: "GitHub Actions".
 on:
   push:
-    branches: [main, claude/youthful-darwin-wijb7u]
+    branches: [main]
     paths: ['hive/apps/web/**', 'hive/packages/tokens/**', '.github/workflows/hive-pages.yml']
   workflow_dispatch:
 permissions:

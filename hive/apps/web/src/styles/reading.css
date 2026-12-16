@@ -1,0 +1,40 @@
+/* Reading aids in the chat (chat/Reading.tsx, loaded with the first chat that has messages). */
+
+/* Select words in an answer: a small floating bar. */
+.sel-ask { position: fixed; z-index: 40; display: flex; gap: 2px; padding: 4px; translate: -50% -100%; border-radius: 12px; background: color-mix(in oklch, var(--raised), var(--text) 4%); box-shadow: 0 0 0 1px var(--line-2), inset 0 1px 0 oklch(1 0 0 / .06), 0 12px 32px -10px oklch(0 0 0 / .55), 0 0 40px -18px color-mix(in oklch, var(--honey) 60%, transparent); animation: sel-in var(--dur-fast) var(--ease) both; }
+.sel-ask.below { translate: -50% 0; }
+.sel-ask::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg; background: inherit; box-shadow: 1px 1px 0 var(--line-2); }
+.sel-ask.below::after { bottom: auto; top: -5px; box-shadow: -1px -1px 0 var(--line-2); }
+.sel-ask button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 8px; font: 500 13px/1 var(--sans); color: var(--text-2); white-space: nowrap; transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+.sel-ask button:first-child { color: var(--honey-text); }
+.sel-ask button:hover, .sel-ask button:focus-visible { background: var(--hover); color: var(--text); }
+.sel-ask button.ok { color: var(--honey-text); }
+@keyframes sel-in { from { opacity: 0; transform: translateY(4px) scale(.97); } }
+
+/* The quoted words above the box, and above your sent message. */
+.cp-quote { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 8px 8px 8px 12px; border-radius: 12px; background: linear-gradient(90deg, var(--honey-soft), transparent 70%), var(--sunken); box-shadow: inset 2px 0 0 var(--honey), inset 0 0 0 1px var(--line); }
+.cq-t { flex: 1; min-width: 0; font-size: 13px; line-height: 20px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cq-t small { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--honey-text); }
+.cp-quote button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--text-3); }
+.cp-quote button:hover { background: var(--hover); color: var(--text); }
+.msg.you .you-q { max-width: min(520px, 80%); margin: 0 4px 2px 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--honey); font-size: 13px; line-height: 20px; color: var(--text-3); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* The chat map: a rail of ticks on the right; hover or focus opens the list of questions. */
+.cmap { position: absolute; right: 14px; top: 50%; z-index: 5; translate: 0 -50%; max-height: 60%; display: flex; }
+.cmap ol { list-style: none; margin: 0; padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: none; border-radius: 14px; transition: background-color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease); }
+.cmap button { display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; min-height: 24px; padding: 0 4px; border-radius: 7px; color: var(--text-3); text-align: left; }
+.cmap i { order: 3; flex: none; width: 14px; height: 2px; border-radius: 2px; background: var(--line-2); transition: width var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+.cmap button:hover i { width: 20px; background: var(--text-3); }
+.cmap button.on i { width: 22px; background: var(--honey); box-shadow: 0 0 10px color-mix(in oklch, var(--honey) 70%, transparent); }
+.cmap .cm-n, .cmap .cm-t { display: none; }
+.cmap .cm-n { order: 1; font-size: 11px; color: var(--text-3); }
+.cmap .cm-t { order: 2; flex: 1; max-width: 240px; font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmap:hover ol, .cmap:focus-within ol { width: 320px; background: color-mix(in oklch, var(--raised), transparent 4%); box-shadow: 0 0 0 1px var(--line-2), 0 18px 48px -16px oklch(0 0 0 / .55); backdrop-filter: blur(14px); }
+.cmap:hover :is(.cm-n, .cm-t), .cmap:focus-within :is(.cm-n, .cm-t) { display: block; }
+.cmap:hover button, .cmap:focus-within button { padding: 4px 8px; }
+.cmap button:hover, .cmap button:focus-visible { background: var(--hover); color: var(--text); }
+.cmap button.on { color: var(--text); } .cmap button.on .cm-n { color: var(--honey-text); }
+/* the map needs room beside the answers; phones and narrow chats go without it */
+@media (max-width: 1180px) { .cmap { display: none; } }
+.chat.with-panel .cmap { display: none; }
+@media (prefers-reduced-motion: reduce) { .sel-ask { animation: none; } }
