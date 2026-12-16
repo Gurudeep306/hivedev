@@ -655,3 +655,19 @@ kbd.mp-n { padding: 1px 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(-
 .pic-card-foot > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 540; }
 .pic-card-foot small { font-size: 10.5px; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .pic-card img, .pic-card-grain { animation: none; } }
+
+/* ---- new chat: one quiet row of ideas and the chat to pick up again (Starters.tsx) ---- */
+.ce-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; max-width: 760px; margin: 14px auto 0; transition: opacity var(--dur-fast) var(--ease); }
+.ce-starters.gone { opacity: 0; pointer-events: none; }
+.ce-idea { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 0 12px; border-radius: 999px; font: 450 13px/18px var(--sans); color: var(--text-3); text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.ce-idea:hover { background: var(--hover); color: var(--text); }
+.ce-last { position: relative; margin-left: 8px; }
+.ce-last::before { content: ''; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 1px; background: var(--line-2); }
+.ce-last span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 220px; }
+@media (max-width: 760px) {
+  .ce-starters { order: -1; margin: 0 0 10px; }
+  .chat-empty .ce-mark, .chat-empty h1 { order: -2; }
+  .ce-last { display: none; }
+}
+@media (pointer: coarse) { .ce-idea { min-height: 40px; } }
