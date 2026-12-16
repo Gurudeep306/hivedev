@@ -338,7 +338,61 @@ export function ChatAI() {
           </div>
         </form>
       </section>
+      <Schedules />
     </div>
+  );
+}
+
+type Sched = { id: string; text: string; every: 'daily' | 'weekly'; minute: number; weekday: number | null; enabled: boolean; nextAt: number; lastAt: number | null; lastOk: boolean | null; chatId: string | null };
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** Scheduled asks: a question Hive asks for you every day or week. Answers land in a chat, the Inbox and a push. */
+function Schedules() {
+  const toast = useToast();
+  const l = useLoad<{ schedules: Sched[]; zone: string | null }>('/api/chat/schedules');
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ text: '', every: 'daily' as 'daily' | 'weekly', time: '08:00', weekday: 1 });
+  const [busy, setBusy] = useState<string | null>(null);
+  const act = async (id: string, fn: () => Promise<unknown>, done: string) => {
+    setBusy(id);
+    try { await fn(); toast({ kind: 'done', title: done }); l.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } finally { setBusy(null); }
+  };
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    const [h, m] = f.time.split(':').map(Number);
+    void act('new', () => post('/api/chat/schedules', { text: f.text, every: f.every, minute: (h ?? 8) * 60 + (m ?? 0), weekday: f.every === 'weekly' ? f.weekday : null }), 'Scheduled').then(() => { setAdding(false); setF({ ...f, text: '' }); });
+  };
+  const list = l.data?.schedules ?? [];
+  return (
+    <section className="card pad" aria-labelledby="ca-sch" id="schedules">
+      <div className="sec-h"><h2 id="ca-sch">Scheduled asks</h2><span className="faint">{l.data?.zone ? `Times in ${l.data.zone}` : 'Times in UTC · set your time zone in Account'}</span></div>
+      <p className="faint">Hive asks for you every day or week. The answer lands in its own chat, in your Inbox and as a push.</p>
+      {list.length > 0 && (
+        <ul className="rows">
+          {list.map((s) => (
+            <li key={s.id}>
+              <Icon name="clock" />
+              <div className="grow"><b>{s.text}</b><small>{s.every === 'daily' ? 'Every day' : `Every ${DAYS[s.weekday ?? 1]}`} at {hm(s.minute)}{s.enabled ? ` · next ${new Date(s.nextAt).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ' · paused'}{s.lastAt ? ` · last ${s.lastOk ? 'answered' : 'failed'} ${ago(s.lastAt)}` : ''}</small></div>
+              {s.chatId && <Link className="btn ghost sm" to={`/c/${s.chatId}`}>Open chat</Link>}
+              <button className="btn ghost sm" disabled={busy === s.id} onClick={() => void act(s.id, () => post(`/api/chat/schedules/${s.id}/run`), 'Asked now: see the Inbox')}>{busy === s.id ? <Spinner /> : null}Ask now</button>
+              <Switch label={`${s.enabled ? 'Pause' : 'Resume'} “${s.text.slice(0, 40)}”`} on={s.enabled} onChange={(on) => void act(s.id, () => patch(`/api/chat/schedules/${s.id}`, { enabled: on }), on ? 'Resumed' : 'Paused')} />
+              <button className="btn quiet icon-only" aria-label={`Delete “${s.text.slice(0, 40)}”`} onClick={() => void act(s.id, () => del(`/api/chat/schedules/${s.id}`), 'Deleted')}><Icon name="trash" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <form className="stack16" onSubmit={add}>
+          <Field id="sch-text" label="What should Hive ask?" hint="Write it as you would in a chat."><textarea id="sch-text" className="input" rows={3} maxLength={2000} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} placeholder="e.g. Give me one new GATE question on DBMS with the answer hidden at the end." autoFocus /></Field>
+          <div className="row gap8" style={{ flexWrap: "wrap" }}>
+            <Seg label="How often" value={f.every} options={[['daily', 'Every day'], ['weekly', 'Every week']]} onPick={(v) => setF({ ...f, every: v })} />
+            {f.every === 'weekly' && <select className="input set-ctl" aria-label="Day" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>}
+            <input className="input set-ctl" type="time" aria-label="Time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} required />
+          </div>
+          <div className="row gap8"><button className="btn primary sm" disabled={f.text.trim().length < 3 || busy === 'new'}>{busy === 'new' && <Spinner />}Schedule</button><button type="button" className="btn quiet sm" onClick={() => setAdding(false)}>Cancel</button></div>
+        </form>
+      ) : list.length < 10 && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" />Add a scheduled ask</button>}
+    </section>
   );
 }
 

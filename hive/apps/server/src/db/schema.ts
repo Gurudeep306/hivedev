@@ -551,6 +551,26 @@ export const chatMessages = sqliteTable('chat_messages', {
   at: integer('at').notNull(),
 }, (t) => [index('chat_messages_chat_at').on(t.chatId, t.at)]);
 
+/** Scheduled asks: a question Hive asks for you daily or weekly; the answer lands in a chat, the Inbox and a push. */
+export const scheduledAsks = sqliteTable('scheduled_asks', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  /** The chat answers go to; made on the first run. */
+  chatId: text('chat_id').references(() => chats.id, { onDelete: 'set null' }),
+  text: text('text').notNull(),
+  every: text('every', { enum: ['daily', 'weekly'] }).notNull(),
+  /** Minutes after midnight in your time zone. */
+  minute: integer('minute').notNull(),
+  /** 0 = Sunday, for weekly asks. */
+  weekday: integer('weekday'),
+  source: text('source').notNull().default('auto'),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  nextAt: integer('next_at').notNull(),
+  lastAt: integer('last_at'),
+  lastOk: integer('last_ok', { mode: 'boolean' }),
+  createdAt: createdAt(),
+}, (t) => [index('scheduled_asks_next').on(t.enabled, t.nextAt), index('scheduled_asks_user').on(t.userId)]);
+
 /** Branches: the rest of a chat from one point on, set aside when you edited a message or asked again there.
  *  `anchor` is the message just before the fork ('' for the very start); switching puts one back and sets the other aside. */
 export const chatBranches = sqliteTable('chat_branches', {

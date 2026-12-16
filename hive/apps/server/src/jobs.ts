@@ -13,6 +13,7 @@ import { updateTools } from './extensions/ext.js';
 import { retentionJob, weeklyJob } from './lib/policy.js';
 import { eraseUser } from './lib/erase.js';
 import { aiName } from './routes/admin-policy.js';
+import { scheduleTick } from './chat/schedule.js';
 
 const NIGHTLY_HOUR = 2.5; // 02:30 server time
 const RESTORE_TEST_DAYS = 30;
@@ -70,7 +71,10 @@ export function startJobs(app: FastifyInstance) {
   const catalogJob = safe('catalogs', async () => { await syncAll(app.hive, { onlyStale: true }); updateTools(app.hive); });
   const first = setTimeout(catalogJob, 20_000); first.unref();
 
-  const timers = [setInterval(catalogJob, 3600_000), setInterval(hourly, 3600_000), setInterval(backupsJob, 10 * 60_000), setInterval(fuelJob, 15 * 60_000)];
+  /** Scheduled asks that are due, once a minute. */
+  const scheduleJob = safe('schedule', () => scheduleTick(app.hive));
+
+  const timers = [setInterval(scheduleJob, 60_000), setInterval(catalogJob, 3600_000), setInterval(hourly, 3600_000), setInterval(backupsJob, 10 * 60_000), setInterval(fuelJob, 15 * 60_000)];
   for (const t of timers) t.unref();
   return { stop: () => { clearTimeout(first); timers.forEach(clearInterval); } };
 }

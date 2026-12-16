@@ -7,7 +7,8 @@ import { makePreview, readPreview, withShim } from '../lib/previews.js';
 import { audit } from '../lib/audit.js';
 import { dailyBlock } from '../lib/policy.js';
 import { requireUser } from '../auth/session.js';
-import { chatFiles, chatMessages, chats, ledger } from '../db/schema.js';
+import { chatFiles, chatMessages, chats, ledger, scheduledAsks } from '../db/schema.js';
+import { MAX_SCHEDULES, newScheduleId, nextRun, runSchedule, zoneOf } from '../chat/schedule.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
@@ -313,6 +314,51 @@ export async function chatRoutes(app: FastifyInstance) {
     if (r === 'gone') throw notFound('That branch isn’t there any more.');
     if (r === 'moved') throw new HttpError(409, 'conflict', 'That branch starts from a part of the chat that has changed.');
     return { messages: hive.chat.messages(c.id), branches: hive.chat.branches(c.id) };
+  });
+
+  // Scheduled asks: daily or weekly questions answered into a chat, the Inbox and a push.
+  const SCHED = z.object({
+    text: z.string().trim().min(3, 'Write what to ask.').max(2000),
+    every: z.enum(['daily', 'weekly']), minute: z.number().int().min(0).max(1439),
+    weekday: z.number().int().min(0).max(6).nullable().optional(), source: z.string().max(300).optional(),
+  }).strict();
+  const mySchedule = (userId: string, id: string) => {
+    const s = hive.db.select().from(scheduledAsks).where(and(eq(scheduledAsks.id, id), eq(scheduledAsks.userId, userId))).get();
+    if (!s) throw notFound('No such scheduled ask.');
+    return s;
+  };
+  app.get('/api/chat/schedules', async (req) => {
+    const u = requireUser(req);
+    return { schedules: hive.db.select().from(scheduledAsks).where(eq(scheduledAsks.userId, u.id)).orderBy(desc(scheduledAsks.createdAt)).all(), zone: zoneOf(hive, u.id) };
+  });
+  app.post('/api/chat/schedules', async (req) => {
+    const u = requireUser(req);
+    const b = SCHED.parse(req.body);
+    const n = hive.db.select({ n: sql<number>`count(*)` }).from(scheduledAsks).where(eq(scheduledAsks.userId, u.id)).get()!.n;
+    if (n >= MAX_SCHEDULES) throw badRequest('too_many', `You can keep up to ${MAX_SCHEDULES} scheduled asks. Delete one first.`);
+    const plan = { every: b.every, minute: b.minute, weekday: b.every === 'weekly' ? (b.weekday ?? 1) : null };
+    const row = hive.db.insert(scheduledAsks).values({ id: newScheduleId(), userId: u.id, text: b.text, source: b.source ?? 'auto', ...plan, nextAt: nextRun(Date.now(), plan, zoneOf(hive, u.id)) }).returning().get();
+    audit(req, 'chat.schedule_added', row.id, { every: b.every });
+    return { schedule: row };
+  });
+  app.patch<{ Params: { id: string } }>('/api/chat/schedules/:id', async (req) => {
+    const u = requireUser(req);
+    const s = mySchedule(u.id, req.params.id);
+    const b = SCHED.partial().extend({ enabled: z.boolean().optional() }).strict().parse(req.body);
+    const next = { ...s, ...b, weekday: (b.every ?? s.every) === 'weekly' ? (b.weekday ?? s.weekday ?? 1) : null };
+    const row = hive.db.update(scheduledAsks).set({ ...b, weekday: next.weekday, nextAt: nextRun(Date.now(), next, zoneOf(hive, u.id)) }).where(eq(scheduledAsks.id, s.id)).returning().get();
+    return { schedule: row };
+  });
+  app.delete<{ Params: { id: string } }>('/api/chat/schedules/:id', async (req) => {
+    const u = requireUser(req);
+    const s = mySchedule(u.id, req.params.id);
+    hive.db.delete(scheduledAsks).where(eq(scheduledAsks.id, s.id)).run();
+    return { ok: true };
+  });
+  app.post<{ Params: { id: string } }>('/api/chat/schedules/:id/run', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req) => {
+    const u = requireUser(req);
+    const r = await runSchedule(hive, mySchedule(u.id, req.params.id));
+    return { ...r, schedule: mySchedule(u.id, req.params.id) };
   });
 
   // Project memory: notes shared by every chat in a folder. Only a folder you have chats in has notes.
