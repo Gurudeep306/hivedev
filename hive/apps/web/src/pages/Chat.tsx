@@ -20,6 +20,7 @@ import { ACCEPT, readFile, type PicFile, type TextFile } from '../chat/files';
 import type { Pic } from '../chat/Viewer';
 import { ModelPicker } from '../chat/Models';
 import { exportChat, ShareDialog, type ShareState } from '../chat/Share';
+import { Recent, Starters, type Start } from '../chat/Starters';
 import { CheckNote, SwarmHive, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
 const Panel = lazy(() => import('../chat/Panel').then((m) => ({ default: m.Panel })));
 const TeamPanel = lazy(() => import('../chat/TeamPanel'));
@@ -358,6 +359,11 @@ export function Chat() {
   const empty = !id && !msgs.length && !live;
   const first = me.user.displayName.split(/\s+/)[0];
   const hour = new Date().getHours();
+  // A starter idea fills the box (and picks the tool or web search it needs); you finish it and send.
+  const startWith = (s: Start) => {
+    setTool(s.tool ?? null); setText(s.tool ? '' : s.text); if (s.web) setWeb(true);
+    setTimeout(() => { const el = box.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0);
+  };
 
   const composer = (
     <>
@@ -478,7 +484,9 @@ export function Chat() {
             <div className="ce-mark" aria-hidden="true"><Mark size={30} /></div>
             <h1>{hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, {first}.</h1>
             {composer}
+            <Starters hidden={!!text.trim() || !!tool} onPick={startWith} />
             {sources.length > 0 && sources.every((s) => s.house) && <p className="ce-note">A free AI answers for now. <Link to="/keyring">Connect your own AIs</Link> for better answers.</p>}
+            <Recent />
           </div>
         ) : (
           <>
