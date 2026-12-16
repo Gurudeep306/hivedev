@@ -1,5 +1,5 @@
 import { BeeShape } from './Bees';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, St } from './icons';
 
 // ── Toasts ──
@@ -112,4 +112,51 @@ export function CountUp({ value, ms = 700 }: { value: number; ms?: number }) {
     return () => cancelAnimationFrame(raf);
   }, [value, ms]);
   return <span className="count-up" aria-label={String(value)}>{n}</span>;
+}
+
+/** The part of the screen an element can show in: the window, cut down by every box around it that scrolls or hides overflow. */
+export function clipBox(el: Element) {
+  let box = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+  let scroller: HTMLElement | null = null;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (/(hidden|clip|auto|scroll)/.test(s.overflowX + s.overflowY)) {
+      const r = p.getBoundingClientRect();
+      box = { top: Math.max(box.top, r.top), left: Math.max(box.left, r.left), bottom: Math.min(box.bottom, r.bottom), right: Math.min(box.right, r.right) };
+      if (!scroller && /(auto|scroll)/.test(s.overflowY)) scroller = p;
+    }
+  }
+  return { box, scroller };
+}
+
+/**
+ * A small menu that opens from a button: Escape or a click outside closes it, and it always shows in full.
+ * It opens upward where there's room, else downward; if it still doesn't fit, its scrolling box moves to show it;
+ * and it shifts sideways rather than run off an edge. Put `ref` on the wrapper around the button and the menu.
+ */
+export function useMenu<T extends HTMLElement = HTMLElement>() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); ref.current?.querySelector<HTMLElement>('[aria-expanded]')?.focus(); } };
+    const down = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    addEventListener('keydown', key, true); addEventListener('pointerdown', down, true);
+    return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', down, true); };
+  }, [open]);
+  useLayoutEffect(() => {
+    const m = open ? ref.current?.querySelector<HTMLElement>('[role=menu]') : null;
+    if (!m) return;
+    m.classList.remove('flip-down', 'flip-up'); m.style.translate = '';
+    const { box, scroller } = clipBox(m);
+    let r = m.getBoundingClientRect();
+    const host = ref.current!.getBoundingClientRect();
+    const below = box.bottom - host.bottom, above = host.top - box.top;
+    if (r.top < box.top && below > above) { m.classList.add('flip-down'); r = m.getBoundingClientRect(); }
+    else if (r.bottom > box.bottom && above > below) { m.classList.add('flip-up'); r = m.getBoundingClientRect(); }
+    if (r.right > box.right - 8) m.style.translate = `${box.right - 8 - r.right}px 0`;
+    else if (r.left < box.left + 8) m.style.translate = `${box.left + 8 - r.left}px 0`;
+    if (scroller && (r.bottom > box.bottom || r.top < box.top)) scroller.scrollBy({ top: r.bottom > box.bottom ? r.bottom - box.bottom + 12 : r.top - box.top - 12 });
+  }, [open]);
+  return { open, setOpen, ref, toggle: () => setOpen((x) => !x) };
 }

@@ -489,3 +489,15 @@ kbd.mp-n { padding: 1px 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(-
 .tu-sg-txt b { font-size: 14px; font-weight: 560; }
 .tu-sg-txt small { font-size: 12px; color: var(--text-2); }
 .tu-sg-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+/* a menu that would be cut off above opens downward instead (useMenu decides) */
+.cp-menu.flip-down, .msg-switch .cp-menu.flip-down { bottom: auto; top: calc(100% + 8px); }
+/* Phones: the message box row must always show the send button. The AI picker shows just its logo,
+   and on the smallest phones the row wraps rather than push buttons off the edge. */
+@media (max-width: 640px) {
+  .cp-row { gap: 2px; flex-wrap: wrap; row-gap: 4px; }
+  .cp-row .mp-btn .mp-l, .cp-row .mp-btn .ring { display: none; }
+}
+/* the AI that answered is a name, not code */
+.msg-by { font-family: var(--sans); letter-spacing: 0; font-size: 12px; }
+.cp-end { display: flex; gap: inherit; align-items: center; margin-left: auto; }
+.cp-menu.flip-up, .composer.big .cp-menu.flip-up { top: auto; bottom: calc(100% + 8px); }

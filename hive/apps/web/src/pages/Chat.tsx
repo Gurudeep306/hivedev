@@ -6,7 +6,7 @@ import { chatsChanged } from '../chat/ChatList';
 import { Markdown } from '../chat/Markdown';
 import { BusyBees } from '../ui/Bees';
 import { Icon, Mark } from '../ui/icons';
-import { Dialog, useToast } from '../ui/kit';
+import { Dialog, useMenu, useToast } from '../ui/kit';
 import { useCrumb } from '../ui/crumb';
 import { resetText } from '../ui/limits';
 import { Logo } from '../ui/Logo';
@@ -83,7 +83,7 @@ export function Chat() {
   useEffect(() => { setTeamId(new URLSearchParams(location.search).get('team')); setSuggest(null); }, [id]);
   const [sources, setSources] = useState<Source[]>([]);
   const [source, setSource] = useState(() => localStorage.getItem('hive.chat.source') ?? 'auto');
-  const [plus, setPlus] = useState(false);
+  const pm = useMenu<HTMLDivElement>(); const [plus, setPlus] = [pm.open, pm.setOpen];
   const [open, setOpen] = useState<string | null>(null);
   const [full, setFull] = useState(false);
   const [listening, setListening] = useState(false);
@@ -337,8 +337,8 @@ export function Chat() {
         }}
         onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void addFiles(e.clipboardData.files); } }} />
       <div className="cp-row">
-        <div className="cp-plus">
-          <button type="button" className="btn quiet icon-only" aria-label="Add a file or make something" aria-expanded={plus} onClick={() => setPlus((x) => !x)}><Icon name="plus" size={18} /></button>
+        <div className="cp-plus" ref={pm.ref}>
+          <button type="button" className="btn quiet icon-only" aria-label="Add a file or make something" aria-haspopup="menu" aria-expanded={plus} onClick={() => setPlus((x) => !x)}><Icon name="plus" size={18} /></button>
           {plus && (
             <>
               <div className="cp-scrim" onClick={() => setPlus(false)} aria-hidden="true" />
@@ -358,10 +358,12 @@ export function Chat() {
         <button type="button" className={`cp-toggle${study ? ' on' : ''}`} aria-pressed={study} onClick={() => setStudy((x) => !x)} title="Study mode: Scout teaches step by step and asks you questions"><Icon name="study" size={16} /><span>Study</span></button>
         <button type="button" className={`cp-toggle${team ? ' on' : ''}`} aria-pressed={team} onClick={() => setTeam((x) => !x)} title="Team up: several AIs write each part, a judge picks the best, one answer comes back"><Icon name="hex" size={16} /><span>Team up</span></button>
         <span className="grow" />
+        <span className="cp-end">
         {SR && <button type="button" className={`btn quiet icon-only${listening ? ' rec' : ''}`} aria-label={listening ? 'Stop listening' : 'Speak your message'} aria-pressed={listening} onClick={mic}><Icon name="mic" size={18} /></button>}
         {live
           ? <button type="button" className="btn primary icon-only cp-send" aria-label="Stop the answer" onClick={() => stop.current?.abort()}><Icon name="stop" size={16} /></button>
           : <button type="submit" className="btn primary icon-only cp-send" aria-label="Send" disabled={(!text.trim() && !files.length && !pics.length) || reading > 0}><Icon name="send" size={18} /></button>}
+        </span>
       </div>
     </form>
     </>
@@ -521,8 +523,8 @@ export function Body({ text, id, open, onOpen, streaming, sources }: { text: str
 
 function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView, onTeam }: { m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Kind) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (p: { src: string; name: string }) => void; onTeam: (id: string) => void }) {
   const [copied, setCopied] = useState(false);
-  const [switching, setSwitching] = useState(false);
-  const [turning, setTurning] = useState(false);
+  const sw = useMenu<HTMLSpanElement>(), tn = useMenu<HTMLSpanElement>();
+  const [switching, setSwitching] = [sw.open, sw.setOpen], [turning, setTurning] = [tn.open, tn.setOpen];
   const [showAll, setShowAll] = useState(false);
   const toast = useToast();
   if (m.role === 'user') {
@@ -580,14 +582,14 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
           <button className="btn quiet sm" onClick={() => { void navigator.clipboard.writeText(m.text); setCopied(true); setTimeout(() => setCopied(false), 1400); }} aria-label="Copy answer"><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? 'Copied' : ''}</button>
           {last && <button className="btn quiet sm" onClick={() => onRetry()} aria-label="Try again"><Icon name="refresh" size={14} /></button>}
           {last && sources.length > 1 && (
-            <span className="msg-switch">
-              <button className="btn quiet sm" aria-expanded={switching} onClick={() => setSwitching((x) => !x)}>Ask another AI<Icon name="down" size={12} /></button>
+            <span className="msg-switch" ref={sw.ref}>
+              <button className="btn quiet sm" aria-haspopup="menu" aria-expanded={switching} onClick={() => setSwitching((x) => !x)}>Ask another AI<Icon name="down" size={12} /></button>
               {switching && <span className="cp-menu up" role="menu">{sources.map((s) => <button key={s.id} role="menuitem" onClick={() => { setSwitching(false); onRetry(s.id); }}>{s.name}</button>)}</span>}
             </span>
           )}
           {!m.meta?.error && !(m.meta?.candidates && m.meta.picked == null) && (
-            <span className="msg-switch">
-              <button className="btn quiet sm" aria-expanded={turning} onClick={() => setTurning((x) => !x)}><Icon name="wand" size={14} />Turn into<Icon name="down" size={12} /></button>
+            <span className="msg-switch" ref={tn.ref}>
+              <button className="btn quiet sm" aria-haspopup="menu" aria-expanded={turning} onClick={() => setTurning((x) => !x)}><Icon name="wand" size={14} />Turn into<Icon name="down" size={12} /></button>
               {turning && <span className="cp-menu up end" role="menu">{TURN.filter((k) => k.id !== made?.art.kind || made?.type !== 'art').map((k) => <button key={k.id} role="menuitem" onClick={() => { setTurning(false); onFollow(`Turn ${made?.type === 'art' ? `the ${KIND_LABEL[made.art.kind].toLowerCase()} “${made.art.title}”` : 'your answer above'} into ${k.label.toLowerCase()}.`, k.id); }}>{k.label}</button>)}</span>}
             </span>
           )}

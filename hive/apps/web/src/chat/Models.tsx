@@ -131,7 +131,7 @@ export function ModelPicker({ value, onChange, tick }: { value: string; onChange
 
   return (
     <div className="mp" ref={box} onKeyDown={open ? keys : undefined}>
-      <button type="button" className="mp-btn" aria-haspopup="dialog" aria-expanded={open} title={ringOf ? describe(ringOf) : 'Which AI answers'} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="mp-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={`Which AI answers: ${label}`} title={ringOf ? describe(ringOf) : 'Which AI answers'} onClick={() => setOpen((o) => !o)}>
         {ringOf ? <ModelLogo m={ringOf} size={20} /> : <Logo of="house" size={20} />}<span className="mp-l">{label}</span><Ring m={ringOf} size={14} /><Icon name="down" size={14} />
       </button>
       {open && (

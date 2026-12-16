@@ -33,8 +33,26 @@ const BEE = 56, EDGE = 12;
 const phone = () => matchMedia('(max-width: 640px)').matches;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduce';
 type Pos = { side: 'l' | 'r'; bottom: number };
-const defaultPos = (): Pos => ({ side: 'r', bottom: phone() ? 148 : 20 });
+const defaultPos = (): Pos => ({ side: 'r', bottom: phone() ? 80 : 20 });
 const readPos = (): Pos => { try { const p = JSON.parse(ls.get(KEY.pos) ?? 'null') as Pos | null; return p && (p.side === 'l' || p.side === 'r') && Number.isFinite(p.bottom) ? p : defaultPos(); } catch { return defaultPos(); } };
+/** Bars pinned to the bottom of the screen the bee must never sit on: the message box, the phone tab bar, the builder's box. */
+const AVOID = '.composer, .tabbar, .bd-box, main h1, .cp-menu, .mp-pop, [data-scout-avoid]';
+/** The lowest bottom offset that keeps the bee clear of those bars, for its side of the screen. */
+function clearOf(side: 'l' | 'r', bottom: number): number {
+  const x0 = side === 'l' ? EDGE : innerWidth - EDGE - BEE, x1 = x0 + BEE;
+  let b = bottom;
+  for (let i = 0; i < 4; i++) { // a lift can land on the next bar up, so look again
+    const top = innerHeight - b - BEE, bot = innerHeight - b;
+    let moved = false;
+    for (const el of document.querySelectorAll(AVOID)) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.right <= x0 || r.left >= x1 || r.bottom <= top || r.top >= bot) continue;
+      b = Math.ceil(innerHeight - r.top + 8); moved = true;
+    }
+    if (!moved) break;
+  }
+  return b;
+}
 const clampBottom = (b: number) => Math.max(EDGE, Math.min(innerHeight - BEE - EDGE - 56, b));
 const KIND_WORD: Record<Kind, string> = { chat: 'chat', teamup: 'Team up', build: 'project' };
 const KIND_ICON: Record<Kind, string> = { chat: 'chat', teamup: 'team', build: 'make' };
@@ -103,6 +121,12 @@ export default function ScoutDock({ canAct }: { canAct: boolean }) {
     const mark: Line = { id: seq++, who: 'page', name: helpFor(loc.pathname).name };
     setLines((all) => (all.at(-1)?.who === 'page' ? [...all.slice(0, -1), mark] : [...all, mark]));
   }, [loc.pathname]);
+  // Stay clear of the message box and tab bar wherever they are on this page; they move as the box grows.
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    const look = () => { if (document.hidden) return; const b = clearOf(pos.side, pos.bottom); setLift(b > pos.bottom && b < innerHeight - BEE - EDGE ? b - pos.bottom : 0); };
+    look(); const t = setInterval(look, 700); return () => clearInterval(t);
+  }, [pos, loc.pathname]);
   useEffect(() => { const r = () => setPos((p) => ({ ...p, bottom: clampBottom(p.bottom) })); addEventListener('resize', r); return () => removeEventListener('resize', r); }, []);
 
   // Tips: rare. At most one a day, only on a page you haven't been to, never while you type.
@@ -183,7 +207,7 @@ export default function ScoutDock({ canAct }: { canAct: boolean }) {
   };
 
   if (hidden) return null;
-  const style: React.CSSProperties = drag ? { left: drag.x, top: drag.y } : { [pos.side === 'l' ? 'left' : 'right']: EDGE, bottom: pos.bottom };
+  const style: React.CSSProperties = drag ? { left: drag.x, top: drag.y } : { [pos.side === 'l' ? 'left' : 'right']: EDGE, bottom: pos.bottom + lift };
   const sheet = phone();
   const R = Recognition();
   return (
@@ -196,7 +220,7 @@ export default function ScoutDock({ canAct }: { canAct: boolean }) {
         <Queen size={50} />
       </button>
       {nudge && !open && (
-        <div className={`scout-tip side-${pos.side}`} style={{ bottom: pos.bottom + BEE + 8 }} role="status">
+        <div className={`scout-tip side-${pos.side}`} style={{ bottom: pos.bottom + lift + BEE + 8 }} role="status">
           <p>{nudge}</p>
           <div><button type="button" className="btn primary sm" onClick={() => { show(); explain(); }}>Explain it</button><button type="button" className="btn quiet sm" onClick={() => setNudge(null)}>Not now</button></div>
         </div>
