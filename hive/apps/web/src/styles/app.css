@@ -124,7 +124,7 @@ dialog.modal[open] { animation: dlg-in .16s ease-out; }
 .stepper li::before { content: counter(s) ' · '; font-variant-numeric: tabular-nums; }
 .stepper li.on { color: var(--text); border-color: var(--honey); }
 .stepper li.done { color: var(--text-2); border-color: var(--text-3); }
-.center-page { min-height: 100vh; display: grid; place-items: center; }
+.center-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; }
 
 
 /* ── Phase 3: Keyring ── */

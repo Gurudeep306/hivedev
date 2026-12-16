@@ -40,7 +40,7 @@
 body:has(.scout-bee[data-side='r']) .toasts { bottom: 88px; }
 
 /* The panel: a chat thread, quick chips and the composer */
-.scout-panel { position: fixed; z-index: 41; width: 396px; height: min(620px, calc(100vh - 24px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; border-radius: 20px; overflow: hidden;
+.scout-panel { position: fixed; z-index: 41; width: 396px; height: min(620px, calc(100dvh - 24px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; border-radius: 20px; overflow: hidden;
   background: linear-gradient(var(--light-2), transparent 120px), var(--panel); box-shadow: 0 0 0 1px var(--line-2), 0 30px 80px -20px oklch(0 0 0 / .65), 0 10px 24px -12px oklch(0 0 0 / .4); animation: sp-in var(--dur-base) var(--ease); }
 .scout-panel:has(.sp-log, .sp-log-empty) { grid-template-rows: auto minmax(0, 1fr); }
 @keyframes sp-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }

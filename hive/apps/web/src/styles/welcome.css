@@ -1,5 +1,5 @@
 /* The public front page. Loaded only with it, so it never counts against the app's first load. */
-.welcome { min-height: 100vh; color: var(--text); overflow-x: clip; }
+.welcome { min-height: 100vh; min-height: 100dvh; color: var(--text); overflow-x: clip; }
 .welcome section { scroll-margin-top: 80px; }
 
 /* top bar: one floating glass strip */

@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Fixed
+- **The bottom of the page no longer hides below the screen.** On a laptop the sidebar made the whole page scroll, so
+  your name, theme switch and the bottom of the page only showed after scrolling; now the sidebar scrolls by itself with
+  its foot pinned. Phones use the visible screen height (`dvh`), so the browser bar never covers the message box.
 - **Hive free answered "Invalid model or alias".** Its streaming now refuses a reply-length limit, so Hive no longer sends one there.
 - **A free key said "out for now" when only one model was refused.** Hive now picks a big general chat model, and when a
   model is refused (too large for the free tier, used up, retired) it tries the key's next model before giving up.

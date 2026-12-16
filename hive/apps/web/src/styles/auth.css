@@ -1,5 +1,5 @@
 /* Sign-in, sign-up, set-up, invite and recovery: loads with those pages, not on first load. */
-.signin { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); height: 100vh; }
+.signin { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); height: 100vh; height: 100dvh; }
 .art { position: relative; margin: 10px 0 10px 10px; border-radius: var(--r-xl); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
 .art svg.field { position: absolute; inset: 0; width: 100%; height: 100%; }
 .field .cell.f { fill: url(#hx-honey); stroke: url(#hx-honey); stroke-linejoin: round; }
@@ -13,7 +13,7 @@
 .art .claim p span { display: inline-flex; align-items: center; gap: 8px; }
 .form-side { display: grid; place-items: center; position: relative; }
 .form-foot { position: absolute; bottom: 24px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; color: var(--text-3); font-size: 12px; }
-.signin { min-height: 100vh; height: auto; }
+.signin { min-height: 100vh; min-height: 100dvh; height: auto; }
 .form-side { padding: 48px 24px 72px; }
 .art .claim h2 span { color: var(--honey-text); }
 
