@@ -64,6 +64,21 @@ describe('Chat', () => {
     expect(fake.calls.filter((x) => x.url.includes('groq.com') && x.url.endsWith('/chat/completions')).at(-1)!.body.model).toBe('llama-3.3-70b-versatile');
   });
 
+  it('the model list says who made each model, what it can do, its limit and today’s use, and keeps your stars', async () => {
+    const { c } = await start();
+    await addKey(c, 'groq', 'meta-llama/llama-4-scout-17b-16e-instruct');
+    const r = (await c.get('/api/chat/models')).json;
+    const g = r.models.find((m: any) => m.provider === 'groq');
+    expect(g).toMatchObject({ access: 'key', maker: 'Meta', sees: true, providerName: 'Groq', status: 'ok', star: false, today: { requests: 0, failed: 0 } });
+    expect(g.strengths).toContain('pictures');
+    const h = r.models.find((m: any) => m.provider === 'house');
+    expect(h).toMatchObject({ id: 'house', access: 'house', maker: 'Hive free' });
+    expect(r.next).toBe(g.id);
+    expect((await c.req('PUT', '/api/chat/stars', { ids: [g.id, g.id] })).json.stars).toEqual([g.id]);
+    expect((await c.get('/api/chat/models')).json.models.find((m: any) => m.id === g.id).star).toBe(true);
+    expect((await c.req('PUT', '/api/chat/stars', { ids: 'x' })).status).toBe(400);
+  });
+
   it('Hive free is asked without a reply budget (its streaming refuses one)', async () => {
     const { c } = await start();
     const chat = (await c.post('/api/chats')).json.chat;

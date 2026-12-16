@@ -30,7 +30,7 @@ export function eraseUser(hive: Hive, id: string, handTo: string, actorId: strin
     n('update invites set created_by = ? where created_by = ?', handTo, id);
     n('delete from challenges where user_id = ?', id);
     n('delete from sessions where user_id = ?', id);
-    n('delete from settings where key in (?, ?, ?, ?, ?)', `scout.${id}`, `memory.${id}`, `chat.prefs.${id}`, `box.${id}`, `box.gh.${id}`); // the cloud box itself is in their GitHub account
+    n('delete from settings where key in (?, ?, ?, ?, ?, ?)', `scout.${id}`, `memory.${id}`, `chat.prefs.${id}`, `chat.stars.${id}`, `box.${id}`, `box.gh.${id}`); // the cloud box itself is in their GitHub account
     n('delete from users where id = ?', id);
     return out;
   })();

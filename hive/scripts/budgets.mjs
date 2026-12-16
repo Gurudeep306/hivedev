@@ -17,7 +17,8 @@ const KB = 1024;
 // Files in chat (15 Dec 2026): pdf.js (~130 KB gz) loads only when someone adds a PDF. Big libraries that load only for
 // one file action (pdf.js, pptxgenjs) get their own budget, so the app's own chunks keep the 460 KB limit.
 const LIBS = /^(pdf|pptxgen\.es)-[\w-]+\.js$/;
-const LIMITS = { webLibsGz: 300 * KB, webJsGz: 200 * KB, webAllJsGz: 460 * KB, webCssGz: 30 * KB, webAllCssGz: 50 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+// Models, Team up, project builder and Scout (16 Dec 2026): the owner raised all CSS to 64 KB; first load stays 30 KB.
+const LIMITS = { webLibsGz: 300 * KB, webJsGz: 200 * KB, webAllJsGz: 460 * KB, webCssGz: 30 * KB, webAllCssGz: 64 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {

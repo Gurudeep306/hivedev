@@ -10,7 +10,8 @@ import { Dialog, useToast } from '../ui/kit';
 import { useCrumb } from '../ui/crumb';
 import { resetText } from '../ui/limits';
 import { ACCEPT, readFile, type PicFile, type TextFile } from '../chat/files';
-import { CheckNote, RadarMeter, SwarmHive, useRadar, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
+import { ModelPicker } from '../chat/Models';
+import { CheckNote, SwarmHive, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
 const Panel = lazy(() => import('../chat/Panel').then((m) => ({ default: m.Panel })));
 
 type Src = { title: string; url: string };
@@ -62,7 +63,6 @@ export function Chat() {
   const [limit, setLimit] = useState<Extract<Ev, { t: 'limit' }> | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [answered, setAnswered] = useState(0);
-  const radar = useRadar(answered);
   const [web, setWeb] = useState(() => localStorage.getItem('hive.chat.web') === '1');
   const [shared, setShared] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -92,8 +92,16 @@ export function Chat() {
   // Settings → Chat & AI: a new chat starts with your default AI and web search choice; the send key applies everywhere.
   const [sendKey, setSendKey] = useState<'enter' | 'ctrl'>('enter');
   useEffect(() => {
-    get<{ source: string; web: boolean; send: 'enter' | 'ctrl' }>('/api/chat/prefs').then((p) => { setSendKey(p.send); if (!id) { setSource(p.source); setWeb(p.web); } }, () => undefined);
+    get<{ source: string; web: boolean; send: 'enter' | 'ctrl' }>('/api/chat/prefs').then((p) => { setSendKey(p.send); if (!id) { if (!picked.current) setSource(p.source); setWeb(p.web); } }, () => undefined);
   }, [id]);
+  // A model clicked in the side bar (/?ai=…) starts the new chat with it.
+  const picked = useRef(false);
+  useEffect(() => {
+    const ai = params.get('ai');
+    if (!ai) return;
+    picked.current = true; setSource(ai);
+    const p = new URLSearchParams(params); p.delete('ai'); setParams(p, { replace: true });
+  }, [params, setParams]);
   useEffect(() => { localStorage.setItem('hive.chat.source', source); }, [source]);
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
   useEffect(() => {
@@ -296,15 +304,7 @@ export function Chat() {
           )}
           <input ref={fileIn} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
         </div>
-        <label className="cp-model">
-          <span className="sr-only">Which AI answers</span>
-          <select value={sources.some((s) => s.id === source) ? source : 'auto'} onChange={(e) => setSource(e.target.value)}>
-            <option value="auto">Auto</option>
-            {sources.map((s) => <option key={s.id} value={s.id}>{s.name}{s.free ? '' : ' (paid)'}</option>)}
-          </select>
-          <Icon name="down" size={14} />
-        </label>
-        <RadarMeter radar={radar} source={source} />
+        <ModelPicker value={source} onChange={setSource} tick={answered} />
         <button type="button" className={`cp-toggle${web ? ' on' : ''}`} aria-pressed={web} onClick={() => setWeb((x) => !x)} title="Search the web and show sources"><Icon name="globe" size={16} /><span>Search</span></button>
         <button type="button" className={`cp-toggle${study ? ' on' : ''}`} aria-pressed={study} onClick={() => setStudy((x) => !x)} title="Study mode: Scout teaches step by step and asks you questions"><Icon name="study" size={16} /><span>Study</span></button>
         <span className="grow" />

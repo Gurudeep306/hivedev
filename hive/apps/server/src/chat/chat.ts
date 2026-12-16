@@ -662,3 +662,25 @@ async function askPlan(hive: Hive, s: Extract<Source, { kind: 'plan' }>, msgs: M
       .catch((e: Error) => end(fail(e.message)));
   });
 }
+
+/** Who made a model, guessed from its id (for grouping in the picker). */
+const MAKERS: [RegExp, string][] = [
+  [/llama|meta/i, 'Meta'], [/gemini|gemma|google/i, 'Google'], [/gpt|openai|\bo[1-9]\b/i, 'OpenAI'], [/claude|anthropic/i, 'Anthropic'],
+  [/mistral|mixtral|codestral|devstral|magistral|pixtral/i, 'Mistral'], [/qwen|qwq|alibaba/i, 'Alibaba'], [/deepseek/i, 'DeepSeek'],
+  [/kimi|moonshot/i, 'Moonshot'], [/glm|zai|zhipu/i, 'Zhipu'], [/grok|xai/i, 'xAI'], [/phi-|microsoft/i, 'Microsoft'], [/nemotron|nvidia/i, 'NVIDIA'],
+  [/minimax/i, 'MiniMax'], [/command|cohere/i, 'Cohere'],
+];
+export function makerOf(model: string, prov: string) {
+  if (prov === 'house') return 'Hive free';
+  if (prov.startsWith('plan:')) return PLAN_NAMES[prov.slice(5) as keyof typeof PLAN_NAMES] ?? 'Plan';
+  return MAKERS.find(([re]) => re.test(model))?.[1] ?? 'Other';
+}
+/** What a model is good at, guessed from its id and the catalog: code, reasoning, fast, pictures, else general. */
+export function strengthsOf(model: string, sees: boolean, reasoning: boolean) {
+  const out: string[] = [];
+  if (/code|coder|devstral|codestral/i.test(model)) out.push('code');
+  if (reasoning || /\br1\b|-r1|reason|think|qwq|oss/i.test(model)) out.push('reasoning');
+  if (/instant|flash|mini|lite|nano|\b[1-9]b\b|-[1-9]b/i.test(model)) out.push('fast');
+  if (sees) out.push('pictures');
+  return out.length ? out : ['general'];
+}

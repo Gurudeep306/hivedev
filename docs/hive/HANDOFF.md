@@ -315,3 +315,12 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Retention and the weekly summary run from the hourly job; each does its work at most once a day or week.
 - Account deletion is shared: `server/src/lib/erase.ts` (Admin → Delete and retention).
 - Web: `web/src/pages/AdminPolicy.tsx`; the announcement banner is `Announcement` in `ui/Shell.tsx`.
+
+## Models plan, part 1: picker and "Your models"
+
+- The plan and the owner's answers are in `docs/hive/MODELS-SCOUT-PLAN.md`. Build it in that order.
+- `GET /api/chat/models` returns, for each model: access, maker, strengths, whether it sees pictures or uses tools,
+  context, % left, reset time, today's use, status and star. `PUT /api/chat/stars` saves stars (`chat.stars.<uid>`).
+- Web: `web/src/chat/Models.tsx` has `ModelPicker` (chat box) and `ModelsPanel` (side bar). They share one list
+  (`useModels`). `/?ai=<id>` starts a new chat with that model.
+- The all-CSS budget is now 64 KB (the owner chose this); first load stays 30 KB.

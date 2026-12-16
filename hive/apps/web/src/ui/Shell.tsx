@@ -11,6 +11,7 @@ import { setTheme, useTheme } from '../theme';
 import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
 import { DEMO } from '../demo/flag';
 import { ChatList } from '../chat/ChatList';
+import { ModelsPanel } from '../chat/Models';
 
 const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', study: 'Chat', radar: 'Chat', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'AI', agents: 'AI', keyring: 'AI', fuel: 'AI', extensions: 'AI', settings: 'Account', teams: 'Account', admin: 'Admin', control: 'Admin' };
 const SUB: Record<string, string> = { memory: 'Memory', scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
@@ -118,6 +119,7 @@ export function Shell({ me }: { me: Me }) {
           <>
             <Link to="/" className="btn ghost new-chat" aria-label="New chat" onClick={() => setMenu(false)}><Icon name="plus" /><span className="nl">New chat</span><kbd>G H</kbd></Link>
             <ChatList onNavigate={() => setMenu(false)} />
+            <ModelsPanel onNavigate={() => setMenu(false)} />
             <nav className="nav nav-chat" aria-label="More">
               {item('/library', 'library', 'Library')}
               {item('/study', 'study', 'Study')}

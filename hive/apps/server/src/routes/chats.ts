@@ -9,9 +9,12 @@ import { requireUser } from '../auth/session.js';
 import { chatFiles, chatMessages, chats, ledger } from '../db/schema.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
+import { getSetting, setSetting } from '../lib/settings.js';
 import { badRequest, HttpError, notFound } from '../lib/errors.js';
 const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
-import { memoryOf, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, studyOf, TOOLS } from '../chat/chat.js';
+import { canSee, makerOf, memoryOf, PLAN_NAMES, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, strengthsOf, studyOf, TOOLS } from '../chat/chat.js';
+import { catalogModels } from '../catalog/sync.js';
+import { provider } from '../providers/catalog.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
 export async function chatRoutes(app: FastifyInstance) {
@@ -214,14 +217,13 @@ export async function chatRoutes(app: FastifyInstance) {
   });
 
   // Free-limit radar: every AI Auto can use, in the order it tries them, with how much is left and when it refills.
-  app.get('/api/chat/radar', async (req) => {
-    const u = requireUser(req);
-    const all = (await sourcesFor(hive, u.id, req.session?.id)).filter((s): s is Exclude<typeof s, { kind: 'plan' }> => s.kind !== 'plan');
+  /** Free-limit readings for your sources: % left on the tightest meter, and today's requests. */
+  const readings = (userId: string, all: Awaited<ReturnType<typeof sourcesFor>>) => {
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const today = new Map(hive.db.select({ entryId: ledger.entryId, n: sql<number>`count(*)`, bad: sql<number>`sum(case when ${ledger.status} = 'ok' then 0 else 1 end)` })
-      .from(ledger).where(and(eq(ledger.userId, u.id), gte(ledger.at, dayStart.getTime()))).groupBy(ledger.entryId).all().map((r) => [r.entryId, r]));
-    const list = all.map((s, order) => {
-      if (s.kind === 'house') return { id: 'house', name: s.name, model: s.model, free: true, house: true, order, left: null, meter: null, today: null };
+      .from(ledger).where(and(eq(ledger.userId, userId), gte(ledger.at, dayStart.getTime()))).groupBy(ledger.entryId).all().map((r) => [r.entryId, r]));
+    return all.map((s, order) => {
+      if (s.kind !== 'entry') return { id: sourceId(s), name: s.name, model: s.model, free: s.free, house: s.kind === 'house', order, left: null, meter: null, today: null };
       const ms = meters(hive, s.entry.id).filter((m) => m.pct != null);
       const tight = ms.sort((a, b) => b.pct! - a.pct!)[0];
       const t = today.get(s.entry.id);
@@ -232,9 +234,50 @@ export async function chatRoutes(app: FastifyInstance) {
         today: t ? { requests: t.n, failed: t.bad } : { requests: 0, failed: 0 },
       };
     });
+  };
+
+  app.get('/api/chat/radar', async (req) => {
+    const u = requireUser(req);
+    const list = readings(u.id, (await sourcesFor(hive, u.id, req.session?.id)).filter((s) => s.kind !== 'plan'));
     // The one Auto uses next: the first with something left.
     const next = list.find((x) => x.left === null || x.left > 0);
     return { sources: list, next: next?.id ?? null };
+  });
+
+  /** Everything the model picker and the side bar show: access, maker, what each model can do, limit left and today's use. */
+  app.get('/api/chat/models', async (req) => {
+    const u = requireUser(req);
+    const all = await sourcesFor(hive, u.id, req.session?.id);
+    const read = readings(u.id, all);
+    const stars = getSetting<string[]>(hive.db, `chat.stars.${u.id}`) ?? [];
+    const cats = new Map<string, ReturnType<typeof catalogModels>>();
+    const cat = (prov: string, model: string) => { if (!cats.has(prov)) cats.set(prov, catalogModels(hive, prov)); return cats.get(prov)?.find((m) => m.id === model || model.endsWith(`/${m.id}`)); };
+    const models = all.map((s, i) => {
+      const r = read[i]!;
+      const prov = s.kind === 'entry' ? s.entry.provider : s.kind === 'house' ? 'house' : `plan:${s.cli}`;
+      const c = s.kind === 'entry' ? cat(prov, s.model) : undefined;
+      const sees = canSee(s) || !!c?.vision;
+      const id = sourceId(s);
+      const today = r.today ?? { requests: 0, failed: 0 };
+      const status = r.left === 0 ? 'out' : today.requests >= 2 && today.failed * 2 >= today.requests ? 'trouble' : r.left != null && r.left <= 15 ? 'low' : 'ok';
+      return {
+        id, name: s.name, model: s.model, free: s.free, provider: prov,
+        providerName: s.kind === 'entry' ? (provider(prov)?.name ?? prov) : s.kind === 'house' ? 'Hive free' : PLAN_NAMES[s.cli],
+        access: s.kind === 'house' ? 'house' : s.kind === 'plan' ? 'plan' : s.sharedBy ? 'shared' : 'key',
+        maker: makerOf(s.model, prov), strengths: strengthsOf(s.model, sees, !!c?.reasoning),
+        sees, tools: !!c?.tools, ctx: c?.ctx ?? null, left: r.left, resetsAt: r.meter?.resetsAt ?? null, exact: r.meter?.exact ?? false,
+        today, status, star: stars.includes(id),
+      };
+    });
+    const next = models.find((m) => m.access !== 'plan' && m.status !== 'out');
+    return { models, next: next?.id ?? null, stars };
+  });
+
+  app.put('/api/chat/stars', async (req) => {
+    const u = requireUser(req);
+    const { ids } = z.object({ ids: z.array(z.string().max(120)).max(50) }).strict().parse(req.body);
+    setSetting(hive.db, `chat.stars.${u.id}`, [...new Set(ids)]);
+    return { ok: true, stars: [...new Set(ids)] };
   });
 
   app.get('/api/chat/sources', async (req) => {

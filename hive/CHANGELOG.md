@@ -13,6 +13,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
 
 ### Added
+- **New model picker.** The chat box opens a panel instead of a plain list:
+  - Auto on top, then your starred models, grouped by access, maker or strength;
+  - each model shows its free limit left (dimmed, with the time it's back, when it's out) and icons for "sees pictures" and "tools";
+  - type to search, 1–9 picks, ↑↓ moves.
+- **"Your models" in the side bar.** Every model you can use, with a limit ring, a status dot and today's requests.
+  The reset time shows on hover. Click one to start a new chat with it. In the folded side bar it's one ring for the
+  model Auto picks next.
 - **Limits.** Admins can cap how many requests members and viewers make a day and pick which AIs they may use, for
   everyone or one person. Today's count shows next to each person. Admins and the owner are never limited.
 - **Announcements.** One message (notice or warning) at the top of every page for everyone, for 1, 3 or 7 days or
