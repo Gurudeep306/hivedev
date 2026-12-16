@@ -72,10 +72,54 @@
 .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 12px; }
 
 /* picture */
-.img-stage { position: relative; margin: 20px; display: grid; gap: 10px; }
-.img-stage img { width: 100%; max-width: 720px; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-lg); background: var(--sunken); transition: opacity var(--dur-slow) var(--ease); justify-self: center; }
-.img-wait { position: absolute; inset: 0 0 32px; max-width: 720px; justify-self: center; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; border-radius: var(--r-lg); background: var(--sunken); color: var(--text-2); font-size: 13px; }
-.img-stage figcaption { font-size: 12px; color: var(--text-3); max-width: 720px; justify-self: center; }
+/* Picture: the real one sharpens in when it arrives; until then the live status of the request. */
+.pic-stage { position: relative; margin: 20px 20px 0; display: grid; justify-items: center; }
+.pic-img, .pic-canvas { width: 100%; max-width: 720px; border-radius: var(--r-lg); background: var(--sunken); box-shadow: 0 0 0 1px var(--line), 0 24px 60px -30px rgb(0 0 0 / .7); }
+.pic-stage.square .pic-img, .pic-stage.square .pic-canvas { aspect-ratio: 1; }
+.pic-stage.wide .pic-img, .pic-stage.wide .pic-canvas { aspect-ratio: 1344 / 768; }
+.pic-stage.tall .pic-img, .pic-stage.tall .pic-canvas { aspect-ratio: 768 / 1344; max-width: 420px; }
+.pic-img { display: block; height: auto; object-fit: cover; animation: pic-reveal 1.4s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes pic-reveal { from { filter: blur(26px) saturate(.5) brightness(1.15); transform: scale(1.04); opacity: .4; } 60% { opacity: 1; } to { filter: none; transform: none; opacity: 1; } }
+.pic-canvas { position: relative; display: grid; place-items: center; overflow: hidden; isolation: isolate; }
+.pic-grain { position: absolute; inset: -20%; z-index: -1; opacity: .9;
+  background:
+    radial-gradient(40% 35% at 30% 35%, color-mix(in oklch, var(--honey) 22%, transparent), transparent 70%),
+    radial-gradient(35% 40% at 72% 65%, color-mix(in oklch, var(--honey) 14%, transparent), transparent 70%),
+    radial-gradient(60% 60% at 50% 50%, color-mix(in oklch, var(--honey) 6%, transparent), transparent 80%);
+  filter: blur(18px); animation: pic-drift 7s ease-in-out infinite alternate; }
+.wait .pic-grain, .queued .pic-grain { opacity: .45; animation-duration: 12s; }
+.fail .pic-grain { opacity: .15; animation: none; }
+@keyframes pic-drift { from { transform: translate(-4%, -3%) rotate(0deg) scale(1); } to { transform: translate(4%, 3%) rotate(8deg) scale(1.08); } }
+.pic-canvas::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(105deg, transparent 35%, color-mix(in oklch, var(--honey) 10%, transparent) 50%, transparent 65%); background-size: 250% 100%; animation: pic-sweep 2.6s linear infinite; }
+.fail .pic-canvas::after, .wait .pic-canvas::after { display: none; }
+@keyframes pic-sweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.pic-status { display: grid; justify-items: center; gap: 6px; padding: 24px; text-align: center; max-width: 340px; }
+.pic-status b { font-size: 14px; font-weight: 560; color: var(--text); }
+.pic-status small { font-size: 12px; line-height: 1.45; color: var(--text-3); }
+.pic-status .btn { margin-top: 6px; }
+.pic-count { font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -.02em; color: var(--honey-text); font-variant-numeric: tabular-nums; }
+.pic-count small { font-size: 16px; margin-left: 2px; color: var(--text-3); }
+.pic-steps { list-style: none; margin: 16px 20px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.pic-steps li { display: flex; align-items: flex-start; gap: 8px; padding: 10px; border-radius: var(--r-md); background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-3); }
+.pic-steps li > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.pic-steps b { font-size: 12.5px; font-weight: 560; color: inherit; font-variant-numeric: tabular-nums; }
+.pic-steps small { font-size: 11px; line-height: 1.4; color: var(--text-3); overflow-wrap: anywhere; }
+.pic-steps li.done { color: var(--text); }
+.pic-steps li.live { color: var(--text); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.pic-steps li.fail { color: var(--copper); }
+.pic-dot { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.done > .pic-dot { color: var(--on-honey, #1a1408); background: var(--honey); box-shadow: none; }
+.live > .pic-dot { box-shadow: inset 0 0 0 1.5px var(--honey); }
+.live > .pic-dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--honey); animation: tu-pulse 1.2s ease-in-out infinite; }
+.fail > .pic-dot { color: var(--copper); box-shadow: inset 0 0 0 1.5px var(--copper); }
+@keyframes tu-pulse { 50% { opacity: .35; } }
+.pic-prompt { margin: 12px 20px 20px; padding: 12px 14px; border-radius: var(--r-md); background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); display: grid; gap: 6px; }
+.pic-prompt-h { display: flex; align-items: center; }
+.pic-prompt-h .grow { flex: 1; }
+.pic-prompt p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+.pic-prompt small { font-size: 11.5px; line-height: 1.4; }
+.img-strip-wait { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 8px; background: var(--sunken); color: var(--text-3); }
+.img-strip-wait.fail { color: var(--copper); }
 .img-strip { display: flex; gap: 8px; padding: 0 20px 20px; overflow-x: auto; }
 .img-strip button { flex: 0 0 72px; padding: 0; border-radius: 9px; opacity: .65; }
 .img-strip button.on { opacity: 1; box-shadow: 0 0 0 2px var(--honey); }
@@ -213,3 +257,6 @@
 .art-panel.full .doc-live { display: block; margin: 12px 16px 16px 0; width: auto; max-width: none; padding: 32px 40px; overflow: auto; }
 .ap-scroll { overflow: auto; max-height: 60vh; }
 .html-stage { min-height: 70vh; }
+
+@media (prefers-reduced-motion: reduce) { .pic-img, .pic-grain, .pic-canvas::after, .live > .pic-dot::after { animation: none; } }
+@media (max-width: 640px) { .pic-stage { margin: 14px 14px 0; } .pic-steps, .pic-prompt { margin-left: 14px; margin-right: 14px; } .pic-steps { grid-template-columns: 1fr 1fr; } }

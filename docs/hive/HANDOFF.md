@@ -520,3 +520,14 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Web: `chat/TeamPick.tsx` (lazy, in the Team up split button; saved in localStorage `hive.team.members`), TeamPanel board
   (`tu-flow` stages, `tu-card` + `Feed`, `tu-hand` hand-offs, `tu-editor`), polling at 700 ms while running.
 - Tests: `server/test/teamup.test.ts` ("you pick the team…").
+
+## Chat overhaul, part 5: pictures
+
+- Web `chat/pictures.ts`: one queue for the free picture service (1 picture / ~45 s per network). Fetches with `fetch()`
+  (CORS ok), reads 402/429 "Retry after Ns" or `Retry-After`, waits and retries (≤6), keeps the blob + object URL per
+  `shape:seed:prompt`, remembers the last success in localStorage `hive.pic.last`. `usePicture(req, ask)` and `useClock`.
+- Panel `ImageView`: shapes Square/Wide/Tall, live stage (timer / countdown), real steps, prompt card, versions strip
+  from the cache (no extra requests). Keyed by `art.key:done` so the seed uses the whole prompt. Chat `PicCard` shows the
+  same picture inline. Seed = `seedOf(prompt)`, so the chat and panel share one request.
+- Not done: a true "small draft, then full" needs two pictures, which the free tier spaces 45 s apart. It needs a picture
+  key (e.g. a Pollinations key on the server); left for the owner set-ups.

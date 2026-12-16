@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Pictures show how they're made.** A picture now appears right in the chat and in the panel, with its real steps:
+  prompt written, waiting for a free slot (with the service's own countdown, and Hive retries by itself), painting with a
+  live timer, then received with its size and file size. The finished picture sharpens in. Pick Square, Wide or Tall,
+  copy the prompt, and Download reuses the picture instead of asking the service again. Hive asks for one picture at a
+  time, because the free service allows one every ~45 s.
 - **Team up, live.** The Team up panel is now a live board: Plan → Write → Judge → Merge lights up as the job moves,
   every AI on the team gets a card that shows its words as they're written (with a timer and word count), each part
   hands off to the judge with its reason, and the editor's merge streams in at the end.

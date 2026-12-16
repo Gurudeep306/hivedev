@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { post } from '../api';
 import { Icon } from '../ui/icons';
 import { Spinner } from '../ui/kit';
-import { chartOf, download, fileSafe, imageUrl, KIND_LABEL, plainLines, slidesOf, type Artifact, type ChartSpec, type Slide } from './artifacts';
+import { kb, SHAPES, seedOf, useClock, usePicture, type PicReq, type Shape } from './pictures';
+import { chartOf, download, fileSafe, KIND_LABEL, plainLines, slidesOf, type Artifact, type ChartSpec, type Slide } from './artifacts';
 import { Markdown, mdHtml } from './Markdown';
 import { CanvasView } from './Canvas';
 import { printHtml } from './print';
@@ -40,7 +41,7 @@ export function Panel({ versions, current, onPick, onClose, full, setFull, onSav
         {current.kind === 'doc' && <DocView art={current} onSave={save} />}
         {current.kind === 'canvas' && <CanvasView art={current} onSave={save} />}
         {current.kind === 'chart' && <ChartView art={current} />}
-        {current.kind === 'image' && <ImageView art={current} />}
+        {current.kind === 'image' && <ImageView key={`${current.key}:${current.done}`} art={current} />}
         {current.kind === 'html' && <HtmlView art={current} />}
       </div>
     </aside>
@@ -383,36 +384,81 @@ export function Chart({ spec, svgRef, mini = false }: { spec: ChartSpec; svgRef?
 }
 
 // ---------- Picture ----------
+type Ver = { seed: number; shape: Shape };
 function ImageView({ art }: { art: Artifact }) {
-  const [seeds, setSeeds] = useState<number[]>(() => [Math.abs([...art.key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 100000]);
+  const [vers, setVers] = useState<Ver[]>(() => [{ seed: seedOf(art.body.trim()), shape: 'square' }]);
   const [at, setAt] = useState(0);
-  const [state, setState] = useState<'loading' | 'ok' | 'fail'>('loading');
-  const url = imageUrl(art.body, seeds[at]!);
-  useEffect(() => setState('loading'), [url]);
+  const [copied, setCopied] = useState(false);
+  const v = vers[at]!;
+  const req = art.done ? { prompt: art.body, seed: v.seed, shape: v.shape } : null;
+  const pic = usePicture(req);
+  const now = useClock(!!pic && pic.state !== 'ok' && pic.state !== 'fail');
   if (!art.done) return <Writing what="picture" />;
-  const save = async () => {
-    try { const r = await fetch(url); download(`${fileSafe(art.title)}.jpg`, await r.blob()); } catch { window.open(url, '_blank', 'noopener'); }
-  };
+  const add = (shape: Shape, seed = Math.floor(Math.random() * 1e6)) => { setVers((x) => [...x, { seed, shape }]); setAt(vers.length); };
+  const st = pic?.state ?? 'queued';
+  const { w, h } = SHAPES[v.shape];
+  const paintS = pic?.sent ? ((pic.state === 'ok' ? pic.ms! : now - pic.sent) / 1000).toFixed(1) : null;
+  const waitS = pic?.retryAt ? Math.max(0, Math.ceil((pic.retryAt - now) / 1000)) : 0;
+  const steps: { k: string; label: string; detail?: string; state: 'done' | 'live' | 'next' | 'fail' }[] = [
+    { k: 'prompt', label: 'Prompt written', detail: `${art.body.trim().split(/\s+/).length} words, by the AI that answered`, state: 'done' },
+    ...((pic?.waits ?? 0) > 0 || st === 'wait' ? [{ k: 'wait', label: st === 'wait' ? `Waiting for a free slot · ${waitS} s` : 'Waited for a free slot', detail: st === 'wait' ? pic?.note : 'The free service makes one picture every ~45 s', state: st === 'wait' ? 'live' as const : 'done' as const }] : []),
+    { k: 'paint', label: st === 'ok' ? `Painted in ${paintS} s` : st === 'paint' ? `Painting · ${paintS} s` : 'Painting', detail: `${w} × ${h} · seed ${v.seed}`, state: st === 'ok' ? 'done' : st === 'paint' ? 'live' : st === 'fail' ? 'fail' : 'next' },
+    { k: 'got', label: st === 'ok' ? 'Received' : 'Receive', detail: st === 'ok' ? `${pic!.w ?? w} × ${pic!.h ?? h} px · ${kb(pic!.bytes)}` : st === 'fail' ? pic?.note : undefined, state: st === 'ok' ? 'done' : st === 'fail' ? 'fail' : 'next' },
+  ];
+  const save = () => pic?.blob && download(`${fileSafe(art.title)}${v.seed !== vers[0]!.seed ? `-${v.seed}` : ''}.jpg`, pic.blob);
   return (
     <div className="image-view">
       <div className="ap-tools">
-        <span className="faint ap-note">Made by a free picture service. One picture every ~45 s.</span>
+        <div className="seg" role="group" aria-label="Shape">
+          {(Object.keys(SHAPES) as Shape[]).map((k) => <button key={k} className={v.shape === k ? 'on' : undefined} aria-pressed={v.shape === k} onClick={() => { if (v.shape === k) return; const i = vers.findIndex((x) => x.shape === k && x.seed === v.seed); if (i >= 0) setAt(i); else add(k, v.seed); }}>{SHAPES[k].label}</button>)}
+        </div>
         <span className="grow" />
-        <button className="btn ghost sm" onClick={() => { setSeeds((s) => [...s, Math.floor(Math.random() * 1e6)]); setAt(seeds.length); }}><Icon name="refresh" />Another version</button>
-        <button className="btn ghost sm" onClick={() => void save()} disabled={state !== 'ok'}><Icon name="download" />Download</button>
+        <button className="btn ghost sm" onClick={() => add(v.shape)}><Icon name="refresh" />Another version</button>
+        <button className="btn ghost sm" onClick={save} disabled={st !== 'ok'}><Icon name="download" />Download</button>
       </div>
-      <figure className="img-stage">
-        {state === 'loading' && <div className="img-wait" role="status"><Spinner />Painting… this can take ~20 s</div>}
-        {state === 'fail' && <div className="img-wait" role="status">The free picture service is busy. Wait a minute, then press Another version.</div>}
-        <img key={url} src={url} alt={art.body.slice(0, 200)} onLoad={() => setState('ok')} onError={() => setState('fail')} style={{ opacity: state === 'ok' ? 1 : 0 }} />
-        <figcaption>{art.body}</figcaption>
+      <figure className={`pic-stage ${v.shape} ${st}`} aria-busy={st !== 'ok' && st !== 'fail'}>
+        {st === 'ok' && pic?.url
+          ? <img key={pic.url} className="pic-img" src={pic.url} alt={art.body.slice(0, 200)} width={pic.w} height={pic.h} />
+          : (
+            <div className="pic-canvas" role="status">
+              <span className="pic-grain" aria-hidden="true" />
+              <span className="pic-status">
+                {st === 'fail' ? <><Icon name="info" size={18} /><b>No picture this time</b><small>{pic?.note}</small><button className="btn ghost sm" onClick={() => add(v.shape, v.seed + 1)}><Icon name="refresh" />Try again</button></>
+                  : st === 'wait' ? <><span className="pic-count mono">{waitS}<small>s</small></span><b>Waiting for a free slot</b><small>{pic?.note}</small></>
+                  : st === 'paint' ? <><span className="pic-count mono">{paintS}<small>s</small></span><b>Painting {w} × {h}</b><small>Usually 10–30 s on the free service</small></>
+                  : <><Spinner /><b>Getting ready…</b></>}
+              </span>
+            </div>
+          )}
       </figure>
-      {seeds.length > 1 && (
+      <ol className="pic-steps" aria-label="How this picture is being made">
+        {steps.map((s) => (
+          <li key={s.k} className={s.state}>
+            <span className="pic-dot" aria-hidden="true">{s.state === 'done' ? <Icon name="check" size={11} /> : s.state === 'fail' ? <Icon name="x" size={11} /> : null}</span>
+            <span><b>{s.label}</b>{s.detail && <small>{s.detail}</small>}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="pic-prompt">
+        <div className="pic-prompt-h"><span className="ap-kind">Prompt</span><span className="grow" /><button className="btn quiet sm" onClick={() => void navigator.clipboard.writeText(art.body.trim()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? 'Copied' : 'Copy'}</button></div>
+        <p>{art.body.trim()}</p>
+        <small className="faint">Made by Pollinations, a free picture service, straight from your browser. Hive keeps the picture here, so Download doesn’t ask again.</small>
+      </div>
+      {vers.length > 1 && (
         <div className="img-strip" role="group" aria-label="Versions of this picture">
-          {seeds.map((s, i) => <button key={s} className={i === at ? 'on' : undefined} aria-label={`Version ${i + 1}`} aria-pressed={i === at} onClick={() => setAt(i)}><img src={imageUrl(art.body, s, 256)} alt="" loading="lazy" /></button>)}
+          {vers.map((x, i) => <Thumb key={`${x.shape}${x.seed}`} req={{ prompt: art.body, seed: x.seed, shape: x.shape }} on={i === at} label={`Version ${i + 1}, ${SHAPES[x.shape].label.toLowerCase()}`} onClick={() => setAt(i)} />)}
         </div>
       )}
     </div>
+  );
+}
+
+function Thumb({ req, on, label, onClick }: { req: PicReq; on: boolean; label: string; onClick: () => void }) {
+  const p = usePicture(req, false);
+  return (
+    <button className={on ? 'on' : undefined} aria-label={label} aria-pressed={on} onClick={onClick}>
+      {p?.state === 'ok' && p.url ? <img src={p.url} alt="" /> : <span className={`img-strip-wait${p?.state === 'fail' ? ' fail' : ''}`}>{p?.state === 'fail' ? <Icon name="x" size={14} /> : <Spinner />}</span>}
+    </button>
   );
 }
 

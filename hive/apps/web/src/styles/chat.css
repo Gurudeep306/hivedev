@@ -617,3 +617,21 @@ kbd.mp-n { padding: 1px 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(-
   .src-grid { grid-auto-flow: column; grid-auto-columns: 78%; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; }
   .src-grid > li { scroll-snap-align: start; }
 }
+
+/* A picture in the chat. */
+.pic-card { position: relative; display: block; width: min(100%, 340px); margin: 10px 0; padding: 0; overflow: hidden; border-radius: var(--r-lg); text-align: left; background: var(--sunken); box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--dur-base) var(--ease), transform var(--dur-base) var(--ease); }
+.pic-card:hover, .pic-card.on { box-shadow: 0 0 0 1px var(--honey-line), 0 18px 40px -24px var(--honey); }
+.pic-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; animation: pic-in 1.2s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes pic-in { from { filter: blur(22px) saturate(.5); transform: scale(1.05); } to { filter: none; transform: none; } }
+.pic-card-wait { position: relative; display: grid; place-content: center; justify-items: center; gap: 4px; aspect-ratio: 1; overflow: hidden; isolation: isolate; }
+.pic-card-grain { position: absolute; inset: -20%; z-index: -1; background: radial-gradient(40% 35% at 30% 35%, color-mix(in oklch, var(--honey) 20%, transparent), transparent 70%), radial-gradient(35% 40% at 70% 65%, color-mix(in oklch, var(--honey) 12%, transparent), transparent 70%); filter: blur(16px); animation: pic-card-drift 6s ease-in-out infinite alternate; }
+.pic-card.fail .pic-card-grain { opacity: .2; animation: none; }
+@keyframes pic-card-drift { to { transform: translate(5%, 4%) rotate(8deg) scale(1.08); } }
+.pic-card-wait b { font-size: 26px; font-weight: 600; color: var(--honey-text); font-variant-numeric: tabular-nums; }
+
+.pic-card-wait b small { padding: 0 0 0 2px; font-size: 13px; }
+.pic-card-wait > small { max-width: 220px; padding: 0 16px; text-align: center; font-size: 12px; color: var(--text-3); }
+.pic-card-foot { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 10px; font-size: 12px; color: #f4efe6; background: rgb(14 12 9 / .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pic-card-foot > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 540; }
+.pic-card-foot small { font-size: 10.5px; opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .pic-card img, .pic-card-grain { animation: none; } }

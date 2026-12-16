@@ -3,6 +3,7 @@ import { Thinking, type Step } from '../chat/Thinking';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { del, get, patch, post, type Me } from '../api';
+import { kb, seedOf, useClock, usePicture } from '../chat/pictures';
 import { KIND_ICON, KIND_LABEL, split, TOOL_ICON, TOOL_LABEL, type Artifact, type Kind, type Segment, type Tool } from '../chat/artifacts';
 const Play = lazy(() => import('../chat/Play'));
 const isArt = (x: Segment): x is Extract<Segment, { type: 'art' }> => x.type === 'art';
@@ -674,6 +675,8 @@ export function Body({ text, id, open, onOpen, streaming, sources, onAsk }: { te
         ? (s.text.trim() ? <Markdown key={i} text={s.text} /> : null)
         : s.type === 'play'
         ? <Suspense key={i} fallback={<div className="play busy" />}><Play kind={s.kind} body={s.body} done={s.done} id={s.key} onAsk={onAsk} /></Suspense>
+        : s.art.kind === 'image' && s.art.done
+        ? <PicCard key={i} art={s.art} on={open === s.art.key} onOpen={() => onOpen(s.art.key)} />
         : (
           <button key={i} className={`art-chip${open === s.art.key ? ' on' : ''}`} onClick={() => onOpen(s.art.key)} aria-label={`Open ${KIND_LABEL[s.art.kind]}: ${s.art.title}`}>
             <span className="ac-ico"><Icon name={KIND_ICON[s.art.kind]} size={18} /></span>
@@ -682,6 +685,25 @@ export function Body({ text, id, open, onOpen, streaming, sources, onAsk }: { te
           </button>
         ))}
     </div>
+  );
+}
+
+/** A picture in the chat: the real one once it's here, else where its request is. Opens the panel for more. */
+function PicCard({ art, on, onOpen }: { art: Artifact; on: boolean; onOpen: () => void }) {
+  const p = usePicture({ prompt: art.body, seed: seedOf(art.body.trim()), shape: 'square' });
+  const now = useClock(!!p && (p.state === 'paint' || p.state === 'wait'));
+  const st = p?.state ?? 'queued';
+  return (
+    <button className={`pic-card ${st}${on ? ' on' : ''}`} onClick={onOpen} aria-label={`Open picture: ${art.title}`}>
+      {st === 'ok' && p?.url ? <img src={p.url} alt={art.body.slice(0, 200)} /> : (
+        <span className="pic-card-wait">
+          <span className="pic-card-grain" aria-hidden="true" />
+          <b className="mono">{st === 'paint' && p?.sent ? <>{((now - p.sent) / 1000).toFixed(0)}<small>s</small></> : st === 'wait' && p?.retryAt ? <>{Math.max(0, Math.ceil((p.retryAt - now) / 1000))}<small>s</small></> : st === 'fail' ? '' : '…'}</b>
+          <small>{st === 'paint' ? 'Painting' : st === 'wait' ? 'Waiting for a free slot' : st === 'fail' ? 'No picture this time. Open to try again.' : 'Getting ready'}</small>
+        </span>
+      )}
+      <span className="pic-card-foot"><Icon name="image" size={14} /><span>{art.title}</span>{st === 'ok' && p?.ms != null && <small className="mono">{(p.ms / 1000).toFixed(1)} s · {kb(p.bytes)}</small>}</span>
+    </button>
   );
 }
 
