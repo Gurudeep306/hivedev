@@ -12,17 +12,18 @@ export async function teamUpRoutes(app: FastifyInstance) {
   const view = (t: TeamUp) => ({ ...t, userId: undefined });
   const brief = (t: TeamUp) => ({
     id: t.id, chatId: t.chatId, ask: t.ask.slice(0, 200), how: t.how, state: t.state, note: t.note, createdAt: t.createdAt, finishedAt: t.finishedAt,
-    parts: t.parts.length, models: [...new Set(t.parts.flatMap((p) => p.cands.map((c) => c.source)))].length, merge: t.merge,
+    parts: t.parts.length, team: t.team?.length ?? 0, models: [...new Set(t.parts.flatMap((p) => p.cands.map((c) => c.source)))].length, merge: t.merge,
   });
   const Parts = z.array(z.string().trim().min(1).max(140)).max(6);
   const Id = z.object({ id: z.string().min(1).max(40) });
 
   app.post('/api/teamups', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const u = requireUser(req);
-    const b = z.object({ chatId: z.string().min(1).max(40), text: z.string().trim().min(1).max(20_000), how: z.enum(['all', 'step']).default('all'), parts: Parts.optional() }).parse(req.body);
+    const b = z.object({ chatId: z.string().min(1).max(40), text: z.string().trim().min(1).max(20_000), how: z.enum(['all', 'step']).default('all'), parts: Parts.optional(),
+      team: z.array(z.object({ id: z.string().min(1).max(200), role: z.enum(['writer', 'judge', 'editor']), focus: z.string().trim().max(80).optional() })).max(8).optional() }).parse(req.body);
     const capped = dailyBlock(hive, u.id);
     if (capped) throw new HttpError(429, 'daily_limit', capped);
-    return { teamup: view(hive.team.start(u.id, b.chatId, b.text, b.how, { parts: b.parts, sessionId: req.session?.id })) };
+    return { teamup: view(hive.team.start(u.id, b.chatId, b.text, b.how, { parts: b.parts, team: b.team, sessionId: req.session?.id })) };
   });
   app.get('/api/teamups', async (req) => ({ items: hive.team.list(requireUser(req).id).map(brief) }));
   app.get('/api/teamups/board', async (req) => ({ models: hive.team.board(requireUser(req).id) }));

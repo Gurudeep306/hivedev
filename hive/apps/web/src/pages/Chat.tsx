@@ -20,6 +20,8 @@ import { exportChat, ShareDialog, type ShareState } from '../chat/Share';
 import { CheckNote, SwarmHive, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
 const Panel = lazy(() => import('../chat/Panel').then((m) => ({ default: m.Panel })));
 const TeamPanel = lazy(() => import('../chat/TeamPanel'));
+const TeamPick = lazy(() => import('../chat/TeamPick'));
+import type { Member } from '../chat/TeamPick';
 /** Big, many-part jobs: Team up is offered first (the same test the server uses). */
 const isBig = (t: string) => /\b(full|complete|detailed|comprehensive|in-depth|in depth|thorough|entire|whole)\b/i.test(t) && /\b(report|plan|guide|course|curriculum|research|analysis|handbook|itinerary|syllabus|proposal|ebook|book|study plan|business plan)\b/i.test(t);
 
@@ -83,6 +85,8 @@ export function Chat() {
   const [answered, setAnswered] = useState(0);
   const [web, setWeb] = useState(() => localStorage.getItem('hive.chat.web') === '1');
   const [depth, setDepth] = useState<Depth>(() => (['quick', 'standard', 'deep'].includes(localStorage.getItem('hive.chat.depth') ?? '') ? localStorage.getItem('hive.chat.depth') as Depth : 'standard'));
+  const tm = useMenu<HTMLSpanElement>();
+  const [crew, setCrew] = useState<Member[]>(() => { try { const x = JSON.parse(localStorage.getItem('hive.team.members') ?? '[]'); return Array.isArray(x) ? x : []; } catch { return []; } });
   const dm = useMenu<HTMLSpanElement>(); const [depthOpen, setDepthOpen] = [dm.open, dm.setOpen];
   const [share, setShare] = useState<ShareState>({ url: null, expiresAt: null, locked: false }); const shared = share.url;
   const [sharing, setSharing] = useState(false);
@@ -144,6 +148,7 @@ export function Chat() {
   useEffect(() => { localStorage.setItem('hive.chat.source', source); }, [source]);
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
   useEffect(() => { localStorage.setItem('hive.chat.depth', depth); }, [depth]);
+  useEffect(() => { localStorage.setItem('hive.team.members', JSON.stringify(crew)); }, [crew]);
   useEffect(() => {
     setOpen(null); setFull(false);
     if (!id) { setMsgs([]); setTitle(null); setShare({ url: null, expiresAt: null, locked: false }); setLoading(false); setStudy(params.get('study') === '1'); setTimeout(() => box.current?.focus(), 0); return; }
@@ -219,13 +224,13 @@ export function Chat() {
     try {
       const fresh = !chatId;
       if (!chatId) { const r = await post<{ chat: { id: string } }>('/api/chats'); chatId = r.chat.id; justMade.current = chatId; }
-      const r = await post<{ teamup: { id: string } }>('/api/teamups', { chatId, text: body, how });
+      const r = await post<{ teamup: { id: string } }>('/api/teamups', { chatId, text: body, how, team: crew.length ? crew.map(({ id, role, focus }) => ({ id, role, focus: focus?.trim() || undefined })) : undefined });
       if (fresh) nav(`/c/${chatId}?team=${r.teamup.id}`, { replace: true });
       setText(''); setTeam(false); setTeamId(r.teamup.id); setOpen(null);
       const c = await get<{ messages: Msg[]; chat: { title: string } }>(`/api/chats/${chatId}`);
       setMsgs(c.messages); setTitle(c.chat.title); chatsChanged();
     } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); }
-  }, [id, nav, toast]);
+  }, [id, nav, toast, crew]);
 
   const send = useCallback(async (opts: { text?: string; tool?: Tool | null; retry?: boolean; mode?: Mode | null; source?: string; plain?: boolean } = {}) => {
     if (reading) { toast({ kind: 'need', title: 'Still reading your files', body: 'Send again in a moment.' }); return; }
@@ -440,7 +445,11 @@ export function Chat() {
           )}
         </span>
         <button type="button" className={`cp-toggle${study ? ' on' : ''}`} aria-pressed={study} onClick={() => setStudy((x) => !x)} title="Study mode: Scout teaches step by step and asks you questions"><Icon name="study" size={16} /><span>Study</span></button>
-        <button type="button" className={`cp-toggle${team ? ' on' : ''}`} aria-pressed={team} onClick={() => setTeam((x) => !x)} title="Team up: several AIs write each part, a judge picks the best, one answer comes back"><Icon name="hex" size={16} /><span>Team up</span></button>
+        <span className={`cp-search cp-team${team ? ' on' : ''}`} ref={tm.ref}>
+          <button type="button" className={`cp-toggle${team ? ' on' : ''}`} aria-pressed={team} onClick={() => setTeam((x) => !x)} title={`Team up: several AIs write each part, a judge picks the best, one answer comes back · ${crew.length ? 'your team' : 'Hive picks the team'}`}><Icon name="hex" size={16} /><span>{team && crew.length ? `Team · ${crew.length}` : 'Team up'}</span></button>
+          <button type="button" className="cp-toggle cp-depth" aria-label="Pick the team" aria-haspopup="dialog" aria-expanded={tm.open} onClick={() => tm.setOpen((x) => !x)}><Icon name="down" size={12} /></button>
+          {tm.open && <span className="cp-menu tp-menu"><Suspense fallback={<span className="tp-empty faint">Loading…</span>}><TeamPick value={crew} onChange={(m) => { setCrew(m); setTeam(true); }} onDone={() => { tm.setOpen(false); box.current?.focus(); }} /></Suspense></span>}
+        </span>
         <span className="grow" />
         <span className="cp-end">
         {SR && <button type="button" className={`btn quiet icon-only${listening ? ' rec' : ''}`} aria-label={listening ? 'Stop listening' : 'Speak your message'} aria-pressed={listening} onClick={mic}><Icon name="mic" size={18} /></button>}

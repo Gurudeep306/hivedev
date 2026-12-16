@@ -439,7 +439,7 @@ export function demoStream(body: { model?: string; messages?: { role: string; co
     : '';
   const thinks = thought.match(/[\s\S]{1,9}/g) ?? [];
   // Swarm bees write slowly enough to watch the comb fill.
-  const pause = (body.messages?.[0]?.content ?? '').startsWith('You are one bee') ? 450 + Math.random() * 300 : 12;
+  const pause = (body.messages?.[0]?.content ?? '').startsWith('You are one bee') ? 450 + Math.random() * 300 : last.includes('Your team already wrote') ? 70 : 12;
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(c) {

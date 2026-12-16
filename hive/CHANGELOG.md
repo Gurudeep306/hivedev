@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Team up, live.** The Team up panel is now a live board: Plan → Write → Judge → Merge lights up as the job moves,
+  every AI on the team gets a card that shows its words as they're written (with a timer and word count), each part
+  hands off to the judge with its reason, and the editor's merge streams in at the end.
+- **Pick the team.** The arrow on Team up lets you choose who writes (up to 4, each with an optional angle such as "Be
+  the skeptic"), who judges and who merges, including your Claude, ChatGPT or Gemini plan accounts. If your judge
+  gives no clear pick, the board says so and names who judged instead.
 - **Quiz me and flashcards.** In the + menu (or after any answer) Hive can make a quiz: one question at a time,
   keys 1–4 to answer, the reason shown after each pick, then a score with what you missed and buttons to explain your
   mistakes or turn them into flashcards. Flashcards flip, track what you knew, let you re-study the misses, and download

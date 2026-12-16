@@ -509,3 +509,14 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   `Quiz` and `Cards` inline; picks are saved in localStorage `hive.play.<key>`. Results buttons send follow-ups via `onAsk`.
   Styles in `styles/play.css`.
 - Demo answers in demo-chat.ts (`QUIZ`, `CARDS`). Test: `server/test/play.test.ts`.
+
+## Chat overhaul, part 4: Team up live board and team picker
+
+- Server: `team_ups.team` (migration 0027) holds the picked team `{id, role: writer|judge|editor, focus?}[]`; `cleanTeam()`
+  caps it (4 writers, one judge, one editor). `drive()` resolves members with `resolvePick` (plan accounts allowed when
+  picked); writers write every part with "Your angle on this team: …"; the judge and editor go first in their lists.
+  Writers' and the editor's text streams into `cands[k].text` / `merge.text`, saved at most every 350 ms (`soon()`).
+  `judge.missed` names your judge when another one had to judge.
+- Web: `chat/TeamPick.tsx` (lazy, in the Team up split button; saved in localStorage `hive.team.members`), TeamPanel board
+  (`tu-flow` stages, `tu-card` + `Feed`, `tu-hand` hand-offs, `tu-editor`), polling at 700 ms while running.
+- Tests: `server/test/teamup.test.ts` ("you pick the team…").

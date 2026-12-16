@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { del, get, post } from '../api';
 import { Icon } from '../ui/icons';
 import { Dialog, Field, Spinner, useToast } from '../ui/kit';
@@ -7,9 +7,9 @@ import { Markdown } from './Markdown';
 import '../styles/panel.css';
 import '../styles/teamup.css';
 
-export type TeamCand = { source: string; model: string; text?: string; ok?: boolean; note?: string; ms?: number };
-export type TeamPart = { title: string; state: 'wait' | 'work' | 'vote' | 'done' | 'fail'; cands: TeamCand[]; pick?: number; by?: 'judge' | 'you' | 'only'; judge?: { source: string; model: string; why: string } };
-export type TeamUp = { id: string; chatId: string; ask: string; how: 'all' | 'step'; state: 'planning' | 'plan' | 'running' | 'review' | 'merging' | 'done' | 'failed' | 'stopped'; parts: TeamPart[]; merge: { source: string; model: string } | null; note: string | null; createdAt: number; finishedAt: number | null };
+export type TeamCand = { source: string; model: string; text?: string; ok?: boolean; note?: string; ms?: number; role?: string; at?: number };
+export type TeamPart = { title: string; state: 'wait' | 'work' | 'vote' | 'done' | 'fail'; cands: TeamCand[]; pick?: number; by?: 'judge' | 'you' | 'only'; judge?: { source: string; model: string; why: string; missed?: string } };
+export type TeamUp = { id: string; chatId: string; ask: string; how: 'all' | 'step'; state: 'planning' | 'plan' | 'running' | 'review' | 'merging' | 'done' | 'failed' | 'stopped'; parts: TeamPart[]; merge: { source: string; model: string; text?: string } | null; team?: { id: string; role: 'writer' | 'judge' | 'editor'; focus?: string }[] | null; note: string | null; createdAt: number; finishedAt: number | null };
 type Recipe = { id: string; name: string; parts: string[] };
 
 const BUSY = new Set(['planning', 'running', 'merging']);
@@ -18,6 +18,40 @@ export const STATE_LABEL: Record<TeamUp['state'], string> = {
 };
 const logoOf = (c: { source: string; model: string }) => (c.source === 'Hive free' ? 'house' : [c.model, c.source]);
 const secs = (ms?: number) => (ms == null ? '' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+const words = (t?: string) => (t ? t.trim().split(/\s+/).filter(Boolean).length : 0);
+const plain = (t: string) => t.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/[#*_`>|]+/g, ' ').replace(/[ \t]+/g, ' ');
+
+/** The newest words a model is writing, pinned to the bottom like a live feed. */
+function Feed({ text, live }: { text: string; live: boolean }) {
+  const el = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => { if (el.current && live) el.current.scrollTop = el.current.scrollHeight; }, [text, live]);
+  return <p ref={el} className={`tu-feed${live ? ' live' : ''}`}>{plain(live ? text.slice(-900) : text.slice(0, 400))}{live && <span className="tu-caret" aria-hidden="true" />}</p>;
+}
+
+/** Ticks once a second while something is running, so the timers on the board move. */
+function useNow(on: boolean) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!on) return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [on]);
+  return now;
+}
+
+const STAGES = [
+  { k: 'plan', label: 'Plan', icon: 'layers' },
+  { k: 'write', label: 'Write', icon: 'edit' },
+  { k: 'judge', label: 'Judge', icon: 'eye' },
+  { k: 'merge', label: 'Merge', icon: 'hex' },
+] as const;
+/** Where the job is: each stage is done, live (now), waiting for you, or next. */
+function stageOf(t: TeamUp, k: (typeof STAGES)[number]['k']): 'done' | 'live' | 'you' | 'next' | 'off' {
+  const writing = t.parts.some((p) => p.state === 'work'), voting = t.parts.some((p) => p.state === 'vote');
+  const order = { planning: 0, plan: 0, running: 1, review: 2, merging: 3, done: 4, failed: -1, stopped: -1 }[t.state];
+  const i = STAGES.findIndex((s) => s.k === k);
+  if (order < 0) return t.parts.some((p) => p.state === 'done') && i <= 2 ? 'done' : 'off';
+  if (t.state === 'plan' && k === 'plan') return 'you';
+  if (t.state === 'review' && k === 'judge') return 'you';
+  if (t.state === 'running') return k === 'plan' ? 'done' : k === 'write' ? (writing ? 'live' : 'done') : k === 'judge' ? (voting ? 'live' : t.parts.some((p) => p.state === 'done') ? 'live' : 'next') : 'next';
+  return i < order ? 'done' : i === order ? (t.state === 'done' ? 'done' : 'live') : 'next';
+}
 
 /** Team up, beside the chat: one lane per part with its votes, the judge's pick, and the merge. */
 export default function TeamPanel({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
@@ -40,7 +74,7 @@ export default function TeamPanel({ id, onClose, onDone }: { id: string; onClose
     let stop = false, timer = 0;
     const tick = async () => {
       const x = await load().catch(() => null);
-      if (!stop && x && BUSY.has(x.state)) timer = window.setTimeout(tick, 1200);
+      if (!stop && x && BUSY.has(x.state)) timer = window.setTimeout(tick, 700);
     };
     void tick();
     return () => { stop = true; clearTimeout(timer); };
@@ -53,7 +87,7 @@ export default function TeamPanel({ id, onClose, onDone }: { id: string; onClose
     try {
       const r = await post<{ teamup: TeamUp }>(`/api/teamups/${id}/${path}`, body);
       setT(r.teamup);
-      if (BUSY.has(r.teamup.state)) setTimeout(() => { void (async function poll() { const x = await load().catch(() => null); if (x && BUSY.has(x.state)) setTimeout(poll, 1200); })(); }, 600);
+      if (BUSY.has(r.teamup.state)) setTimeout(() => { void (async function poll() { const x = await load().catch(() => null); if (x && BUSY.has(x.state)) setTimeout(poll, 700); })(); }, 600);
     } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); } finally { setBusy(false); }
   };
   const saveRecipe = (parts: string[]) => { setRname(t?.ask.replace(/\s+/g, ' ').slice(0, 40) ?? ''); setNaming(parts); };
@@ -62,6 +96,7 @@ export default function TeamPanel({ id, onClose, onDone }: { id: string; onClose
     try { await post('/api/teamups/recipes', { name: rname.trim(), parts: naming }); setNaming(null); toast({ kind: 'done', title: 'Recipe saved', body: 'Pick it from the plan next time you Team up.' }); } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); }
   };
 
+  const now = useNow(!!t && BUSY.has(t.state));
   if (!t) return <aside className="art-panel team-panel" aria-busy="true"><div className="ap-writing"><Spinner />Loading the Team up…</div></aside>;
   const working = BUSY.has(t.state);
   const models = new Set(t.parts.flatMap((p) => p.cands.map((c) => c.source))).size;
@@ -78,6 +113,14 @@ export default function TeamPanel({ id, onClose, onDone }: { id: string; onClose
         <button className="btn quiet icon-only" aria-label="Close Team up" onClick={onClose}><Icon name="x" /></button>
       </header>
       <div className="ap-body tu-body">
+        <ol className="tu-flow" aria-label="Where the Team up is">
+          {STAGES.map((g) => { const st = stageOf(t, g.k); return (
+            <li key={g.k} className={`tu-stage ${st}`} aria-current={st === 'live' || st === 'you' ? 'step' : undefined}>
+              <span className="tu-stage-i"><Icon name={st === 'done' ? 'check' : g.icon} size={13} /></span>
+              <span className="tu-stage-l">{g.label}<small>{st === 'you' ? 'Your turn' : st === 'live' ? 'Now' : st === 'done' ? 'Done' : ''}</small></span>
+            </li>
+          ); })}
+        </ol>
         {t.state === 'planning' && <div className="tu-plan-wait"><Logo of="house" size={32} working /><div><b>Splitting the job into parts</b><small className="faint">The best-scored AI for this kind of ask writes the plan.</small></div></div>}
 
         {t.state === 'plan' && plan && (
@@ -110,45 +153,66 @@ export default function TeamPanel({ id, onClose, onDone }: { id: string; onClose
 
         {!['planning', 'plan'].includes(t.state) && (
           <>
-            <p className="tu-sum faint">{t.parts.length} {t.parts.length === 1 ? 'part' : 'parts'} · {models} {models === 1 ? 'AI' : 'AIs'} voting · a judge picks the best of each{t.state === 'review' ? ' · change any pick, then merge' : ''}</p>
+            <p className="tu-sum faint">{t.parts.length} {t.parts.length === 1 ? 'part' : 'parts'} · {models} {models === 1 ? 'AI' : 'AIs'} writing{t.team?.length ? ' · your team' : ' · Hive picked the team'} · a judge picks the best of each{t.state === 'review' ? ' · change any pick, then merge' : ''}</p>
             <ol className="tu-lanes">
               {t.parts.map((p, i) => (
                 <li key={i} className={`tu-lane ${p.state}`}>
                   <div className="tu-lane-h">
                     <span className="tu-n">{i + 1}</span>
-                    <b>{p.title}</b>
+                    <b title={p.title}>{p.title}</b>
                     <span className={`tu-pstate ${p.state}`}>{p.state === 'wait' ? 'Waiting' : p.state === 'work' ? 'Writing' : p.state === 'vote' ? 'Judging' : p.state === 'done' ? 'Picked' : 'No answer'}</span>
                   </div>
-                  <ul className="tu-cands">
+                  <ul className="tu-cards">
                     {p.cands.map((c, k) => {
                       const key = `${i}:${k}`, picked = p.pick === k, writing = p.state === 'work' && !c.ok && !c.note;
+                      const n = words(c.text);
                       return (
-                        <li key={k} className={`${picked ? 'picked' : ''}${c.note ? ' out' : ''}`}>
+                        <li key={k} className={`tu-card${picked ? ' picked' : ''}${c.note ? ' out' : ''}${writing ? ' writing' : ''}${p.pick != null && !picked && c.ok ? ' lost' : ''}`}>
                           <div className="tu-c-h">
-                            <Logo of={logoOf(c)} badge={c.source === 'Hive free' ? null : c.source} size={24} working={writing} />
-                            <span className="tu-c-who"><b>{c.source}</b><small className="faint mono">{c.model}{c.ms ? ` · ${secs(c.ms)}` : ''}</small></span>
-                            {picked && <span className="tag ok tu-pick"><Icon name="check" size={12} />{p.by === 'you' ? 'Your pick' : p.by === 'only' ? 'Only answer' : 'Judge’s pick'}</span>}
-                            {c.ok && !picked && ['review', 'done'].includes(t.state) && <button className="btn ghost sm" disabled={busy} onClick={() => void act('pick', { part: i, cand: k })}>Pick this</button>}
-                            {c.ok && <button className="btn quiet icon-only sm" aria-expanded={open === key} aria-label={`${open === key ? 'Hide' : 'Read'} ${c.source}’s answer`} onClick={() => setOpen(open === key ? null : key)}><Icon name={open === key ? 'up' : 'down'} size={14} /></button>}
+                            <Logo of={logoOf(c)} badge={c.source === 'Hive free' ? null : c.source} size={26} working={writing} />
+                            <span className="tu-c-who"><b>{c.source}</b><small className="faint">{c.role ? <span className="tu-angle">{c.role}</span> : <span className="mono">{c.model}</span>}</small></span>
+                            {picked && <span className="tag ok tu-pick"><Icon name="check" size={12} />{p.by === 'you' ? 'Your pick' : p.by === 'only' ? 'Only one' : 'Picked'}</span>}
                           </div>
+                          {c.text ? (open === key && c.ok ? <Markdown text={c.text} className="md tu-c-text" /> : <Feed text={c.text} live={writing} />) : writing ? <p className="tu-feed wait"><span className="tu-dots" aria-hidden="true"><i /><i /><i /></span>Thinking about this part…</p> : null}
                           {c.note && <small className="tu-c-note">{c.note}</small>}
-                          {c.ok && c.text && (open === key ? <Markdown text={c.text} className="md tu-c-text" /> : <p className="tu-c-peek">{c.text.replace(/[#*_`>|-]+/g, ' ').replace(/\s+/g, ' ').slice(0, 180)}…</p>)}
+                          <div className="tu-c-foot">
+                            <span className="faint mono">{writing ? `${c.at ? `${Math.max(0, Math.round((now - c.at) / 1000))} s · ` : ''}${n} words` : c.ok ? `${secs(c.ms)} · ${n} words` : c.note ? 'Out' : ''}</span>
+                            <span className="grow" />
+                            {c.ok && !picked && ['review', 'done'].includes(t.state) && <button className="btn ghost sm" disabled={busy} onClick={() => void act('pick', { part: i, cand: k })}>Pick this</button>}
+                            {c.ok && <button className="btn quiet sm" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>{open === key ? 'Less' : 'Read all'}</button>}
+                          </div>
                         </li>
                       );
                     })}
                     {!p.cands.length && <li className="tu-c-wait faint">Waiting for a free AI…</li>}
                   </ul>
-                  {p.judge && <p className="tu-judge"><Logo of={p.judge.source === 'Hive' ? 'house' : logoOf(p.judge)} size={18} /><span><b>Judge {p.judge.source}:</b> {p.judge.why || 'picked the best answer.'}</span></p>}
+                  {(p.judge || p.state === 'vote') && (
+                    <div className={`tu-hand${p.state === 'vote' ? ' live' : ''}`}>
+                      <span className="tu-arrow" aria-hidden="true" />
+                      {p.judge
+                        ? <p className="tu-judge"><Logo of={p.judge.source === 'Hive' ? 'house' : logoOf(p.judge)} size={20} /><span><b>{p.judge.source} judged:</b> {p.judge.why || 'picked the best answer.'}{p.judge.missed && <small className="tu-missed">Your judge, {p.judge.missed}, didn’t give a clear pick, so {p.judge.source} judged.</small>}</span></p>
+                        : <p className="tu-judge"><Logo of="house" size={20} working /><span>The judge is reading {p.cands.filter((c) => c.ok).length} answers…</span></p>}
+                    </div>
+                  )}
                   {t.state === 'review' && <button className="btn quiet sm tu-retry" disabled={busy} onClick={() => void act('retry', { part: i })}><Icon name="refresh" size={14} />Write this part again</button>}
                 </li>
               ))}
+              <li className="tu-handoff" aria-hidden="true"><span className="tu-arrow down" /></li>
               <li className={`tu-lane tu-merge ${t.state}`}>
                 <div className="tu-lane-h">
                   <span className="tu-n"><Icon name="hex" size={12} /></span>
                   <b>{t.parts.length === 1 ? 'The answer' : 'Merge'}</b>
                   <span className={`tu-pstate ${t.state === 'done' ? 'done' : t.state === 'merging' ? 'work' : 'wait'}`}>{t.state === 'done' ? 'Done' : t.state === 'merging' ? 'Merging' : 'Next'}</span>
                 </div>
-                {t.state === 'merging' && <p className="tu-merge-line"><Logo of="house" size={24} working /><span>Putting the picked parts together into one answer…</span></p>}
+                {t.state === 'merging' && (
+                  <div className="tu-card writing tu-editor">
+                    <div className="tu-c-h">
+                      <Logo of={t.merge ? logoOf(t.merge) : 'house'} size={26} working />
+                      <span className="tu-c-who"><b>{t.merge?.source ?? 'Editor'}</b><small className="faint">Editor · putting the picked parts together</small></span>
+                    </div>
+                    {t.merge?.text ? <Feed text={t.merge.text} live /> : <p className="tu-feed wait"><span className="tu-dots" aria-hidden="true"><i /><i /><i /></span>Reading the picked parts…</p>}
+                  </div>
+                )}
                 {t.state === 'done' && t.merge && <p className="tu-merge-line"><Logo of={logoOf(t.merge)} size={24} /><span>{t.parts.length === 1 ? `${t.merge.source} wrote the picked answer.` : `${t.merge.source} merged the picks into one answer.`} It’s in the chat.</span></p>}
                 {t.state === 'review' && (
                   <div className="tu-acts">

@@ -145,7 +145,7 @@ export function useMenu<T extends HTMLElement = HTMLElement>() {
     return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', down, true); };
   }, [open]);
   useLayoutEffect(() => {
-    const m = open ? ref.current?.querySelector<HTMLElement>('[role=menu]') : null;
+    const m = open ? ref.current?.querySelector<HTMLElement>('[role=menu], .tp-menu') : null;
     if (!m) return;
     m.classList.remove('flip-down', 'flip-up'); m.style.translate = '';
     const { box, scroller } = clipBox(m);

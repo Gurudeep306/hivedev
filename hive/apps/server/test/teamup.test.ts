@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeApp, setupOwner } from './helpers.js';
 import { fakeProviders, GOOD } from './fake-provider.js';
-import { readPick, votersFor } from '../src/chat/teamup.js';
+import { cleanTeam, readPick, votersFor } from '../src/chat/teamup.js';
 
 let t: Awaited<ReturnType<typeof makeApp>>;
 afterEach(async () => t?.cleanup());
@@ -101,5 +101,28 @@ describe('Team up', () => {
     expect(fake.calls.some((x) => sys(x.body).startsWith('Split'))).toBe(false);
     expect((await c.post(`/api/teamups/${id}/stop`)).json.teamup.state).toBe('stopped');
     expect((await c.del(`/api/teamups/recipes/${rec.id}`)).status).toBe(200);
+  });
+  it('you pick the team: your writers write every part with their angle, your judge picks and your editor merges', async () => {
+    const { c, chat } = await start();
+    const src = (await c.get('/api/chat/sources')).json.sources;
+    const g = src.find((x: any) => x.model === 'g-chat').id, cc = src.find((x: any) => x.model === 'c-chat').id;
+    const team = [{ id: g, role: 'writer', focus: 'Be the skeptic' }, { id: cc, role: 'writer' }, { id: cc, role: 'judge' }, { id: g, role: 'editor' }];
+    const id = (await c.post('/api/teamups', { chatId: chat.id, text: 'Write a business plan for a bakery', how: 'all', team })).json.teamup.id;
+    const tu = await until(c, id, ['done', 'failed']);
+    expect(tu.state).toBe('done');
+    expect(tu.team).toHaveLength(4);
+    for (const p of tu.parts) {
+      expect(p.cands.map((x: any) => x.model)).toEqual(['g-chat', 'c-chat']);
+      expect(p.cands[0].role).toBe('Be the skeptic');
+      expect(p.judge.model).toBe('c-chat');
+    }
+    const bees = fake.calls.filter((x) => sys(x.body).startsWith('You are one bee'));
+    expect(bees.filter((x) => last(x.body).includes('Your angle on this team: Be the skeptic')).every((x) => x.body.model === 'g-chat')).toBe(true);
+    expect(fake.calls.filter((x) => last(x.body).includes('Your team already wrote')).at(-1)!.body.model).toBe('g-chat');
+    expect(tu.merge).toMatchObject({ model: 'g-chat' });
+    expect(tu.merge.text).toBeUndefined();
+    // A bad team is cleaned: unknown roles, a second judge and a fifth writer are dropped.
+    expect(cleanTeam([{ id: 'a', role: 'judge' }, { id: 'b', role: 'judge' }, ...['1', '2', '3', '4', '5'].map((id) => ({ id, role: 'writer' as const })), { id: 'x', role: 'boss' as never }])!.map((m) => m.id)).toEqual(['a', '1', '2', '3', '4']);
+    expect(cleanTeam([])).toBeNull();
   });
 });

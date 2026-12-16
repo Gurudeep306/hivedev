@@ -768,9 +768,11 @@ export type SkillDoc = { name: string; description: string; body: string; from?:
 export type InstallSpec = { servers: McpServerSpec[]; skills: SkillDoc[]; skipped: string[] };
 
 /** One answer a model wrote for a Team up part. */
-export type TeamCand = { source: string; model: string; text?: string; ok?: boolean; note?: string; ms?: number };
+export type TeamCand = { source: string; model: string; text?: string; ok?: boolean; note?: string; ms?: number; role?: string; at?: number };
+/** Who you put on a Team up and what each does: writers write every part, the judge picks, the editor merges. */
+export type TeamMember = { id: string; role: 'writer' | 'judge' | 'editor'; focus?: string };
 /** One part of a Team up job: several models write it, a judge (or you) picks the best. */
-export type TeamPart = { title: string; state: 'wait' | 'work' | 'vote' | 'done' | 'fail'; cands: TeamCand[]; pick?: number; by?: 'judge' | 'you' | 'only'; judge?: { source: string; model: string; why: string } };
+export type TeamPart = { title: string; state: 'wait' | 'work' | 'vote' | 'done' | 'fail'; cands: TeamCand[]; pick?: number; by?: 'judge' | 'you' | 'only'; judge?: { source: string; model: string; why: string; missed?: string } };
 /** Team up: many models on one task. Runs on the server, so it keeps going when you leave. */
 export const teamUps = sqliteTable('team_ups', {
   id: text('id').primaryKey(),
@@ -781,7 +783,9 @@ export const teamUps = sqliteTable('team_ups', {
   how: text('how', { enum: ['all', 'step'] }).notNull(),
   state: text('state', { enum: ['planning', 'plan', 'running', 'review', 'merging', 'done', 'failed', 'stopped'] }).notNull(),
   parts: text('parts', { mode: 'json' }).$type<TeamPart[]>().notNull(),
-  merge: text('merge', { mode: 'json' }).$type<{ source: string; model: string } | null>(),
+  merge: text('merge', { mode: 'json' }).$type<{ source: string; model: string; text?: string } | null>(),
+  /** The team you picked; null means Hive picks (the best-scored AIs for the ask). */
+  team: text('team', { mode: 'json' }).$type<TeamMember[] | null>(),
   messageId: text('message_id'),
   note: text('note'),
   createdAt: integer('created_at').notNull(),
