@@ -270,7 +270,8 @@ export function demoAnswer(last: string, system = '', model = '', first = ''): s
   if (system.startsWith('You check')) return 'AGREE';
   if (system.startsWith('Split')) return PLAN_PARTS;
   if (system.startsWith('You are one bee')) return BEE(last.split('Your part: ')[1] ?? 'This part');
-  if (last.includes('Your bees already wrote')) return STUDY;
+  if (last.includes('Your bees already wrote') || last.includes('Your team already wrote')) return STUDY;
+  if (system.startsWith('You judge')) return `{"pick":${1 + (last.length % 2)},"why":"It gives a day-by-day schedule with practice after each block."}`;
   if (/mind ?map/.test(t)) return MINDMAP;
   if (/on a board|kanban/.test(t)) return PLAN;
   if (/mood board/.test(t)) return BOARD;

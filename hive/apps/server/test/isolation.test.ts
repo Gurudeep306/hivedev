@@ -4,7 +4,7 @@
 // - members and viewers get no admin endpoint;
 // - nothing answers 500.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { inboxItems, runs, sessions } from '../src/db/schema.js';
+import { inboxItems, runs, sessions, teamUps } from '../src/db/schema.js';
 import { SoftPasskey } from './authenticator.js';
 import { FakeBridge, pair } from './fake-bridge.js';
 import { FakeGitHub, GH_API } from './fake-github.js';
@@ -107,6 +107,10 @@ beforeAll(async () => {
   t.app.hive.db.insert(inboxItems).values({ id: 'ib_owner', userId: me, runId: 'run_owner', projectId: pid, kind: 'question', topic: 'merge', title: `${MARK} merge?`, options: [{ id: 'ok', label: 'OK' }], state: 'open', at: now } as never).run();
   ids['inbox/id'] = 'ib_owner';
   ids['decisions/n'] = '1';
+  const tchat = (await owner.post('/api/chats')).json.chat.id;
+  t.app.hive.db.insert(teamUps).values({ id: 'tu_owner', userId: me, chatId: tchat, ask: `${MARK} plan`, how: 'step', state: 'plan', parts: [{ title: `${MARK} part`, state: 'wait', cands: [] }], createdAt: now, updatedAt: now }).run();
+  ids['teamups/id'] = 'tu_owner';
+  ids['recipes/rid'] = (await owner.post('/api/teamups/recipes', { name: `${MARK} recipe`, parts: ['a', 'b'] })).json.recipe.id;
   ids['members/userId'] = me;
   ids['admin/users/id'] = me; ids['users/id'] = me;
   for (const [k, v] of Object.entries(ids)) if (!v) throw new Error(`setup: no id for ${k}`);

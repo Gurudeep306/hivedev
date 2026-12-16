@@ -13,6 +13,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
 
 ### Added
+- **Team up: many AIs on one big job.**
+  - Press Team up in the chat box, or say yes when Hive offers it for a big ask.
+  - A plan splits the job into parts, and 2–3 of your AIs write each part at once.
+  - A judge AI picks the best answer for each part and says why. You can change any pick.
+  - One AI merges the picks into a single answer in your chat.
+  - "Run it all" goes to the end by itself; "Step by step" waits for your OK on the plan and before the merge.
+  - It keeps going when you leave, and your Inbox and phone tell you when it's done.
+  - A side panel shows a lane for each part, with every vote and the judge's reason ("How it was made").
+  - New **Team ups** page: your history, your own model leaderboard from the votes, and saved recipes (splits you can
+    reuse).
 - **Real logos everywhere.** Each model, maker, provider, plan and agent shows its own logo in a small dark tile:
   - in the model picker, Your models, chat replies, the Models pages, Your AIs, Plans, Fuel, Free limits, Agents and
     admin;

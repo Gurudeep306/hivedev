@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from '../../server/src/app.js';
 import { loadConfig } from '../../server/src/config.js';
-import { examResults, ledger, users } from '../../server/src/db/schema.js';
+import { chatMessages, examResults, ledger, teamUps, users, type TeamPart } from '../../server/src/db/schema.js';
 import { BOX_CLIENT, BOX_SECRET_VALUE, FakeGitHub, GH_API } from '../../server/test/fake-github.js';
 import { connectBoxGithub, createBox, saveBoxApp } from '../../server/src/box/box.js';
 import { fakeModel } from '../test/fake-model.js';
@@ -206,6 +206,41 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
   const c = (await api('POST', '/api/chats')).chat;
   chatIds.push(c.id);
   await say(c.id, { text: 'Make a Pomodoro timer web page' });
+}
+// Team ups: a finished one (business plan, 3 parts, 3 AIs each) and one waiting for your picks.
+{
+  const me = app.hive.db.select({ id: users.id }).from(users).all()[0]!.id;
+  const day = 864e5, now = Date.now();
+  const G = { source: 'Groq · Main', model: 'demo-large' }, K = { source: 'Kimi (Moonshot) · Main', model: 'kimi-k2' }, H = { source: 'Hive free', model: 'openai' };
+  const part = (title: string, texts: [string, string, string], pick: number, why: string, by: TeamPart['by'] = 'judge'): TeamPart => ({
+    title, state: 'done', pick, by, judge: by === 'judge' ? { ...G, why } : undefined,
+    cands: [G, K, H].map((w, i) => ({ ...w, ok: true, text: texts[i], ms: [4200, 9800, 6100][i]! + title.length * 40 })),
+  });
+  const made = [
+    part('Market and customers', ['## Who buys\nOffice workers in Baner and Hinjewadi buy breakfast on the way in: about **2,400** walk past before 10 am. Students want cheap snacks after 4 pm.\n\n| Group | Spend | When |\n|---|---|---|\n| Office workers | ₹120–180 | 8–10 am |\n| Families | ₹400+ | Weekends |\n| Students | ₹60–90 | 4–7 pm |', '## Customers\nThree groups matter: office workers, families on weekends and students. Office workers are the biggest by volume and come every day; families spend the most per visit.', 'Customers are local people and office workers who like fresh bread.'], 0, 'It sizes each group with spend and timing, which the plan needs.'),
+    part('Costs and pricing', ['## Start-up costs\nOven and proofer ₹3.2 lakh, fit-out ₹2.5 lakh, deposit ₹1.2 lakh.', '## Costs\n| Item | One-time | Monthly |\n|---|---|---|\n| Deck oven + proofer | ₹3,20,000 | — |\n| Fit-out | ₹2,50,000 | — |\n| Rent (400 sq ft) | ₹1,20,000 | ₹60,000 |\n| Staff (3) | — | ₹54,000 |\n| Ingredients | — | ~₹70,000 |\n\nPrice a loaf at ₹70 (cost ₹28), a croissant at ₹90 (cost ₹31). Break-even near **190 items a day**.', 'Costs include rent, staff and ingredients. Price items to make a profit.'], 1, 'Only one has monthly costs and a break-even point.'),
+    part('Launch steps', ['## First 90 days\n1. FSSAI licence and shop act (weeks 1–3).\n2. Soft launch for offices nearby with a ₹49 breakfast box.\n3. Instagram and Google Maps listing before day one.\n4. Week 6: add a weekend family brunch.', '## Launch\nGet licences, hire bakers, then open with a discount.', '## Launch plan\nRegister, set up social media, open with offers, and review sales after a month.'], 0, 'It gives dated steps with a real first offer.', 'you'),
+  ];
+  const ask = 'Write a complete business plan for a small bakery in Pune';
+  const c = (await api('POST', '/api/chats')).chat;
+  chatIds.push(c.id);
+  const at = now - 2 * day;
+  app.hive.db.insert(chatMessages).values({ id: 'cm_demo_tu_q', chatId: c.id, role: 'user', text: ask, meta: { mode: 'teamup' }, at }).run();
+  const answer = `# Bakery plan: Baner, Pune\n\n${made[0]!.cands[0]!.text}\n\n${made[1]!.cands[1]!.text}\n\n${made[2]!.cands[0]!.text}`;
+  app.hive.db.insert(chatMessages).values({ id: 'cm_demo_tu_a', chatId: c.id, role: 'assistant', text: answer, meta: { mode: 'teamup', teamup: 'tu_demo_done', source: G.source, model: G.model, swarm: made.map((p) => ({ title: p.title, source: p.cands[p.pick!]!.source, state: 'done' as const })) }, at: at + 60_000 }).run();
+  await api('PATCH', `/api/chats/${c.id}`, { title: 'Bakery business plan' });
+  app.hive.db.insert(teamUps).values({ id: 'tu_demo_done', userId: me, chatId: c.id, ask, how: 'all', state: 'done', parts: made, merge: G, messageId: 'cm_demo_tu_a', createdAt: at, updatedAt: at + 60_000, finishedAt: at + 60_000 }).run();
+  const c2 = (await api('POST', '/api/chats')).chat;
+  chatIds.push(c2.id);
+  const ask2 = 'Write a detailed one-week study plan for DBMS normalisation';
+  app.hive.db.insert(chatMessages).values({ id: 'cm_demo_tu_q2', chatId: c2.id, role: 'user', text: ask2, meta: { mode: 'teamup' }, at: now - 3600_000 }).run();
+  await api('PATCH', `/api/chats/${c2.id}`, { title: 'DBMS normalisation week' });
+  const review = [
+    part('Days 1–3: 1NF to 3NF', ['**Day 1:** atomic values and repeating groups, with 5 tables to fix.\n**Day 2:** functional dependencies.\n**Day 3:** 2NF and 3NF with the student–course example.', 'Read the textbook chapter and do exercises.', 'Learn 1NF, 2NF and 3NF over three days with examples.'], 0, 'It has a task per day with a worked example.'),
+    part('Days 4–7: BCNF and practice', ['**Day 4:** BCNF and where 3NF falls short.', '**Day 4:** BCNF.\n**Day 5:** lossless joins.\n**Day 6:** 20 past-paper questions.\n**Day 7:** a timed mock and fix mistakes.', 'Practise BCNF and past papers.'], 1, 'It covers all four days, ending in a timed mock.'),
+  ];
+  app.hive.db.insert(teamUps).values({ id: 'tu_demo_review', userId: me, chatId: c2.id, ask: ask2, how: 'step', state: 'review', parts: review, merge: null, createdAt: now - 3600_000, updatedAt: now - 3500_000 }).run();
+  await api('POST', '/api/teamups/recipes', { name: 'Business plan', parts: ['Market and customers', 'Costs and pricing', 'Launch steps'] });
 }
 // 30 days of usage for Admin → Usage (counts only; a fixed pattern so screenshots don't change).
 {

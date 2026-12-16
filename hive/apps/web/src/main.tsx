@@ -96,6 +96,7 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
       { index: true, element: <Chat /> },
       { path: 'c/:id', element: <Chat /> },
       { path: 'radar', lazy: () => import('./pages/Radar').then((m) => ({ Component: m.Radar })) },
+      { path: 'team-ups', lazy: () => import('./pages/TeamUps').then((m) => ({ Component: m.TeamUps })) },
       { path: 'models', lazy: () => import('./pages/Models').then((m) => ({ Component: m.Models })) },
       { path: 'models/compare', lazy: () => import('./pages/Models').then((m) => ({ Component: m.Compare })) },
       { path: 'models/:key', lazy: () => import('./pages/Models').then((m) => ({ Component: m.ModelPage })) },

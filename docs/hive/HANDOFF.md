@@ -376,3 +376,33 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   - Cache: kept in memory for 7 days, and a miss for 1 day.
   - No picture: the route answers 204, so the page shows the monogram with no console error.
   - In the list, `pic` holds the route's address; the raw icon address is never sent to the browser.
+
+## Models plan, part 4: Team up
+
+- Table `team_ups` (migration `0019_team_ups.sql`). `parts` is JSON: each part has its candidates (`cands`), the pick
+  and who picked it (judge, you or only), and the judge's reason.
+- `server/src/chat/teamup.ts` `TeamRunner` (`hive.team`) runs on the server, not in the request:
+  - planning (`PLAN_PROMPT`; one part `The whole answer` when the job doesn't split);
+  - running: `votersFor(n)` gives 3 voters, or fewer when you have fewer AIs. They are rotated per part, best-scored
+    first (`taskScore`);
+  - judging: `JUDGE_PROMPT` asks for `{"pick","why"}`, read by `readPick`. If no judge answers, the longest answer is
+    kept and the panel says so;
+  - merging: the result is saved as an assistant message with `meta.mode = 'teamup'` and `meta.teamup`. Changing a
+    pick after the end merges again into the same message.
+  - "Step by step" stops in `plan` and in `review`. `approve`, `pick`, `retry` and `stop` move it on.
+  - At most 3 running per person. A restart marks running ones `failed` with a note.
+  - `tell()` sends an Inbox notice with a link to `/c/<chat>?team=<id>`, plus a push.
+- Plan accounts never vote (same rule as Auto). Paid keys vote only when the ₹0 guard allows them, as in `sourcesFor`.
+- Routes (`routes/teamups.ts`, signed in):
+  - `POST /api/teamups` (applies the daily cap);
+  - `GET /api/teamups`, `/board` and `/recipes`;
+  - `/:id` with `approve`, `pick`, `retry` and `stop`;
+  - recipes (stored in settings, `teamup.recipes.<uid>`, 50 max).
+- Web:
+  - `chat/TeamPanel.tsx` (lazy, with `styles/teamup.css`) sits in the side-panel slot and polls every 1.2 s while
+    running;
+  - in `pages/Chat.tsx`: a Team up toggle, and the "big job" offer (`isBig`, which matches the server's `isBigJob`);
+  - the chat now sends `mode: 'single'` unless you chose otherwise, so the old automatic swarm doesn't run from the
+    web app;
+  - `pages/TeamUps.tsx` at `/team-ups`.
+- Demo: two seeded Team ups (`tu_demo_done`, `tu_demo_review`) plus a recipe. The demo judge answers in JSON.

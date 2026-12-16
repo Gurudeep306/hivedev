@@ -85,7 +85,7 @@ Study mode is on. You are a patient tutor, not an answer machine.
 export const TOOLS = ['slides', 'doc', 'chart', 'image', 'html', 'canvas'] as const;
 export type Tool = (typeof TOOLS)[number];
 
-const SYSTEM = `You are Scout, the assistant inside Hive. Be warm, clear and brief; use Markdown (headings, lists, tables, code blocks) when it helps.
+export const SYSTEM = `You are Scout, the assistant inside Hive. Be warm, clear and brief; use Markdown (headings, lists, tables, code blocks) when it helps.
 When the user asks you to MAKE something, put it in ONE fenced block of the matching kind, then add one short sentence after it. Never explain the format.
 - Slides: \`\`\`slides — Markdown slides separated by a line with only ---. Start each slide with "# " (first slide) or "## ". 6–10 slides, short bullets, no walls of text. Mix layouts: a "## Heading" alone is a section divider; a line with only ||| splits a slide into two columns; a slide of "> quote" plus "— Person" is a quote; a slide whose body is one big number like "**87%**" with one line under it is a stat. Optional "Note:" line per slide for speaker notes.
 - Document, report, letter, essay, resume: \`\`\`doc — a full Markdown document starting with "# Title".
@@ -215,7 +215,7 @@ export const aiKey = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === '
 
 export const sourceId = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === 'plan' ? `plan:${s.bridgeId}:${s.accountId}` : s.entry.id);
 
-type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
+export type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
 type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 type Wire = { role: Msg['role']; content: string | Part[] };
 export type Pic = { name: string; mime: string; data: Buffer };
@@ -473,7 +473,7 @@ export class ChatService {
   }
 
   /** One request to one source, recorded in the ledger. `blocked` when the ₹0 guard stops it first. */
-  private async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal, pics?: Pic[]): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
+  async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal, pics?: Pic[]): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
     if (s.kind === 'plan') {
       const res = await askPlan(this.hive, s, withPics(msgs, pics, false) as Msg[], onDelta, signal);
       return { ok: res.ok && !!res.text, res };
@@ -596,9 +596,9 @@ export class ChatService {
 
 const CHECK_PROMPT = `You check another AI's answer for mistakes in facts, code or maths. Be strict but fair: style and wording don't matter.
 Reply with AGREE on the first line if it is correct. Otherwise reply DISAGREE on the first line, then the correction in at most three short sentences.`;
-const PLAN_PROMPT = `Split the user's job into 3 to 6 parts that different writers can do at the same time without seeing each other's work.
+export const PLAN_PROMPT = `Split the user's job into 3 to 6 parts that different writers can do at the same time without seeing each other's work.
 Reply with JSON only, like {"parts":["Market: who buys and why","Costs: start-up and monthly"]}. If the job is small, reply {"parts":[]}.`;
-const BEE_PROMPT = `You are one bee in a swarm, writing ONE part of a bigger answer. Write only your part, in Markdown, with real detail and numbers where they help.
+export const BEE_PROMPT = `You are one bee in a swarm, writing ONE part of a bigger answer. Write only your part, in Markdown, with real detail and numbers where they help.
 No intro, no conclusion, no notes about the other parts.`;
 
 /** Facts, code and maths get a second opinion. Small talk and things you asked Scout to make don't. */

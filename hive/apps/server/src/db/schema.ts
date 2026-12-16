@@ -547,11 +547,13 @@ export const chatFiles = sqliteTable('chat_files', {
 export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[];
   /** Ask-all: every AI's answer as a vote card; `picked` is the winner you chose. */
   edited?: boolean;
-  mode?: 'all' | 'swarm'; candidates?: { source: string; model: string; text: string; ok: boolean }[]; picked?: number;
+  mode?: 'all' | 'swarm' | 'teamup'; candidates?: { source: string; model: string; text: string; ok: boolean }[]; picked?: number;
   /** Second opinion: another AI checked a fact, code or maths answer. */
   check?: { source: string; agree: boolean; note?: string };
   /** Swarm: the parts the bees wrote, and who wrote each. */
   swarm?: { title: string; source?: string; state: 'done' | 'fail' }[];
+  /** Team up: the job (team_ups row) that made this answer, for "How it was made". */
+  teamup?: string;
   /** Study mode: the tutor teaches one step at a time; `progress` is where this reply left the topic. */
   study?: boolean; progress?: { topic: string; step: number; of: number };
   /** Pictures added to this message (ids in chat_files). */
@@ -687,3 +689,25 @@ export type McpServerSpec = {
 };
 export type SkillDoc = { name: string; description: string; body: string; from?: string };
 export type InstallSpec = { servers: McpServerSpec[]; skills: SkillDoc[]; skipped: string[] };
+
+/** One answer a model wrote for a Team up part. */
+export type TeamCand = { source: string; model: string; text?: string; ok?: boolean; note?: string; ms?: number };
+/** One part of a Team up job: several models write it, a judge (or you) picks the best. */
+export type TeamPart = { title: string; state: 'wait' | 'work' | 'vote' | 'done' | 'fail'; cands: TeamCand[]; pick?: number; by?: 'judge' | 'you' | 'only'; judge?: { source: string; model: string; why: string } };
+/** Team up: many models on one task. Runs on the server, so it keeps going when you leave. */
+export const teamUps = sqliteTable('team_ups', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  chatId: text('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  ask: text('ask').notNull(),
+  /** all: runs to the end by itself. step: waits for you after the plan and before the merge. */
+  how: text('how', { enum: ['all', 'step'] }).notNull(),
+  state: text('state', { enum: ['planning', 'plan', 'running', 'review', 'merging', 'done', 'failed', 'stopped'] }).notNull(),
+  parts: text('parts', { mode: 'json' }).$type<TeamPart[]>().notNull(),
+  merge: text('merge', { mode: 'json' }).$type<{ source: string; model: string } | null>(),
+  messageId: text('message_id'),
+  note: text('note'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  finishedAt: integer('finished_at'),
+}, (t) => [index('team_ups_user').on(t.userId, t.createdAt)]);

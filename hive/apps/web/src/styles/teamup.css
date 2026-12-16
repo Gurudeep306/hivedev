@@ -1,0 +1,82 @@
+/* Team up: the lanes panel beside a chat, and the Team ups page. Loaded with them. */
+.tu-body { padding: 0 0 28px; }
+.tu-state { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 999px; font: 520 12px/1 var(--sans); color: var(--text-2); background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+.tu-state.done { color: var(--honey-text); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.tu-state.failed, .tu-state.stopped { color: var(--copper); }
+.tu-state > i { width: 6px; height: 6px; border-radius: 50%; background: var(--honey); box-shadow: 0 0 8px var(--honey); animation: tu-pulse 1.4s ease-in-out infinite; }
+@keyframes tu-pulse { 50% { opacity: .35; } }
+
+.tu-plan-wait { display: flex; align-items: center; gap: 16px; padding: 28px 22px; }
+.tu-plan-wait > div { display: grid; gap: 2px; }
+.tu-plan { padding: 20px 22px; display: grid; gap: 12px; }
+.tu-plan h3 { margin: 0; font-size: 15px; }
+.tu-plan p { margin: 0; font-size: 13px; }
+.tu-plan ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tu-plan li { display: flex; align-items: center; gap: 10px; }
+.tu-plan li .input { flex: 1; min-width: 0; height: 40px; }
+.tu-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tu-acts .grow { flex: 1; }
+.tu-recipe { width: auto; height: 32px; font-size: 13px; }
+
+.tu-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font: 600 11px/1 var(--mono); color: var(--honey-text); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); }
+.tu-sum { margin: 0; padding: 14px 22px 4px; font-size: 12px; }
+.tu-lanes { list-style: none; margin: 0; padding: 8px 16px 0; display: grid; gap: 12px; position: relative; }
+.tu-lane { position: relative; border-radius: var(--r-lg); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); padding: 12px 12px 10px; }
+.tu-lane.work, .tu-lane.vote, .tu-merge.merging { box-shadow: inset 0 0 0 1px var(--honey-line), 0 0 0 4px color-mix(in oklch, var(--honey) 6%, transparent); }
+.tu-lane-h { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 0 4px 8px; }
+.tu-lane-h b { flex: 1; min-width: 0; font-size: 14px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tu-pstate { font: 500 11px/1 var(--sans); color: var(--text-3); letter-spacing: .02em; }
+.tu-pstate.work, .tu-pstate.vote { color: var(--honey-text); }
+.tu-pstate.done { color: var(--text-2); }
+.tu-pstate.fail { color: var(--copper); }
+
+.tu-cands { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tu-cands > li { border-radius: var(--r-md); padding: 8px 10px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--dur-base) var(--ease); }
+.tu-cands > li.picked { box-shadow: inset 0 0 0 1px var(--honey-line), 0 0 18px -10px var(--honey); background: color-mix(in oklch, var(--honey) 5%, var(--sunken)); }
+.tu-cands > li.out { opacity: .6; }
+.tu-c-h { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.tu-c-who { flex: 1; min-width: 0; display: grid; }
+.tu-c-who b { font-size: 13px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tu-c-who small { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tu-pick { gap: 4px; color: var(--honey-text); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); white-space: nowrap; }
+.tu-c-note { display: block; padding: 2px 0 2px 34px; font-size: 12px; color: var(--copper); }
+.tu-c-peek { margin: 2px 0 2px 34px; font-size: 12px; line-height: 18px; color: var(--text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tu-c-text { margin: 6px 0 4px 34px; font-size: 13px; max-height: 360px; overflow: auto; }
+.tu-c-wait { padding: 10px; font-size: 12px; }
+.tu-judge { display: flex; align-items: flex-start; gap: 8px; margin: 8px 4px 0; font-size: 12px; line-height: 18px; color: var(--text-2); }
+.tu-judge .lgo { margin-top: 0; }
+.tu-retry { margin: 6px 0 0 2px; }
+.tu-merge-line { display: flex; align-items: center; gap: 10px; margin: 0 4px; font-size: 13px; color: var(--text-2); }
+.tu-merge .tu-acts { margin-top: 10px; }
+.tu-note { display: flex; gap: 8px; align-items: center; margin: 16px 22px 0; font-size: 13px; color: var(--copper); }
+.tu-away { margin: 16px 22px 0; font-size: 12px; }
+
+
+/* The Team ups page. */
+.tu-page { display: grid; gap: 20px; }
+.tu-board td.n, .tu-board th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.tu-board .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tu-board .who span { display: grid; min-width: 0; }
+.tu-board .who small { font-size: 11px; }
+.tu-bar { display: inline-block; vertical-align: middle; width: 56px; height: 4px; margin-left: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.tu-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--honey); }
+.tu-hist { list-style: none; margin: 0; padding: 0; }
+.tu-hist li + li { border-top: 1px solid var(--line); }
+.tu-hist a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 18px; color: var(--text); text-decoration: none; }
+.tu-hist a:hover { background: var(--hover); }
+.tu-hist .grow { flex: 1; min-width: 0; display: grid; }
+.tu-hist b { font-weight: 520; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tu-hist small { font-size: 12px; }
+.tu-recipes { list-style: none; margin: 0; padding: 0; }
+.tu-recipes li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 18px; }
+.tu-recipes li + li { border-top: 1px solid var(--line); }
+.tu-recipes .grow { flex: 1; min-width: 0; display: grid; }
+.tu-recipes small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .tu-lanes { padding: 8px 10px 0; }
+  .tu-c-peek, .tu-c-text, .tu-c-note { margin-left: 0; padding-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .tu-state > i { animation: none; } }
+.tu-scroll { overflow-x: auto; }
+.ap-body > div.tu-plan-wait { flex-direction: row; min-height: 0; }
