@@ -126,6 +126,7 @@ export function Shell({ me }: { me: Me }) {
         {chatMode ? (
           <>
             <Link to="/" className="btn ghost new-chat" aria-label="New chat" onClick={() => setMenu(false)}><Icon name="plus" /><span className="nl">New chat</span><kbd>G H</kbd></Link>
+            <div className="side-mid">
             <ChatList onNavigate={() => setMenu(false)} />
             <ModelsPanel onNavigate={() => setMenu(false)} />
             <nav className="nav nav-chat" aria-label="More">
@@ -142,9 +143,10 @@ export function Shell({ me }: { me: Me }) {
               {item('/settings', 'gear', 'Settings')}
               {admin && item('/admin', 'shield', 'Admin panel')}
             </nav>
+            </div>
           </>
         ) : (
-        <nav className="nav">
+        <nav className="nav side-mid">
           <NavLink to="/" className="back-chat" aria-label="Chats"><Icon name="chat" /><span className="nl">Chats</span></NavLink>
           <div className="nav-label">Build</div>
           {item('/build', 'home', 'Overview')}
