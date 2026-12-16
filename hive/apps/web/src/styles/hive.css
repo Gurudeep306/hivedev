@@ -29,7 +29,7 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; opac
 /* ── shell ─────────────────────────────── */
 .app { display: grid; grid-template-columns: 244px minmax(0, 1fr); height: 100vh; height: 100dvh; }
 .side { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
-.side > * { flex-shrink: 0; }
+.side > *, .side-mid > * { flex-shrink: 0; }
 /* The sidebar never makes the page scroll: its middle scrolls by itself on a short screen, so you, the theme and logout stay in view. */
 .side > .side-mid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 -4px; padding: 0 4px; }
 .ws { display: flex; align-items: center; gap: 10px; border-radius: var(--r-md); }
