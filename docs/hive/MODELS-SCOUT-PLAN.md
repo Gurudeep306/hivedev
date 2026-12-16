@@ -26,6 +26,15 @@ Build in this order, one push each with screenshots: **1 picker + side bar → 2
 - Compare up to 4 models side by side.
 - Inbox alerts: a new strong free model, a model being retired, a weekly roundup.
 - Auto uses the scores **by task** (code, maths, writing, quick question).
+- Round 2 answers:
+  - a side bar link plus a public `/models` address;
+  - chat models with a known API or score (~1–2k rows);
+  - a Hive score 0–100 plus each source's own numbers (`~` when estimated);
+  - ₹ per million tokens with a Free badge;
+  - how to get it: free key, paid, or a plan you have (no local-run steps);
+  - compact columns plus a column picker;
+  - Try it asks you to sign in first;
+  - if a source fails, keep the last good copy and show "updated X ago".
 
 ## 3. Team up (many models on one task)
 - In chat, projects and Scout. For a big task it asks **"Run it all" or "Step by step"**.
@@ -56,3 +65,45 @@ Build in this order, one push each with screenshots: **1 picker + side bar → 2
 - Files and PDFs Q&A with cited pages. Project memory.
 - Scheduled asks, delivered to the Inbox, a push, a chat or email.
 - Export and share.
+
+## Answers, round 3 (16 Dec 2026, before the owner went away)
+- **Working alone:** push each finished part once every check passes, then go on.
+  - Order: logos and the working bee → Team up → project builder → Scout → chat extras.
+  - Anything that needs money or a new outside account is built switched off and added to the owner set-up list.
+- **Logos everywhere:**
+  - Real colour logos in small dark tiles, from lobe-icons (MIT), stored in Hive.
+  - Tiles are 18–24 px in lists and 40 px on detail pages. With no logo, a neat Hive monogram.
+  - Show the maker logo plus a small badge for where it runs.
+  - Places: picker, side bar, replies, the Models pages, Your AIs, Free limits, Fuel, Agents, and extensions, skills
+    and plugins.
+- **Extension and plugin logos:** their own icon, else the GitHub owner's picture, fetched and cached by the server.
+  Visitors' browsers never call other sites.
+- **Working bee:** a real bee circles a model's logo only while it works, then lands. Off with reduced motion.
+- **Team up:**
+  - Suggested for big asks, plus a Team up button in the chat box.
+  - A side panel with one lane per part, and a merge step at the bottom.
+  - Each part is voted on by 3 models when limits allow, else 2. A judge model (the best-scored free one) picks and
+    says why; you can override.
+  - Keeps running when you leave; an Inbox note and a push when it finishes or needs you.
+  - Extras: one clean answer with "How it was made", saving a split as a recipe, a history page, and your own model
+    leaderboard from votes.
+- **Project builder:**
+  - Preview: web projects in a locked-down sandbox frame; anything that needs a server runs in the cloud box or on
+    your computer through Bridge.
+  - Templates: website or landing page, web app with sign-in and a database, installable app (PWA), Python script
+    or data analysis.
+  - Architecture map: boxes and arrows drawn from files and imports; clicking a box opens its files.
+  - GitHub: a branch and a pull request per task; checkpoints are commits.
+- **Scout:**
+  - A detailed vector queen bee, animated: wings, head and flight.
+  - The orb is 56 px, bottom-right, and remembers where you drag it.
+  - Nudges are rare and only at useful moments. The owner skipped this question, so this is the cautious choice.
+  - Quick actions: explain this page, start a chat, Team up or project, check limits and AIs, and "do it for me"
+    after you say OK.
+- **Chat extras:**
+  - Branches: arrows on edited messages, plus a side panel tree opened from the chat header.
+  - Prompt library: anyone can share; admins can hide.
+  - Files: up to 50 MB or 500 pages, searched in parts.
+  - Daily or weekly asks, delivered to Inbox, push and chat (no email for now).
+  - Export as Markdown, PDF or Word; share links with an expiry and a password; project memory across chats.
+  - Voice: the browser's voice now, a free AI voice when a key allows.

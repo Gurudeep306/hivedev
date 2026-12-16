@@ -324,3 +324,27 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - Web: `web/src/chat/Models.tsx` has `ModelPicker` (chat box) and `ModelsPanel` (side bar). They share one list
   (`useModels`). `/?ai=<id>` starts a new chat with that model.
 - The all-CSS budget is now 64 KB (the owner chose this); first load stays 30 KB.
+
+## Models plan, part 2: the Models page
+
+- New catalogs (Admin → Catalogs shows each one's errors), all read daily:
+  - `or-models`: OpenRouter's full list, with prices, abilities and the Artificial Analysis index in `benchmarks`;
+  - `arena`: LMArena on Hugging Face, through the free dataset viewer's `/filter` API. Categories: overall, coding,
+    maths, hard prompts, writing, web dev and vision;
+  - `hf`: the top 1,000 Hugging Face downloads;
+  - `rates`: US$ to ₹ from open.er-api.com.
+- `server/src/catalog/world.ts` joins them by `modelKey()` (lowercase, no provider prefix, no effort level, no date).
+  - Each category's rating is scaled 0–100.
+  - Hive score = the mean of LMArena overall and the AA index, each scaled; with only one of them it's marked `~`.
+  - Speed comes from the ledger: output tokens ÷ latency over the last 30 days, needing at least 3 answers.
+  - The list is cached; it's rebuilt when a catalog changes or new ledger rows arrive (at most once a minute).
+- Routes in `routes/models.ts` (public, rate-limited):
+  - `GET /api/models` (filters, sort, paging);
+  - `GET /api/models/m/:key`; signed in, the answer adds `yours` and `have`;
+  - `GET /api/models/compare?keys=`.
+- Auto: `taskOf()` sorts the free keyed sources by `taskScore()` for that kind of ask; `chatModel` prefers a
+  scored model.
+- Inbox: `strongFreeNote` and `retiringNote` in `catalog/news.js`, run hourly; `weeklyNote` links to `/models`.
+- Web: `pages/Models.tsx` (list, `ModelPage`, `Compare`, `PublicModels` frame for signed-out visitors),
+  `styles/models.css`. `/keyring?add=<provider>` opens the add form; `/?q=` fills the chat box.
+- The demo (`apps/bridge/scripts/demo-catalogs.ts`) serves a sample leaderboard, downloads and rate.

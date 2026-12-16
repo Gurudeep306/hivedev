@@ -1,6 +1,7 @@
 // Chat: a normal conversation with any AI you connected. Auto tries your free sources first and moves on when one is
 // out; with nothing connected, a free no-key model answers. What a reply makes (slides, a document, a chart, a picture,
 // a web page) is written as fenced blocks in its text; the web app shows them in the side panel.
+import { taskOf, taskScore } from '../catalog/world.js';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { boxBridgeId, wakeBox } from '../box/box.js';
 import type { Hive } from '../app.js';
@@ -163,7 +164,10 @@ async function chatModel(hive: Hive, e: Entry, t: () => Target): Promise<string 
     const models = (await listModels(hive, t())).filter((m) => !SKIP.test(m.id) && !isRefused(e.id, m.id) && (e.provider !== 'openrouter' || m.free));
     // General chat models first, finished before preview, then the biggest.
     const rank = (id: string) => (/flash|versatile|instruct|chat|turbo|mini|\d+b\b/i.test(id) ? 0 : 1) + (/preview|exp|beta/i.test(id) ? 1 : 0);
-    const pick = models.sort((a, b) => rank(a.id) - rank(b.id) || sizeOf(b.id) - sizeOf(a.id) || b.id.localeCompare(a.id))[0]?.id;
+    // A model with a public score beats one without; then general before special, then the biggest.
+    const scores = new Map(models.map((m) => [m.id, taskScore(hive, m.id, 'general') ?? -1]));
+    const sc = (id: string) => scores.get(id) ?? -1;
+    const pick = models.sort((a, b) => sc(b.id) - sc(a.id) || rank(a.id) - rank(b.id) || sizeOf(b.id) - sizeOf(a.id) || b.id.localeCompare(a.id))[0]?.id;
     if (pick) modelCache.set(e.id, { model: pick, at: Date.now() });
     return pick ?? null;
   } catch { return null; }
@@ -390,6 +394,14 @@ export class ChatService {
     // Your plan accounts answer only when you pick them: Auto, Ask all, Swarm and checks never spend them.
     const all = every.filter((s) => s.kind !== 'plan');
     let picked = req.source && req.source !== 'auto' ? every.filter((s) => sourceId(s) === req.source) : all;
+    // Auto: among your free keys, the one that scores best for this kind of ask goes first (public scores, Models page).
+    if (!req.source || req.source === 'auto') {
+      const task = taskOf(ask);
+      const lead = picked.filter((s) => s.kind === 'entry' && s.free);
+      const scores = new Map(lead.map((s) => [s, taskScore(this.hive, s.model, task) ?? -1]));
+      const score = (s: Source) => scores.get(s) ?? -1;
+      picked = [...lead.map((s, i) => ({ s, i })).sort((a, b) => score(b.s) - score(a.s) || a.i - b.i).map((x) => x.s), ...picked.filter((s) => !lead.includes(s))];
+    }
     // With pictures, Auto tries the AIs that can see first (stable, so free still comes before paid).
     if (pics.length && (!req.source || req.source === 'auto')) picked = [...picked.filter(canSee), ...picked.filter((x) => !canSee(x))];
     if (!picked.length) {

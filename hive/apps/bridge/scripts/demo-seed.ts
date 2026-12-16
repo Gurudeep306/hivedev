@@ -225,6 +225,9 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
       }
     }
   }
+  // Answers long enough to measure speed (Models page): output tokens and time, a fixed pattern.
+  const speed: [string, string, number][] = [['groq', 'demo-fast', 520], ['groq', 'demo-large', 240], ['kimi', 'kimi-k2', 62], ['gemini', 'gemini-flash', 180], ['openrouter', 'meta-llama/llama-3.3-70b-instruct:free', 95]];
+  for (const [provider, model, tps] of speed) for (let i = 0; i < 4; i++) rows.push({ at: today - i * day, userId: ids.owner!, provider, model, purpose: 'chat', status: 'ok', costUsd: 0, tokensOut: 600 + i * 50, latencyMs: Math.round(((600 + i * 50) / tps) * 1000) });
   if (rows.length) app.hive.db.insert(ledger).values(rows).run();
 }
 // Admin policies: a daily cap for members, a tighter one for one person, and a year of chats kept.

@@ -13,6 +13,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
 
 ### Added
+- **Models page** (`/models`, open without signing in):
+  - every AI model with a public API or score, read daily from models.dev, OpenRouter, LMArena and Hugging Face;
+  - a Hive score (0–100) blended from LMArena and Artificial Analysis, plus coding, reasoning, maths and writing scores;
+  - speed measured in Hive's own chats, and prices in ₹ per million tokens with a Free badge;
+  - filters, sorting and a column picker.
+- **One model** (`/models/<name>`): a scores chart with its rank on each leaderboard, and how to get it (free key,
+  cheapest paid, or a plan you have) with "Add to Hive". Also its details and a "Try it" box that opens a new chat
+  with it.
+- **Compare** up to four models side by side; the best value in each row is marked.
+- **Auto picks by task:** for code, maths, writing or a quick question, the free AI that scores best for that kind
+  of ask goes first. A key with no fixed model uses its best-scored model.
+- **Inbox notes:**
+  - a strong new free model, once;
+  - a model one of your AIs uses is being retired;
+  - the weekly roundup now lists the highest-scored new models.
 - **New model picker.** The chat box opens a panel instead of a plain list:
   - Auto on top, then your starred models, grouped by access, maker or strength;
   - each model shows its free limit left (dimmed, with the time it's back, when it's out) and icons for "sees pictures" and "tools";

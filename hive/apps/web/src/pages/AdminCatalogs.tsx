@@ -20,6 +20,10 @@ const META: Record<string, { icon: string; unit: (n: number) => string; name: (i
   agents: { icon: 'agents', unit: (n) => `${n.toLocaleString()} coding agents`, name: (id) => id },
   hive: { icon: 'hex', unit: (n) => `${n.toLocaleString()} source fixes and additions`, name: (id) => id },
   skills: { icon: 'wand', unit: (n) => `${n.toLocaleString()} skills`, name: (id) => id.split('/').pop() ?? id },
+  'or-models': { icon: 'layers', unit: (n) => `${n.toLocaleString()} models with prices and scores`, name: (id) => id },
+  arena: { icon: 'chart', unit: (n) => `${n.toLocaleString()} models ranked`, name: (id) => id },
+  hf: { icon: 'download', unit: (n) => `${n.toLocaleString()} open models`, name: (id) => id },
+  rates: { icon: 'refresh', unit: () => 'US$ to ₹ rate', name: (id) => id },
   plugins: { icon: 'cards', unit: (n) => `${n.toLocaleString()} plugins`, name: (id) => id.split('/').pop() ?? id },
 };
 

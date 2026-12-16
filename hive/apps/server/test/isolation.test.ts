@@ -34,6 +34,7 @@ const PUBLIC = new Set([
   'GET /api/signup', 'POST /api/signup',
   'GET /api/auth/options', 'GET /api/auth/google/start', 'GET /api/auth/google/callback', 'GET /api/auth/github/start', 'GET /api/auth/github/callback',
   'GET /api/teams/lookup/:slug', 'POST /api/teams/code', 'POST /api/teams/join/new',
+  'GET /api/models', 'GET /api/models/m/:key', 'GET /api/models/compare',
 ]);
 /** Public routes that may answer 2xx signed out, and why. */
 const OPEN_2XX: Record<string, string> = {
@@ -52,6 +53,9 @@ const OPEN_2XX: Record<string, string> = {
   'GET /api/auth/github/start': 'starts the GitHub round trip (a small page or a redirect)',
   'GET /api/auth/github/callback': 'ends the GitHub round trip with a small page that moves on',
   'GET /api/teams/lookup/:slug': 'a team\'s name and ways in for the Team sign-in (found: false for an unknown address, rate-limited)',
+  'GET /api/models': 'the public Models page: every AI model with public scores and prices (rate-limited)',
+  'GET /api/models/m/:key': 'one model on the public Models page (your own AIs only when signed in)',
+  'GET /api/models/compare': 'compare up to four models on the public Models page',
 }
 
 function fill(url: string) {

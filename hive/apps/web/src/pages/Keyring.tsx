@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { enrollLock, passkeyError, prfSupported, unlockKeys } from '../passkey';
 import { dayClock, zoneOf } from '../fmt';
-import { Link, useOutletContext } from 'react-router';
+import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { useLive } from '../live';
 import { del, get, message, patch, post, put, api, type Me } from '../api';
 import { COST_LABEL, TRAINING_LABEL, usd } from '../fmt';
@@ -68,6 +68,15 @@ export function Keyring() {
   const entries = kr.data?.entries ?? [];
   const pmap = useMemo(() => new Map((cat.data?.providers ?? []).map((p) => [p.id, p])), [cat.data]);
   useLive(useCallback((t) => { if (t === 'keyring.changed') kr.reload(); }, [kr.reload])); // eslint-disable-line react-hooks/exhaustive-deps
+  // “Add to Hive” on the Models page opens the add form for that source (/keyring?add=groq).
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const id = params.get('add');
+    if (!id || !cat.data) return;
+    const p = cat.data.providers.find((x) => x.id === id);
+    if (p && canAdd) setAdding(p);
+    const q = new URLSearchParams(params); q.delete('add'); setParams(q, { replace: true });
+  }, [params, setParams, cat.data, canAdd]);
 
   const act = async (key: string, fn: () => Promise<unknown>, done?: string) => {
     setBusy(key);

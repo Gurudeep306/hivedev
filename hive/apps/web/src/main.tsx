@@ -1,7 +1,7 @@
 import { BeeDefs } from './ui/Bees';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, createHashRouter, Navigate, redirect, useLoaderData, useRouteError, type LoaderFunctionArgs } from 'react-router';
+import { createBrowserRouter, createHashRouter, Navigate, Outlet, redirect, useLoaderData, useLocation, useRouteError, type LoaderFunctionArgs } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import '@hivedev/tokens/tokens.css';
 import './styles/hive.css';
@@ -25,8 +25,10 @@ async function appLoader({ request }: LoaderFunctionArgs) {
   const st = await setupState();
   if (st.needsSetup) throw redirect('/setup');
   const path = new URL(request.url).pathname;
+  // The Models page is public: signed out, it opens in a light public frame.
+  const open = path === '/models' || path.startsWith('/models/');
   if (st.signedIn === false) {
-    if (path === '/') return null;
+    if (path === '/' || open) return null;
     throw redirect(`/sign-in?next=${encodeURIComponent(path + new URL(request.url).search)}`);
   }
   try {
@@ -35,7 +37,7 @@ async function appLoader({ request }: LoaderFunctionArgs) {
     return me;
   } catch (e) {
     // Signed out on the front page: the public homepage. Anywhere else: sign in first.
-    if (e instanceof ApiError && e.status === 401 && new URL(request.url).pathname === '/') return null;
+    if (e instanceof ApiError && e.status === 401 && (new URL(request.url).pathname === '/' || open)) return null;
     if (e instanceof ApiError && e.status === 401) throw redirect(`/sign-in${new URL(request.url).pathname !== '/' ? `?next=${encodeURIComponent(new URL(request.url).pathname)}` : ''}`);
     throw e;
   }
@@ -62,7 +64,13 @@ async function publicLoader({ request }: { request: Request }) {
 }
 const setupLoader = async () => ((await needsSetup()) ? null : redirect('/'));
 
-function AppRoot() { const me = useLoaderData() as Me | null; return me ? <Shell me={me} /> : <Suspense fallback={null}><Welcome /></Suspense>; }
+const PublicModels = lazy(() => import('./pages/Models').then((m) => ({ default: m.PublicModels })));
+function AppRoot() {
+  const me = useLoaderData() as Me | null;
+  const loc = useLocation();
+  if (me) return <Shell me={me} />;
+  return <Suspense fallback={null}>{/^\/models(\/|$)/.test(loc.pathname) ? <PublicModels><Outlet /></PublicModels> : <Welcome />}</Suspense>;
+}
 function Failure() {
   const e = useRouteError();
   return (
@@ -88,6 +96,9 @@ const router = (DEMO ? createHashRouter : createBrowserRouter)([
       { index: true, element: <Chat /> },
       { path: 'c/:id', element: <Chat /> },
       { path: 'radar', lazy: () => import('./pages/Radar').then((m) => ({ Component: m.Radar })) },
+      { path: 'models', lazy: () => import('./pages/Models').then((m) => ({ Component: m.Models })) },
+      { path: 'models/compare', lazy: () => import('./pages/Models').then((m) => ({ Component: m.Compare })) },
+      { path: 'models/:key', lazy: () => import('./pages/Models').then((m) => ({ Component: m.ModelPage })) },
       { path: 'library', lazy: () => import('./pages/Library').then((m) => ({ Component: m.Library })) },
       { path: 'extensions', lazy: () => import('./pages/Extensions').then((m) => ({ Component: m.Extensions })) },
       { path: 'study', lazy: () => import('./pages/Study').then((m) => ({ Component: m.Study })) },

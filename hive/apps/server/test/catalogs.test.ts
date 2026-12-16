@@ -69,6 +69,8 @@ describe('Living catalogs', () => {
     const st = (await c.post('/api/admin/catalogs/sync', {})).json.catalogs;
     expect(Object.fromEntries(st.map((x: any) => [x.id, [x.count, x.error]]))).toEqual({
       providers: [6, null], 'free-models': [1, null], extensions: [2, null], agents: [1, null], hive: [2, null], skills: [2, null], plugins: [2, null],
+      // The Models page sources this fake doesn't serve keep their last copy and say why.
+      'or-models': [2, null], arena: [0, expect.any(String)], hf: [0, expect.any(String)], rates: [0, expect.any(String)],
     });
     // Skills follow the agentskills.io rules: a name that matches its folder; their tools are only a request.
     const sk = (await c.get('/api/catalog/skills')).json.skills;

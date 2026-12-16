@@ -97,10 +97,12 @@ export function Chat() {
   // A model clicked in the side bar (/?ai=…) starts the new chat with it.
   const picked = useRef(false);
   useEffect(() => {
-    const ai = params.get('ai');
-    if (!ai) return;
-    picked.current = true; setSource(ai);
-    const p = new URLSearchParams(params); p.delete('ai'); setParams(p, { replace: true });
+    // “Try it” on the Models page also brings the question (?q=…), ready to send.
+    const ai = params.get('ai'), q = params.get('q');
+    if (!ai && !q) return;
+    if (ai) { picked.current = true; setSource(ai); }
+    if (q) setText(q.slice(0, 4000));
+    const p = new URLSearchParams(params); p.delete('ai'); p.delete('q'); setParams(p, { replace: true });
   }, [params, setParams]);
   useEffect(() => { localStorage.setItem('hive.chat.source', source); }, [source]);
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);

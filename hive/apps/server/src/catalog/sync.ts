@@ -6,7 +6,7 @@ import type { Hive } from '../app.js';
 import { catalogs } from '../db/schema.js';
 import { setDynamicProviders, type ProviderDef } from '../providers/catalog.js';
 
-export type CatalogId = 'providers' | 'free-models' | 'extensions' | 'agents' | 'hive' | 'skills' | 'plugins';
+export type CatalogId = 'providers' | 'free-models' | 'extensions' | 'agents' | 'hive' | 'skills' | 'plugins' | 'or-models' | 'arena' | 'hf' | 'rates';
 export const DAY = 864e5;
 const T = 30_000;
 const UA = 'hive-server (catalog sync)';
@@ -19,6 +19,11 @@ export const SOURCES: Record<CatalogId, { label: string; url: string; about: str
   hive: { label: 'Hive’s own notes', url: 'https://raw.githubusercontent.com/Gurudeep306/hivedev/claude/youthful-darwin-wijb7u/hive/catalog/hive.json', about: 'Sign-in guides, key shapes and fixes published with Hive.' },
   // After `hive`: its feed can add more skill repositories.
   skills: { label: 'Skills', url: 'https://github.com/anthropics/skills', about: 'Agent Skills (a folder with a SKILL.md, the open agentskills.io format) from open-source GitHub repositories.' },
+  // For the Models page: every model with prices, public scores and popularity, and the rupee rate.
+  'or-models': { label: 'All models on OpenRouter', url: 'https://openrouter.ai/api/v1/models', about: 'OpenRouter’s public model list, with prices, context sizes and Artificial Analysis scores.' },
+  arena: { label: 'LMArena scores', url: 'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset', about: 'The LMArena leaderboard (people voting between two answers), published daily on Hugging Face (CC BY 4.0).' },
+  hf: { label: 'Hugging Face downloads', url: 'https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&direction=-1&limit=1000', about: 'The 1,000 most-downloaded open text models on Hugging Face.' },
+  rates: { label: 'Rupee rate', url: 'https://open.er-api.com/v6/latest/USD', about: 'A free daily US dollar to rupee rate (ExchangeRate-API), for prices in ₹.' },
   plugins: { label: 'Plugins', url: 'https://github.com/anthropics/claude-plugins-official', about: 'Open plugin marketplaces (.claude-plugin/marketplace.json): bundles of tools, skills and commands.' },
 };
 /** Plugin marketplaces read daily (owner/name, public). Hive’s own feed can add more. */
@@ -43,6 +48,14 @@ export type CatPlugin = {
 };
 export type CatAgent = { id: string; name: string; version: string; description?: string; repository?: string };
 export type HiveFeed = { providers?: Partial<ProviderDef>[]; notes?: Record<string, string>; skillRepos?: string[]; pluginMarkets?: string[] };
+/** One model on OpenRouter, slimmed. Prices are US$ per million tokens. `aa` is the Artificial Analysis intelligence index. */
+export type OrModel = { id: string; name: string; hf?: string; open?: boolean; ctx?: number; in?: number; out?: number; free: boolean; vision?: boolean; tools?: boolean; reasoning?: boolean; created?: string; expires?: string; aa?: number };
+/** LMArena: per category, every model's rating and rank. */
+export type ArenaRow = { name: string; org?: string; license?: string; rating: number; rank: number };
+export type Arena = { date?: string; cats: Partial<Record<ArenaCat, ArenaRow[]>> };
+export const ARENA_CATS = { overall: ['text', 'overall'], coding: ['text', 'coding'], math: ['text', 'math'], hard: ['text', 'hard_prompts'], writing: ['text', 'creative_writing'], webdev: ['webdev', 'overall'], vision: ['vision', 'overall'] } as const;
+export type ArenaCat = keyof typeof ARENA_CATS;
+export type HfModel = { id: string; downloads: number; likes: number };
 /** A skill: a folder with a SKILL.md. Its tools list is only ever a request, never a grant. */
 export type CatSkill = { id: string; name: string; description: string; repo: string; path: string; url: string; license?: string; compatibility?: string; allowedTools?: string[] };
 
@@ -78,6 +91,60 @@ const FETCH: Record<CatalogId, (hive: Hive) => Promise<{ data: unknown; ids: str
     const list = (Array.isArray(raw?.data) ? raw.data : []).filter((m: any) => typeof m?.id === 'string' && (m.id.endsWith(':free') || (m.pricing?.prompt === '0' && m.pricing?.completion === '0')))
       .slice(0, 1000).map((m: any) => ({ id: str(m.id, 200)!, name: str(m.name, 200) ?? m.id, ctx: typeof m.context_length === 'number' ? m.context_length : undefined }));
     return { data: list, ids: list.map((m: { id: string }) => m.id) };
+  },
+  async 'or-models'(hive) {
+    const raw = await get(hive, SOURCES['or-models'].url);
+    const per = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.round(n * 1e6 * 1000) / 1000 : undefined; };
+    const list: OrModel[] = (Array.isArray(raw?.data) ? raw.data : []).filter((m: any) => typeof m?.id === 'string' && (m.architecture?.output_modalities ?? ['text']).includes('text') && !/:batch$/.test(m.id))
+      .slice(0, 2000).map((m: any) => {
+        const ins: string[] = Array.isArray(m.architecture?.input_modalities) ? m.architecture.input_modalities : [];
+        const params: string[] = Array.isArray(m.supported_parameters) ? m.supported_parameters : [];
+        const aa = m.benchmarks?.artificial_analysis?.intelligence_index;
+        const i = per(m.pricing?.prompt), o = per(m.pricing?.completion);
+        return {
+          id: str(m.id, 200)!, name: str(m.name, 200) ?? m.id, hf: str(m.hugging_face_id, 200) || undefined, open: m.is_open_weight === true || undefined,
+          ctx: typeof m.context_length === 'number' ? m.context_length : undefined, in: i, out: o, free: m.id.endsWith(':free') || (i === 0 && o === 0),
+          vision: ins.includes('image') || undefined, tools: params.includes('tools') || undefined, reasoning: params.includes('reasoning') || undefined,
+          created: typeof m.created === 'number' ? new Date(m.created * 1000).toISOString().slice(0, 10) : undefined,
+          expires: str(m.expiration_date, 30) || undefined, aa: typeof aa === 'number' && aa >= 0 && aa <= 100 ? aa : undefined,
+        };
+      });
+    return { data: list, ids: list.map((m) => m.id) };
+  },
+  async arena(hive) {
+    const out: Arena = { cats: {} };
+    const ok: string[] = [];
+    for (const [cat, [config, category]] of Object.entries(ARENA_CATS) as [ArenaCat, readonly [string, string]][]) {
+      const rows: ArenaRow[] = [];
+      try {
+        for (let offset = 0; offset < 1000; offset += 100) {
+          const q = new URLSearchParams({ dataset: 'lmarena-ai/leaderboard-dataset', config, split: 'latest', where: `"category"='${category}'`, offset: String(offset), length: '100' });
+          const raw = await get(hive, `https://datasets-server.huggingface.co/filter?${q}`);
+          const page = Array.isArray(raw?.rows) ? raw.rows : [];
+          for (const { row: r } of page) {
+            if (typeof r?.model_name !== 'string' || typeof r.rating !== 'number') continue;
+            rows.push({ name: str(r.model_name, 200)!, org: str(r.organization, 80), license: str(r.license, 80), rating: Math.round(r.rating * 10) / 10, rank: Number(r.rank) || 0 });
+            out.date ??= str(r.leaderboard_publish_date, 20);
+          }
+          if (page.length < 100 || offset + 100 >= (raw?.num_rows_total ?? 0)) break;
+        }
+      } catch { continue; }
+      if (rows.length) { out.cats[cat] = rows.sort((a, b) => b.rating - a.rating); ok.push(cat); }
+    }
+    if (!ok.length) throw new Error('couldn’t read the leaderboard');
+    return { data: out, ids: (out.cats.overall ?? []).map((r) => r.name) };
+  },
+  async hf(hive) {
+    const raw = await get(hive, SOURCES.hf.url);
+    const list: HfModel[] = (Array.isArray(raw) ? raw : []).filter((m: any) => typeof m?.id === 'string').slice(0, 1000)
+      .map((m: any) => ({ id: str(m.id, 200)!, downloads: Number(m.downloads) || 0, likes: Number(m.likes) || 0 }));
+    return { data: list, ids: list.map((m) => m.id) };
+  },
+  async rates(hive) {
+    const raw = await get(hive, SOURCES.rates.url);
+    const inr = Number(raw?.rates?.INR);
+    if (!Number.isFinite(inr) || inr < 10 || inr > 1000) throw new Error('no rupee rate');
+    return { data: { inr, at: str(raw?.time_last_update_utc, 60) }, ids: ['INR'] };
   },
   async extensions(hive) {
     const out: CatExtension[] = [];
@@ -262,6 +329,8 @@ async function FETCH_IDS(id: CatalogId, data: unknown): Promise<string[]> {
   if (id === 'hive') return ((data as HiveFeed).providers ?? []).map((p) => String(p.id));
   if (id === 'skills') return (data as CatSkill[]).map((x) => x.id);
   if (id === 'plugins') return (data as CatPlugin[]).map((x) => x.id);
+  if (id === 'arena') return ((data as Arena).cats?.overall ?? []).map((r) => r.name);
+  if (id === 'rates') return ['INR'];
   return (data as { id: string }[]).map((x) => x.id);
 }
 

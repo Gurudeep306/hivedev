@@ -8,7 +8,7 @@ import { expiryReminders, pruneReadings } from './providers/fuel.js';
 import { refreshEntry } from './providers/target.js';
 import { runBackup, verifyBackup } from './lib/backup.js';
 import { syncAll } from './catalog/sync.js';
-import { weeklyNote } from './catalog/news.js';
+import { retiringNote, strongFreeNote, weeklyNote } from './catalog/news.js';
 import { updateTools } from './extensions/ext.js';
 import { retentionJob, weeklyJob } from './lib/policy.js';
 import { eraseUser } from './lib/erase.js';
@@ -30,6 +30,8 @@ export function startJobs(app: FastifyInstance) {
     pruneUnlocks(app.hive);
     expiryReminders(app.hive);
     weeklyNote(app.hive);
+    strongFreeNote(app.hive);
+    retiringNote(app.hive);
     retentionJob(app.hive, (id, to) => eraseUser(app.hive, id, to, null));
     weeklyJob(app.hive, aiName);
   });

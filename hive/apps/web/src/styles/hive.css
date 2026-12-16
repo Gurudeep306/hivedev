@@ -35,7 +35,7 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; opac
 .ws-name { font: 620 14px/16px var(--sans); }
 
 .ws .i { margin-left: auto; color: var(--text-3); }
-.search { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px; margin-bottom: 14px; }
+.search { display: flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px; margin-bottom: 14px; }
 .search span { flex: 1; text-align: left; }
 kbd { font: 500 11px/1 var(--mono); color: var(--text-3); padding: 3px 5px; border-radius: 4px; box-shadow: 0 0 0 1px var(--line-2); }
 
