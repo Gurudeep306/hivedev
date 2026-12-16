@@ -9,42 +9,142 @@ import { CanvasView } from './Canvas';
 import { printHtml } from './print';
 import '../styles/panel.css';
 
-/** The side panel: what Scout made, with its versions, full screen and downloads. */
-export function Panel({ versions, current, onPick, onClose, full, setFull, onSave }: {
-  versions: Artifact[]; current: Artifact; onPick: (a: Artifact) => void; onClose: () => void; full: boolean; setFull: (f: boolean) => void;
-  onSave?: (a: Artifact, body: string) => Promise<void>;
+const KIND_ICON_P: Record<Artifact['kind'], 'slides' | 'doc' | 'chart' | 'image' | 'globe' | 'canvas'> = { slides: 'slides', doc: 'doc', chart: 'chart', image: 'image', html: 'globe', canvas: 'canvas' };
+const W_KEY = 'hive.panelWidth';
+
+/** Line-by-line differences between two versions (longest common subsequence; long texts are compared in full up to 1,500 lines). */
+export function lineDiff(a: string, b: string): { t: ' ' | '+' | '-'; l: string }[] {
+  const A = a.split('\n').slice(0, 1500), B = b.split('\n').slice(0, 1500);
+  const n = A.length, m = B.length;
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i]![j] = A[i] === B[j] ? L[i + 1]![j + 1]! + 1 : Math.max(L[i + 1]![j]!, L[i]![j + 1]!);
+  const out: { t: ' ' | '+' | '-'; l: string }[] = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { out.push({ t: ' ', l: A[i]! }); i++; j++; }
+    else if (L[i + 1]![j]! >= L[i]![j + 1]!) out.push({ t: '-', l: A[i++]! });
+    else out.push({ t: '+', l: B[j++]! });
+  }
+  while (i < n) out.push({ t: '-', l: A[i++]! });
+  while (j < m) out.push({ t: '+', l: B[j++]! });
+  return out;
+}
+
+/** The side panel: everything made in this chat as tabs, each with its versions, a compare view, full screen, a width you drag, and "ask to change". */
+export function Panel({ versions, all, current, onPick, onClose, full, setFull, onSave, onAsk, busy }: {
+  versions: Artifact[]; all: Artifact[]; current: Artifact; onPick: (a: Artifact) => void; onClose: () => void; full: boolean; setFull: (f: boolean) => void;
+  onSave?: (a: Artifact, body: string) => Promise<void>; onAsk?: (text: string, kind: Artifact['kind']) => void; busy?: boolean;
 }) {
   const save = onSave && current.messageId !== 'live' ? (body: string) => onSave(current, body) : undefined;
   const v = versions.findIndex((a) => a.key === current.key);
+  const [cmp, setCmp] = useState(false);
+  const [ask, setAsk] = useState('');
+  const [sel, setSel] = useState('');
+  const [useSel, setUseSel] = useState(true);
+  const me = useRef<HTMLElement>(null);
+  const tabs = useMemo(() => { const last = new Map<string, Artifact>(); for (const a of all) last.set(a.kind, a); return [...last.values()]; }, [all]);
+  useEffect(() => { setCmp(false); setSel(''); }, [current.key]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) { if (full) setFull(false); else onClose(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement && !(e.target as HTMLElement).closest?.('dialog')) { if (full) setFull(false); else onClose(); } };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [full, setFull, onClose]);
+  // Width: drag the edge (or use ← → on it); remembered on this device. Double-click goes back to the default.
+  const grid = () => me.current?.closest<HTMLElement>('.chat');
+  const setW = (w: number | null) => {
+    const g = grid(); if (!g) return;
+    if (w == null) { g.style.removeProperty('--ap-w'); localStorage.removeItem(W_KEY); return; }
+    const max = g.clientWidth - 480, px = Math.round(Math.max(380, Math.min(max, w)));
+    g.style.setProperty('--ap-w', `${px}px`); localStorage.setItem(W_KEY, String(px));
+  };
+  useEffect(() => { const w = Number(localStorage.getItem(W_KEY)); if (w) setW(w); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const width = () => me.current?.getBoundingClientRect().width ?? 0;
+  const drag = (e: React.PointerEvent) => {
+    const g = grid(); if (!g || full) return;
+    e.preventDefault();
+    const right = g.getBoundingClientRect().right;
+    document.body.classList.add('ap-resizing');
+    const mv = (ev: PointerEvent) => setW(right - ev.clientX);
+    const upf = () => { document.body.classList.remove('ap-resizing'); removeEventListener('pointermove', mv); removeEventListener('pointerup', upf); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', upf);
+  };
+  const grab = () => { const t = getSelection()?.toString().trim() ?? ''; setSel(t.length > 1 ? t.slice(0, 1500) : ''); if (t) setUseSel(true); };
+  const prev = v > 0 ? versions[v - 1] : undefined;
+  const send = () => {
+    const t = ask.trim(); if (!t || !onAsk) return;
+    const part = sel && useSel ? `\n\nChange only this part and keep everything else as it is:\n"""\n${sel}\n"""` : '';
+    onAsk(`Change the ${KIND_LABEL[current.kind].toLowerCase()} “${current.title}” (version ${v + 1}): ${t}${part}\n\nReply with the whole updated ${KIND_LABEL[current.kind].toLowerCase()} in one \`\`\`${current.kind} block.`, current.kind);
+    setAsk(''); setSel('');
+  };
   return (
-    <aside className={`art-panel${full ? ' full' : ''}`} aria-label={`${KIND_LABEL[current.kind]}: ${current.title}`}>
+    <aside ref={me} className={`art-panel${full ? ' full' : ''}`} aria-label={`${KIND_LABEL[current.kind]}: ${current.title}`}>
+      {!full && <div className="ap-grip" role="separator" aria-orientation="vertical" aria-label="Panel width" tabIndex={0} aria-valuemin={380} aria-valuenow={Math.round(width())}
+        onPointerDown={drag} onDoubleClick={() => setW(null)} onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setW(width() + (e.key === 'ArrowLeft' ? 32 : -32)); } }} />}
+      {tabs.length > 1 && (
+        <nav className="ap-tabs" aria-label="Made in this chat">
+          {tabs.map((a) => { const on = a.kind === current.kind; const n = all.filter((x) => x.kind === a.kind).length; return (
+            <button key={a.kind} type="button" className={on ? 'on' : undefined} aria-current={on || undefined} onClick={() => !on && onPick(a)} title={a.title}>
+              <Icon name={KIND_ICON_P[a.kind]} size={14} /><span>{KIND_LABEL[a.kind]}</span>{n > 1 && <small className="mono faint">{n}</small>}{!a.done && <i className="ap-tab-live" aria-label="being made" />}
+            </button>); })}
+        </nav>
+      )}
       <header className="ap-head">
+        <span className="ap-ico" aria-hidden="true"><Icon name={KIND_ICON_P[current.kind]} size={16} /></span>
         <div className="ap-title">
-          <span className="ap-kind">{KIND_LABEL[current.kind]}</span>
+          <span className="ap-kind">{KIND_LABEL[current.kind]}{versions.length > 1 ? ` · version ${v + 1} of ${versions.length}` : ''}{!current.done ? ' · being made' : ''}</span>
           <b title={current.title}>{current.title}</b>
         </div>
         {versions.length > 1 && (
           <div className="ap-vers" role="group" aria-label="Versions">
-            {versions.map((a, i) => <button key={a.key} className={i === v ? 'on' : undefined} aria-pressed={i === v} onClick={() => onPick(a)}>v{i + 1}</button>)}
+            {versions.map((a, i) => <button key={a.key} className={i === v ? 'on' : undefined} aria-pressed={i === v} aria-label={`Version ${i + 1}`} onClick={() => onPick(a)}>v{i + 1}</button>)}
           </div>
         )}
+        {prev && current.kind !== 'image' && current.done && <button className={`btn quiet sm ap-cmp${cmp ? ' on' : ''}`} aria-pressed={cmp} onClick={() => setCmp(!cmp)}>Changes</button>}
         <button className="btn quiet icon-only" aria-label={full ? 'Leave full screen' : 'Full screen'} onClick={() => setFull(!full)}><Icon name={full ? 'shrink' : 'expand'} /></button>
         <button className="btn quiet icon-only" aria-label="Close panel" onClick={onClose}><Icon name="x" /></button>
       </header>
-      <div className="ap-body">
+      {cmp && prev ? <DiffView a={prev} b={current} va={v} vb={v + 1} /> : <div className="ap-body" onMouseUp={grab} onKeyUp={(e) => e.shiftKey && grab()}>
         {current.kind === 'slides' && <SlidesView art={current} />}
         {current.kind === 'doc' && <DocView art={current} onSave={save} />}
         {current.kind === 'canvas' && <CanvasView art={current} onSave={save} />}
         {current.kind === 'chart' && <ChartView art={current} />}
         {current.kind === 'image' && <ImageView key={`${current.key}:${current.done}`} art={current} />}
-        {current.kind === 'html' && <HtmlView art={current} />}
-      </div>
+        {current.kind === 'html' && <HtmlView art={current} onSave={save} />}
+      </div>}
+      {onAsk && current.done && (
+        <form className="ap-ask" data-scout-avoid onSubmit={(e) => { e.preventDefault(); send(); }}>
+          {sel && <button type="button" className={`ap-sel${useSel ? ' on' : ''}`} aria-pressed={useSel} onClick={() => setUseSel(!useSel)} title={sel}><Icon name={useSel ? 'check' : 'pointer'} size={12} />Only the selected part · {sel.length > 42 ? `“${sel.slice(0, 40)}…”` : `“${sel}”`}</button>}
+          <div className="ap-ask-row">
+            <Icon name="wand" size={16} />
+            <label className="sr-only" htmlFor="ap-ask">Ask the AI to change this {KIND_LABEL[current.kind].toLowerCase()}</label>
+            <input id="ap-ask" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={busy ? 'Wait for the answer to finish…' : sel && useSel ? 'How should the selected part change?' : `Ask to change this ${KIND_LABEL[current.kind].toLowerCase()}…`} disabled={busy} autoComplete="off" />
+            <button type="submit" className="btn primary icon-only sm" aria-label="Ask for a new version" disabled={busy || !ask.trim()}><Icon name="send" size={14} /></button>
+          </div>
+          <small className="faint">Makes version {versions.length + 1} in the chat; this one stays.</small>
+        </form>
+      )}
     </aside>
+  );
+}
+
+function DiffView({ a, b, va, vb }: { a: Artifact; b: Artifact; va: number; vb: number }) {
+  const d = useMemo(() => lineDiff(a.body, b.body), [a.body, b.body]);
+  const add = d.filter((x) => x.t === '+').length, del = d.filter((x) => x.t === '-').length;
+  // Long runs of unchanged lines fold away, keeping 2 lines of context around each change.
+  const near = (i: number) => d.slice(Math.max(0, i - 2), i + 3).some((x) => x.t !== ' ');
+  const rows: ({ t: ' ' | '+' | '-'; l: string } | number)[] = [];
+  let skip = 0;
+  d.forEach((x, i) => { if (x.t === ' ' && !near(i)) { skip++; return; } if (skip) { rows.push(skip); skip = 0; } rows.push(x); });
+  if (skip) rows.push(skip);
+  return (
+    <div className="ap-body diff-view">
+      <p className="diff-sum"><b>Version {va} → version {vb}</b><span className="mono diff-add">+{add}</span><span className="mono diff-del">−{del}</span><span className="faint">lines</span></p>
+      {add + del === 0 ? <p className="ap-empty">These two versions are the same.</p> : (
+        <pre className="diff" tabIndex={0} aria-label="Changes between the versions">{rows.map((r, i) => typeof r === 'number'
+          ? <span key={i} className="diff-fold">··· {r} unchanged line{r === 1 ? '' : 's'}</span>
+          : <span key={i} className={r.t === '+' ? 'diff-add' : r.t === '-' ? 'diff-del' : undefined}><i aria-label={r.t === '+' ? 'added' : r.t === '-' ? 'removed' : undefined}>{r.t}</i>{r.l || ' '}</span>)}</pre>
+      )}
+    </div>
   );
 }
 
@@ -463,9 +563,11 @@ function Thumb({ req, on, label, onClick }: { req: PicReq; on: boolean; label: s
 }
 
 // ---------- Web page ----------
-function HtmlView({ art }: { art: Artifact }) {
+function HtmlView({ art, onSave }: { art: Artifact; onSave?: (body: string) => Promise<void> }) {
   const [src, setSrc] = useState<string | null>(null);
   const [code, setCode] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [width, setWidth] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
   const [n, setN] = useState(0);
@@ -483,12 +585,15 @@ function HtmlView({ art }: { art: Artifact }) {
         <div className="seg" role="group" aria-label="View"><button className={!code ? 'on' : undefined} aria-pressed={!code} onClick={() => setCode(false)}>Preview</button><button className={code ? 'on' : undefined} aria-pressed={code} onClick={() => setCode(true)}>Code</button></div>
         {!code && <div className="seg" role="group" aria-label="Screen width">{(['desktop', 'tablet', 'phone'] as const).map((w) => <button key={w} className={width === w ? 'on' : undefined} aria-pressed={width === w} onClick={() => setWidth(w)}>{w[0]!.toUpperCase() + w.slice(1)}</button>)}</div>}
         <span className="grow" />
+        {code && onSave && (draft == null ? <button className="btn ghost sm" onClick={() => setDraft(art.body)}><Icon name="edit" size={14} />Edit</button>
+          : <><button className="btn quiet sm" onClick={() => setDraft(null)}>Cancel</button><button className="btn primary sm" disabled={saving || draft === art.body} onClick={() => { setSaving(true); onSave(draft).then(() => setDraft(null), () => {}).finally(() => setSaving(false)); }}>{saving ? <Spinner /> : <Icon name="check" size={14} />}Save</button></>)}
         {code ? <button className="btn ghost sm" onClick={() => void navigator.clipboard.writeText(art.body).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}</button>
           : <button className="btn ghost sm icon-only" aria-label="Reload the page" onClick={() => setN(n + 1)}><Icon name="refresh" /></button>}
         {src && <a className="btn ghost sm" href={src} target="_blank" rel="noopener"><Icon name="arrow" />Open in a tab</a>}
         <button className="btn ghost sm" onClick={() => download(`${fileSafe(art.title)}.html`, art.body, 'text/html')}><Icon name="download" />HTML</button>
       </div>
-      {code ? <pre className="html-code html-lines" tabIndex={0} aria-label="Page code">{art.body.split('\n').map((l, i) => <span key={i}>{l || ' '}</span>)}</pre>
+      {code && draft != null ? <textarea className="html-code html-edit" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} aria-label="Edit the page's HTML" autoFocus />
+        : code ? <pre className="html-code html-lines" tabIndex={0} aria-label="Page code">{art.body.split('\n').map((l, i) => <span key={i}>{l || ' '}</span>)}</pre>
         : err ? <><p className="ap-empty">The live preview isn’t available here. Download the HTML to open it, or read the code.</p><pre className="html-code" tabIndex={0}>{art.body}</pre></>
         : src ? <div className={`html-stage w-${width}`}><iframe key={n} className="html-frame" src={src} title={art.title} sandbox="allow-scripts allow-modals" /></div> : <Writing what="preview" />}
     </div>

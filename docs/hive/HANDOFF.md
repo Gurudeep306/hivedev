@@ -531,3 +531,23 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   same picture inline. Seed = `seedOf(prompt)`, so the chat and panel share one request.
 - Not done: a true "small draft, then full" needs two pictures, which the free tier spaces 45 s apart. It needs a picture
   key (e.g. a Pollinations key on the server); left for the owner set-ups.
+
+## Chat overhaul, part 6: answers, attachments and the panel
+
+- Streaming: `chat/stream.ts` — `useSmooth(text, on)` reveals the live text at ~1/8 of the backlog per frame on word
+  boundaries (off with reduced motion); `blocks()` splits Markdown at blank lines outside fences; `closeOpen()` closes an
+  open fence, bold or code span in the block being written; `headingMap()` keeps heading levels the same across blocks.
+  `StreamMarkdown` in `Markdown.tsx` memoizes finished blocks (`.md-b`, `display: contents`); caret on `.md-live`.
+- Code: `chat/code.ts` (lazy, with `styles/code.css`) — `highlight()` is a small tokenizer (comments, strings, numbers,
+  keywords, calls; diff lines); `decorate()` wraps each `<pre>` in `figure.md-code` with a header (language, lines, Wrap,
+  Copy). Not `.code`: that name is a global style in hive.css.
+- Maths and diagrams (KaTeX ~70 KB gz, Mermaid ~500 KB gz) are NOT added: app chunks are at ~471/480 KB and the budget
+  only lists pdf.js and pptxgenjs as on-demand libraries. Adding them needs the owner to agree a library budget for them.
+- Pictures: `chat/Viewer.tsx` (lazy, a `<dialog>`; styles at the end of panel.css). "Ask about a part" crops on a canvas
+  from the natural size and returns a `PicFile` via `picFrom()` (files.ts). Only for sent pictures (same-origin
+  `/api/chat-files/…`).
+- Panel: tabs = the latest artifact of each kind; width in `--ap-w` on `.chat`, saved in localStorage `hive.panelWidth`
+  (380 px to chat width − 480); `lineDiff()` (LCS, 1,500 lines) for **Changes**; the ask bar sends "Change the … (version
+  n): … Reply with the whole updated … block." with `tool = kind`; the chat bubble hides that last line. HtmlView has
+  Edit/Save in Code view (uses the same `onSave` as documents).
+- Demo: `CODE` and `DOC_V2` answers in demo-chat.ts (for code blocks and the Changes view).

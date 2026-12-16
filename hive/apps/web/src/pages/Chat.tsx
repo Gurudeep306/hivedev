@@ -8,7 +8,8 @@ import { KIND_ICON, KIND_LABEL, split, TOOL_ICON, TOOL_LABEL, type Artifact, typ
 const Play = lazy(() => import('../chat/Play'));
 const isArt = (x: Segment): x is Extract<Segment, { type: 'art' }> => x.type === 'art';
 import { chatsChanged } from '../chat/ChatList';
-import { Markdown } from '../chat/Markdown';
+import { Markdown, StreamMarkdown } from '../chat/Markdown';
+import { useSmooth } from '../chat/stream';
 import { BusyBees } from '../ui/Bees';
 import { Icon, Mark } from '../ui/icons';
 import { Dialog, useMenu, useToast } from '../ui/kit';
@@ -16,12 +17,14 @@ import { useCrumb } from '../ui/crumb';
 import { resetText } from '../ui/limits';
 import { Logo } from '../ui/Logo';
 import { ACCEPT, readFile, type PicFile, type TextFile } from '../chat/files';
+import type { Pic } from '../chat/Viewer';
 import { ModelPicker } from '../chat/Models';
 import { exportChat, ShareDialog, type ShareState } from '../chat/Share';
 import { CheckNote, SwarmHive, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
 const Panel = lazy(() => import('../chat/Panel').then((m) => ({ default: m.Panel })));
 const TeamPanel = lazy(() => import('../chat/TeamPanel'));
 const TeamPick = lazy(() => import('../chat/TeamPick'));
+const Viewer = lazy(() => import('../chat/Viewer'));
 import type { Member } from '../chat/TeamPick';
 /** Big, many-part jobs: Team up is offered first (the same test the server uses). */
 const isBig = (t: string) => /\b(full|complete|detailed|comprehensive|in-depth|in depth|thorough|entire|whole)\b/i.test(t) && /\b(report|plan|guide|course|curriculum|research|analysis|handbook|itinerary|syllabus|proposal|ebook|book|study plan|business plan)\b/i.test(t);
@@ -108,7 +111,7 @@ export function Chat() {
   const [reading, setReading] = useState(0);
   const [page, setPage] = useState<[number, number] | null>(null);
   const [study, setStudy] = useState(() => new URLSearchParams(location.search).get('study') === '1');
-  const [viewing, setViewing] = useState<{ src: string; name: string } | null>(null);
+  const [viewing, setViewing] = useState<{ list: Pic[]; at: number; ask?: boolean } | null>(null);
   const [team, setTeam] = useState(false);
   const [teamId, setTeamId] = useState<string | null>(() => new URLSearchParams(location.search).get('team'));
   const [suggest, setSuggest] = useState<string | null>(null);
@@ -348,9 +351,10 @@ export function Chat() {
     setListening(true); r.start();
   };
 
-  const [drag, setDrag] = useState(false);
+  const [drag, setDrag] = useState(0);
   const [away, setAway] = useState(false);
   const pick = sources.find((s) => s.id === source);
+  const shown = useSmooth(live?.text ?? '', !!live?.text);
   const empty = !id && !msgs.length && !live;
   const first = me.user.displayName.split(/\s+/)[0];
   const hour = new Date().getHours();
@@ -382,7 +386,7 @@ export function Chat() {
           ))}
           {pics.map((p, i) => (
             <span key={p.url} className="cp-pic" title={`${p.name} · ${p.info}`}>
-              <img src={p.url} alt={p.name} />
+              <button type="button" className="cp-pic-open" aria-label={`View ${p.name}`} onClick={() => setViewing({ list: pics.map((q) => ({ src: q.url, name: q.name })), at: i })}><img src={p.url} alt="" /><small className="mono">{p.info.split(' · ')[0]}</small></button>
               <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPics((x) => { URL.revokeObjectURL(p.url); return x.filter((_, j) => j !== i); })}><Icon name="x" size={12} /></button>
             </span>
           ))}
@@ -465,10 +469,10 @@ export function Chat() {
 
   return (
     <div className={`chat${current || teamId ? ' with-panel' : ''}${full && current ? ' panel-full' : ''}`}>
-      <div className="chat-main" onDragEnter={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
-        onDragOver={(e) => { if (drag) e.preventDefault(); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false); }}
-        onDrop={(e) => { e.preventDefault(); setDrag(false); void addFiles(e.dataTransfer.files); }}>
-        {drag && <div className="drop-zone" aria-hidden="true"><span><Icon name="clip" size={22} /><b>Drop to add</b><small>PDF, Word, PowerPoint, Excel, text, code or pictures</small></span></div>}
+      <div className="chat-main" onDragEnter={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(Math.max(1, e.dataTransfer.items.length)); } }}
+        onDragOver={(e) => { if (drag) e.preventDefault(); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(0); }}
+        onDrop={(e) => { e.preventDefault(); setDrag(0); void addFiles(e.dataTransfer.files); }}>
+        {drag > 0 && <div className="drop-zone" aria-hidden="true"><span><span className="dz-hex"><Icon name="clip" size={22} /></span><b>{drag > 1 ? `Drop ${drag} files to add` : 'Drop to add'}</b><small>PDF, Word, PowerPoint, Excel, text, code or pictures · up to 5 files and 4 pictures · read on your device first</small></span></div>}
         {empty ? (
           <div className="chat-empty">
             <div className="ce-mark" aria-hidden="true"><Mark size={30} /></div>
@@ -498,7 +502,7 @@ export function Chat() {
               )}
               <div className="chat-log" aria-live="polite" aria-busy={!!live}>
                 {loading && <div className="cl-loading" aria-label="Loading the chat"><i /><i /><i /></div>}
-                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true, source: s || undefined }); }} onFollow={(t, k) => void send({ text: t, tool: k ?? null, mode: null })} sources={sources} onPicked={(nm) => setMsgs((all) => all.map((x) => (x.id === nm.id ? nm : x)))} chatId={id} onView={setViewing} onTeam={(tid) => { setOpen(null); setTeamId(tid); }} ver={live ? undefined : verOf(i)} onSwitch={(b) => void switchTo(b)} onEdit={live ? undefined : (t) => void editAt(m.id, t)} />)}
+                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true, source: s || undefined }); }} onFollow={(t, k) => void send({ text: t, tool: k ?? null, mode: null })} sources={sources} onPicked={(nm) => setMsgs((all) => all.map((x) => (x.id === nm.id ? nm : x)))} chatId={id} onView={(list, at) => setViewing({ list, at, ask: true })} onTeam={(tid) => { setOpen(null); setTeamId(tid); }} ver={live ? undefined : verOf(i)} onSwitch={(b) => void switchTo(b)} onEdit={live ? undefined : (t) => void editAt(m.id, t)} />)}
                 {live && (
                   <div className="msg bot">
                     {live.links && <LinkCards list={live.links} />}
@@ -507,7 +511,7 @@ export function Chat() {
                     {live.swarm && <SwarmHive tasks={live.swarm} />}
                     {live.cands && <VoteCards cands={live.cands} live />}
                     <Thinking live text={live.think} since={live.thinkAt} steps={live.steps} writing={!!live.text} />
-                    {live.text ? <Body text={live.text} id="live" open={open} onOpen={setOpen} streaming sources={live.sources} /> : null}
+                    {shown ? <Body text={shown} id="live" open={open} onOpen={setOpen} streaming sources={live.sources} /> : null}
                     {(live.checking || live.check) && <CheckNote check={live.check} checking={live.checking} />}
                     <div className="working" role="status">
                       {live.source ? <Logo of={live.source === 'Hive free' ? 'house' : [live.model, live.source]} size={24} working /> : <BusyBees size={20} />}
@@ -560,11 +564,9 @@ export function Chat() {
         </ol>
       </Dialog>
       {id && <ShareDialog open={sharing} chatId={id} state={share} onClose={() => setSharing(false)} onChange={setShare} />}
-      <Dialog open={!!viewing} wide title={viewing?.name ?? ''} onClose={() => setViewing(null)}>
-        {viewing && <img className="pic-full" src={viewing.src} alt={viewing.name} />}
-      </Dialog>
+      {viewing && <Suspense fallback={null}><Viewer list={viewing.list} at={viewing.at} onClose={() => setViewing(null)} onAsk={viewing.ask ? (pic) => { setPics((x) => (x.length >= 4 ? (URL.revokeObjectURL(pic.url), toast({ kind: 'need', title: 'Up to 4 pictures per message' }), x) : [...x, pic])); setText((t) => t || 'What is in this part of the picture?'); setTimeout(() => box.current?.focus(), 50); } : undefined} /></Suspense>}
       {!current && teamId && <Suspense fallback={<aside className="art-panel" aria-busy="true" />}><TeamPanel key={teamId} id={teamId} onClose={() => { setTeamId(null); if (params.get('team')) setParams({}, { replace: true }); }} onDone={reloadChat} /></Suspense>}
-      {current && <Suspense fallback={<aside className="art-panel" aria-busy="true" />}><Panel versions={versions} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull}
+      {current && <Suspense fallback={<aside className="art-panel" aria-busy="true" />}><Panel versions={versions} all={arts} busy={!!live} onAsk={(t, k) => void send({ text: t, tool: k as Tool, mode: null })} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull}
         onSave={async (a, body) => { try { const r = await patch<{ message: Msg }>(`/api/chats/${id}/messages/${a.messageId}/artifact`, { index: a.index, body }); setMsgs((all) => all.map((x) => (x.id === r.message.id ? r.message : x))); toast({ kind: 'done', title: 'Saved' }); } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); throw e; } }} /></Suspense>}
     </div>
   );
@@ -672,7 +674,7 @@ export function Body({ text, id, open, onOpen, streaming, sources, onAsk }: { te
           <SourceCard s={src} n={cite.n} />
         </div>, document.body)}
       {segs.map((s, i) => s.type === 'md'
-        ? (s.text.trim() ? <Markdown key={i} text={s.text} /> : null)
+        ? (s.text.trim() ? (streaming && i === segs.length - 1 ? <StreamMarkdown key={i} text={s.text} /> : <Markdown key={i} text={s.text} />) : null)
         : s.type === 'play'
         ? <Suspense key={i} fallback={<div className="play busy" />}><Play kind={s.kind} body={s.body} done={s.done} id={s.key} onAsk={onAsk} /></Suspense>
         : s.art.kind === 'image' && s.art.done
@@ -719,7 +721,7 @@ function Versions({ v, onSwitch, what }: { v: Ver; onSwitch: (bid: string) => vo
   );
 }
 
-function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView, onTeam, ver, onSwitch, onEdit }: { ver?: Ver; onSwitch: (bid: string) => void; onEdit?: (text: string) => void; m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Tool) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (p: { src: string; name: string }) => void; onTeam: (id: string) => void }) {
+function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView, onTeam, ver, onSwitch, onEdit }: { ver?: Ver; onSwitch: (bid: string) => void; onEdit?: (text: string) => void; m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Tool) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (list: Pic[], at: number) => void; onTeam: (id: string) => void }) {
   const [copied, setCopied] = useState(false);
   const sw = useMenu<HTMLSpanElement>(), tn = useMenu<HTMLSpanElement>();
   const [switching, setSwitching] = [sw.open, sw.setOpen], [turning, setTurning] = [tn.open, tn.setOpen];
@@ -727,19 +729,19 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
   const toast = useToast();
   const [editing, setEditing] = useState<string | null>(null);
   if (m.role === 'user') {
-    const shown = m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '');
+    const shown = m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '').replace(/\n\nReply with the whole updated [\w ]+ in one ```\w+ block\.$/, '');
     const hasFiles = shown !== m.text || (m.meta?.images?.length ?? 0) > 0;
     return (
       <div className="msg you">
         {(m.meta?.images?.length ?? 0) > 0 && (
           <div className={`msg-pics n${Math.min(4, m.meta!.images!.length)}`}>
-            {m.meta!.images!.map((p) => <button key={p.id} type="button" onClick={() => onView({ src: `/api/chat-files/${p.id}`, name: p.name })} aria-label={`View ${p.name}`}><img src={`/api/chat-files/${p.id}`} alt={p.name} loading="lazy" /></button>)}
+            {m.meta!.images!.map((p) => <button key={p.id} type="button" onClick={() => onView(m.meta!.images!.map((q) => ({ src: `/api/chat-files/${q.id}`, name: q.name })), m.meta!.images!.indexOf(p))} aria-label={`View ${p.name}`}><img src={`/api/chat-files/${p.id}`} alt={p.name} loading="lazy" /></button>)}
           </div>
         )}
         {m.meta?.study && <span className="msg-tool"><Icon name="study" size={12} />Study</span>}
         {m.meta?.research && m.meta.research !== 'quick' && <span className="msg-tool"><Icon name="globe" size={12} />{DEPTH[m.meta.research].chip}</span>}
         {m.meta?.mode === 'teamup' && <span className="msg-tool"><Icon name="hex" size={12} />Team up</span>}
-        {(m.meta?.files?.length ?? 0) > 0 && <div className="msg-files">{m.meta!.files!.map((f) => <span key={f} className="cp-chip"><Icon name="doc" size={14} />{f}</span>)}</div>}
+        {(m.meta?.files?.length ?? 0) > 0 && <div className="msg-files">{m.meta!.files!.map((f) => <span key={f} className="cp-file sent"><span className="cp-ext">{(f.split('.').pop() ?? 'txt').slice(0, 4)}</span><span className="cp-fmeta"><b title={f}>{f}</b><small>Sent with this message</small></span></span>)}</div>}
         {m.meta?.tool && <span className="msg-tool"><Icon name={TOOL_ICON[m.meta.tool]} size={12} />{TOOL_LABEL[m.meta.tool]}</span>}
         {editing !== null ? (
           <form className="msg-edit" onSubmit={(e) => { e.preventDefault(); if (editing.trim()) { onEdit?.(editing.trim()); setEditing(null); } }}>

@@ -119,6 +119,38 @@ Kind regards,
 
 Tell me the company and your project, and I'll fill in the brackets.`;
 
+/** A revision of DOC, as an AI answers "Change the document …" from the panel (the demo's Changes view compares them). */
+const DOC_V2 = DOC.replace("Here's a first draft. Change the bits in [brackets].", "Done: it's shorter and warmer, and the project paragraph now leads with the result.")
+  .replace("I'm writing to apply for the Junior Data Analyst role. I recently finished my degree in [subject], where I spent most of my final year turning messy data into clear answers, and I'd love to do the same for your team.", "I'd love to join [Company] as a Junior Data Analyst. I've just finished my degree in [subject], and my favourite part of it was turning messy data into answers people could act on.")
+  .replace("In my final-year project I analysed [dataset] and found [result], which [impact]. Along the way I learned that the best analysis starts with the right question, not the fanciest model.", "My final-year project found [result] in [dataset], which [impact]. It taught me that the best analysis starts with the right question.")
+  .replace("Tell me the company and your project, and I'll fill in the brackets.", 'Open "Changes" in the panel to see exactly what moved.');
+
+const CODE = `Here's a small, well-tested way to do it in TypeScript.
+
+\`\`\`ts
+// Debounce: run fn only after the caller has been quiet for \`ms\` milliseconds.
+export function debounce<T extends unknown[]>(fn: (...args: T) => void, ms = 250) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (...args: T) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+
+const save = debounce((text: string) => console.log("Saved", text.length, "chars"), 400);
+\`\`\`
+
+**How it works**
+
+1. Each call clears the waiting timer, so only the *last* call in a burst survives.
+2. After \`ms\` of quiet, \`fn\` runs once with the latest arguments.
+
+> Use it for search boxes and autosave. For scroll handlers, a *throttle* is usually the better fit.
+
+\`\`\`bash
+node --test debounce.test.ts
+\`\`\``;
+
 const HELLO = `Hi! I'm **Scout**. I can chat about anything, and I can also *make* things for you:
 
 - **Slides**: a full deck you can present here or download as PowerPoint
@@ -404,6 +436,8 @@ export function demoAnswer(last: string, system = '', model = '', first = ''): s
   if (system.startsWith('You are one bee')) return BEE(last.split('Your part: ')[1] ?? 'This part');
   if (last.includes('Your bees already wrote') || last.includes('Your team already wrote')) return STUDY;
   if (system.startsWith('You judge')) return `{"pick":${1 + (last.length % 2)},"why":"It gives a day-by-day schedule with practice after each block."}`;
+  if (/^change the document/.test(t)) return DOC_V2;
+  if (/debounce|typescript|\bcode\b|function/.test(t)) return CODE;
   if (/mind ?map/.test(t)) return MINDMAP;
   if (/on a board|kanban/.test(t)) return PLAN;
   if (/mood board/.test(t)) return BOARD;

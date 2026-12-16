@@ -54,7 +54,7 @@ export function Shared() {
             </div>
           </div>
         </main>
-        {current && <Panel versions={arts.filter((a) => a.kind === current.kind)} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull} />}
+        {current && <Panel versions={arts.filter((a) => a.kind === current.kind)} all={arts} current={current} onPick={(a) => setOpen(a.key)} onClose={() => { setOpen(null); setFull(false); }} full={full} setFull={setFull} />}
       </div>
     </div>
   );

@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Answers that read like a good page.** Answers now appear at a steady pace instead of in bursts, with a honey caret
+  where the AI is writing; finished paragraphs are drawn once, so long answers stay smooth. Headings, lists, quotes,
+  tables and links have calmer, editorial styling in Hive's colours.
+- **Code blocks, done properly.** Each block shows its language and line count, with Wrap and Copy, and quiet colouring
+  (honey keywords, grey comments and strings), drawn by Hive itself rather than a big library.
+- **Pictures you add.** Bigger previews in the message box that open full screen. The viewer zooms (wheel, double-click,
+  + and −), pans, steps between pictures with ← →, and downloads. **Ask about a part:** drag a box on a picture you sent
+  and that part, cut out at full size, is added to your next message. Dropping files shows how many are coming.
+- **A better side panel.** Drag its edge to make it wider or narrower (remembered on this device; double-click resets).
+  Everything made in the chat sits in tabs. **Changes** compares a version with the one before, line by line.
+  **Ask to change** at the bottom makes a new version from your words; select text first to change only that part.
+  Web pages can be edited and saved in the Code view, like documents and canvases.
 - **Pictures show how they're made.** A picture now appears right in the chat and in the panel, with its real steps:
   prompt written, waiting for a free slot (with the service's own countdown, and Hive retries by itself), painting with a
   live timer, then received with its size and file size. The finished picture sharpens in. Pick Square, Wide or Tall,

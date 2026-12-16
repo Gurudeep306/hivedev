@@ -63,11 +63,16 @@ async function readPicture(f: File): Promise<PicFile> {
     mime = 'image/jpeg';
   }
   bmp.close();
+  return picFrom(blob, mime, f.name || 'picture', w, h);
+}
+
+/** A picture ready to send, from bytes already made (a file, or a part cut out of a picture in the viewer). */
+export async function picFrom(blob: Blob, mime: string, name: string, w: number, h: number): Promise<PicFile> {
   if (blob.size > 5 * 1024 * 1024) throw new Error('This picture is still too big after shrinking it.');
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { kind: 'image', name: f.name || 'picture', mime, data: btoa(bin), url: URL.createObjectURL(blob), info: `${w}×${h} · ${kb(blob.size)}` };
+  return { kind: 'image', name, mime, data: btoa(bin), url: URL.createObjectURL(blob), info: `${w}×${h} · ${kb(blob.size)}` };
 }
 
 // ---------- A small zip reader (stored and deflated entries). ----------

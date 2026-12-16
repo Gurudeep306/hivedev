@@ -1,0 +1,18 @@
+/* Code blocks in answers: loaded with chat/code.ts the first time an answer has code. */
+.md .md-code { position: relative; border-radius: var(--r-lg); background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 var(--line); overflow: hidden; }
+.md .md-code > pre { margin: 0; border-radius: 0; box-shadow: none; background: none; padding: 14px 16px 16px; }
+.md .md-code.wrap > pre { white-space: pre-wrap; overflow-x: hidden; }
+.code-head { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, var(--raised), var(--sunken)); font: 500 12px/1 var(--sans); color: var(--text-3); }
+.code-lang { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-weight: 600; }
+.code-lang::before { content: ""; width: 7px; height: 8px; background: var(--honey); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.code-lines { font: 11px/1 var(--mono); margin-right: auto; }
+.code-btn { height: 28px; padding: 0 10px; border-radius: 7px; font: 500 12px/1 var(--sans); color: var(--text-3); transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+.code-btn:hover, .code-btn:focus-visible { color: var(--text); background: var(--hover, var(--raised)); }
+.code-btn[aria-pressed="true"], .code-btn.ok { color: var(--honey-text); }
+.t-k, .t-n { color: var(--honey-text); } .t-k, .t-f { font-weight: 560; }
+.t-s { color: var(--text-2); }
+.t-c { color: var(--text-3); font-style: italic; }
+.t-f { color: var(--text); }
+.t-add { display: inline-block; width: 100%; color: var(--text); background: var(--honey-soft); }
+.t-del { display: inline-block; width: 100%; color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--line); }
+@media (pointer: coarse), (max-width: 600px) { .code-btn { height: 40px; min-width: 56px; } }
