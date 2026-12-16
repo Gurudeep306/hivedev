@@ -11,8 +11,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   model is refused (too large for the free tier, used up, retired) it tries the key's next model before giving up.
   The message now says why the AI refused.
 - **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
+- **The theme flipped between light and dark when you clicked in the side bar.** Every page change re-applied the theme
+  saved on your account, undoing the side bar switch. The account theme is now applied once per load, and the switch saves it.
+- **Menus under an answer were half hidden** (Turn into, Ask another AI, the + menu in a new chat on phone). Menus now open
+  up or down and slide sideways to stay in view. A new check (`scripts/ui-poke.mjs`) opens every menu on every page.
+- **On phones the send button could be pushed off the message box.** The AI picker shows just its logo there, and the
+  mic and send buttons wrap together on the smallest phones. Scout now moves out of the way of the message box.
 
 ### Added
+- **Every model on every key in the chat picker.** Grouped by service, with Free or Paid and what each can do (pictures,
+  tools, thinking); paid ones stay locked behind the ₹0 guard. Settings → Chat & AI → *What Auto uses*: **Best possible**
+  (the best-scoring free model on each key for the kind of ask) or **Only my picks**.
+- **Chat extras.** Branches (asking again or editing a message keeps the old path; ‹ 2/3 › and a Branches list switch
+  between them). Share links that expire after 1, 7 or 30 days and can need a password. Export a chat as Markdown, PDF or
+  Word. Project notes on a chat folder that every chat in it reads. Read any answer aloud. `/` in the message box lists
+  your skills and plugin commands.
 - **Scout on every page.** A realistic queen bee, seen from above, perches at the edge of the screen. Drag her to
   any edge and she stays there; Ctrl + . hides her and brings her back. Open her for a chat: explain this page,
   check your limits and AIs, or say what you want. To start a chat, a Team up or a project she shows a plan in

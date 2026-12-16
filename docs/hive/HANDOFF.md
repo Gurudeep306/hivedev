@@ -454,3 +454,21 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - **Budget:** all CSS is ~62.6 / 64 KB gzipped. The next parts need room: trim older page styles first.
 - **Next (owner's round 4):** every model of every connected key in the chat picker, grouped by service;
   Auto setting "Best possible" or "Only my picks". Then chat extras.
+
+## Full-site checks, all models, chat extras (part 7)
+- **Check 1, menus and layout:** `apps/web/scripts/ui-poke.mjs` signs in on desktop and phone, opens every menu trigger on
+  every APP page and every chat, and fails on a pop-up cut by the screen or a scroll box. Run it like the audit
+  (same `HIVE_*` env). `useMenu()` in `ui/kit.tsx` gives a menu open/close, Escape, outside click and the flip/shift.
+- **Theme bug:** `main.tsx` applied `me.user.theme` in the root loader, which runs on every navigation. Now once per load.
+- **All models:** a picker id is `<entry id>~<model id>` (`MODEL_SEP` in `chat/chat.ts`). `resolvePick` checks the key
+  really lists the model; `keyModels` caches a key's list for 10 min. `/api/chat/models` returns the key's own row and then
+  every other model on it (`of`, `thinks`, `locked`). Pref `auto: 'best' | 'picks'` (default best).
+- **Branches:** table `chat_branches` (migration `0023_chat_branches.sql`). `ChatService.fork/branches/switchTo`. Retry now
+  forks the old answer instead of deleting it. Routes: `GET /api/chats/:id/branches`,
+  `POST /api/chats/:id/messages/:mid/fork`, `POST /api/chats/:id/branches/:bid/switch`.
+- **Share links:** `share_expires_at`, `share_pass_hash` on `chats` (migration `0022_share_expiry.sql`). The reader sends
+  the password in `x-share-password`.
+- **Project notes:** settings key `chat.notes.<user>.<folder>`; `GET/PUT /api/chat/folders/:folder/notes`.
+- **Skills menu:** `GET /api/chat/skills`.
+- **Still to build from round 3:** scheduled asks, prompt library, big files (50 MB / 500 pages) searched in parts.
+- **Budget:** all CSS ~63.3 / 64 KB gzipped: new screens must reuse existing classes.

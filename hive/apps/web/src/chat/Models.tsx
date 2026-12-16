@@ -128,18 +128,18 @@ export function ModelPicker({ value, onChange, tick }: { value: string; onChange
   const n = (id: string) => { const i = order.indexOf(id); return i >= 0 && i < 9 ? <kbd className="mp-n" aria-hidden="true">{i + 1}</kbd> : <span className="mp-n" />; };
 
   // Grouped by service, the group says the service, so the row leads with the model.
-  const byModel = by === 'service';
+  const lead = (m: Model) => by === 'service' && (m.access === 'key' || m.access === 'shared');
   const row = (m: Model) => (
     <li key={m.id} className={`mp-row${m.status === 'out' ? ' out' : ''}${m.id === value ? ' on' : ''}${m.locked ? ' locked' : ''}`}>
       <button type="button" className="mp-pick" aria-current={m.id === value || undefined} aria-disabled={m.locked ? true : undefined}
         title={m.locked ?? describe(m)} onClick={() => { if (!m.locked) pick(m.id); }}>
         {n(m.id)}<ModelLogo m={m} size={28} />
-        <span className="mp-name"><b>{byModel ? shortModel(m.model) : m.name}</b><small>{byModel ? (m.of ? m.model : `${m.model} · set on this key`) : m.model}</small></span>
+        <span className="mp-name"><b>{lead(m) ? shortModel(m.model) : m.name}</b>{lead(m) ? (!m.of ? <small className="mp-auto">Set on this key</small> : m.model !== shortModel(m.model) && <small>{m.model}</small>) : <small>{m.model}</small>}</span>
         <span className="mp-can">
           {m.sees && <i title="Sees pictures"><Icon name="image" size={14} /></i>}{m.tools && <i title="Uses tools"><Icon name="wand" size={14} /></i>}{m.thinks && <i title="Thinks before answering"><Icon name="brain" size={14} /></i>}
         </span>
         {m.access === 'plan' || m.access === 'house' ? null : <span className={`mp-tag${m.free ? '' : ' paid'}`}>{m.locked ? <><Icon name="lock" size={12} />Paid</> : m.free ? 'Free' : 'Paid'}</span>}
-        <span className="mp-left"><Ring m={m} size={14} />{leftText(m)}</span>
+        <span className="mp-left"><Ring m={m} size={14} />{m.left != null || m.status === 'out' || m.access === 'plan' || m.access === 'house' ? leftText(m) : ''}</span>
       </button>
       <button type="button" className={`mp-star${m.star ? ' on' : ''}`} aria-pressed={m.star} aria-label={`${m.star ? 'Unstar' : 'Star'} ${m.name}`} onClick={() => void star(m.id, !m.star)}><Icon name="star" size={14} /></button>
     </li>
