@@ -5,6 +5,9 @@ import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 
 import { del, get, patch, post, type Me } from '../api';
 import { kb, seedOf, useClock, usePicture } from '../chat/pictures';
 import { KIND_ICON, KIND_LABEL, split, TOOL_ICON, TOOL_LABEL, type Artifact, type Kind, type Segment, type Tool } from '../chat/artifacts';
+// Reading aids (select words → ask, the chat map) load with the first chat that has messages.
+const SelectAsk = lazy(() => import('../chat/Reading').then((m) => ({ default: m.SelectAsk })));
+const ChatMap = lazy(() => import('../chat/Reading').then((m) => ({ default: m.ChatMap })));
 const Play = lazy(() => import('../chat/Play'));
 const isArt = (x: Segment): x is Extract<Segment, { type: 'art' }> => x.type === 'art';
 import { chatsChanged } from '../chat/ChatList';
@@ -97,6 +100,8 @@ export function Chat() {
   const ex = useMenu<HTMLSpanElement>();
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState('');
+  // Words picked from an answer (Ask about this): shown above the box and sent as a quote before your message.
+  const [quote, setQuote] = useState<string | null>(null);
   // "/" at the start of the box lists the skills you installed (skills and plugins); picking one types its name.
   const [skills, setSkills] = useState<{ name: string; description: string; from: string }[] | null>(null);
   const [slashAt, setSlashAt] = useState(0);
@@ -238,7 +243,9 @@ export function Chat() {
 
   const send = useCallback(async (opts: { text?: string; tool?: Tool | null; retry?: boolean; mode?: Mode | null; source?: string; plain?: boolean } = {}) => {
     if (reading) { toast({ kind: 'need', title: 'Still reading your files', body: 'Send again in a moment.' }); return; }
-    const body = (opts.text ?? text).trim();
+    const typed = (opts.text ?? text).trim();
+    const q = !opts.retry && opts.text === undefined && typed ? quote : null;
+    const body = q ? `> ${q.replace(/\n/g, '\n> ')}\n\n${typed}` : typed;
     const t = opts.tool !== undefined ? opts.tool : tool;
     const md = opts.mode !== undefined ? opts.mode : opts.retry ? null : mode;
     if (!opts.retry && !body && !files.length && !pics.length) return;
@@ -257,7 +264,7 @@ export function Chat() {
       } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); return; }
     }
     if (import.meta.env.VITE_DEMO === '1') { toast({ kind: 'need', title: 'This is a demo with sample data', body: 'Install Hive to chat for real.' }); return; }
-    if (!opts.retry) { setText(''); setTool(null); setFiles([]); setPics((x) => { x.forEach((p) => URL.revokeObjectURL(p.url)); return []; }); setMode(null); }
+    if (!opts.retry) { setText(''); setQuote(null); setTool(null); setFiles([]); setPics((x) => { x.forEach((p) => URL.revokeObjectURL(p.url)); return []; }); setMode(null); }
     stick.current = true;
     setLimit(null);
     setLive({ text: '', notes: [] });
@@ -311,7 +318,7 @@ export function Chat() {
       setLive(null); stop.current = null; justMade.current = null; chatsChanged(); setAnswered((n) => n + 1);
       setTimeout(() => box.current?.focus(), 0);
     }
-  }, [text, tool, files, pics, reading, study, live, id, nav, source, toast, web, depth, mode, team, startTeam]);
+  }, [text, quote, tool, files, pics, reading, study, live, id, nav, source, toast, web, depth, mode, team, startTeam]);
 
   // Started from the Study page (or a link): ask straight away.
   const asked = useRef(false);
@@ -373,6 +380,12 @@ export function Chat() {
       </div>
     )}
     <form className={`composer${empty ? ' big' : ''}${files.length || pics.length ? ' has-files' : ''}${study ? ' studying' : ''}`} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      {quote && (
+        <div className="cp-quote">
+          <span className="cq-t"><small>Asking about</small>{quote}</span>
+          <button type="button" aria-label="Remove the quoted words" onClick={() => setQuote(null)}><Icon name="x" size={12} /></button>
+        </div>
+      )}
       {(tool || mode || files.length > 0 || pics.length > 0 || reading > 0) && (
         <div className="cp-chips">
           {tool && <span className="cp-chip honey"><Icon name={TOOLS.find((x) => x.id === tool)!.icon} size={14} />{TOOL_LABEL[tool]}<button type="button" aria-label={`Remove ${TOOL_LABEL[tool]}`} onClick={() => setTool(null)}><Icon name="x" size={12} /></button></span>}
@@ -537,6 +550,8 @@ export function Chat() {
                 )}
               </div>
             </div>
+            <Suspense fallback={null}><SelectAsk root={scroller} onQuote={(t) => { setQuote(t); setTimeout(() => box.current?.focus(), 0); }} onExplain={(t) => void send({ text: `Explain this part of your answer in simple words:\n\n> ${t.replace(/\n/g, '\n> ')}`, tool: null, mode: null })} />
+            <ChatMap root={scroller} qs={msgs.filter((m) => m.role === 'user').map((m) => ({ id: m.id, text: m.text }))} /></Suspense>
             <div className="chat-foot">{study && !live && <StudyStrip msgs={msgs} onSay={(t) => void send({ text: t, tool: null, mode: null })} />}{away && <button type="button" className="jump" onClick={() => { const el = scroller.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }}><Icon name="down" size={14} />Jump to latest</button>}{composer}<p className="cf-hint">{pick ? `${pick.name} answers.` : 'Auto picks a free AI first.'} Check important facts.</p></div>
           </>
         )}
@@ -729,10 +744,14 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
   const toast = useToast();
   const [editing, setEditing] = useState<string | null>(null);
   if (m.role === 'user') {
-    const shown = m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '').replace(/\n\nReply with the whole updated [\w ]+ in one ```\w+ block\.$/, '');
+    const full = m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '').replace(/\n\nReply with the whole updated [\w ]+ in one ```\w+ block\.$/, '');
+    // A message that starts with quoted words (Ask about this) shows them as a quote above the bubble.
+    const qm = /^((?:> .*(?:\n|$))+)\n*/.exec(full);
+    const said = qm ? qm[1]!.replace(/^> ?/gm, '').trim() : '';
+    const shown = qm ? full.slice(qm[0].length) : full;
     const hasFiles = shown !== m.text || (m.meta?.images?.length ?? 0) > 0;
     return (
-      <div className="msg you">
+      <div className="msg you" id={`m-${m.id}`}>
         {(m.meta?.images?.length ?? 0) > 0 && (
           <div className={`msg-pics n${Math.min(4, m.meta!.images!.length)}`}>
             {m.meta!.images!.map((p) => <button key={p.id} type="button" onClick={() => onView(m.meta!.images!.map((q) => ({ src: `/api/chat-files/${q.id}`, name: q.name })), m.meta!.images!.indexOf(p))} aria-label={`View ${p.name}`}><img src={`/api/chat-files/${p.id}`} alt={p.name} loading="lazy" /></button>)}
@@ -751,11 +770,11 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
             <p className="faint">What came after stays as a branch: you can switch back to it.</p>
             <div className="msg-edit-b"><button type="button" className="btn ghost sm" onClick={() => setEditing(null)}>Cancel</button><button className="btn primary sm" disabled={!editing.trim()}>Send</button></div>
           </form>
-        ) : shown.trim() && <div className="bubble">{shown}</div>}
+        ) : <>{said && <blockquote className="you-q">{said}</blockquote>}{shown.trim() && <div className="bubble">{shown}</div>}</>}
         {editing === null && (ver || (onEdit && !hasFiles)) && (
           <div className="msg-acts you-acts">
             {ver && <Versions v={ver} onSwitch={onSwitch} what="version" />}
-            {onEdit && !hasFiles && <button type="button" className="btn quiet sm" aria-label="Edit this message" onClick={() => setEditing(shown)}><Icon name="edit" size={14} /></button>}
+            {onEdit && !hasFiles && <button type="button" className="btn quiet sm" aria-label="Edit this message" onClick={() => setEditing(full)}><Icon name="edit" size={14} /></button>}
           </div>
         )}
       </div>
