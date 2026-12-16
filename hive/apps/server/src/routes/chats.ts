@@ -411,7 +411,7 @@ export async function chatRoutes(app: FastifyInstance) {
   });
 
   const PIC = z.object({ name: z.string().max(200), mime: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']), data: z.string().max(7_000_000).regex(/^[A-Za-z0-9+/=]+$/) });
-  app.post<{ Params: { id: string } }>('/api/chats/:id/send', { bodyLimit: 24 * 1024 * 1024, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post<{ Params: { id: string } }>('/api/chats/:id/send', { bodyLimit: 40 * 1024 * 1024, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const u = requireUser(req);
     const c = own(u.id, req.params.id);
     const b = z.object({
@@ -420,12 +420,13 @@ export async function chatRoutes(app: FastifyInstance) {
       tool: z.enum(TOOLS).optional(),
       files: z.array(z.object({ name: z.string().max(200), text: z.string().max(200_000) })).max(5).optional(),
       images: z.array(PIC).max(4).optional(),
+      docs: z.array(z.object({ name: z.string().max(200), text: z.string().min(1).max(6_000_000), pages: z.number().int().min(1).max(5000).optional() })).max(3).optional(),
       retry: z.boolean().optional(),
       web: z.boolean().optional(),
       mode: z.enum(['single', 'all', 'swarm']).optional(),
       check: z.boolean().optional(),
       study: z.boolean().optional(),
-    }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0 || (x.images?.length ?? 0) > 0, 'Write a message.').parse(req.body);
+    }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0 || (x.images?.length ?? 0) > 0 || (x.docs?.length ?? 0) > 0, 'Write a message.').parse(req.body);
     const capped = dailyBlock(hive, u.id);
     if (capped) throw new HttpError(429, 'daily_limit', capped);
     const out = new PassThrough();

@@ -85,6 +85,7 @@ export function Chat() {
   const [files, setFiles] = useState<TextFile[]>([]);
   const [pics, setPics] = useState<PicFile[]>([]);
   const [reading, setReading] = useState(0);
+  const [page, setPage] = useState<[number, number] | null>(null);
   const [study, setStudy] = useState(() => new URLSearchParams(location.search).get('study') === '1');
   const [viewing, setViewing] = useState<{ src: string; name: string } | null>(null);
   const [team, setTeam] = useState(false);
@@ -239,7 +240,7 @@ export function Chat() {
       const res = await fetch(`/api/chats/${chatId}/send`, {
         method: 'POST', credentials: 'same-origin', signal: ctl.signal,
         headers: { 'x-hive': '1', 'content-type': 'application/json' },
-        body: JSON.stringify({ text: body, source: opts.source ?? source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry || !files.length ? undefined : files.map(({ name, text: tx }) => ({ name, text: tx })), images: opts.retry || !pics.length ? undefined : pics.map(({ name, mime, data }) => ({ name, mime, data })), retry: opts.retry || undefined, mode: md ?? 'single', study: study || undefined }),
+        body: JSON.stringify({ text: body, source: opts.source ?? source, web: opts.retry ? undefined : web || undefined, tool: t ?? undefined, files: opts.retry || !files.some((f) => !f.big) ? undefined : files.filter((f) => !f.big).map(({ name, text: tx }) => ({ name, text: tx })), docs: opts.retry || !files.some((f) => f.big) ? undefined : files.filter((f) => f.big).map(({ name, text: tx, pages }) => ({ name, text: tx, pages })), images: opts.retry || !pics.length ? undefined : pics.map(({ name, mime, data }) => ({ name, mime, data })), retry: opts.retry || undefined, mode: md ?? 'single', study: study || undefined }),
       });
       if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); throw new Error(j.message ?? 'Couldn’t send. Try again.'); }
       if (opts.retry) setMsgs((m) => (m.at(-1)?.role === 'assistant' ? m.slice(0, -1) : m));
@@ -300,11 +301,11 @@ export function Chat() {
     setReading((n) => n + all.length);
     await Promise.all(all.map(async (f) => {
       try {
-        const got = await readFile(f);
+        const got = await readFile(f, (n, of) => { if (of > 40 && (n % 10 === 0 || n === of)) setPage(n === of ? null : [n, of]); });
         if (got.kind === 'image') setPics((x) => (x.length >= 4 ? (toast({ kind: 'need', title: 'Up to 4 pictures per message' }), URL.revokeObjectURL(got.url), x) : [...x, got]));
         else setFiles((x) => (x.length >= 5 ? (toast({ kind: 'need', title: 'Up to 5 files per message' }), x) : [...x, got]));
       } catch (e) { toast({ kind: 'need', title: `${f.name || 'That file'} wasn’t added`, body: (e as Error).message }); }
-      finally { setReading((n) => n - 1); }
+      finally { setReading((n) => n - 1); setPage(null); }
     }));
     box.current?.focus();
   };
@@ -360,7 +361,7 @@ export function Chat() {
               <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPics((x) => { URL.revokeObjectURL(p.url); return x.filter((_, j) => j !== i); })}><Icon name="x" size={12} /></button>
             </span>
           ))}
-          {reading > 0 && <span className="cp-file reading" role="status"><span className="cp-ext"><span className="spin-dot" /></span><span className="cp-fmeta"><b>Reading {reading === 1 ? 'a file' : `${reading} files`}…</b><small>It stays on your device until you send</small></span></span>}
+          {reading > 0 && <span className="cp-file reading" role="status"><span className="cp-ext"><span className="spin-dot" /></span><span className="cp-fmeta"><b>Reading {reading === 1 ? 'a file' : `${reading} files`}…</b><small>{page ? `Page ${page[0]} of ${page[1]}` : 'It stays on your device until you send'}</small></span></span>}
         </div>
       )}
       {slashQ !== undefined && skills && (

@@ -2,7 +2,8 @@
 // Excel files (unzipped with the browser's own DecompressionStream, no library), and pictures (made smaller first).
 import { pdfText } from './pdf';
 
-export type TextFile = { kind: 'text'; name: string; text: string; info: string };
+/** `big`: longer than one message can carry. It's sent as a document the chat keeps and searches in parts for each question, citing pages. */
+export type TextFile = { kind: 'text'; name: string; text: string; info: string; big?: boolean; pages?: number };
 export type PicFile = { kind: 'image'; name: string; mime: string; data: string; url: string; info: string };
 export type Added = TextFile | PicFile;
 
@@ -11,31 +12,36 @@ const OFFICE = /\.(docx|pptx|xlsx)$/i;
 const PIC = /^image\/(jpeg|png|webp|gif)$/;
 export const ACCEPT = '.txt,.md,.csv,.tsv,.json,.pdf,.docx,.pptx,.xlsx,.html,.xml,.yaml,.yml,.sql,.log,.py,.js,.ts,.tsx,.jsx,.java,.go,.rs,.c,.cpp,.cs,.rb,.php,.css,.srt,.vtt,image/*,text/*';
 const MAX_TEXT = 60_000;
+const MAX_DOC = 6_000_000;
+const MB = 1024 * 1024;
+/** Text past one message's room becomes a searched document. */
+const asDoc = (f: { name: string; text: string; info: string; pages?: number }): TextFile =>
+  f.text.length > MAX_TEXT ? { kind: 'text', ...f, text: f.text.slice(0, MAX_DOC), big: true, info: `${f.info} · searched in parts` } : { kind: 'text', ...f };
 const kb = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const lines = (t: string) => `${t.split('\n').length.toLocaleString()} lines`;
 
 /** Reads one file. Throws a plain sentence when it can't. */
-export async function readFile(f: File): Promise<Added> {
+export async function readFile(f: File, onPage?: (n: number, of: number) => void): Promise<Added> {
   if (PIC.test(f.type) || /\.(jpe?g|png|webp|gif)$/i.test(f.name)) return readPicture(f);
   if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-    if (f.size > 30 * 1024 * 1024) throw new Error('PDFs up to 30 MB can be read.');
-    const r = await pdfText(f).catch(() => { throw new Error('This PDF couldn’t be opened. It may be locked with a password.'); });
+    if (f.size > 50 * MB) throw new Error('PDFs up to 50 MB can be read.');
+    const r = await pdfText(f, onPage).catch(() => { throw new Error('This PDF couldn’t be opened. It may be locked with a password.'); });
     if (!r.text.trim()) throw new Error('This PDF has no text in it (it may be scanned pages). Add the pages as pictures instead.');
-    return { kind: 'text', name: f.name, text: r.text, info: `${r.pages} page${r.pages === 1 ? '' : 's'}${r.read < r.pages ? `, first ${r.read} read` : ''}` };
+    return asDoc({ name: f.name, text: r.text, pages: r.pages, info: `${r.pages} page${r.pages === 1 ? '' : 's'}${r.read < r.pages ? `, first ${r.read} read` : ''}` });
   }
   if (OFFICE.test(f.name)) {
-    if (f.size > 20 * 1024 * 1024) throw new Error('Office files up to 20 MB can be read.');
+    if (f.size > 50 * MB) throw new Error('Office files up to 50 MB can be read.');
     const zip = await unzip(new Uint8Array(await f.arrayBuffer())).catch(() => { throw new Error('This file couldn’t be opened. Save it again and try once more.'); });
     const ext = f.name.split('.').pop()!.toLowerCase();
     const r = ext === 'docx' ? await docx(zip) : ext === 'pptx' ? await pptx(zip) : await xlsx(zip);
     if (!r.text.trim()) throw new Error('There’s no text in this file.');
-    return { kind: 'text', name: f.name, text: r.text.slice(0, MAX_TEXT), info: r.info };
+    return asDoc({ name: f.name, text: r.text, info: r.info });
   }
   if (TEXT_FILE.test(f.name) || f.type.startsWith('text/') || f.type === 'application/json') {
-    if (f.size > 1024 * 1024) throw new Error('Text files up to 1 MB can be read.');
+    if (f.size > 10 * MB) throw new Error('Text files up to 10 MB can be read.');
     const text = await f.text();
     if (/\u0000/.test(text.slice(0, 2000))) throw new Error('This doesn’t look like a text file.');
-    return { kind: 'text', name: f.name, text: text.slice(0, MAX_TEXT), info: `${kb(f.size)} · ${lines(text)}` };
+    return asDoc({ name: f.name, text, info: `${kb(f.size)} · ${lines(text)}` });
   }
   throw new Error('Text, code, PDF, Word, PowerPoint, Excel and pictures can be added.');
 }

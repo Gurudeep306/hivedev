@@ -604,6 +604,17 @@ export const chatFiles = sqliteTable('chat_files', {
   data: blob('data', { mode: 'buffer' }).notNull(),
   createdAt: createdAt(),
 }, (t) => [index('chat_files_chat').on(t.chatId)]);
+/** Long documents in a chat (up to ~500 pages), cut into parts that are searched for each question (chat/docs.ts). */
+export const chatDocs = sqliteTable('chat_docs', {
+  id: text('id').primaryKey(),
+  chatId: text('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  pages: integer('pages'),
+  chars: integer('chars').notNull(),
+  parts: text('parts', { mode: 'json' }).notNull().$type<{ p: string; t: string }[]>(),
+  createdAt: createdAt(),
+}, (t) => [index('chat_docs_chat').on(t.chatId)]);
 export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[];
   /** Ask-all: every AI's answer as a vote card; `picked` is the winner you chose. */
   edited?: boolean;

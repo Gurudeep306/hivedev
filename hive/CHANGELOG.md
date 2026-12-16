@@ -19,6 +19,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   mic and send buttons wrap together on the smallest phones. Scout now moves out of the way of the message box.
 
 ### Added
+- **Long documents.** PDFs and Office files up to 50 MB or 500 pages (text files up to 10 MB). A long one stays with the
+  chat and is searched in parts for every question, so the AI reads the pages that matter and cites them, like (p. 217).
+- **Scheduled asks.** Settings → Chat & AI → Schedules: a question asked daily or weekly at your time; the answer lands in
+  a new chat, your Inbox and a push (up to 10).
+- **Prompt library.** Library → Prompts: anyone can share a prompt, everyone can use it, admins can hide one.
 - **Every model on every key in the chat picker.** Grouped by service, with Free or Paid and what each can do (pictures,
   tools, thinking); paid ones stay locked behind the ₹0 guard. Settings → Chat & AI → *What Auto uses*: **Best possible**
   (the best-scoring free model on each key for the kind of ask) or **Only my picks**.

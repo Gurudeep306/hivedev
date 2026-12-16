@@ -1,8 +1,9 @@
 // Reads the text of a PDF in the browser. pdf.js loads only when you attach a PDF.
-const MAX_PAGES = 80;
-const MAX_CHARS = 60_000;
+// Up to 500 pages: a long PDF isn't sent whole, Hive searches it in parts for each question (see files.ts, BIG).
+const MAX_PAGES = 500;
+const MAX_CHARS = 6_000_000;
 
-export async function pdfText(file: File): Promise<{ text: string; pages: number; read: number }> {
+export async function pdfText(file: File, onPage?: (n: number, of: number) => void): Promise<{ text: string; pages: number; read: number }> {
   const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), disableFontFace: true }).promise;
@@ -23,6 +24,7 @@ export async function pdfText(file: File): Promise<{ text: string; pages: number
       const text = lines.join('\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       if (text) { parts.push(`[Page ${i}]\n${text}`); size += text.length; }
       read = i;
+      onPage?.(i, doc.numPages);
       page.cleanup();
     }
   } finally { void doc.cleanup(); }

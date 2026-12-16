@@ -470,5 +470,10 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   the password in `x-share-password`.
 - **Project notes:** settings key `chat.notes.<user>.<folder>`; `GET/PUT /api/chat/folders/:folder/notes`.
 - **Skills menu:** `GET /api/chat/skills`.
-- **Still to build from round 3:** scheduled asks, prompt library, big files (50 MB / 500 pages) searched in parts.
+- **Scheduled asks** (`chat/schedule.ts`, table `scheduled_asks`, job every 60 s, 10 per person): answer goes to a new chat, Inbox and push.
+- **Prompt library** (`routes/prompts.ts`, Library → Prompts): members publish (20/hour), admins hide, authors delete.
+- **Long documents** (`chat/docs.ts`, table `chat_docs`): files past 60k characters are sent as `docs`, cut into ~1,400-character
+  parts by `[Page n]` marks, and searched (BM25) on every turn; the top parts (~14k characters) go in the system prompt with
+  their pages, and the AI is told to cite them. Up to 5 per chat, 3 per message, 6M characters each. Browser reads up to 500 pages.
+- **Still to build from round 3:** a free AI voice when a key offers one (read aloud uses the browser's voice for now).
 - **Budget:** all CSS ~63.3 / 64 KB gzipped: new screens must reuse existing classes.
