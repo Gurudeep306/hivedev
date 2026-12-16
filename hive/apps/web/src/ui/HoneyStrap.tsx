@@ -8,14 +8,15 @@ import { BeeShape, ease, hexPts, reduced } from './Bees';
  * With the pointer over the art, the whole swarm leaves its work and circles it in loose rings (farther bees lag, so
  * they stream behind a moving pointer), and the cells under the pointer and under each bee glow honey, fading slowly
  * after it passes. Hold the pointer still and the bees land on the cells around it and fill them. On touch, a tap does
- * the same where you tap. Reduced motion: still picture, resting bees only.
+ * the same where you tap. No bee ever sits still: one working a cell fans its wings and bobs as it fills, and the cell
+ * glows under it; golden dust drifts up through the honey light. Reduced motion: a still picture with two resting bees.
  * The comb and the honey are drawn once (memoised); only the bees and newly filled cells change.
  */
 
 type Cell = { id: string; x: number; y: number; k: number; cap: boolean; i: number };
 type Mode = 'work' | 'swarm' | 'land' | 'perch';
 type Fill = { c: Cell; drain: boolean; at: number };
-type Flight = { x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: Cell; a: number; bank: number; alt: number; mode: Mode };
+type Flight = { still?: boolean; x: number; y: number; fx: number; fy: number; tx: number; ty: number; cx: number; cy: number; t0: number; dur: number; rest: number; target?: Cell; a: number; bank: number; alt: number; mode: Mode };
 
 const W = 900, H = 1100, R = 24;
 const FULL = 0.55, EDGE = 0.24, SPILL = 0.06;
@@ -51,7 +52,7 @@ function Honey({ c, hr }: { c: Cell; hr: number }) {
   );
 }
 
-export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: { fly?: number; beeSize?: number }) {
+export const HoneyStrap = memo(function HoneyStrap({ fly = 9, beeSize = 2.5 }: { fly?: number; beeSize?: number }) {
   const cells = useMemo(comb, []);
   const hr = R * 0.9;
   const full = useMemo(() => cells.filter((c) => c.k >= FULL), [cells]);
@@ -87,11 +88,23 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
     let raf = 0, visible = true, last = performance.now();
     const P = pointer.current;
     const claimed = new Set<string>();
-    // bees prefer cells that still need honey; once the strap is full they just visit it
-    const pick = (): Cell => {
-      const open = edge.filter((c) => !done.current.has(c.id));
-      const from = open.length ? open : full;
-      return from[Math.floor(Math.random() * from.length)]!;
+    const release = (f: Flight) => { if (f.target) claimed.delete(f.target.id); };
+    // Bees prefer cells that still need honey (once the strap is full they just visit it). Each claims its own cell,
+    // and of a few candidates takes the one farthest from the other bees, so they spread along the strap.
+    let fl: Flight[] = [];
+    const pick = (f?: Flight): Cell => {
+      if (f) release(f);
+      const open = edge.filter((c) => !done.current.has(c.id) && !claimed.has(c.id));
+      const from = open.length ? open : full.filter((c) => !claimed.has(c.id));
+      let best = from[0]!, bd = -1;
+      for (let n = 0; n < 6; n++) {
+        const c = from[Math.floor(Math.random() * from.length)]!;
+        let d = Infinity;
+        for (const o of fl) if (o !== f && o.target) d = Math.min(d, Math.hypot(o.target.x - c.x, o.target.y - c.y));
+        if (d > bd) { bd = d; best = c; }
+      }
+      claimed.add(best.id);
+      return best;
     };
     /** A cell near the pointer for this bee: the closest one nobody has filled or claimed, else the closest unclaimed one. */
     const near = (): Cell | undefined => {
@@ -109,10 +122,10 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
       Object.assign(f, { fx: f.x, fy: f.y, tx, ty, target: t, t0: now, dur: (quick ? 500 + dist * 4 : 1500 + dist * 6) + Math.random() * (quick ? 250 : 700), rest: 0, cx: (f.x + tx) / 2 - (dy / dist) * bend, cy: (f.y + ty) / 2 + (dx / dist) * bend });
     };
     const now0 = performance.now();
-    const fl: Flight[] = start.map((c, i) => { const f = { x: c.x, y: c.y, a: 0, bank: 0, alt: 1, mode: 'work' } as Flight; plan(f, now0 - i * 600, pick()); return f; });
+    fl = start.map((c) => ({ x: c.x, y: c.y, a: 0, bank: 0, alt: 1, mode: 'work' }) as Flight);
+    fl.forEach((f, i) => plan(f, now0 - i * 600, pick(f)));
     const trails: [number, number][][] = fl.map(() => []);
     const fill = (c: Cell) => { if (c.k < FULL && !done.current.has(c.id)) { done.current.add(c.id); setFilled((xs) => [...xs, { c, drain: c.k < EDGE, at: performance.now() }]); } };
-    const release = (f: Flight) => { if (f.target) claimed.delete(f.target.id); };
     // The light under the pointer and the bees: one number per cell, eased up fast and back down slowly. Only lit cells
     // are drawn, by a small pool of polygons that move to whichever cells are lit (the comb has ~660 cells).
     const lit = new Float32Array(cells.length), shown = new Uint8Array(cells.length);
@@ -137,8 +150,8 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
       fl.forEach((f, i) => {
         const g = beeEls.current[i]; if (!g) return;
         let nx = f.x, ny = f.y;
-        if (!P.on && f.mode !== 'work') { release(f); f.mode = 'work'; plan(f, now, pick()); }
-        if (P.on && f.mode === 'work') f.mode = 'swarm';
+        if (!P.on && f.mode !== 'work') { f.mode = 'work'; plan(f, now, pick(f)); }
+        if (P.on && f.mode === 'work') { release(f); f.target = undefined; f.mode = 'swarm'; }
         if (P.on && !rest && (f.mode === 'land' || f.mode === 'perch')) { release(f); f.mode = 'swarm'; }
         if (P.on && rest && f.mode === 'swarm') { const c = near(); if (c) { claimed.add(c.id); f.mode = 'land'; plan(f, now - i * 90, c); } }
         if (f.mode === 'swarm') {
@@ -149,7 +162,7 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
           ny = f.y + (ty - f.y) * k + Math.cos(now / 140 + i) * 0.6;
         } else if (f.rest > 0) {
           f.rest -= dt; ny = f.y + Math.sin(now / 130 + i) * 0.3;
-          if (f.rest <= 0) { if (f.mode === 'perch') { release(f); f.mode = 'swarm'; } else plan(f, now, pick()); }
+          if (f.rest <= 0) { if (f.mode === 'perch') { release(f); f.mode = 'swarm'; } else plan(f, now, pick(f)); }
         } else {
           const p = Math.min(1, Math.max(0, (now - f.t0) / f.dur)), e = ease(p), u = 1 - e;
           nx = u * u * f.fx + 2 * u * e * f.cx + e * e * f.tx + Math.sin(now / 90 + i * 2) * 0.8 * (1 - p);
@@ -157,7 +170,7 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
           if (p >= 1) {
             const c = f.target;
             if (f.mode === 'land') { f.mode = 'perch'; f.rest = 800 + Math.random() * 900; if (c) fill(c); }
-            else { f.rest = 900 + Math.random() * 1500; if (c && c.k < FULL) fill(c); }
+            else { f.rest = 700 + Math.random() * 700; if (c && c.k < FULL) fill(c); }
           }
         }
         const vx = nx - f.x, vy = ny - f.y, flying = Math.hypot(vx, vy) > 0.25;
@@ -169,13 +182,16 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
         if (flying) tr.push([nx, ny]); else tr.shift();
         if (tr.length > 22) tr.shift();
         trailEls.current[i]?.setAttribute('d', tr.length > 1 ? 'M' + tr.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L') : '');
-        g.classList.toggle('resting', !flying);
+        if (f.still !== !flying) { f.still = !flying; g.classList.toggle('resting', f.still); }
         // A soft shadow on the comb: it drifts away and fades as the bee climbs, and tucks in under it when it lands.
         f.alt += ((flying ? 1 : 0) - f.alt) * Math.min(1, dt / 260);
         shadowEls.current[i]?.setAttribute('transform', `translate(${(f.x + 4 + f.alt * 16).toFixed(1)} ${(f.y + 7 + f.alt * 24).toFixed(1)}) scale(${(1 + f.alt * 0.45).toFixed(2)})`);
         shadowEls.current[i]?.setAttribute('opacity', (0.5 - f.alt * 0.26).toFixed(2));
         const flip = Math.abs((((f.a % 360) + 360) % 360) - 180) < 90;
-        g.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.a.toFixed(1)}) scale(1 ${((flip ? -1 : 1) * (1 - f.bank * 0.3)).toFixed(3)})`);
+        // Working a cell: the bee rocks and dips its head into the honey in short pumps, never frozen.
+        const pump = f.still ? Math.max(0, Math.sin(now / 150 + i * 1.9)) : 0, wig = f.still ? Math.sin(now / 230 + i * 1.3) * 7 : 0;
+        const rad = (f.a * Math.PI) / 180, dip = pump * 1.6;
+        g.setAttribute('transform', `translate(${(f.x + Math.cos(rad) * dip).toFixed(1)} ${(f.y + Math.sin(rad) * dip).toFixed(1)}) rotate(${(f.a + wig).toFixed(1)}) scale(1 ${((flip ? -1 : 1) * (1 - f.bank * 0.3)).toFixed(3)})`);
       });
       // Light: the pointer lights a round patch of comb; a bee with the swarm warms the cell it flies over.
       const up = Math.min(1, dt / 70), down = Math.exp(-dt / 700);
@@ -183,7 +199,8 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
         const c = cells[j]!;
         let t = 0;
         if (P.on) { const d = Math.hypot(c.x - P.x, c.y - P.y); if (d < LIGHT) t = Math.pow(1 - d / LIGHT, 1.4); }
-        if (P.on) for (const f of fl) { if (f.mode === 'work') continue; const d = Math.hypot(c.x - f.x, c.y - f.y); if (d < BEE_LIGHT) t = Math.max(t, 0.38 * (1 - d / BEE_LIGHT)); }
+        // a bee with the swarm warms the cells it passes; any bee working a cell makes that cell glow
+        for (const f of fl) { if (!(f.still || (P.on && f.mode !== 'work'))) continue; const d = Math.hypot(c.x - f.x, c.y - f.y); if (d < BEE_LIGHT) t = Math.max(t, (f.still ? 0.5 : 0.38) * (1 - d / BEE_LIGHT)); }
         const v = lit[j]!;
         if (!t && !v) continue;
         const n = t > v ? v + (t - v) * up : Math.max(t, v * down);
@@ -242,11 +259,12 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
         {full.map((c) => <g key={c.id} className="hy-g" style={delay(c)}><Honey c={c} hr={hr} /></g>)}
         <rect className="fade" x="0" y="0" width={W} height="200" fill={`url(#${ids}-top)`} />
         <rect className="fade" x="0" y={H - 330} width={W} height="330" fill={`url(#${ids}-bot)`} />
-        {sitters.map((c, i) => <ellipse key={'ss' + i} className="bshadow" cx={c.x + 3} cy={c.y + 5} rx="13" ry="5.5" opacity=".5" fill={`url(#${ids}-sh)`} />)}
-        {sitters.map((c, i) => <g key={'s' + i} className="sitter" transform={`translate(${c.x - 3} ${c.y - 2}) rotate(${i ? 200 : -24})${i ? ' scale(1 -1)' : ''}`}><BeeShape s={1.5} /></g>)}
+        {still && sitters.map((c, i) => <ellipse key={'ss' + i} className="bshadow" cx={c.x + 3} cy={c.y + 5} rx="13" ry="5.5" opacity=".5" fill={`url(#${ids}-sh)`} />)}
+        {still && sitters.map((c, i) => <g key={'s' + i} className="sitter" transform={`translate(${c.x - 3} ${c.y - 2}) rotate(${i ? 200 : -24})${i ? ' scale(1 -1)' : ''}`}><BeeShape s={1.5} /></g>)}
       </>
     );
-  }, [cells, full, edge, hr, ids, sitters]);
+  }, [cells, full, edge, hr, ids, sitters, still]);
+  const motes = useMemo(() => Array.from({ length: 18 }, (_, i) => { const x = 60 + ((i * 0.618) % 1) * (W - 120); return { x, y: lineY(x) + ((i * 0.37) % 1 - 0.5) * 140, r: 1 + (i % 3) * 0.6, d: -((i * 1370) % 9000), t: 7000 + (i % 5) * 1300, dx: ((i % 4) - 1.5) * 14 }; }), []);
   // The light sweep along the honey, clipped to the honey cells (a clip is much cheaper to redraw than a mask).
   const shine = useMemo(() => (
     <>
@@ -255,8 +273,10 @@ export const HoneyStrap = memo(function HoneyStrap({ fly = 7, beeSize = 2.5 }: {
         <linearGradient id={`${ids}-sheen`} x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".5" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
       </defs>
       <g clipPath={`url(#${ids}-honey)`} className="sheen-g"><rect className="sheen" x="-200" y="-200" width="260" height={H + 400} fill={`url(#${ids}-sheen)`} /></g>
+      {/* golden dust drifting up through the light over the honey */}
+      {motes.map((m, i) => <circle key={i} className="mote" cx={m.x} cy={m.y} r={m.r} style={{ '--md': `${m.d}ms`, '--mt': `${m.t}ms`, '--mx': `${m.dx}px` } as React.CSSProperties} />)}
     </>
-  ), [full, hr, ids]);
+  ), [full, hr, ids, motes]);
 
   // Three layers, so a moving bee never makes the browser redraw the comb: the comb and honey (drawn once and kept
   // as a picture), the light sweep, and a live layer with only what moves. No blur filters in the live layer.
