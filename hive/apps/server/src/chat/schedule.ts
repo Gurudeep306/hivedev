@@ -3,6 +3,7 @@ import type { Hive } from '../app.js';
 import { chats, scheduledAsks, users } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
 import { sendPush } from '../push.js';
+import { dailyBlock } from '../lib/policy.js';
 
 export type Schedule = typeof scheduledAsks.$inferSelect;
 export const MAX_SCHEDULES = 10;
@@ -36,6 +37,15 @@ export const zoneOf = (hive: Hive, userId: string) => hive.db.select({ tz: users
 
 /** Asks one scheduled question now: into its chat (made on first run), then a card in the Inbox and a push. */
 export async function runSchedule(hive: Hive, s: Schedule): Promise<{ ok: boolean; chatId: string }> {
+  // A disabled account is never asked for; a day's request limit counts scheduled asks too.
+  const who = hive.db.select({ off: users.disabledAt }).from(users).where(eq(users.id, s.userId)).get();
+  if (!who || who.off) return { ok: false, chatId: s.chatId ?? '' };
+  const capped = dailyBlock(hive, s.userId);
+  if (capped) {
+    hive.db.update(scheduledAsks).set({ lastAt: Date.now(), lastOk: false }).where(eq(scheduledAsks.id, s.id)).run();
+    hive.engine.inbox.notify(s.userId, `Your ${s.every} ask was skipped`, { topic: 'schedule', body: capped, ref: { link: '/settings/chat', scheduleId: s.id } });
+    return { ok: false, chatId: s.chatId ?? '' };
+  }
   let chatId = s.chatId && hive.chat.get(s.userId, s.chatId) ? s.chatId : null;
   if (!chatId) {
     chatId = hive.chat.create(s.userId, s.text.slice(0, 80)).id;

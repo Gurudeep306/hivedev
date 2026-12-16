@@ -50,4 +50,27 @@ describe('Scheduled asks', () => {
     expect((await c.req('PATCH', `/api/chat/schedules/${s.id}`, { enabled: false })).json.schedule.enabled).toBe(false);
     expect((await c.del(`/api/chat/schedules/${s.id}`)).status).toBe(200);
   });
+
+  it('a scheduled ask counts toward the daily limit and never runs for a disabled account', async () => {
+    const fake = fakeProviders();
+    t = await makeApp({}, { fetch: fake.fetch });
+    const { c } = await setupOwner(t);
+    const m = await invite(c, 'member', 'mara');
+    const s = (await m.c.post('/api/chat/schedules', { text: 'A fact a day', every: 'daily', minute: 480 })).json.schedule;
+    const due = () => t.app.hive.db.update(scheduledAsks).set({ nextAt: Date.now() - 1 }).where(eq(scheduledAsks.id, s.id)).run();
+    const calls = () => fake.calls.filter((x) => x.url.includes('pollinations')).length;
+    // A daily cap of 1, already used by a chat: the ask is skipped, with a card saying why, and no AI is called.
+    expect((await c.put('/api/admin/limits', { all: { daily: 1, ais: null }, people: {} })).status).toBe(200);
+    await m.c.post(`/api/chats/${(await m.c.post('/api/chats')).json.chat.id}/send`, { text: 'hi' });
+    due(); const before = calls();
+    await scheduleTick(t.app.hive);
+    expect(calls()).toBe(before);
+    expect((await m.c.get('/api/chat/schedules')).json.schedules[0].lastOk).toBe(false);
+    expect(JSON.stringify((await m.c.get('/api/inbox')).json)).toContain('was skipped');
+    // A disabled account: nothing at all.
+    expect((await c.put('/api/admin/limits', { all: { daily: null, ais: null }, people: {} })).status).toBe(200);
+    t.app.hive.db.update(users).set({ disabledAt: Date.now() }).where(eq(users.id, m.id)).run();
+    due(); await scheduleTick(t.app.hive);
+    expect(calls()).toBe(before);
+  });
 });
