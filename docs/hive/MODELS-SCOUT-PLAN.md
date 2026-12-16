@@ -107,3 +107,9 @@ Build in this order, one push each with screenshots: **1 picker + side bar → 2
   - Daily or weekly asks, delivered to Inbox, push and chat (no email for now).
   - Export as Markdown, PDF or Word; share links with an expiry and a password; project memory across chats.
   - Voice: the browser's voice now, a free AI voice when a key allows.
+
+## Answers, round 4 (16 Dec 2026): every model from every key
+- **Order:** finish Scout and push it, then this, then chat extras.
+- **The problem:** each key gives the chat picker one model, although Groq, OpenRouter and others reach many.
+- **Picker:** list every model of every connected key, always, grouped by service, with logo, Free or Paid, and what it can do (pictures, tools, thinks). Search on top. Paid models stay behind the ₹0 guard.
+- **Auto:** you choose in Settings → Chat & AI. "Best possible" ranks every free model you can reach by public scores for the kind of ask; "Only my picks" uses the one model set on each key.

@@ -13,6 +13,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
 
 ### Added
+- **Scout on every page.** A realistic queen bee, seen from above, perches at the edge of the screen. Drag her to
+  any edge and she stays there; Ctrl + . hides her and brings her back. Open her for a chat: explain this page,
+  check your limits and AIs, or say what you want. To start a chat, a Team up or a project she shows a plan in
+  the thread and acts only after you press OK. Everything she did is in her Log, and each one can be undone for a
+  day. Voice: speak instead of typing, and have answers read aloud (the browser's own voice). Tips are rare: at most
+  one a day, on a page you haven't seen. All motion stops with reduced motion.
 - **Builder: make a site, app or script by chatting.** (Builder in the side menu.)
   - Start four ways: describe it, a template, a GitHub repository, or files and folders from your device.
   - Templates: a website or landing page, a web app with sign-in and a database, an installable app (PWA), and a

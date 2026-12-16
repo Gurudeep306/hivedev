@@ -341,9 +341,30 @@ document.getElementById('contact-form').addEventListener('submit', (e) => {
   document.getElementById('thanks').hidden = false;
   e.target.reset();
 });`;
+/** For a project that started blank: the page's own styles and form script, which the site template would have had. */
+const BASE_CSS = `:root { --bg: #fbf7f0; --ink: #2b2118; --soft: #7a6a5a; --line: #e8dccb; --accent: #b5651d; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.6 Georgia, 'Times New Roman', serif; background: var(--bg); color: var(--ink); }
+a { color: inherit; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 18px 6vw; border-bottom: 1px solid var(--line); }
+.top nav { display: flex; gap: 22px; } .top nav a { text-decoration: none; color: var(--soft); }
+.brand { font-weight: 700; text-decoration: none; font-size: 20px; }
+.hero { padding: 12vh 6vw 10vh; max-width: 900px; }
+.eyebrow { color: var(--accent); letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1.05; margin: 8px 0 18px; }
+.lede { font-size: 20px; color: var(--soft); max-width: 40ch; }
+.cta { display: inline-block; margin: 18px 12px 0 0; padding: 12px 22px; border-radius: 999px; background: var(--ink); color: var(--bg); text-decoration: none; }
+.cta.ghost { background: none; color: var(--ink); border: 1px solid var(--ink); }
+section { padding: 6vh 6vw; border-top: 1px solid var(--line); }
+form { display: grid; gap: 12px; max-width: 460px; }
+input, textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+button { font: inherit; padding: 12px 22px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+.thanks { color: var(--accent); }
+footer { padding: 4vh 6vw; color: var(--soft); border-top: 1px solid var(--line); }`;
 export function builderAnswer(last: string) {
   if (/test|total/i.test(last)) return `Added an order total that charges ₹40 delivery under ₹500, and two tests for it. The page loads it before the form script.\n\n=== FILE: order.js ===\n${ORDER_JS}\n=== END ===\n=== FILE: order.test.js ===\n${ORDER_TEST}\n=== END ===\n=== FILE: index.html ===\n${BAKERY_HTML.replace('<script src="script.js"></script>', '<script src="order.js"></script>\n  <script src="script.js"></script>')}\n=== END ===\n=== FILE: script.js ===\n${SCRIPT_JS}\n=== END ===`;
-  return `Turned the page into Crumb & Co.'s: a bakery hero, a menu with prices, opening hours and an order form. The menu styles are in their own file.\n\n=== FILE: index.html ===\n${BAKERY_HTML}\n=== END ===\n=== FILE: menu.css ===\n${MENU_CSS}\n=== END ===`;
+  const extra = last.includes('=== FILE: styles.css ===') ? '' : `\n=== FILE: styles.css ===\n${BASE_CSS}\n=== END ===\n=== FILE: script.js ===\n${SCRIPT_JS}\n=== END ===`;
+  return `Turned the page into Crumb & Co.'s: a bakery hero, a menu with prices, opening hours and an order form. The menu styles are in their own file.\n\n=== FILE: index.html ===\n${BAKERY_HTML}\n=== END ===\n=== FILE: menu.css ===\n${MENU_CSS}\n=== END ===${extra}`;
 }
 
 export function demoAnswer(last: string, system = '', model = '', first = ''): string {

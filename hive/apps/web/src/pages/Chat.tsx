@@ -103,13 +103,16 @@ export function Chat() {
   }, [id]);
   // A model clicked in the side bar (/?ai=…) starts the new chat with it.
   const picked = useRef(false);
+  const autoSend = useRef<string | null>(null);
   useEffect(() => {
     // “Try it” on the Models page also brings the question (?q=…), ready to send.
     const ai = params.get('ai'), q = params.get('q');
     if (!ai && !q) return;
     if (ai) { picked.current = true; setSource(ai); }
     if (q) setText(q.slice(0, 4000));
-    const p = new URLSearchParams(params); p.delete('ai'); p.delete('q'); setParams(p, { replace: true });
+    // Scout made this chat after your OK (?send=1): it asks for you.
+    if (q && params.get('send') === '1') autoSend.current = q.slice(0, 4000);
+    const p = new URLSearchParams(params); p.delete('ai'); p.delete('q'); p.delete('send'); setParams(p, { replace: true });
   }, [params, setParams]);
   useEffect(() => { localStorage.setItem('hive.chat.source', source); }, [source]);
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
@@ -131,6 +134,11 @@ export function Chat() {
     }, () => { toast({ kind: 'fail', title: 'That chat doesn’t exist' }); nav('/'); }).finally(() => setLoading(false));
   }, [id, nav, toast]);
   useEffect(() => () => stop.current?.abort(), []);
+  useEffect(() => {
+    if (!autoSend.current || loading || !id || msgs.length) return;
+    const t = autoSend.current; autoSend.current = null;
+    void send({ text: t });
+  }, [loading, id, msgs.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Everything Scout made in this chat, oldest first; the live answer's too.
   const arts = useMemo(() => {

@@ -148,6 +148,13 @@
       "when": 1797404910457,
       "tag": "0020_builder",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797408662916,
+      "tag": "0021_scout_actions",
+      "breakpoints": true
     }
   ]
 }

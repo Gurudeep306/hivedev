@@ -435,3 +435,22 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   zip). `?view=code|map|timeline&file=path` opens a pane directly. Styles: `styles/builder.css` (lazy).
 - Demo: three projects; "Crumb & Co. bakery" has an open task with two AI changes and is linked to `acme/docs`. The
   demo AI answers builder asks with whole files. The demo now reports the model it was asked for.
+
+## Models plan, part 6: Scout on every page
+- **Web:** `apps/web/src/scout/`. `Dock.tsx` is the perched bee plus the chat panel; it is lazy-loaded by `ui/Shell.tsx`
+  900 ms after the page loads. `Queen.tsx` is the top-down queen (SVG). `pages.ts` holds the hand-written
+  "Explain this page" text. Styles: `styles/scout.css` (lazy).
+  - Position, hidden, tips, voice and the "seen pages" list live in localStorage (`hive.scout.*`).
+  - `#scout` in a URL opens the panel; the UI audit uses `/library#scout`.
+  - A chat Scout starts opens `/c/<id>?q=…&send=1`; `pages/Chat.tsx` sends that question once.
+- **Server:** `src/scout/helper.ts`.
+  - `planFor(text)` reads the ask by rules (no AI): explain, limits, open, chat, teamup or build.
+  - `Helper.run` does it after your OK; `Helper.undo` takes it back within a day.
+  - Each action is logged in the `scout_actions` table (migration `0021_scout_actions.sql`).
+  - Routes in `routes/scout.ts`: `POST /api/scout/plan`, `POST /api/scout/do` (members and up),
+    `GET /api/scout/log`, `POST /api/scout/log/:id/undo`.
+  - Test: `test/scout-helper.test.ts`.
+- The older Scout (runs agent on Build → Overview) is unchanged.
+- **Budget:** all CSS is ~62.6 / 64 KB gzipped. The next parts need room: trim older page styles first.
+- **Next (owner's round 4):** every model of every connected key in the chat picker, grouped by service;
+  Auto setting "Best possible" or "Only my picks". Then chat extras.

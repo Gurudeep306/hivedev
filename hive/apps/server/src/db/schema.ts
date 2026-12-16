@@ -510,6 +510,19 @@ export const scoutMessages = sqliteTable('scout_messages', {
 }, (t) => [index('scout_user_at').on(t.userId, t.at)]);
 export type ScoutRef = { runId?: string; projectId?: string; workOrderId?: string; playbookId?: string; choices?: { id: string; label: string }[]; pending?: string; tone?: 'done' | 'need' | 'fail' | 'work' };
 
+/** What Scout did for you after you said OK (a chat, a Team up, a project), so you can see it and undo it. */
+export const scoutActions = sqliteTable('scout_actions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['chat', 'teamup', 'build'] }).notNull(),
+  label: text('label').notNull(),
+  /** The chat or project it made. */
+  targetId: text('target_id').notNull(),
+  link: text('link').notNull(),
+  undoneAt: integer('undone_at'),
+  at: integer('at').notNull(),
+}, (t) => [index('scout_actions_user_at').on(t.userId, t.at)]);
+
 /** Chat: plain conversations with any AI. What a reply makes (slides, a document, a chart…) lives in its text as fenced blocks. */
 export const chats = sqliteTable('chats', {
   id: text('id').primaryKey(),

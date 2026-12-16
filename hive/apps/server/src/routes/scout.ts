@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { requireStepUp, requireUser } from '../auth/session.js';
+import { requireRole, requireStepUp, requireUser } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { setSetting } from '../lib/settings.js';
 import { scoutSettings } from '../scout/scout.js';
+import { planFor } from '../scout/helper.js';
 
 /** Scout: your conversation, your message, and Scout's switch and limits. */
 export async function scoutRoutes(app: FastifyInstance) {
@@ -41,5 +42,30 @@ export async function scoutRoutes(app: FastifyInstance) {
     const u = requireUser(req);
     hive.scout.clear(u.id);
     return { ok: true };
+  });
+
+  // ── Scout on every page: plan, OK, do, undo ──
+  app.post('/api/scout/plan', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
+    requireUser(req);
+    const b = z.object({ text: z.string().trim().min(1).max(4000) }).parse(req.body);
+    return { plan: planFor(b.text) };
+  });
+
+  app.post('/api/scout/do', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const u = requireRole(req, 'member');
+    const b = z.object({ kind: z.enum(['chat', 'teamup', 'build']), text: z.string().trim().min(1).max(8000), name: z.string().trim().max(80).optional() }).parse(req.body);
+    const r = hive.helper.run(u.id, b.kind, b.text, { name: b.name, sessionId: req.session?.id });
+    audit(req, `scout.did_${b.kind}`, r.entry.id, {});
+    return r;
+  });
+
+  app.get('/api/scout/log', async (req) => ({ log: hive.helper.log(requireUser(req).id) }));
+
+  app.post<{ Params: { id: string } }>('/api/scout/log/:id/undo', async (req) => {
+    const u = requireUser(req);
+    const id = z.object({ id: z.string().min(1).max(40) }).parse(req.params).id;
+    const entry = hive.helper.undo(u.id, id);
+    audit(req, 'scout.undid', id, {});
+    return { entry };
   });
 }

@@ -1,5 +1,5 @@
 import { Palette } from './Palette';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { get, post, type Me } from '../api';
 import { connectLive, disconnectLive, useLive } from '../live';
@@ -12,6 +12,9 @@ import { LATEST, markSeen, RELEASES, seenLatest } from '../whatsnew';
 import { DEMO } from '../demo/flag';
 import { ChatList } from '../chat/ChatList';
 import { ModelsPanel } from '../chat/Models';
+
+/** Scout, the queen bee on every page: loaded once the page has settled, so it never slows the first paint. */
+const ScoutDock = lazy(() => import('../scout/Dock'));
 
 const GROUPS: Record<string, string> = { '': 'Chat', c: 'Chat', build: 'Build', library: 'Chat', study: 'Chat', radar: 'Chat', 'team-ups': 'Chat', make: 'Build', models: 'AI', inbox: 'Today', runs: 'Work', projects: 'Work', work: 'Work', playbooks: 'Work', review: 'Work', bridges: 'AI', agents: 'AI', keyring: 'AI', fuel: 'AI', extensions: 'AI', settings: 'Account', teams: 'Account', admin: 'Admin', control: 'Admin' };
 const SUB: Record<string, string> = { memory: 'Memory', scout: 'Scout', notifications: 'Notifications', activity: 'Your activity', advanced: 'Advanced', members: 'Members', github: 'GitHub', backups: 'Backups', audit: 'Audit log', terms: 'Terms cards', instance: 'Server', new: 'New' };
@@ -32,6 +35,8 @@ export function Shell({ me }: { me: Me }) {
   const [pal, setPal] = useState(false);
   const [keys, setKeys] = useState(false);
   const [news, setNews] = useState(false);
+  const [scout, setScout] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setScout(true), 900); return () => clearTimeout(t); }, []);
   // The side menu can fold into a slim rail of icons; it remembers, and peeks open while you hover it.
   const [rail, setRail] = useState(() => { try { return localStorage.getItem('hive-rail') === '1'; } catch { return false; } });
   const [peek, setPeek] = useState(false);
@@ -207,6 +212,7 @@ export function Shell({ me }: { me: Me }) {
         </nav>
       </div>
       <Palette open={pal} onClose={() => setPal(false)} />
+      {scout && <Suspense fallback={null}><ScoutDock canAct={me.user.role !== 'viewer'} /></Suspense>}
       <Dialog open={keys} title="Keyboard shortcuts" wide onClose={() => setKeys(false)}>
         <div className="keys-grid">
           <section><h3>Anywhere</h3><dl>
@@ -214,6 +220,7 @@ export function Shell({ me }: { me: Me }) {
             <div><dt>New Work Order</dt><dd><kbd>C</kbd></dd></div>
             <div><dt>This list</dt><dd><kbd>?</kbd></dd></div>
             <div><dt>Close a dialog</dt><dd><kbd>Esc</kbd></dd></div>
+            <div><dt>Open, close or bring back Scout</dt><dd><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}</kbd><kbd>.</kbd></dd></div>
           </dl><h3>Review Deck</h3><dl>
             <div><dt>Next / previous file</dt><dd><kbd>J</kbd><kbd>K</kbd></dd></div>
           </dl></section>

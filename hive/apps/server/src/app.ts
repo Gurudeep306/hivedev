@@ -25,11 +25,12 @@ import { settlePasskeySites } from './auth/sites.js';
 import { Scout } from './scout/scout.js';
 import { ChatService } from './chat/chat.js';
 import { TeamRunner } from './chat/teamup.js';
+import { Helper } from './scout/helper.js';
 import { Builder } from './build/builder.js';
 import { wireScout } from './scout/rules.js';
 import { syncWebhook } from './github/addresses.js';
 
-export type Hive = { scout: Scout; chat: ChatService; team: TeamRunner; builder: Builder; routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
+export type Hive = { scout: Scout; helper: Helper; chat: ChatService; team: TeamRunner; builder: Builder; routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
   unlocks: Map<string, { userId: string; key: Buffer; until: number }>;
   /** Live Bridge connections and the agent sessions open on them. */
@@ -65,6 +66,7 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   hive.chat = new ChatService(hive);
   hive.team = new TeamRunner(hive);
   hive.builder = new Builder(hive);
+  hive.helper = new Helper(hive);
   wireScout(hive);
   registerBuildStages(hive.engine);
   registerCheckStages(hive.engine);
