@@ -713,6 +713,14 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
 
 /** Read an answer aloud with the browser's own voice: free, nothing leaves the device. What Scout made is skipped. */
 let speaking: ((on: boolean) => void) | null = null;
+/** The best free voice this device has for the page's language: neural or natural voices first, then local ones. */
+function bestVoice(lang: string): SpeechSynthesisVoice | undefined {
+  const all = speechSynthesis.getVoices();
+  const base = lang.slice(0, 2).toLowerCase();
+  const fit = all.filter((v) => v.lang.toLowerCase().startsWith(base));
+  const rank = (v: SpeechSynthesisVoice) => (/neural|natural|premium|enhanced/i.test(v.name) ? 0 : /google|microsoft|siri|samantha/i.test(v.name) ? 1 : v.localService ? 2 : 3) * 2 + (v.lang.toLowerCase() === lang.toLowerCase() ? 0 : 1);
+  return fit.sort((a, b) => rank(a) - rank(b))[0];
+}
 function Listen({ text }: { text: string }) {
   const [on, setOn] = useState(false);
   useEffect(() => () => { if (speaking === setOn) { speechSynthesis.cancel(); speaking = null; } }, []);
@@ -722,6 +730,8 @@ function Listen({ text }: { text: string }) {
     const plain = text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/\[(\d+)\]/g, '').replace(/[#*_`>|~-]+/g, ' ').replace(/\((https?:[^)]+)\)/g, '').replace(/\s+/g, ' ').trim();
     const u = new SpeechSynthesisUtterance(plain.slice(0, 6000));
     u.lang = document.documentElement.lang || navigator.language;
+    const v = bestVoice(u.lang); if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = 1.02;
     u.onend = u.onerror = () => { setOn(false); if (speaking === setOn) speaking = null; };
     speaking = setOn; setOn(true); speechSynthesis.speak(u);
   };

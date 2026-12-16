@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
   mic and send buttons wrap together on the smallest phones. Scout now moves out of the way of the message box.
 
 ### Added
+- **Better read-aloud voice.** Uses the most natural free voice your device has.
 - **Long documents.** PDFs and Office files up to 50 MB or 500 pages (text files up to 10 MB). A long one stays with the
   chat and is searched in parts for every question, so the AI reads the pages that matter and cites them, like (p. 217).
 - **Scheduled asks.** Settings → Chat & AI → Schedules: a question asked daily or weekly at your time; the answer lands in

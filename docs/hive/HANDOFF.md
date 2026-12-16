@@ -475,5 +475,5 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - **Long documents** (`chat/docs.ts`, table `chat_docs`): files past 60k characters are sent as `docs`, cut into ~1,400-character
   parts by `[Page n]` marks, and searched (BM25) on every turn; the top parts (~14k characters) go in the system prompt with
   their pages, and the AI is told to cite them. Up to 5 per chat, 3 per message, 6M characters each. Browser reads up to 500 pages.
-- **Still to build from round 3:** a free AI voice when a key offers one (read aloud uses the browser's voice for now).
+- **Voice:** read aloud uses the best free voice on the device (neural/natural first). No AI voice: the only one on a supported key is paid (Groq, ~$22 per million characters), which the ₹0 rule rules out. Round 3 is complete.
 - **Budget:** all CSS ~63.3 / 64 KB gzipped: new screens must reuse existing classes.
