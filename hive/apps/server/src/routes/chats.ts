@@ -315,15 +315,21 @@ export async function chatRoutes(app: FastifyInstance) {
     return { messages: hive.chat.messages(c.id), branches: hive.chat.branches(c.id) };
   });
 
-  // Project memory: notes shared by every chat in a folder.
+  // Project memory: notes shared by every chat in a folder. Only a folder you have chats in has notes.
+  const yourFolder = (userId: string, raw: string) => {
+    const name = z.string().trim().min(1).max(60).parse(raw);
+    const hit = hive.db.select({ folder: chats.folder }).from(chats).where(and(eq(chats.userId, userId), sql`lower(${chats.folder}) = lower(${name})`)).get();
+    if (!hit?.folder) throw notFound('You have no chats in that folder.');
+    return hit.folder;
+  };
   app.get<{ Params: { folder: string } }>('/api/chat/folders/:folder/notes', async (req) => {
     const u = requireUser(req);
-    const folder = z.string().trim().min(1).max(60).parse(req.params.folder);
+    const folder = yourFolder(u.id, req.params.folder);
     return { folder, ...folderNotes(hive, u.id, folder) };
   });
   app.put<{ Params: { folder: string } }>('/api/chat/folders/:folder/notes', async (req) => {
     const u = requireUser(req);
-    const folder = z.string().trim().min(1).max(60).parse(req.params.folder);
+    const folder = yourFolder(u.id, req.params.folder);
     const { text } = z.object({ text: z.string().max(8000) }).strict().parse(req.body);
     saveFolderNotes(hive, u.id, folder, text);
     return { folder, ...folderNotes(hive, u.id, folder) };

@@ -291,10 +291,12 @@ describe('Chat, slice 2', () => {
 
   it('project memory: notes on a folder reach every chat in it, and only those', async () => {
     const { c } = await start();
-    expect((await c.req('PUT', '/api/chat/folders/Thesis/notes', { text: 'Topic: bee navigation. Cite in APA.' })).json.text).toMatch(/APA/);
-    expect((await c.get('/api/chat/folders/thesis/notes')).json.text).toMatch(/APA/);
+    // A folder needs a chat in it before it has notes.
+    expect((await c.req('PUT', '/api/chat/folders/Thesis/notes', { text: 'x' })).status).toBe(404);
     const inside = (await c.post('/api/chats')).json.chat;
     await c.patch(`/api/chats/${inside.id}`, { folder: 'Thesis' });
+    expect((await c.req('PUT', '/api/chat/folders/Thesis/notes', { text: 'Topic: bee navigation. Cite in APA.' })).json.text).toMatch(/APA/);
+    expect((await c.get('/api/chat/folders/thesis/notes')).json.text).toMatch(/APA/);
     await c.post(`/api/chats/${inside.id}/send`, { text: 'hi' });
     expect(fake.calls.at(-1)!.body.messages[0].content).toContain('Cite in APA');
     const outside = (await c.post('/api/chats')).json.chat;
