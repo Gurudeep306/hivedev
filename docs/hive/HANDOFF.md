@@ -551,3 +551,18 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
   n): … Reply with the whole updated … block." with `tool = kind`; the chat bubble hides that last line. HtmlView has
   Edit/Save in Code view (uses the same `onSave` as documents).
 - Demo: `CODE` and `DOC_V2` answers in demo-chat.ts (for code blocks and the Changes view).
+
+## Sign-in bees: the swarm follows the pointer
+
+- `ui/HoneyStrap.tsx`: 7 bees (`fly`), size 2.5. Modes per bee: `work` (fill the strap's edge, as before), `swarm` (rings
+  around the pointer, radius 54/80/106, each bee eases at its own rate so far ones trail), `land` (pointer still for
+  650 ms: fly to the nearest unfilled, unclaimed cell within 150), `perch` (fills it, rests, rejoins). Touch: a tap acts
+  as a still pointer for 4.2 s. Listeners are on `.art` (the brand and claim cover the comb).
+- Light: per-cell value eased up in ~70 ms and down over ~700 ms (pointer radius 92, bee radius 30), drawn by a pool of
+  56 `.lit` polygons that move to lit cells; opacity quantized to 1/40 to skip writes.
+- Fills off the strap (`k < EDGE`) drain after 14 s (`.hy-pour.drain`), then can be filled again.
+- Speed: three SVGs (`.hs-base` comb + honey + resting bees, painted once; `.hs-shine` the sweep, clipped with a
+  clipPath; `.hs-live` everything that moves), each `will-change: transform`. No CSS/SVG blur filters in the live layer
+  (shadows are radial gradients; wing blur and drop-shadow are off for the strap's flyers). Measured in headless
+  Chromium without a GPU: moving the pointer costs nothing over idle (~36 fps there, the sandbox's ceiling).
+

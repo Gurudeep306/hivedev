@@ -36,13 +36,21 @@
 @keyframes hs-sheen { 0% { translate: 0 0; } 42%, 100% { translate: 1400px 0; } }
 .honey-strap .fade { pointer-events: none; }
 .honey-strap .fade-a { stop-color: var(--panel); stop-opacity: .96; } .honey-strap .fade-b { stop-color: var(--panel); stop-opacity: 0; }
+.honey-strap .lit { fill: url(#hx-honey); fill-opacity: .78; stroke: oklch(0.86 0.13 85); stroke-width: 1.2; stroke-linejoin: round; opacity: 0; pointer-events: none; }
+[data-theme='dark'] .honey-strap .lit { fill-opacity: .86; stroke: oklch(0.88 0.14 85); }
 .honey-strap .pglow { opacity: 0; transition: opacity .4s var(--ease); pointer-events: none; }
 .honey-strap .pg-a { stop-color: var(--honey); stop-opacity: .2; } .honey-strap .pg-b { stop-color: var(--honey); stop-opacity: 0; }
 .honey-strap .hy-pour { animation: hs-pour 1.1s var(--ease) both; }
+.honey-strap .hy-pour.drain { animation: hs-pour 1.1s var(--ease) both, hs-drain 2.6s 11.2s var(--ease) forwards; }
+@keyframes hs-drain { to { opacity: 0; transform: scale(.4); } }
 @keyframes hs-pour { from { transform: scale(var(--from)) translateY(4%); opacity: .7; } }
 .honey-strap .ring { fill: none; stroke: var(--honey); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; animation: hs-ring 1.2s var(--ease) both; }
 @keyframes hs-ring { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
-.honey-strap .bshadow { fill: oklch(0.12 0.03 60); filter: blur(3px); }
+.honey-strap .bshadow { pointer-events: none; }
+/* layers: each is its own compositor layer, so the comb is painted once and only the live layer repaints */
+.art .honey-strap { will-change: transform; pointer-events: none; }
+.art .honey-strap .flyer, .art .honey-strap .flyer .hb .wing-near, .art .honey-strap .flyer .hb .wing-far { filter: none; }
+.art .honey-strap .flyer .hb .wing-near, .art .honey-strap .flyer .hb .wing-far { opacity: .85; }
 .honey-strap .spark { fill: oklch(0.95 0.08 90); opacity: 0; animation: hs-spark 1.2s var(--sd) cubic-bezier(.2, .7, .3, 1) both; }
 @keyframes hs-spark { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; translate: var(--sx) var(--sy); } }
 @media (prefers-reduced-motion: reduce) { .honey-strap .hy-g, .honey-strap .hy.part, .honey-strap .hy-pour, .honey-strap .ring, .honey-strap .spark { animation: none; } .honey-strap .sheen { display: none; } }

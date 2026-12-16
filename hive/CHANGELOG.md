@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Sign-in bees that follow you.** Move over the honeycomb on the sign-in page and the whole swarm (seven bigger bees)
+  leaves its work and circles your cursor; the cells under it and under each bee glow honey and fade softly after you
+  pass. Hold still and the bees land around the cursor and fill those cells with honey (with golden sparks); honey away
+  from the strap drains back after a few seconds. On a phone, tap the comb. The art now draws in three layers (comb,
+  shine, bees), so all of this runs as smoothly as the old single bee. Reduced motion keeps it a still picture.
 - **Answers that read like a good page.** Answers now appear at a steady pace instead of in bursts, with a honey caret
   where the AI is writing; finished paragraphs are drawn once, so long answers stay smooth. Headings, lists, quotes,
   tables and links have calmer, editorial styling in Hive's colours.
