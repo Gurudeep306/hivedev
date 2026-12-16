@@ -12,6 +12,7 @@ import { resetText } from '../ui/limits';
 import { Logo } from '../ui/Logo';
 import { ACCEPT, readFile, type PicFile, type TextFile } from '../chat/files';
 import { ModelPicker } from '../chat/Models';
+import { exportChat, ShareDialog, type ShareState } from '../chat/Share';
 import { CheckNote, SwarmHive, VoteCards, type Cand, type Check, type Task } from '../chat/Tricks';
 const Panel = lazy(() => import('../chat/Panel').then((m) => ({ default: m.Panel })));
 const TeamPanel = lazy(() => import('../chat/TeamPanel'));
@@ -67,10 +68,19 @@ export function Chat() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [answered, setAnswered] = useState(0);
   const [web, setWeb] = useState(() => localStorage.getItem('hive.chat.web') === '1');
-  const [shared, setShared] = useState<string | null>(null);
+  const [share, setShare] = useState<ShareState>({ url: null, expiresAt: null, locked: false }); const shared = share.url;
   const [sharing, setSharing] = useState(false);
+  const ex = useMenu<HTMLSpanElement>();
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState('');
+  // "/" at the start of the box lists the skills you installed (skills and plugins); picking one types its name.
+  const [skills, setSkills] = useState<{ name: string; description: string; from: string }[] | null>(null);
+  const [slashAt, setSlashAt] = useState(0);
+  const slashQ = /^\/([a-z0-9-]*)$/i.exec(text)?.[1]?.toLowerCase();
+  const slash = slashQ === undefined || !skills ? [] : skills.filter((k) => k.name.includes(slashQ)).slice(0, 8);
+  useEffect(() => { if (slashQ !== undefined && !skills) get<{ skills: NonNullable<typeof skills> }>('/api/chat/skills').then((r) => setSkills(r.skills), () => setSkills([])); }, [slashQ, skills]);
+  useEffect(() => setSlashAt(0), [slashQ]);
+  const pickSkill = (name: string) => { setText(`/${name} `); box.current?.focus(); };
   const [tool, setTool] = useState<Kind | null>(null);
   const [files, setFiles] = useState<TextFile[]>([]);
   const [pics, setPics] = useState<PicFile[]>([]);
@@ -118,11 +128,11 @@ export function Chat() {
   useEffect(() => { localStorage.setItem('hive.chat.web', web ? '1' : '0'); }, [web]);
   useEffect(() => {
     setOpen(null); setFull(false);
-    if (!id) { setMsgs([]); setTitle(null); setShared(null); setLoading(false); setStudy(params.get('study') === '1'); setTimeout(() => box.current?.focus(), 0); return; }
+    if (!id) { setMsgs([]); setTitle(null); setShare({ url: null, expiresAt: null, locked: false }); setLoading(false); setStudy(params.get('study') === '1'); setTimeout(() => box.current?.focus(), 0); return; }
     if (justMade.current === id) return; // we just made it and are already streaming into it
     setLoading(true);
-    get<{ chat: { title: string; shareUrl: string | null }; messages: Msg[] }>(`/api/chats/${id}`).then((r) => {
-      setMsgs(r.messages); setTitle(r.chat.title); setShared(r.chat.shareUrl);
+    get<{ chat: { title: string; shareUrl: string | null; shareExpiresAt: number | null; shareLocked: boolean }; messages: Msg[] }>(`/api/chats/${id}`).then((r) => {
+      setMsgs(r.messages); setTitle(r.chat.title); setShare({ url: r.chat.shareUrl, expiresAt: r.chat.shareExpiresAt, locked: r.chat.shareLocked });
       setStudy(!!r.messages.filter((m) => m.role === 'user').at(-1)?.meta?.study);
       // Opened from the Library: show that thing. On a wide screen, otherwise the last thing made here.
       const want = params.get('open');
@@ -158,6 +168,32 @@ export function Chat() {
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [msgs, live?.text]);
 
+  // Branches: other versions of the chat from some point on (edits, answers asked for again).
+  type Branch = { id: string; anchor: string; first: { role: 'user' | 'assistant'; at: number; text: string } | null; count: number; at: number };
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [tree, setTree] = useState(false);
+  useEffect(() => {
+    if (!id || live) { if (!id) setBranches([]); return; }
+    get<{ branches: Branch[] }>(`/api/chats/${id}/branches`).then((r) => setBranches(r.branches), () => setBranches([]));
+  }, [id, live, msgs.length]);
+  const verOf = (i: number): { i: number; n: number; prev?: string; next?: string } | undefined => {
+    const m = msgs[i]!, anchor = msgs[i - 1]?.id ?? '';
+    const alts = branches.filter((b) => b.anchor === anchor && b.first?.role === m.role);
+    if (!alts.length) return undefined;
+    const all = [...alts.map((b) => ({ at: b.first!.at, bid: b.id as string | undefined })), { at: m.at, bid: undefined }].sort((a, b) => a.at - b.at);
+    const k = all.findIndex((x) => !x.bid);
+    return { i: k + 1, n: all.length, prev: all[k - 1]?.bid, next: all[k + 1]?.bid };
+  };
+  const switchTo = async (bid: string) => {
+    if (!id) return;
+    try { const r = await post<{ messages: Msg[]; branches: Branch[] }>(`/api/chats/${id}/branches/${bid}/switch`); setMsgs(r.messages); setBranches(r.branches); setOpen(null); }
+    catch (e) { toast({ kind: 'fail', title: (e as Error).message }); }
+  };
+  const editAt = async (mid: string, t: string) => {
+    if (!id || live) return;
+    try { const r = await post<{ messages: Msg[]; branches: Branch[] }>(`/api/chats/${id}/messages/${mid}/fork`); setMsgs(r.messages); setBranches(r.branches); void send({ text: t, tool: null, mode: null }); }
+    catch (e) { toast({ kind: 'fail', title: (e as Error).message }); }
+  };
   const reloadChat = useCallback(() => { if (id) void get<{ messages: Msg[] }>(`/api/chats/${id}`).then((r) => { setMsgs(r.messages); chatsChanged(); }, () => undefined); }, [id]);
   const startTeam = useCallback(async (body: string, how: 'all' | 'step') => {
     setSuggest(null);
@@ -327,11 +363,25 @@ export function Chat() {
           {reading > 0 && <span className="cp-file reading" role="status"><span className="cp-ext"><span className="spin-dot" /></span><span className="cp-fmeta"><b>Reading {reading === 1 ? 'a file' : `${reading} files`}…</b><small>It stays on your device until you send</small></span></span>}
         </div>
       )}
+      {slashQ !== undefined && skills && (
+        <div className="cp-slash" role="listbox" id="cp-slash" aria-label="Your skills">
+          {slash.map((k, i) => (
+            <button key={k.name} type="button" role="option" id={`cp-sk-${i}`} aria-selected={i === slashAt} className={i === slashAt ? 'on' : undefined}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => pickSkill(k.name)}>
+              <b>/{k.name}</b><small>{k.description || k.from}</small>
+            </button>
+          ))}
+          {!slash.length && <p className="faint">{skills.length ? `No skill called “/${slashQ}”.` : 'No skills yet.'} <Link to="/extensions">Find skills</Link></p>}
+        </div>
+      )}
       <label className="sr-only" htmlFor="chat-box">Message Scout</label>
       <textarea id="chat-box" ref={box} rows={1} value={text} placeholder={tool ? `${TOOLS.find((x) => x.id === tool)!.ask}…` : empty ? 'Ask anything…' : 'Reply…'}
         onChange={(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 260)}px`; }}
+        aria-controls={slash.length ? 'cp-slash' : undefined} aria-activedescendant={slash.length ? `cp-sk-${slashAt}` : undefined}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (sendKey === 'enter' || e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
+          if (slash.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setSlashAt((i) => (i + (e.key === 'ArrowDown' ? 1 : slash.length - 1)) % slash.length); }
+          else if (slash.length && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) { e.preventDefault(); pickSkill(slash[slashAt]!.name); }
+          else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (sendKey === 'enter' || e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
           // Backspace in an empty box takes back the last thing added.
           else if (e.key === 'Backspace' && !text && !e.currentTarget.selectionStart) { if (pics.length) setPics((x) => { URL.revokeObjectURL(x.at(-1)!.url); return x.slice(0, -1); }); else if (files.length) setFiles((x) => x.slice(0, -1)); else if (mode) setMode(null); else if (tool) setTool(null); }
         }}
@@ -388,12 +438,23 @@ export function Chat() {
               <h1 className="sr-only">{title ?? 'Chat'}</h1>
               {id && msgs.length > 0 && (
                 <div className="chat-top">
-                  <button className="btn ghost sm" onClick={() => setSharing(true)}><Icon name={shared ? 'globe' : 'share'} size={14} />{shared ? 'Shared' : 'Share'}</button>
+                  {branches.length > 0 && <button className="btn ghost sm" onClick={() => setTree(true)}><Icon name="branch" size={14} />Branches · {branches.length}</button>}
+                  <span className="msg-switch" ref={ex.ref}>
+                    <button className="btn ghost sm" aria-haspopup="menu" aria-expanded={ex.open} onClick={ex.toggle}><Icon name="download" size={14} />Export</button>
+                    {ex.open && (
+                      <span className="cp-menu end" role="menu" aria-label="Export this chat">
+                        {([['md', 'Markdown', 'doc', '.md · keeps what Scout made'], ['pdf', 'PDF', 'doc', 'Print or save as PDF'], ['docx', 'Word', 'doc', '.docx']] as const).map(([k, label, icon, hint]) => (
+                          <button key={k} role="menuitem" type="button" onClick={() => { ex.setOpen(false); void exportChat(k, title ?? 'Chat', msgs).catch(() => toast({ kind: 'fail', title: 'Couldn’t export this chat' })); }}><Icon name={icon} />{label}<small>{hint}</small></button>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                  <button className="btn ghost sm" onClick={() => setSharing(true)}><Icon name={shared ? 'globe' : share.locked ? 'lock' : 'share'} size={14} />{shared ? 'Shared' : 'Share'}</button>
                 </div>
               )}
               <div className="chat-log" aria-live="polite" aria-busy={!!live}>
                 {loading && <div className="cl-loading" aria-label="Loading the chat"><i /><i /><i /></div>}
-                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true, source: s || undefined }); }} onFollow={(t, k) => void send({ text: t, tool: k ?? null, mode: null })} sources={sources} onPicked={(nm) => setMsgs((all) => all.map((x) => (x.id === nm.id ? nm : x)))} chatId={id} onView={setViewing} onTeam={(tid) => { setOpen(null); setTeamId(tid); }} />)}
+                {msgs.map((m, i) => <Message key={m.id} m={m} last={i === msgs.length - 1 && !live} open={open} onOpen={setOpen} onRetry={(s) => { if (s) setSource(s); void send({ retry: true, source: s || undefined }); }} onFollow={(t, k) => void send({ text: t, tool: k ?? null, mode: null })} sources={sources} onPicked={(nm) => setMsgs((all) => all.map((x) => (x.id === nm.id ? nm : x)))} chatId={id} onView={setViewing} onTeam={(tid) => { setOpen(null); setTeamId(tid); }} ver={live ? undefined : verOf(i)} onSwitch={(b) => void switchTo(b)} onEdit={live ? undefined : (t) => void editAt(m.id, t)} />)}
                 {live && (
                   <div className="msg bot">
                     {live.links && <LinkCards list={live.links} />}
@@ -431,13 +492,29 @@ export function Chat() {
           </>
         )}
       </div>
-      <Dialog open={sharing} title="Share this chat" onClose={() => setSharing(false)} footer={shared
-        ? <><button className="btn ghost" onClick={async () => { await del(`/api/chats/${id}/share`); setShared(null); setSharing(false); toast({ kind: 'done', title: 'Link turned off' }); }}>Stop sharing</button><button className="btn primary" onClick={() => { void navigator.clipboard.writeText(location.origin + shared); toast({ kind: 'done', title: 'Link copied' }); }}><Icon name="copy" />Copy link</button></>
-        : <><button className="btn ghost" onClick={() => setSharing(false)}>Cancel</button><button className="btn primary" onClick={async () => { const r = await post<{ chat: { shareUrl: string } }>(`/api/chats/${id}/share`); setShared(r.chat.shareUrl); void navigator.clipboard.writeText(location.origin + r.chat.shareUrl).catch(() => undefined); toast({ kind: 'done', title: 'Link made and copied' }); }}>Make a link</button></>}>
-        {shared
-          ? <><p>Anyone with this link can read the chat and see what Scout made. Files you added stay private.</p><input className="input" readOnly value={location.origin + shared} onFocus={(e) => e.target.select()} aria-label="Share link" /></>
-          : <p>Make a read-only link to this chat. Anyone with it can read the chat and see what Scout made, until you stop sharing. Files you added stay private.</p>}
+      <Dialog open={tree} title="Branches of this chat" onClose={() => setTree(false)}>
+        <p className="faint br-lead">Each time you edit a message or ask again, the old path is kept here. Switch to one and the current path is kept in its place.</p>
+        <ol className="br-tree">
+          {msgs.map((m, i) => {
+            const here = branches.filter((b) => b.anchor === (msgs[i - 1]?.id ?? ''));
+            if (!here.length) return null;
+            return (
+              <li key={m.id}>
+                <div className="br-at"><Icon name="branch" size={14} />After {i === 0 ? 'the start' : <q>{(msgs[i - 1]!.text.replace(/\n\n<file[\s\S]*$/, '').split('\n')[0] ?? '').slice(0, 60)}</q>}</div>
+                <ul>
+                  <li className="br-cur"><span className="br-who">{m.role === 'user' ? 'You' : 'Answer'}</span><span className="br-txt">{m.text.split('\n')[0]?.slice(0, 90)}</span><span className="br-tag">Showing</span></li>
+                  {here.map((b) => (
+                    <li key={b.id}><span className="br-who">{b.first?.role === 'user' ? 'You' : 'Answer'}</span><span className="br-txt">{b.first?.text.split('\n')[0] ?? '(empty)'}</span>
+                      <span className="faint br-n">{b.count} message{b.count === 1 ? '' : 's'}</span>
+                      <button type="button" className="btn ghost sm" onClick={() => { setTree(false); void switchTo(b.id); }}>Switch</button></li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ol>
       </Dialog>
+      {id && <ShareDialog open={sharing} chatId={id} state={share} onClose={() => setSharing(false)} onChange={setShare} />}
       <Dialog open={!!viewing} wide title={viewing?.name ?? ''} onClose={() => setViewing(null)}>
         {viewing && <img className="pic-full" src={viewing.src} alt={viewing.name} />}
       </Dialog>
@@ -521,14 +598,28 @@ export function Body({ text, id, open, onOpen, streaming, sources }: { text: str
   );
 }
 
-function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView, onTeam }: { m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Kind) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (p: { src: string; name: string }) => void; onTeam: (id: string) => void }) {
+type Ver = { i: number; n: number; prev?: string; next?: string };
+/** ‹ 2/3 › under a message that has other versions: earlier edits or answers you asked again for. */
+function Versions({ v, onSwitch, what }: { v: Ver; onSwitch: (bid: string) => void; what: string }) {
+  return (
+    <span className="msg-ver" role="group" aria-label={`${what} ${v.i} of ${v.n}`}>
+      <button type="button" className="btn quiet icon-only" disabled={!v.prev} aria-label={`Previous ${what}`} onClick={() => v.prev && onSwitch(v.prev)}><Icon name="left" size={14} /></button>
+      <span aria-hidden="true">{v.i}/{v.n}</span>
+      <button type="button" className="btn quiet icon-only" disabled={!v.next} aria-label={`Next ${what}`} onClick={() => v.next && onSwitch(v.next)}><Icon name="right" size={14} /></button>
+    </span>
+  );
+}
+
+function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView, onTeam, ver, onSwitch, onEdit }: { ver?: Ver; onSwitch: (bid: string) => void; onEdit?: (text: string) => void; m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Kind) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (p: { src: string; name: string }) => void; onTeam: (id: string) => void }) {
   const [copied, setCopied] = useState(false);
   const sw = useMenu<HTMLSpanElement>(), tn = useMenu<HTMLSpanElement>();
   const [switching, setSwitching] = [sw.open, sw.setOpen], [turning, setTurning] = [tn.open, tn.setOpen];
   const [showAll, setShowAll] = useState(false);
   const toast = useToast();
+  const [editing, setEditing] = useState<string | null>(null);
   if (m.role === 'user') {
     const shown = m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '');
+    const hasFiles = shown !== m.text || (m.meta?.images?.length ?? 0) > 0;
     return (
       <div className="msg you">
         {(m.meta?.images?.length ?? 0) > 0 && (
@@ -540,7 +631,21 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
         {m.meta?.mode === 'teamup' && <span className="msg-tool"><Icon name="hex" size={12} />Team up</span>}
         {(m.meta?.files?.length ?? 0) > 0 && <div className="msg-files">{m.meta!.files!.map((f) => <span key={f} className="cp-chip"><Icon name="doc" size={14} />{f}</span>)}</div>}
         {m.meta?.tool && <span className="msg-tool"><Icon name={KIND_ICON[m.meta.tool]} size={12} />{KIND_LABEL[m.meta.tool]}</span>}
-        {shown.trim() && <div className="bubble">{shown}</div>}
+        {editing !== null ? (
+          <form className="msg-edit" onSubmit={(e) => { e.preventDefault(); if (editing.trim()) { onEdit?.(editing.trim()); setEditing(null); } }}>
+            <label className="sr-only" htmlFor={`ed-${m.id}`}>Edit your message</label>
+            <textarea id={`ed-${m.id}`} className="input" autoFocus rows={Math.min(8, editing.split('\n').length + 1)} value={editing} onChange={(e) => setEditing(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form?.requestSubmit(); }} />
+            <p className="faint">What came after stays as a branch: you can switch back to it.</p>
+            <div className="msg-edit-b"><button type="button" className="btn ghost sm" onClick={() => setEditing(null)}>Cancel</button><button className="btn primary sm" disabled={!editing.trim()}>Send</button></div>
+          </form>
+        ) : shown.trim() && <div className="bubble">{shown}</div>}
+        {editing === null && (ver || (onEdit && !hasFiles)) && (
+          <div className="msg-acts you-acts">
+            {ver && <Versions v={ver} onSwitch={onSwitch} what="version" />}
+            {onEdit && !hasFiles && <button type="button" className="btn quiet sm" aria-label="Edit this message" onClick={() => setEditing(shown)}><Icon name="edit" size={14} /></button>}
+          </div>
+        )}
       </div>
     );
   }
@@ -580,6 +685,8 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
       {!m.id.startsWith('err-') && (
         <div className="msg-acts">
           <button className="btn quiet sm" onClick={() => { void navigator.clipboard.writeText(m.text); setCopied(true); setTimeout(() => setCopied(false), 1400); }} aria-label="Copy answer"><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? 'Copied' : ''}</button>
+          {ver && <Versions v={ver} onSwitch={onSwitch} what="answer" />}
+          {'speechSynthesis' in window && <Listen text={m.text} />}
           {last && <button className="btn quiet sm" onClick={() => onRetry()} aria-label="Try again"><Icon name="refresh" size={14} /></button>}
           {last && sources.length > 1 && (
             <span className="msg-switch" ref={sw.ref}>
@@ -601,4 +708,21 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
       )}
     </div>
   );
+}
+
+/** Read an answer aloud with the browser's own voice: free, nothing leaves the device. What Scout made is skipped. */
+let speaking: ((on: boolean) => void) | null = null;
+function Listen({ text }: { text: string }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => () => { if (speaking === setOn) { speechSynthesis.cancel(); speaking = null; } }, []);
+  const toggle = () => {
+    speechSynthesis.cancel(); speaking?.(false);
+    if (on) { speaking = null; return; }
+    const plain = text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/\[(\d+)\]/g, '').replace(/[#*_`>|~-]+/g, ' ').replace(/\((https?:[^)]+)\)/g, '').replace(/\s+/g, ' ').trim();
+    const u = new SpeechSynthesisUtterance(plain.slice(0, 6000));
+    u.lang = document.documentElement.lang || navigator.language;
+    u.onend = u.onerror = () => { setOn(false); if (speaking === setOn) speaking = null; };
+    speaking = setOn; setOn(true); speechSynthesis.speak(u);
+  };
+  return <button type="button" className="btn quiet sm" aria-pressed={on} aria-label={on ? 'Stop reading aloud' : 'Read aloud'} onClick={toggle}><Icon name={on ? 'stop' : 'speaker'} size={14} /></button>;
 }

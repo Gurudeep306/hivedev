@@ -94,6 +94,9 @@ describe('extensions', () => {
     expect(pl.skills.map((s: { name: string }) => s.name)).toEqual(['standup']);
     expect(pl.skipped.join(' ')).toMatch(/local: needs the plugin’s own files/);
     expect(pl.needs[0]).toMatchObject({ name: 'TRACKER_KEY', required: true });
+    // The message box's / menu lists both: the skill and the plugin's command.
+    const sk = (await c.get('/api/chat/skills')).json.skills;
+    expect(sk.map((s: { name: string }) => s.name).sort()).toEqual(['standup', 'tidy-notes']);
   });
 
   it('shows each one’s picture through Hive: its own icon, else its GitHub owner’s, and nothing unsafe', async () => {

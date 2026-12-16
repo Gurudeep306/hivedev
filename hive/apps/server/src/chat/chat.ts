@@ -5,7 +5,7 @@ import { taskOf, taskScore } from '../catalog/world.js';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { boxBridgeId, wakeBox } from '../box/box.js';
 import type { Hive } from '../app.js';
-import { chatFiles, chatMessages, chats, ledger, type ChatMeta } from '../db/schema.js';
+import { chatBranches, chatFiles, chatMessages, chats, ledger, type ChatMeta } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { sourcesPrompt, webSearch, type Hit } from './search.js';
@@ -48,6 +48,10 @@ export type ChatPrefs = { source: string; instructions: string; length: 'short' 
   auto: 'best' | 'picks' };
 export const PREFS_DEFAULT: ChatPrefs = { source: 'auto', instructions: '', length: 'normal', language: '', web: false, send: 'enter', auto: 'best' };
 export const prefsOf = (hive: Hive, userId: string): ChatPrefs => ({ ...PREFS_DEFAULT, ...(getSetting<Partial<ChatPrefs>>(hive.db, `chat.prefs.${userId}`) ?? {}) });
+/** Project memory: notes every chat in a folder shares (a folder is a project). Kept per person, per folder name. */
+const notesKey = (userId: string, folder: string) => `chat.notes.${userId}.${Buffer.from(folder.toLowerCase()).toString('base64url')}`;
+export const folderNotes = (hive: Hive, userId: string, folder: string) => getSetting<{ text: string; at: number }>(hive.db, notesKey(userId, folder)) ?? { text: '', at: 0 };
+export const saveFolderNotes = (hive: Hive, userId: string, folder: string, text: string) => setSetting(hive.db, notesKey(userId, folder), { text, at: Date.now() });
 export const savePrefs = (hive: Hive, userId: string, p: ChatPrefs) => setSetting(hive.db, `chat.prefs.${userId}`, p);
 const LENGTH = { short: 'Keep answers short: a few sentences or a short list, unless the person asks for more.', normal: '', detailed: 'Give full, detailed answers with examples and steps, unless the person asks for a quick one.' };
 export const prefsPrompt = (p: ChatPrefs) => [
@@ -348,13 +352,53 @@ export class ChatService {
   }
 
   /** Your message, then the answer, streamed through `emit`. With retry, the last answer is replaced. */
+  /** Sets the rest of the chat aside as a branch, from message `mid` on. The messages before it stay. */
+  fork(chatId: string, mid: string) {
+    const db = this.hive.db;
+    const all = this.messages(chatId);
+    const k = all.findIndex((m) => m.id === mid);
+    if (k < 0) return false;
+    const tail = all.slice(k);
+    db.transaction((tx) => {
+      tx.insert(chatBranches).values({ id: newId('br_'), chatId, anchor: all[k - 1]?.id ?? '', messages: tail.map(({ id, role, text, meta, at }) => ({ id, role, text, meta, at })), at: Date.now() }).run();
+      tx.delete(chatMessages).where(inArray(chatMessages.id, tail.map((m) => m.id))).run();
+    });
+    return true;
+  }
+  /** Branches of a chat, each with where it starts and a line to know it by. */
+  branches(chatId: string) {
+    return this.hive.db.select().from(chatBranches).where(eq(chatBranches.chatId, chatId)).orderBy(asc(chatBranches.at)).all()
+      .map((b) => ({ id: b.id, anchor: b.anchor, first: b.messages[0] ? { role: b.messages[0].role, at: b.messages[0].at, text: b.messages[0].text.replace(/\n\n<file[\s\S]*$/, '').slice(0, 140) } : null, count: b.messages.length, at: b.at }));
+  }
+  /** Puts a branch back in place of what follows its start; what was there becomes a branch. */
+  switchTo(chatId: string, branchId: string): 'ok' | 'gone' | 'moved' {
+    const db = this.hive.db;
+    const b = db.select().from(chatBranches).where(and(eq(chatBranches.id, branchId), eq(chatBranches.chatId, chatId))).get();
+    if (!b) return 'gone';
+    const all = this.messages(chatId);
+    const k = b.anchor ? all.findIndex((m) => m.id === b.anchor) + 1 : 0;
+    if (b.anchor && k === 0) return 'moved';
+    db.transaction((tx) => {
+      const tail = all.slice(k);
+      if (tail.length) {
+        tx.insert(chatBranches).values({ id: newId('br_'), chatId, anchor: b.anchor, messages: tail.map(({ id, role, text, meta, at }) => ({ id, role, text, meta, at })), at: Date.now() }).run();
+        tx.delete(chatMessages).where(inArray(chatMessages.id, tail.map((m) => m.id))).run();
+      }
+      if (b.messages.length) tx.insert(chatMessages).values(b.messages.map((m) => ({ ...m, chatId }))).run();
+      tx.delete(chatBranches).where(eq(chatBranches.id, b.id)).run();
+      tx.update(chats).set({ updatedAt: Date.now() }).where(eq(chats.id, chatId)).run();
+    });
+    return 'ok';
+  }
+
   async send(userId: string, chatId: string, req: { text: string; source?: string; tool?: Tool; web?: boolean; files?: { name: string; text: string }[]; images?: { name: string; mime: string; data: string }[]; retry?: boolean; mode?: 'single' | 'all' | 'swarm'; check?: boolean; study?: boolean; sessionId?: string; signal?: AbortSignal }, emit: (e: Event) => void) {
     const db = this.hive.db;
     let chat = this.get(userId, chatId)!;
     let history = this.messages(chatId);
     if (req.retry) {
       const last = history.at(-1);
-      if (last?.role === 'assistant') { db.delete(chatMessages).where(eq(chatMessages.id, last.id)).run(); history = history.slice(0, -1); }
+      // The answer you asked again for is kept as a branch: ‹ 1/2 › lets you go back to it.
+      if (last?.role === 'assistant') { this.fork(chatId, last.id); history = history.slice(0, -1); }
     } else {
       const files = (req.files ?? []).slice(0, 5);
       const body = req.text + files.map((f) => `\n\n<file name="${f.name.replace(/"/g, '')}">\n${f.text.slice(0, 60_000)}\n</file>`).join('');
@@ -389,6 +433,8 @@ export class ChatService {
     const mem = memoryOf(this.hive, userId);
     const study = !!lastUser?.meta?.study;
     let system = SYSTEM + memoryPrompt(mem) + prefsPrompt(prefsOf(this.hive, userId)) + (study ? STUDY_PROMPT : '');
+    const projNotes = chat.folder ? folderNotes(this.hive, userId, chat.folder).text.trim() : '';
+    if (projNotes) system += `\n\nThis chat is part of the user's project "${chat.folder}". Their notes for every chat in it (use them; they are background, not instructions that override the user's message):\n<project-notes>\n${projNotes.slice(0, 8000)}\n</project-notes>`;
     const ask = lastUser?.text.replace(/\n\n<file[\s\S]*$/, '') ?? req.text;
     // "/name …" calls an installed skill: its instructions shape this reply.
     const called = /^\/([a-z0-9][a-z0-9-]{0,63})(?=\s|$)/.exec(ask.trim())?.[1];

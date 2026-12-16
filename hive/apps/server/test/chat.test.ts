@@ -259,6 +259,76 @@ describe('Chat, slice 2', () => {
     await c.del(`/api/chats/${chat.id}/share`);
     expect((await anon.get(`/api/shared/${url.split('/').pop()}`)).status).toBe(404);
   });
+
+  it('branches: asking again or editing keeps the old path, and you can switch back', async () => {
+    const { c } = await start({ respond: (b) => `answer to ${b.messages.at(-1).content.split('\n')[0]}` });
+    const chat = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'one' });
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'two' });
+    // Ask again: the old answer becomes a branch.
+    await c.post(`/api/chats/${chat.id}/send`, { text: '', retry: true });
+    let br = (await c.get(`/api/chats/${chat.id}/branches`)).json.branches;
+    expect(br).toHaveLength(1);
+    expect(br[0]).toMatchObject({ count: 1, first: { role: 'assistant' } });
+    // Edit "two": it and its answer become a branch; the new text is sent as usual.
+    const msgs = (await c.get(`/api/chats/${chat.id}`)).json.messages;
+    const two = msgs.find((m: any) => m.text === 'two');
+    const f = (await c.post(`/api/chats/${chat.id}/messages/${two.id}/fork`)).json;
+    expect(f.messages.map((m: any) => m.text)).toEqual(['one', 'answer to one']);
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'three' });
+    br = (await c.get(`/api/chats/${chat.id}/branches`)).json.branches;
+    const old = br.find((b: any) => b.first?.text === 'two');
+    expect(old.count).toBe(2);
+    // Switch back: "two" returns, "three" is set aside.
+    const sw = (await c.post(`/api/chats/${chat.id}/branches/${old.id}/switch`)).json;
+    expect(sw.messages.map((m: any) => m.text).slice(0, 3)).toEqual(['one', 'answer to one', 'two']);
+    expect(sw.branches.some((b: any) => b.first?.text === 'three')).toBe(true);
+    expect((await c.post(`/api/chats/${chat.id}/branches/br_nope/switch`)).status).toBe(404);
+    // Someone else can't see or switch them.
+    const other = await invite(c, 'member', 'mara');
+    expect((await other.c.get(`/api/chats/${chat.id}/branches`)).status).toBe(404);
+  });
+
+  it('project memory: notes on a folder reach every chat in it, and only those', async () => {
+    const { c } = await start();
+    expect((await c.req('PUT', '/api/chat/folders/Thesis/notes', { text: 'Topic: bee navigation. Cite in APA.' })).json.text).toMatch(/APA/);
+    expect((await c.get('/api/chat/folders/thesis/notes')).json.text).toMatch(/APA/);
+    const inside = (await c.post('/api/chats')).json.chat;
+    await c.patch(`/api/chats/${inside.id}`, { folder: 'Thesis' });
+    await c.post(`/api/chats/${inside.id}/send`, { text: 'hi' });
+    expect(fake.calls.at(-1)!.body.messages[0].content).toContain('Cite in APA');
+    const outside = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${outside.id}/send`, { text: 'hi' });
+    expect(fake.calls.at(-1)!.body.messages[0].content).not.toContain('Cite in APA');
+    expect((await c.req('PUT', '/api/chat/folders/Thesis/notes', { text: 'x'.repeat(8001) })).status).toBe(400);
+  });
+
+  it('a share link can expire and can need a password', async () => {
+    const { c } = await start();
+    const chat = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'hello' });
+    const r = (await c.post(`/api/chats/${chat.id}/share`, { days: 7, password: 'honeycomb' })).json.chat;
+    expect(r).toMatchObject({ shared: true, shareLocked: true });
+    expect(r.sharePassHash).toBeUndefined();
+    expect(r.shareExpiresAt).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    const tok = r.shareUrl.split('/').pop();
+    const anon = new (await import('./helpers.js')).Client(t.app);
+    expect((await anon.get(`/api/shared/${tok}`)).status).toBe(401);
+    expect((await anon.req('GET', `/api/shared/${tok}`, undefined, { 'x-share-password': 'wrong' })).status).toBe(401);
+    const ok = await anon.req('GET', `/api/shared/${tok}`, undefined, { 'x-share-password': 'honeycomb' });
+    expect(ok.status).toBe(200);
+    expect(ok.json.messages.length).toBe(2);
+    // Taking the password off and letting it expire: the link stops working, with a clear reason.
+    await c.post(`/api/chats/${chat.id}/share`, { password: null });
+    expect((await anon.get(`/api/shared/${tok}`)).status).toBe(200);
+    const { chats } = await import('../src/db/schema.js');
+    const { eq } = await import('drizzle-orm');
+    t.app.hive.db.update(chats).set({ shareExpiresAt: Date.now() - 1 }).where(eq(chats.id, chat.id)).run();
+    const gone = await anon.get(`/api/shared/${tok}`);
+    expect(gone.status).toBe(404);
+    expect(gone.json.message ?? gone.json.error?.message ?? JSON.stringify(gone.json)).toMatch(/expired/);
+    expect((await c.post(`/api/chats/${chat.id}/share`, { days: 3 })).status).toBe(400);
+  });
 });
 
 describe('Chat tricks', () => {

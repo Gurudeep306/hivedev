@@ -533,6 +533,10 @@ export const chats = sqliteTable('chats', {
   folder: text('folder'),
   /** Set while the chat is shared: anyone with /s/<token> can read it. */
   shareToken: text('share_token').unique(),
+  /** When the share link stops working, or null for never. */
+  shareExpiresAt: integer('share_expires_at'),
+  /** A password the reader must type (hashed), or null for none. */
+  sharePassHash: text('share_pass_hash'),
   createdAt: createdAt(),
   updatedAt: integer('updated_at').notNull().default(now),
 }, (t) => [index('chats_user_updated').on(t.userId, t.updatedAt)]);
@@ -546,6 +550,16 @@ export const chatMessages = sqliteTable('chat_messages', {
   meta: text('meta', { mode: 'json' }).$type<ChatMeta>(),
   at: integer('at').notNull(),
 }, (t) => [index('chat_messages_chat_at').on(t.chatId, t.at)]);
+
+/** Branches: the rest of a chat from one point on, set aside when you edited a message or asked again there.
+ *  `anchor` is the message just before the fork ('' for the very start); switching puts one back and sets the other aside. */
+export const chatBranches = sqliteTable('chat_branches', {
+  id: text('id').primaryKey(),
+  chatId: text('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  anchor: text('anchor').notNull(),
+  messages: text('messages', { mode: 'json' }).notNull().$type<{ id: string; role: 'user' | 'assistant'; text: string; meta: ChatMeta | null; at: number }[]>(),
+  at: integer('at').notNull(),
+}, (t) => [index('chat_branches_chat').on(t.chatId, t.anchor)]);
 
 /** Pictures added to a chat. Stored once (small JPEG/PNG/WebP, up to 5 MB) and shown only to the chat's owner. */
 export const chatFiles = sqliteTable('chat_files', {

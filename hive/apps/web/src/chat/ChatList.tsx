@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
-import { del, get, patch } from '../api';
+import { del, get, message, patch, put } from '../api';
 import { Icon } from '../ui/icons';
-import { Dialog, Field } from '../ui/kit';
+import { Dialog, Field, useToast } from '../ui/kit';
 
 export type ChatRow = { id: string; title: string; pinned: boolean; folder: string | null; shared?: boolean; updatedAt: number; createdAt: number; snippet?: string | null };
 /** Tells the sidebar to reload the list (a chat was made, renamed or answered). */
@@ -27,6 +27,16 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
   const [name, setName] = useState('');
   const [folder, setFolder] = useState('');
   const [found, setFound] = useState<ChatRow[] | null>(null);
+  // Project memory: notes every chat in a folder starts from.
+  const [notesOf, setNotesOf] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
+  const toast = useToast();
+  useEffect(() => { if (notesOf) { setNotes(''); get<{ text: string }>(`/api/chat/folders/${encodeURIComponent(notesOf)}/notes`).then((r) => setNotes(r.text), () => undefined); } }, [notesOf]);
+  const saveNotes = async () => {
+    if (!notesOf) return;
+    try { await put(`/api/chat/folders/${encodeURIComponent(notesOf)}/notes`, { text: notes }); toast({ kind: 'done', title: `Notes saved for ${notesOf}` }); setNotesOf(null); }
+    catch (e) { toast({ kind: 'fail', title: message(e) }); }
+  };
   const nav = useNavigate();
   const { id: openId } = useParams();
   const load = useCallback(() => { get<{ chats: ChatRow[] }>('/api/chats').then((r) => setRows(r.chats), () => setRows([])); }, []);
@@ -68,7 +78,9 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
         : groups.length === 0 ? <p className="cl-empty">No chat matches “{q}”.</p>
         : groups.map(([g, list]) => (
           <section key={g} aria-label={g}>
-            <div className="nav-label">{g.startsWith('📁 ') ? <><Icon name="folder2" size={12} /> {g.slice(3)}</> : g}</div>
+            {g.startsWith('📁 ')
+              ? <div className="nav-label cl-folder"><Icon name="folder2" size={12} /> {g.slice(3)}<button type="button" className="btn quiet icon-only" aria-label={`Project notes for ${g.slice(3)}`} title="Project notes: every chat in this folder knows them" onClick={() => setNotesOf(g.slice(3))}><Icon name="brain" size={14} /></button></div>
+              : <div className="nav-label">{g}</div>}
             {list.map((r) => (
               <div key={r.id} className="cl-row">
                 <NavLink to={`/c/${r.id}`} className={({ isActive }) => (isActive ? 'on' : undefined)} title={r.title} onClick={onNavigate}>{r.title}{r.snippet && <small className="cl-snip">{r.snippet}</small>}</NavLink>
@@ -88,6 +100,11 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
           <datalist id="chat-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
           <button type="submit" hidden />
         </form>
+      </Dialog>
+      <Dialog open={!!notesOf} title={`Project notes · ${notesOf ?? ''}`} onClose={() => setNotesOf(null)} footer={<><button className="btn ghost" onClick={() => setNotesOf(null)}>Cancel</button><button className="btn primary" onClick={() => void saveNotes()}>Save notes</button></>}>
+        <Field id="proj-notes" label="What every chat in this folder should know" hint={`Goals, facts, names, how you like answers. Every chat in “${notesOf ?? ''}” reads these first. ${notes.length}/8000`}>
+          <textarea id="proj-notes" className="input" rows={8} value={notes} maxLength={8000} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Final-year project on bee navigation. Use APA citations. My guide is Dr. Rao." />
+        </Field>
       </Dialog>
       <Dialog open={!!drop} title="Delete this chat?" onClose={() => setDrop(null)} footer={<><button className="btn ghost" onClick={() => setDrop(null)}>Keep it</button><button className="btn primary danger" onClick={() => void remove()}>Delete chat</button></>}>
         <p>“{drop?.title}” and everything Scout made in it will be gone for good.</p>

@@ -189,7 +189,7 @@
 @media (max-width: 1700px) { .chat.with-panel .cp-toggle > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .cp-toggle:hover { background: var(--hover); color: var(--text-2); }
 .cp-toggle.on { color: var(--honey-text); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); }
-.chat-top { position: relative; z-index: 3; display: flex; justify-content: flex-end; max-width: 760px; margin: 0 auto; padding: 10px 24px 0; pointer-events: none; }
+.chat-top { position: relative; z-index: 3; display: flex; gap: 8px; justify-content: flex-end; max-width: 760px; margin: 0 auto; padding: 10px 24px 0; pointer-events: none; }
 .chat-top .btn { pointer-events: auto; background: var(--canvas); }
 .chat-log { padding-top: 12px; }
 .cites { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
@@ -510,3 +510,40 @@ kbd.mp-n { padding: 1px 0; border-radius: 4px; box-shadow: inset 0 0 0 1px var(-
 .mp-more { display: flex; align-items: center; gap: 6px; margin: 2px 8px 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font-size: 13px; cursor: pointer; }
 .mp-more:hover, .mp-more:focus-visible { background: var(--hover); color: var(--text); }
 @media (max-width: 640px) { .mp-can { display: none; } }
+/* "/" in the message box: your skills */
+.cp-slash { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); z-index: 41; max-height: 320px; overflow-y: auto; padding: 6px; border-radius: var(--r-lg); background: var(--raised); box-shadow: 0 0 0 1px var(--line-2), var(--shadow); display: grid; }
+.composer.big .cp-slash { bottom: auto; top: calc(100% + 8px); }
+.cp-slash button { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--r-sm); text-align: left; min-height: 40px; }
+.cp-slash button b { font: 500 14px var(--mono); color: var(--honey-text); }
+.cp-slash button small { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-slash button.on, .cp-slash button:hover { background: var(--hover); }
+.cp-slash p { margin: 0; padding: 8px 10px; font-size: 13px; }
+@media (max-width: 640px) { .composer.big .cp-slash { top: auto; bottom: calc(100% + 8px); } }
+/* share dialog and locked links */
+.sh-body { display: grid; gap: 14px; } .sh-body p { margin: 0; }
+.sh-link { display: flex; gap: 8px; } .sh-link .input { flex: 1; min-width: 0; }
+.sh-now { font-size: 13px; margin-top: -6px !important; }
+.sh-row { display: grid; gap: 8px; font-size: 13px; color: var(--text-2); }
+.sh-check { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 40px; }
+.sh-check input { width: 18px; height: 18px; accent-color: var(--honey); }
+.sh-lock { display: grid; gap: 12px; max-width: 420px; margin: 10vh auto 0; }
+.sh-lock .card-t { display: flex; align-items: center; gap: 8px; margin: 0; } .sh-lock p { margin: 0; }
+.sh-err { color: var(--fail, var(--text)); font-size: 13px; }
+.chat-top .cp-menu { pointer-events: auto; }
+.cl-folder { display: flex; align-items: center; gap: 4px; } .cl-folder .btn { margin-left: auto; width: 28px; height: 28px; opacity: .7; } .cl-folder .btn:hover, .cl-folder .btn:focus-visible { opacity: 1; }
+/* branches: ‹ 2/3 ›, editing a sent message, the branch list */
+.msg-ver { display: inline-flex; align-items: center; gap: 2px; font: 500 12px var(--sans); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.msg-ver .btn { width: 28px; height: 28px; } .msg-ver .btn:disabled { opacity: .35; }
+.you-acts { justify-content: flex-end; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.msg.you:hover .you-acts, .msg.you:focus-within .you-acts, .you-acts:has(.msg-ver) { opacity: 1; }
+@media (hover: none) { .you-acts { opacity: 1; } }
+.msg-edit { display: grid; gap: 8px; width: min(100%, 560px); margin-left: auto; }
+.msg-edit p { margin: 0; font-size: 12px; } .msg-edit-b { display: flex; gap: 8px; justify-content: flex-end; }
+.br-lead { margin: 0 0 12px; font-size: 13px; }
+.br-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.br-at { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); margin-bottom: 6px; } .br-at q { color: var(--text-2); }
+.br-tree ul { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 2px solid var(--line-2); display: grid; gap: 4px; }
+.br-tree ul li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px; border-radius: 8px; font-size: 13px; }
+.br-tree .br-cur { background: var(--honey-soft); }
+.br-who { flex: none; font-weight: 560; color: var(--text-2); } .br-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-tag { flex: none; font-size: 12px; color: var(--honey-text); } .br-n { flex: none; font-size: 12px; }

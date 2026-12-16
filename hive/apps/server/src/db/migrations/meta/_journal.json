@@ -155,6 +155,20 @@
       "when": 1797408662916,
       "tag": "0021_scout_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797428127162,
+      "tag": "0022_share_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797428332842,
+      "tag": "0023_chat_branches",
+      "breakpoints": true
     }
   ]
 }

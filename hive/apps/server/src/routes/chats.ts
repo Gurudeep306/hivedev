@@ -11,19 +11,21 @@ import { chatFiles, chatMessages, chats, ledger } from '../db/schema.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
-import { badRequest, HttpError, notFound } from '../lib/errors.js';
+import { badRequest, HttpError, notFound, unauthorized } from '../lib/errors.js';
+import { hashPassword, verifyPassword } from '../lib/crypto.js';
 const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
-import { canSee, keyModels, makerOf, MODEL_SEP, memoryOf, PLAN_NAMES, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, strengthsOf, studyOf, TOOLS } from '../chat/chat.js';
+import { canSee, folderNotes, keyModels, saveFolderNotes, makerOf, MODEL_SEP, memoryOf, PLAN_NAMES, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, strengthsOf, studyOf, TOOLS } from '../chat/chat.js';
 import { catalogModels } from '../catalog/sync.js';
 import { provider } from '../providers/catalog.js';
 import { blockReason, couldCost } from '../providers/guard.js';
+import { installsFor, skillsFor } from '../extensions/ext.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
 export async function chatRoutes(app: FastifyInstance) {
   const hive = app.hive;
   const own = (userId: string, id: string) => { const c = hive.chat.get(userId, id); if (!c) throw notFound('This chat doesn’t exist.'); return c; };
 
-  const pub = (c: typeof chats.$inferSelect) => ({ ...c, shareToken: undefined, shared: !!c.shareToken, shareUrl: c.shareToken ? `/s/${c.shareToken}` : null });
+  const pub = (c: typeof chats.$inferSelect) => ({ ...c, shareToken: undefined, sharePassHash: undefined, shared: !!c.shareToken, shareUrl: c.shareToken ? `/s/${c.shareToken}` : null, shareLocked: !!c.sharePassHash });
 
   app.get<{ Querystring: { q?: string } }>('/api/chats', async (req) => {
     const u = requireUser(req);
@@ -61,21 +63,33 @@ export async function chatRoutes(app: FastifyInstance) {
     return { chat: pub(hive.db.update(chats).set(b).where(eq(chats.id, c.id)).returning().get()) };
   });
 
-  // Share links: read-only, anyone with the link, until you stop sharing.
+  // Share links: read-only, anyone with the link, until it expires or you stop sharing; optionally behind a password.
   app.post<{ Params: { id: string } }>('/api/chats/:id/share', async (req) => {
-    const c = own(requireUser(req).id, req.params.id);
+    const u = requireUser(req);
+    const c = own(u.id, req.params.id);
+    const b = z.object({ days: z.union([z.literal(1), z.literal(7), z.literal(30)]).nullable().optional(), password: z.string().min(4, 'Use at least 4 characters.').max(200).nullable().optional() }).strict().parse(req.body ?? {});
     const token = c.shareToken ?? randomBytes(15).toString('base64url');
-    return { chat: pub(hive.db.update(chats).set({ shareToken: token }).where(eq(chats.id, c.id)).returning().get()) };
+    const set: Partial<typeof chats.$inferInsert> = { shareToken: token };
+    if (b.days !== undefined) set.shareExpiresAt = b.days ? Date.now() + b.days * 86_400_000 : null;
+    if (b.password !== undefined) set.sharePassHash = b.password ? await hashPassword(b.password) : null;
+    audit(req, 'chat.shared', c.id, { days: b.days ?? null, password: b.password ? true : b.password === null ? false : undefined });
+    return { chat: pub(hive.db.update(chats).set(set).where(eq(chats.id, c.id)).returning().get()) };
   });
   app.delete<{ Params: { id: string } }>('/api/chats/:id/share', async (req) => {
     const c = own(requireUser(req).id, req.params.id);
-    return { chat: pub(hive.db.update(chats).set({ shareToken: null }).where(eq(chats.id, c.id)).returning().get()) };
+    return { chat: pub(hive.db.update(chats).set({ shareToken: null, shareExpiresAt: null, sharePassHash: null }).where(eq(chats.id, c.id)).returning().get()) };
   });
-  app.get<{ Params: { token: string } }>('/api/shared/:token', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
+  app.get<{ Params: { token: string } }>('/api/shared/:token', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const c = /^[\w-]{10,40}$/.test(req.params.token) ? hive.db.select().from(chats).where(eq(chats.shareToken, req.params.token)).get() : undefined;
     if (!c) throw notFound('This link was turned off, or it never existed.');
+    if (c.shareExpiresAt != null && c.shareExpiresAt <= Date.now()) throw notFound('This link has expired. Ask the person who shared it for a new one.');
+    if (c.sharePassHash) {
+      const given = String(req.headers['x-share-password'] ?? '');
+      if (!given) throw unauthorized('This chat is behind a password.');
+      if (!(await verifyPassword(given, c.sharePassHash))) throw unauthorized('That password isn’t right.');
+    }
     const msgs = hive.chat.messages(c.id).map((m) => ({ id: m.id, role: m.role, at: m.at, text: m.role === 'user' ? m.text.replace(/\n\n<file name="[^"]*">[\s\S]*?<\/file>/g, '') : m.text, meta: m.role === 'assistant' ? { source: m.meta?.source, sources: m.meta?.sources } : { files: m.meta?.files, tool: m.meta?.tool } }));
-    return { chat: { title: c.title, updatedAt: c.updatedAt }, messages: msgs };
+    return { chat: { title: c.title, updatedAt: c.updatedAt, expiresAt: c.shareExpiresAt }, messages: msgs };
   });
 
   // Library: everything Scout made, across your chats, newest first.
@@ -278,6 +292,48 @@ export async function chatRoutes(app: FastifyInstance) {
     }))).flat();
     const next = models.find((m) => m.access !== 'plan' && m.status !== 'out');
     return { models: [...models.map((m, i) => ({ ...m, thinks: all[i]!.kind === 'entry' ? !!cat(m.provider, m.model)?.reasoning : false })), ...more], next: next?.id ?? null, stars, auto: prefsOf(hive, u.id).auto };
+  });
+
+  // Branches: edit a message (or ask again) and the old path is kept; switch between them.
+  app.get<{ Params: { id: string } }>('/api/chats/:id/branches', async (req) => {
+    const c = own(requireUser(req).id, req.params.id);
+    return { branches: hive.chat.branches(c.id) };
+  });
+  /** Edit your message: what followed it becomes a branch; then send the new text as usual. */
+  app.post<{ Params: { id: string; mid: string } }>('/api/chats/:id/messages/:mid/fork', async (req) => {
+    const c = own(requireUser(req).id, req.params.id);
+    const m = hive.db.select().from(chatMessages).where(and(eq(chatMessages.id, req.params.mid), eq(chatMessages.chatId, c.id))).get();
+    if (!m || m.role !== 'user') throw notFound('That message isn’t in this chat any more.');
+    hive.chat.fork(c.id, m.id);
+    return { messages: hive.chat.messages(c.id), branches: hive.chat.branches(c.id) };
+  });
+  app.post<{ Params: { id: string; bid: string } }>('/api/chats/:id/branches/:bid/switch', async (req) => {
+    const c = own(requireUser(req).id, req.params.id);
+    const r = hive.chat.switchTo(c.id, req.params.bid);
+    if (r === 'gone') throw notFound('That branch isn’t there any more.');
+    if (r === 'moved') throw new HttpError(409, 'conflict', 'That branch starts from a part of the chat that has changed.');
+    return { messages: hive.chat.messages(c.id), branches: hive.chat.branches(c.id) };
+  });
+
+  // Project memory: notes shared by every chat in a folder.
+  app.get<{ Params: { folder: string } }>('/api/chat/folders/:folder/notes', async (req) => {
+    const u = requireUser(req);
+    const folder = z.string().trim().min(1).max(60).parse(req.params.folder);
+    return { folder, ...folderNotes(hive, u.id, folder) };
+  });
+  app.put<{ Params: { folder: string } }>('/api/chat/folders/:folder/notes', async (req) => {
+    const u = requireUser(req);
+    const folder = z.string().trim().min(1).max(60).parse(req.params.folder);
+    const { text } = z.object({ text: z.string().max(8000) }).strict().parse(req.body);
+    saveFolderNotes(hive, u.id, folder, text);
+    return { folder, ...folderNotes(hive, u.id, folder) };
+  });
+
+  /** Skills you can call with /name in a chat (from installed skills and plugins), for the message box's / menu. */
+  app.get('/api/chat/skills', async (req) => {
+    const u = requireUser(req);
+    const names = new Map(installsFor(hive, u.id).map((i) => [i.id, i.title]));
+    return { skills: skillsFor(hive, u.id).map((s) => ({ name: s.name, description: s.description.slice(0, 200), from: names.get(s.installId) ?? '' })) };
   });
 
   app.put('/api/chat/stars', async (req) => {
