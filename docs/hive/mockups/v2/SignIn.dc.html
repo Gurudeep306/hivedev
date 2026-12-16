@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in to Hive</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+button{font-family:inherit;cursor:pointer}
+@keyframes hvfly{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(60px,-30px) rotate(8deg)}50%{transform:translate(120px,10px) rotate(-6deg)}75%{transform:translate(50px,40px) rotate(4deg)}100%{transform:translate(0,0) rotate(0)}}
+@keyframes hvwing{0%,100%{opacity:.9}50%{opacity:.35}}
+.hv-bee{position:absolute;animation:hvfly 9s ease-in-out infinite}
+.hv-bee .w{animation:hvwing .18s linear infinite}
+@media (prefers-reduced-motion: reduce){.hv-bee,.hv-bee .w{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.text}}; font-family: Nunito, system-ui, sans-serif; min-height: 820px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 24px">
+  <div style="position: absolute; inset: 0; opacity: .5; background-image: radial-gradient({{t.line}} 1.5px, transparent 1.5px); background-size: 28px 24px" aria-hidden="true"></div>
+  <sc-for list="{{bees}}" as="b" hint-placeholder-count="6">
+    <svg class="hv-bee" style="{{b.pos}}" width="46" height="40" viewBox="0 0 46 40" aria-hidden="true"><ellipse class="w" cx="17" cy="10" rx="9" ry="6" fill="{{t.wing}}"></ellipse><ellipse class="w" cx="29" cy="10" rx="9" ry="6" fill="{{t.wing}}"></ellipse><ellipse cx="23" cy="25" rx="14" ry="11" fill="{{t.accent}}"></ellipse><path d="M17 15v20M25 14v22" stroke="{{t.bg}}" stroke-width="4"></path><circle cx="35" cy="23" r="2" fill="{{t.bg}}"></circle></svg>
+  </sc-for>
+  <div style="position: relative; align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap" role="group" aria-label="Colour theme">
+    <sc-for list="{{themes}}" as="th" hint-placeholder-count="3">
+      <button onClick="{{th.pick}}" style="{{th.btn}}"><span style="display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: {{th.accent}}; margin-right: 8px; vertical-align: -2px"></span>{{th.name}}</button>
+    </sc-for>
+  </div>
+  <div style="position: relative; width: 100%; max-width: 420px; background: {{t.surface}}; border: 1px solid {{t.line}}; border-radius: 28px; padding: 32px 30px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <h1 style="margin: 0; font-size: 30px; font-weight: 900; text-align: center">Welcome back to the hive</h1>
+    <p style="margin: 0 0 6px; color: {{t.muted}}; text-align: center; font-size: 15px">Your bees missed you. Bzz.</p>
+    <button style="border: 1px solid {{t.line}}; border-radius: 16px; padding: 13px; background: {{t.surface2}}; color: {{t.text}}; font-weight: 800; font-size: 15px">Continue with Google</button>
+    <button style="border: 1px solid {{t.line}}; border-radius: 16px; padding: 13px; background: {{t.surface2}}; color: {{t.text}}; font-weight: 800; font-size: 15px">Continue with GitHub</button>
+    <button style="border: 1px solid {{t.line}}; border-radius: 16px; padding: 13px; background: {{t.surface2}}; color: {{t.text}}; font-weight: 800; font-size: 15px">Use a passkey</button>
+    <div style="text-align: center; color: {{t.muted}}; font-size: 13px; font-weight: 700">or with email</div>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 800">Email<input type="email" placeholder="you@example.com" style="border-radius: 14px; border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.text}}; padding: 12px 14px; font: inherit; font-weight: 600"></label>
+    <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 800">Password<input type="password" style="border-radius: 14px; border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.text}}; padding: 12px 14px; font: inherit"></label>
+    <button style="border: 0; border-radius: 16px; padding: 14px; background: {{t.accent}}; color: {{t.onAccent}}; font-weight: 900; font-size: 16px">Sign in</button>
+    <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: {{t.muted}}"><a href="#">Forgot password?</a><a href="#">Have an invite code?</a></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["golden","amber","midnight"],"default":"golden"},"$preview":{"width":1440,"height":820}}'>
+const HIVE_THEMES = {
+  golden:   { name: 'Golden',   bg: '#0F0E0B', surface: '#1A1813', surface2: '#23201A', line: '#3A3528', text: '#F7F3E8', muted: '#B8AE98', accent: '#F5B700', onAccent: '#1A1400', wing: '#D9E6F2' },
+  amber:    { name: 'Amber',    bg: '#120F0C', surface: '#1D1813', surface2: '#28211A', line: '#41372B', text: '#FBF1E6', muted: '#C2AE98', accent: '#FF9F1C', onAccent: '#1F1100', wing: '#E6E1F2' },
+  midnight: { name: 'Midnight', bg: '#0B1020', surface: '#131A30', surface2: '#1B2340', line: '#2D375A', text: '#EEF1FA', muted: '#A3ADC8', accent: '#FFC93C', onAccent: '#1A1400', wing: '#CFE3FF' }
+};
+const SPOTS = [[8, 18, 0], [20, 70, 2], [72, 14, 4], [84, 62, 1], [40, 84, 3], [62, 40, 5]];
+class Component extends DCLogic {
+  renderVals() {
+    const key = (this.state && this.state.theme) || this.props.theme || 'golden';
+    const t = HIVE_THEMES[key];
+    const themes = Object.keys(HIVE_THEMES).map((k) => ({
+      name: HIVE_THEMES[k].name, accent: HIVE_THEMES[k].accent,
+      btn: 'border-radius: 999px; padding: 9px 16px; font-weight: 800; font-size: 14px; border: 2px solid ' + (k === key ? t.accent : t.line) + '; background: ' + (k === key ? t.surface2 : 'transparent') + '; color: ' + t.text,
+      pick: () => this.setState({ theme: k })
+    }));
+    const bees = SPOTS.map(([x, y, d]) => ({ pos: 'left: ' + x + '%; top: ' + y + '%; animation-delay: -' + (d * 1.5) + 's' }));
+    return { t, themes, bees };
+  }
+}
+</script>
+</body>
+</html>

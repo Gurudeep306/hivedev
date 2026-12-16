@@ -1,0 +1,13 @@
+{
+  "id": "acp-other",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Each agent in the ACP registry has its own terms. Check them per agent.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "ACP registry",
+      "url": "https://agentclientprotocol.com/registry"
+    }
+  ]
+}

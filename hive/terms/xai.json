@@ -1,0 +1,13 @@
+{
+  "id": "xai",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Pay per request. Not checked yet. Read the provider’s terms and plan rules before relying on this source.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "xAI",
+      "url": "https://x.ai/api"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "hive",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hive: a private workspace to chat with AI models and run coding agents on your GitHub repositories.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "web:dev": "npm run dev --prefix web",
+    "build": "npm ci --prefix web --include=dev --no-audit --no-fund && npm run build --prefix web",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "diff": "^9.0.0",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "copilot",
+  "status": "ok",
+  "checkedOn": "2026-12-14",
+  "summary": "Copilot CLI has an official ACP mode. Copilot billing is in AI credits. Coding-agent availability depends on your plan.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Copilot CLI ACP server",
+      "url": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server"
+    }
+  ]
+}

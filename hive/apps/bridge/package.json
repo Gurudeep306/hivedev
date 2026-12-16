@@ -1,0 +1,54 @@
+{
+  "name": "@hivedev/bridge",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Hive Bridge: runs your own coding agents on your own machine, for your own Hive.",
+  "keywords": [
+    "hive",
+    "agents",
+    "acp",
+    "agent-client-protocol",
+    "self-hosted",
+    "bridge"
+  ],
+  "homepage": "https://github.com/gurudeep306/hivedev/tree/claude/youthful-darwin-wijb7u/hive/apps/bridge#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurudeep306/hivedev.git",
+    "directory": "hive/apps/bridge"
+  },
+  "bugs": {
+    "url": "https://github.com/gurudeep306/hivedev/issues"
+  },
+  "type": "module",
+  "bin": {
+    "hive-bridge": "dist/hive-bridge.mjs"
+  },
+  "files": [
+    "dist/hive-bridge.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx src/cli.ts",
+    "prepublishOnly": "node build.mjs && vitest run"
+  },
+  "devDependencies": {
+    "@agentclientprotocol/sdk": "2.15.0",
+    "zod": "^4.6.7",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

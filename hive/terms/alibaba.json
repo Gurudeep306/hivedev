@@ -1,0 +1,13 @@
+{
+  "id": "alibaba",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Not checked yet. Read the provider’s terms and plan rules before relying on this source.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Model Studio",
+      "url": "https://www.alibabacloud.com/product/modelstudio"
+    }
+  ]
+}

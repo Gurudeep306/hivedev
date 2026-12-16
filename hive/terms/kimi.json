@@ -1,0 +1,13 @@
+{
+  "id": "kimi",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Not checked yet. Read the provider’s terms and plan rules before relying on this source.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Moonshot platform",
+      "url": "https://platform.moonshot.ai"
+    }
+  ]
+}

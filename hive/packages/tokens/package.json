@@ -1,0 +1,9 @@
+{
+  "name": "@hivedev/tokens",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": { "./tokens.css": "./dist/tokens.css", "./tokens.json": "./tokens.json" },
+  "files": ["dist", "tokens.json", "LICENSE"],
+  "scripts": { "build": "node build.mjs", "test": "node build.mjs --check", "typecheck": "true" }
+}

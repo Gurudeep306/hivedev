@@ -1,0 +1,5 @@
+{
+  "about": "Hive's own catalog feed. Every Hive reads this file once a day. Entries here may fix the name, note, key page, search names and key shape of a built-in source, or add a new API-key source (https base URL, OpenAI-compatible). They can never change where a built-in source's key is sent.",
+  "providers": [],
+  "notes": {}
+}

@@ -1,0 +1,13 @@
+{
+  "id": "opencode-go",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Not checked yet. Read the provider’s terms and plan rules before relying on this source.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "OpenCode providers",
+      "url": "https://opencode.ai/docs/providers"
+    }
+  ]
+}

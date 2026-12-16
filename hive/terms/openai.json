@@ -1,0 +1,13 @@
+{
+  "id": "openai",
+  "status": "caution",
+  "checkedOn": null,
+  "summary": "Pay per request. Not checked yet. Read the provider’s terms and plan rules before relying on this source.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "OpenAI API",
+      "url": "https://platform.openai.com"
+    }
+  ]
+}

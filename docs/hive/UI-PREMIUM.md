@@ -1,5 +1,7 @@
 # Hive premium UI (v2)
 
+> **History only.** The plan is now [FINAL-PLAN.md](FINAL-PLAN.md) + [UI-PREMIUM-V2.md](UI-PREMIUM-V2.md) (14 Dec 2026). Where this file disagrees, those win.
+
 This document records the second Hive redesign. It aims for a Linear/Vercel/Raycast level of polish, with the **project workplace** first:
 
 - the project home, `/hive/p/:id`

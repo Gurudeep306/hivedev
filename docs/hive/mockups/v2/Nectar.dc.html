@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nectar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="background: {{t.bg}}; color: {{t.text}}; font-family: Nunito, system-ui, sans-serif; min-height: 820px; box-sizing: border-box; padding: 24px 28px; display: flex; flex-direction: column; gap: 22px">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between">
+    <div>
+      <h1 style="margin: 0; font-size: 30px; font-weight: 900">Nectar</h1>
+      <p style="margin: 4px 0 0; color: {{t.muted}}; font-size: 15px">How much each bee has left, and when it refills. Click a jar for details.</p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap" role="group" aria-label="Colour theme">
+      <sc-for list="{{themes}}" as="th" hint-placeholder-count="3">
+        <button onClick="{{th.pick}}" style="{{th.btn}}"><span style="display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: {{th.accent}}; margin-right: 8px; vertical-align: -2px"></span>{{th.name}}</button>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px">
+    <sc-for list="{{jars}}" as="j" hint-placeholder-count="5">
+      <a href="#" style="text-decoration: none; background: {{t.surface}}; border-radius: 24px; padding: 20px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+        <div style="position: relative; width: 104px; height: 140px">
+          <div style="position: absolute; left: 22px; top: 0; width: 60px; height: 16px; border-radius: 6px; background: {{t.line}}"></div>
+          <div style="position: absolute; left: 0; top: 14px; width: 104px; height: 126px; border-radius: 26px 26px 34px 34px; border: 3px solid {{t.line}}; box-sizing: border-box; overflow: hidden; background: {{t.surface2}}">
+            <div style="position: absolute; left: 0; right: 0; bottom: 0; height: {{j.pct}}; background: {{j.fill}}; border-radius: 40% 40% 0 0 / 12px 12px 0 0"></div>
+          </div>
+          <div style="position: absolute; left: 32px; top: 52px; width: 40px; height: 40px; border-radius: 50%; background: {{j.color}}; color: #fff; display: grid; place-items: center; font-weight: 900; border: 3px solid {{t.surface}}">{{j.letter}}</div>
+        </div>
+        <div style="font-weight: 900; font-size: 17px">{{j.name}}</div>
+        <div style="font-size: 26px; font-weight: 900; color: {{j.numColor}}">{{j.pct}} <span style="font-size: 14px; color: {{t.muted}}; font-weight: 700">left</span></div>
+        <div style="font-size: 13px; color: {{t.muted}}; font-weight: 700; text-align: center">{{j.reset}}</div>
+      </a>
+    </sc-for>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+    <div style="background: {{t.surface}}; border-radius: 22px; padding: 18px">
+      <div style="color: {{t.muted}}; font-weight: 800; font-size: 13px">SAVED THIS MONTH</div>
+      <div style="font-size: 34px; font-weight: 900; color: {{t.accent}}">₹ [AMOUNT]</div>
+      <div style="color: {{t.muted}}; font-size: 13px">vs paying per token for the same work</div>
+    </div>
+    <div style="background: {{t.surface}}; border-radius: 22px; padding: 18px">
+      <div style="color: {{t.muted}}; font-weight: 800; font-size: 13px">STREAK</div>
+      <div style="font-size: 34px; font-weight: 900">6 days</div>
+      <div style="color: {{t.muted}}; font-size: 13px">with a merged task</div>
+    </div>
+    <div style="background: {{t.surface}}; border-radius: 22px; padding: 18px">
+      <div style="color: {{t.muted}}; font-weight: 800; font-size: 13px">TONIGHT</div>
+      <div style="font-size: 20px; font-weight: 900">3 tasks queued</div>
+      <div style="color: {{t.muted}}; font-size: 13px">Scout runs them when Claude refills at 02:00</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["golden","amber","midnight"],"default":"golden"},"$preview":{"width":1440,"height":820}}'>
+const HIVE_THEMES = {
+  golden:   { name: 'Golden',   bg: '#0F0E0B', surface: '#1A1813', surface2: '#23201A', line: '#3A3528', text: '#F7F3E8', muted: '#B8AE98', accent: '#F5B700', onAccent: '#1A1400', warn: '#FF7A59' },
+  amber:    { name: 'Amber',    bg: '#120F0C', surface: '#1D1813', surface2: '#28211A', line: '#41372B', text: '#FBF1E6', muted: '#C2AE98', accent: '#FF9F1C', onAccent: '#1F1100', warn: '#FF6B6B' },
+  midnight: { name: 'Midnight', bg: '#0B1020', surface: '#131A30', surface2: '#1B2340', line: '#2D375A', text: '#EEF1FA', muted: '#A3ADC8', accent: '#FFC93C', onAccent: '#1A1400', warn: '#FF7A59' }
+};
+const JARS = [
+  ['Claude', 'C', '#C8643F', 18, 'Refills in 2h 10m'],
+  ['Codex', 'O', '#2F8F6B', 64, 'Refills Monday'],
+  ['Gemini', 'G', '#3D6FD6', 92, 'Free tier · daily'],
+  ['Copilot', 'P', '#6E5BD6', 40, '120 of 300 requests'],
+  ['OpenRouter', 'R', '#8A6D3B', 100, 'Free models']
+];
+class Component extends DCLogic {
+  renderVals() {
+    const key = (this.state && this.state.theme) || this.props.theme || 'golden';
+    const t = HIVE_THEMES[key];
+    const themes = Object.keys(HIVE_THEMES).map((k) => ({
+      name: HIVE_THEMES[k].name, accent: HIVE_THEMES[k].accent,
+      btn: 'border-radius: 999px; padding: 9px 16px; font-weight: 800; font-size: 14px; border: 2px solid ' + (k === key ? t.accent : t.line) + '; background: ' + (k === key ? t.surface2 : 'transparent') + '; color: ' + t.text,
+      pick: () => this.setState({ theme: k })
+    }));
+    const jars = JARS.map(([name, letter, color, pct, reset]) => ({
+      name, letter, color, reset, pct: pct + '%',
+      fill: pct < 20 ? t.warn : t.accent,
+      numColor: pct < 20 ? t.warn : t.text
+    }));
+    return { t, themes, jars };
+  }
+}
+</script>
+</body>
+</html>

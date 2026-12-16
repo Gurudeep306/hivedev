@@ -1,0 +1,17 @@
+{
+  "id": "claude",
+  "status": "ok",
+  "checkedOn": "2026-12-14",
+  "summary": "Use your plan only through Claude Code on your own machine, signed in by you. Hive never handles Claude logins or plan credentials. Agent SDK and third-party use with a plan still draws from plan limits; a planned change is paused with notice promised.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Legal and compliance",
+      "url": "https://code.claude.com/docs/en/legal-and-compliance"
+    },
+    {
+      "label": "Agent SDK with your Claude plan",
+      "url": "https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan"
+    }
+  ]
+}

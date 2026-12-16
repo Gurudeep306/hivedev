@@ -1,0 +1,13 @@
+{
+  "id": "nvidia",
+  "status": "caution",
+  "checkedOn": "2026-12-14",
+  "summary": "build.nvidia.com offers free inference for developers with rate limits. Terms and privacy not checked yet.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "NVIDIA Build",
+      "url": "https://build.nvidia.com"
+    }
+  ]
+}

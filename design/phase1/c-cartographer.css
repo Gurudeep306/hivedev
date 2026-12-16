@@ -1,0 +1,60 @@
+/* Direction C — "Cartographer": survey paper / night chart, topographic contours, compass dials. */
+:root {
+  --sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace; --display: Fraunces, Georgia, serif;
+  --r-ctl: 4px; --r-card: 6px; --ease: cubic-bezier(.23,1,.32,1);
+}
+[data-theme='light'] {
+  --page: oklch(0.955 0.018 92); --rail: oklch(0.94 0.02 92); --card: oklch(0.975 0.014 92); --sunken: oklch(0.925 0.02 92); --sunken-2: oklch(0.87 0.02 92);
+  --hover: oklch(0.94 0.02 92);
+  --ink: oklch(0.27 0.04 245); --ink-2: oklch(0.47 0.035 240); --hairline: oklch(0.86 0.02 92); --hairline-strong: oklch(0.74 0.03 220);
+  --honey: oklch(0.74 0.15 75); --honey-ink: oklch(0.47 0.11 65); --honey-line: oklch(0.8 0.09 75); --on-honey: oklch(0.22 0.04 70);
+  --teal: oklch(0.56 0.1 195); --teal-ink: oklch(0.44 0.09 195); --sage: oklch(0.55 0.1 150); --sage-ink: oklch(0.42 0.09 150);
+  --copper: oklch(0.6 0.13 50); --vermilion: oklch(0.56 0.19 30); --vermilion-ink: oklch(0.5 0.18 30);
+  --selection: oklch(0.74 0.15 75 / .28);
+  --btn-ink: oklch(0.3 0.05 245); --btn-ink-text: oklch(0.97 0.014 92);
+  --btn-ink-shadow: 0 1px 0 oklch(0 0 0 / .2);
+  --raise-1: 0 1px 0 oklch(0.3 0.04 245 / .06); --inset: inset 0 0 0 1px oklch(0.3 0.04 245 / .04); --press: inset 0 1px 2px oklch(0 0 0 / .25);
+  --contour: oklch(0.45 0.06 230 / .16);
+}
+[data-theme='dark'] {
+  --page: oklch(0.205 0.035 250); --rail: oklch(0.19 0.035 250); --card: oklch(0.235 0.037 250); --sunken: oklch(0.175 0.033 250); --sunken-2: oklch(0.31 0.04 250);
+  --hover: oklch(0.25 0.037 250);
+  --ink: oklch(0.93 0.02 92); --ink-2: oklch(0.73 0.03 230); --hairline: oklch(0.32 0.04 250); --hairline-strong: oklch(0.45 0.05 235);
+  --honey: oklch(0.82 0.14 80); --honey-ink: oklch(0.85 0.12 82); --honey-line: oklch(0.55 0.09 80); --on-honey: oklch(0.2 0.04 70);
+  --teal: oklch(0.78 0.1 195); --teal-ink: oklch(0.82 0.09 195); --sage: oklch(0.76 0.1 150); --sage-ink: oklch(0.8 0.09 150);
+  --copper: oklch(0.75 0.12 55); --vermilion: oklch(0.7 0.17 30); --vermilion-ink: oklch(0.76 0.14 30);
+  --selection: oklch(0.82 0.14 80 / .28);
+  --btn-ink: oklch(0.92 0.02 92); --btn-ink-text: oklch(0.2 0.035 250);
+  --btn-ink-shadow: 0 1px 0 oklch(0 0 0 / .4);
+  --raise-1: 0 1px 0 oklch(0 0 0 / .25); --inset: inset 0 0 0 1px oklch(0 0 0 / .15); --press: inset 0 1px 2px oklch(0 0 0 / .5);
+  --contour: oklch(0.75 0.06 220 / .10);
+}
+body { background-image: var(--grain); }
+.display { font: 400 38px/44px var(--display); font-variation-settings: 'opsz' 96, 'SOFT' 30; letter-spacing: -0.02em; }
+.display-xl { font: 300 92px/92px var(--display); font-variation-settings: 'opsz' 144, 'SOFT' 50; font-style: italic; letter-spacing: -0.03em; }
+.brand-name { font: 500 24px/1 var(--display); font-style: italic; }
+.lede-text { font: 400 18px/27px var(--display); font-variation-settings: 'opsz' 24; }
+.ledger .total { font-family: var(--display); }
+.avatar { font-family: var(--display); font-style: italic; }
+.card { border-color: var(--hairline-strong); box-shadow: none; }
+.card::before { content: ''; position: absolute; inset: 3px; border: 1px solid var(--hairline); border-radius: 3px; pointer-events: none; }
+.card.flush::before { display: none; }
+.label, .kicker { font-family: var(--mono); font-weight: 400; letter-spacing: .12em; }
+/* contour background on app main */
+.main { background-image: radial-gradient(circle at 80% 0%, var(--contour) 0 0, transparent 0); position: relative; }
+.signin-art { color: var(--contour); opacity: 1; }
+[data-theme='dark'] .signin-art { color: oklch(0.75 0.06 220 / .16); }
+.masthead.survey { display: flex; align-items: end; justify-content: space-between; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+.coords { font: 400 12px/16px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+/* compass dial */
+.compass .dial-track { stroke: var(--sunken-2); stroke-width: 6; }
+.compass .dial-arc { stroke: var(--ink); stroke-width: 6; }
+.compass .dial-arc.hot { stroke: var(--copper); }
+.compass .tick { stroke: var(--ink-2); stroke-width: .8; } .compass .tick.major { stroke: var(--ink); stroke-width: 1.4; }
+.compass .dial-read { font: 400 34px var(--display); fill: var(--ink); }
+.compass .dial-num { font: 400 8.5px var(--mono); fill: var(--ink-2); letter-spacing: .12em; }
+.signin { padding: 48px 40px 34px; width: 440px; background: var(--card); border: 1px solid var(--hairline-strong); border-radius: 6px; }
+.signin::before { content: ''; position: absolute; inset: 4px; border: 1px solid var(--hairline); border-radius: 3px; pointer-events: none; }
+.signin-mark, .brand-mark { color: var(--ink); }
+.rail a.active::before { background: var(--honey); }
+.steps i.done { background: var(--teal); }

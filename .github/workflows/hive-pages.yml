@@ -1,0 +1,52 @@
+name: hive-pages
+# Publishes the static demo (the web app with sample data recorded from a real Hive, no server) to GitHub Pages.
+# Free for public repositories. One-time setup: repository Settings → Pages → Source: "GitHub Actions".
+on:
+  push:
+    branches: [main, claude/youthful-darwin-wijb7u]
+    paths: ['hive/apps/web/**', 'hive/packages/tokens/**', '.github/workflows/hive-pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: hive-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: hive } }
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
+    steps:
+      - uses: actions/checkout@v4
+      # Until Pages is switched on, build the demo (so a broken demo still fails) but don't try to publish it.
+      - id: pages
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then echo "on=true" >> "$GITHUB_OUTPUT"
+          else echo "on=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub Pages is off, so the demo is built but not published. Turn it on: Settings → Pages → Source: GitHub Actions."; fi
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: hive/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: hive/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile --filter @hivedev/web... --filter @hivedev/tokens
+      - run: pnpm --filter @hivedev/tokens build
+      - run: pnpm --filter @hivedev/web build
+        env: { VITE_DEMO: '1' }
+      - run: touch apps/web/dist-demo/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.on == 'true'
+        with: { path: hive/apps/web/dist-demo }
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

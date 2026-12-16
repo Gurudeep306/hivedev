@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# A stand-in for systemctl inside the dry-run container: runs each unit's ExecStart in the background.
+set -uo pipefail
+S=/run/fakesd; mkdir -p "$S"
+unit() { echo "/etc/systemd/system/$1.service"; }
+pidof_u() { cat "$S/$1.pid" 2>/dev/null; }
+alive() { local p; p="$(pidof_u "$1")"; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+start() {
+  alive "$1" && return 0
+  local f; f="$(unit "$1")"; [ -f "$f" ] || { echo "Unit $1.service not found." >&2; return 5; }
+  local wd exec envs=()
+  wd="$(sed -n 's/^WorkingDirectory=//p' "$f" | head -1)"; exec="$(sed -n 's/^ExecStart=//p' "$f" | head -1)"
+  while IFS= read -r l; do envs+=("$l"); done < <(sed -n 's/^Environment=//p' "$f"; for ef in $(sed -n 's/^EnvironmentFile=//p' "$f"); do grep -v '^#' "$ef" 2>/dev/null; done)
+  ( cd "${wd:-/}" || exit 1; env "${envs[@]}" bash -c "exec $exec" >>"/var/log/$1.log" 2>&1 & echo $! > "$S/$1.pid" )
+  sleep 0.3
+}
+stop() { local p; p="$(pidof_u "$1")"; [ -n "$p" ] && kill "$p" 2>/dev/null; for _ in $(seq 1 50); do alive "$1" || break; sleep 0.1; done; rm -f "$S/$1.pid"; }
+q=0; args=(); for a in "$@"; do case "$a" in -q) q=1 ;; --value) ;; *) args+=("$a") ;; esac; done
+set -- "${args[@]}"
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  is-active) if alive "$1"; then [ $q = 1 ] || echo active; exit 0; else [ $q = 1 ] || echo inactive; exit 3; fi ;;
+  start) start "$1" ;;
+  stop) stop "$1" ;;
+  restart) stop "$1"; start "$1" ;;
+  reload) if [ "$1" = caddy ]; then caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1; else stop "$1"; start "$1"; fi ;;
+  enable) if [ "$1" = --now ]; then touch "$S/$2.enabled"; else touch "$S/$1.enabled"; fi ;;
+  disable) rm -f "$S/$1.enabled" ;;
+  daemon-reload) ;;
+  cat) [ -f "$(unit "$1")" ] && cat "$(unit "$1")" || exit 1 ;;
+  show) p="$1"; shift; [ "$p" = -p ] && { p="$1"; shift; }
+        case "$p" in FragmentPath) unit "$1" ;; User) sed -n 's/^User=//p' "$(unit "$1")" ;; esac ;;
+  *) echo "fake systemctl: $cmd not supported" >&2; exit 1 ;;
+esac

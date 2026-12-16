@@ -1,0 +1,27 @@
+# Hive with Docker Compose.
+#   Try it on your computer:  docker compose up -d      → open http://localhost:4100
+#   On a server with a domain (HTTPS through Caddy):
+#     HIVE_DOMAIN=hive.example.com docker compose --profile https up -d
+# The first screen asks for a setup code: docker compose logs hive | grep -i "setup code"
+name: hive
+services:
+  hive:
+    image: ${HIVE_IMAGE:-ghcr.io/gurudeep306/hive:latest}
+    build: { context: ., args: { HIVE_COMMIT: "${HIVE_COMMIT:-}" } }
+    restart: unless-stopped
+    environment:
+      HIVE_ORIGIN: ${HIVE_ORIGIN:-http://localhost:4100}
+      HIVE_NAME: ${HIVE_NAME:-Hive}
+    ports: ["${HIVE_BIND:-127.0.0.1}:${HIVE_PORT:-4100}:4100"]
+    volumes: [hive-data:/data]
+  caddy:
+    profiles: [https]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [hive]
+    command: caddy reverse-proxy --from ${HIVE_DOMAIN:-localhost} --to hive:4100
+    ports: ["80:80", "443:443"]
+    volumes: [caddy-data:/data]
+volumes:
+  hive-data:
+  caddy-data:

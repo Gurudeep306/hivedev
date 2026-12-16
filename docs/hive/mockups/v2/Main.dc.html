@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hive main screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{opacity:.9}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="background: {{t.page}}; color: {{t.text}}; font-family: {{t.font}}; min-height: 1000px; box-sizing: border-box; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 16px; -webkit-font-smoothing: antialiased">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <span style="font-family: {{t.display}}; font-size: 24px; letter-spacing: -0.02em; font-weight: 600">Hive</span>
+      <span style="font-size: 13px; color: {{t.muted}}">Direction: {{t.name}} — {{t.blurb}}</span>
+    </div>
+    <div style="display: flex; gap: 6px; padding: 4px; border-radius: 12px; border: 1px solid {{t.line}}; background: {{t.panel}}" role="group" aria-label="Design direction">
+      <sc-for list="{{themes}}" as="th" hint-placeholder-count="3">
+        <button onClick="{{th.pick}}" style="{{th.btn}}">{{th.name}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; border-radius: 16px; overflow: hidden; border: 1px solid {{t.line}}; background: {{t.app}}; min-height: 900px; box-shadow: {{t.shadow}}">
+    <!-- rail -->
+    <nav aria-label="Workspaces" style="width: 60px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 0; border-right: 1px solid {{t.line}}">
+      <a href="#" aria-label="Hive home" style="width: 34px; height: 34px; display: grid; place-items: center">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2l9.5 5.5v11L13 24l-9.5-5.5v-11z" fill="none" stroke="{{t.accent}}" stroke-width="1.6"></path><path d="M13 8l4.8 2.8v5.4L13 19l-4.8-2.8v-5.4z" fill="{{t.accent}}"></path></svg>
+      </a>
+      <div style="width: 24px; height: 1px; background: {{t.line}}; margin: 4px 0"></div>
+      <a href="#" aria-label="Personal space" style="width: 34px; height: 34px; border-radius: 10px; background: {{t.raised}}; border: 1px solid {{t.lineStrong}}; display: grid; place-items: center; font-size: 12px; font-weight: 600">Me</a>
+      <a href="#" aria-label="Acme team, 2 waiting" style="position: relative; width: 34px; height: 34px; border-radius: 10px; background: {{t.panel}}; border: 1px solid {{t.line}}; display: grid; place-items: center; font-size: 12px; color: {{t.muted}}">AC<span style="position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: {{t.accent}}; box-shadow: 0 0 0 2px {{t.app}}"></span></a>
+      <a href="#" aria-label="Create or join workspace" style="width: 34px; height: 34px; border-radius: 10px; border: 1px dashed {{t.lineStrong}}; display: grid; place-items: center; color: {{t.muted}}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.5"></path></svg></a>
+      <div style="flex: 1"></div>
+      <a href="#" aria-label="Admin panel" style="width: 34px; height: 34px; display: grid; place-items: center; color: {{t.muted}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg></a>
+    </nav>
+
+    <!-- sidebar -->
+    <aside style="width: 248px; padding: 14px 12px; display: flex; flex-direction: column; gap: 18px; border-right: 1px solid {{t.line}}; box-sizing: border-box; background: {{t.sidebar}}; font-size: 13px">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 2px 6px">
+        <span style="font-weight: 600">Personal</span>
+        <span style="color: {{t.muted}}; font-size: 12px">⌄</span>
+      </div>
+      <button style="display: flex; align-items: center; justify-content: space-between; border: 1px solid {{t.lineStrong}}; border-radius: 10px; padding: 9px 12px; background: {{t.raised}}; color: {{t.text}}; font-weight: 500; font-size: 13px">New chat <span style="font-family: Geist Mono, monospace; font-size: 11px; color: {{t.muted}}">⌘N</span></button>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="display: flex; justify-content: space-between; padding: 0 6px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: {{t.accentText}}; font-weight: 600">Needs you <span>2</span></div>
+        <div style="padding: 7px 8px; border-radius: 8px; background: {{t.accentSoft}}; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 500">Merge dark checkout</span><span style="color: {{t.muted}}; font-size: 12px">shop-web · ready for review</span></div>
+        <div style="padding: 7px 8px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 500">Hard stop: schema change</span><span style="color: {{t.muted}}; font-size: 12px">api · Codex paused</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 1px">
+        <div style="padding: 0 6px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: {{t.faint}}; font-weight: 600">Today</div>
+        <div style="padding: 7px 8px; border-radius: 8px; background: {{t.raised}}; font-weight: 500">Dark mode for checkout</div>
+        <div style="padding: 7px 8px; color: {{t.soft}}">Flaky cart test</div>
+        <div style="padding: 7px 8px; color: {{t.soft}}">Order email copy</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 1px">
+        <div style="padding: 0 6px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: {{t.faint}}; font-weight: 600">Live bees</div>
+        <div style="padding: 6px 8px; display: flex; gap: 10px; align-items: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{t.accent}}; box-shadow: 0 0 0 3px {{t.accentSoft}}"></span><span style="flex: 1">Claude</span><span style="color: {{t.muted}}; font-size: 12px">testing</span></div>
+        <div style="padding: 6px 8px; display: flex; gap: 10px; align-items: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{t.ok}}"></span><span style="flex: 1">Codex</span><span style="color: {{t.muted}}; font-size: 12px">coding</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 1px">
+        <div style="padding: 0 6px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: {{t.faint}}; font-weight: 600">Projects</div>
+        <div style="padding: 6px 8px; color: {{t.soft}}">shop-web</div>
+        <div style="padding: 6px 8px; color: {{t.soft}}">api</div>
+      </div>
+      <div style="flex: 1"></div>
+      <div style="border-top: 1px solid {{t.line}}; padding: 12px 6px 0; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; color: {{t.muted}}; font-size: 12px"><span style="display: flex; gap: 8px; align-items: center"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{t.ok}}"></span>MacBook online</span><span>3 bees</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px"><span style="color: {{t.muted}}">Nectar</span><span style="font-family: Geist Mono, monospace">62%</span></div>
+        <div style="height: 4px; border-radius: 2px; background: {{t.raised}}"><div style="width: 62%; height: 100%; border-radius: 2px; background: {{t.bar}}"></div></div>
+      </div>
+    </aside>
+
+    <!-- chat -->
+    <main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; background: {{t.chat}}">
+      <div style="display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid {{t.line}}">
+        <div style="flex: 1; min-width: 180px; display: flex; align-items: center; gap: 10px; border: 1px solid {{t.line}}; background: {{t.panel}}; border-radius: 10px; padding: 7px 12px; color: {{t.muted}}; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="flex: 1">Search or jump to…</span><span style="font-family: Geist Mono, monospace; font-size: 11px; border: 1px solid {{t.line}}; border-radius: 5px; padding: 1px 5px">⌘K</span></div>
+        <div style="display: flex; align-items: center">
+          <span style="width: 26px; height: 26px; border-radius: 50%; background: {{t.raised}}; border: 2px solid {{t.chat}}; font-size: 10px; display: grid; place-items: center">AR</span>
+          <span style="width: 26px; height: 26px; border-radius: 50%; background: {{t.raised}}; border: 2px solid {{t.chat}}; font-size: 10px; display: grid; place-items: center; margin-left: -8px">PK</span>
+        </div>
+        <button aria-label="Notifications, 3 new" style="position: relative; background: none; border: 0; color: {{t.soft}}; padding: 4px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"></path></svg><span style="position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: {{t.accent}}"></span></button>
+      </div>
+      <div style="display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid {{t.line}}; font-size: 13px">
+        <span style="padding: 10px 12px; border-bottom: 2px solid {{t.accent}}; font-weight: 500">Dark mode for checkout</span>
+        <span style="padding: 10px 12px; color: {{t.muted}}">Flaky cart test</span>
+        <span style="padding: 10px 12px; color: {{t.muted}}">+</span>
+      </div>
+      <div style="padding: 14px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; color: {{t.muted}}">
+        <span style="padding: 3px 9px; border-radius: 999px; background: {{t.accentSoft}}; color: {{t.accentText}}; font-weight: 600">Buzzing</span>
+        <span>Task #14</span><span>·</span><span>shop-web</span><span>·</span><span style="font-family: Geist Mono, monospace">hive/dark-checkout</span><span>·</span><span style="font-family: Geist Mono, monospace">04:12</span><span>·</span><span>3% nectar</span>
+      </div>
+      <div style="flex: 1; padding: 22px 24px; display: flex; flex-direction: column; gap: 22px; max-width: 820px; width: 100%; box-sizing: border-box; margin: 0 auto">
+        <div style="align-self: flex-end; max-width: 78%; background: {{t.userBubble}}; border: 1px solid {{t.lineStrong}}; padding: 11px 15px; border-radius: 16px 16px 4px 16px; font-size: 14px; line-height: 1.55">Add a dark mode to the checkout page of shop-web. Match the home page colours.</div>
+        <div style="display: flex; gap: 12px; align-items: flex-start">
+          <div aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 8px; background: {{t.markBg}}; border: 1px solid {{t.lineStrong}}; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19" stroke="{{t.claude}}" stroke-width="2.4" stroke-linecap="round"></path></svg></div>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.6">
+            <div style="font-size: 13px"><span style="font-weight: 600">Claude</span> <span style="color: {{t.muted}}">· chosen by Scout for UI work</span></div>
+            <div style="color: {{t.soft}}">On it. I'll reuse the home page tokens, cover the totals and payment form, and add tests for the toggle.</div>
+            <div style="border: 1px solid {{t.line}}; border-radius: 12px; background: {{t.panel}}; overflow: hidden">
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid {{t.line}}; font-size: 12px"><span style="font-weight: 600">Progress</span><span style="font-family: Geist Mono, monospace; color: {{t.muted}}">4 / 6</span></div>
+              <div style="display: flex; flex-direction: column; padding: 6px 0; font-size: 13px">
+                <div style="display: flex; gap: 10px; padding: 5px 14px; color: {{t.soft}}"><span style="color: {{t.ok}}">✓</span>Read checkout and theme files</div>
+                <div style="display: flex; gap: 10px; padding: 5px 14px; color: {{t.soft}}"><span style="color: {{t.ok}}">✓</span>Wrote dark styles <span style="font-family: Geist Mono, monospace; color: {{t.muted}}; font-size: 12px">4 files · +160 −8</span></div>
+                <div style="display: flex; gap: 10px; padding: 5px 14px; color: {{t.soft}}"><span style="color: {{t.ok}}">✓</span>Added 6 tests</div>
+                <div style="display: flex; gap: 10px; padding: 5px 14px; font-weight: 500"><span style="color: {{t.accent}}">●</span>Running tests <span style="font-family: Geist Mono, monospace; color: {{t.muted}}; font-size: 12px">38 passed · 0 failed</span></div>
+                <div style="display: flex; gap: 10px; padding: 5px 14px; color: {{t.faint}}"><span>○</span>Review by Gemini</div>
+                <div style="display: flex; gap: 10px; padding: 5px 14px; color: {{t.faint}}"><span>○</span>Pull request and merge</div>
+              </div>
+              <div style="height: 2px; background: {{t.raised}}"><div style="width: 66%; height: 100%; background: {{t.bar}}"></div></div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+              <div style="border: 1px solid {{t.line}}; border-radius: 12px; overflow: hidden"><div style="height: 120px; background: #F4F2EE; display: flex; flex-direction: column; gap: 8px; padding: 14px; box-sizing: border-box"><span style="width: 50%; height: 8px; border-radius: 4px; background: #D9D5CD"></span><span style="width: 80%; height: 8px; border-radius: 4px; background: #E5E1DA"></span><span style="width: 36%; height: 24px; border-radius: 6px; background: #1B1B1B; margin-top: auto"></span></div><div style="padding: 8px 12px; font-size: 12px; color: {{t.muted}}">Before</div></div>
+              <div style="border: 1px solid {{t.line}}; border-radius: 12px; overflow: hidden"><div style="height: 120px; background: #121214; display: flex; flex-direction: column; gap: 8px; padding: 14px; box-sizing: border-box"><span style="width: 50%; height: 8px; border-radius: 4px; background: #34343A"></span><span style="width: 80%; height: 8px; border-radius: 4px; background: #26262B"></span><span style="width: 36%; height: 24px; border-radius: 6px; background: {{t.accent}}; margin-top: auto"></span></div><div style="padding: 8px 12px; font-size: 12px; color: {{t.muted}}">After · desktop and phone</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="padding: 12px 24px 20px; max-width: 820px; width: 100%; box-sizing: border-box; margin: 0 auto">
+        <div style="border-radius: 14px; background: {{t.panel}}; border: 1px solid {{t.lineStrong}}; padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 12px; box-shadow: {{t.inputShadow}}">
+          <span style="color: {{t.muted}}; font-size: 14px">Message the bees… <span style="color: {{t.faint}}">/ for commands, @ for a bee, # for a file</span></span>
+          <div style="display: flex; gap: 6px; align-items: center; font-size: 12px; color: {{t.soft}}">
+            <span style="padding: 5px 10px; border-radius: 8px; border: 1px solid {{t.line}}">Auto · Scout</span>
+            <span style="padding: 5px 10px; border-radius: 8px; border: 1px solid {{t.line}}">shop-web</span>
+            <span style="flex: 1"></span>
+            <button aria-label="Attach" style="background: none; border: 0; color: {{t.muted}}; padding: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11l-9 9a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"></path></svg></button>
+            <button aria-label="Voice" style="background: none; border: 0; color: {{t.muted}}; padding: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0014 0M12 18v3"></path></svg></button>
+            <button aria-label="Send" style="width: 30px; height: 30px; border-radius: 9px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- live panel -->
+    <section aria-label="Live work" style="flex: 1 1 340px; max-width: 380px; border-left: 1px solid {{t.line}}; display: flex; flex-direction: column; background: {{t.sidebar}}">
+      <div style="display: flex; align-items: center; gap: 2px; padding: 8px 10px; border-bottom: 1px solid {{t.line}}; font-size: 12px">
+        <span style="padding: 6px 10px; border-radius: 7px; background: {{t.raised}}; font-weight: 500">Steps</span>
+        <span style="padding: 6px 10px; color: {{t.muted}}">Code</span>
+        <span style="padding: 6px 10px; color: {{t.muted}}">Terminal</span>
+        <span style="padding: 6px 10px; color: {{t.muted}}">Preview</span>
+        <span style="flex: 1"></span>
+        <span style="display: flex; gap: 6px; align-items: center; color: {{t.accentText}}; font-weight: 500"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{t.accent}}"></span>Live</span>
+      </div>
+      <div style="padding: 16px 16px 8px; display: flex; flex-direction: column; font-size: 12px">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="8">
+          <div style="display: flex; gap: 12px">
+            <div style="display: flex; flex-direction: column; align-items: center; width: 10px"><span style="width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; background: {{s.dot}}"></span><span style="flex: 1; width: 1px; background: {{t.line}}"></span></div>
+            <div style="flex: 1; min-width: 0; padding-bottom: 12px; display: flex; flex-direction: column; gap: 2px">
+              <span style="display: flex; justify-content: space-between; gap: 8px"><span style="color: {{s.color}}; font-weight: 500">{{s.what}}</span><span style="font-family: Geist Mono, monospace; color: {{t.faint}}">{{s.time}}</span></span>
+              <span style="font-family: Geist Mono, monospace; color: {{t.muted}}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.detail}}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="margin: 0 14px; border-radius: 10px; border: 1px solid {{t.line}}; background: {{t.term}}; padding: 10px 12px; font-family: Geist Mono, monospace; font-size: 11.5px; line-height: 1.7">
+        <div style="color: {{t.muted}}">$ pnpm test checkout</div>
+        <div style="color: {{t.ok}}">✓ dark toggle keeps cart  12ms</div>
+        <div style="color: {{t.ok}}">✓ totals contrast ≥ 4.5  8ms</div>
+        <div style="color: {{t.soft}}">Tests 38 passed (38)</div>
+      </div>
+      <div style="flex: 1"></div>
+      <div style="display: flex; gap: 6px; padding: 12px 14px; border-top: 1px solid {{t.line}}">
+        <button style="flex: 1; border: 1px solid {{t.line}}; border-radius: 9px; padding: 8px; background: transparent; color: {{t.soft}}; font-size: 12px; font-weight: 500">Pause</button>
+        <button style="flex: 1; border: 1px solid {{t.line}}; border-radius: 9px; padding: 8px; background: transparent; color: {{t.soft}}; font-size: 12px; font-weight: 500">Stop</button>
+        <button style="flex: 1; border: 1px solid {{t.line}}; border-radius: 9px; padding: 8px; background: transparent; color: {{t.soft}}; font-size: 12px; font-weight: 500">Undo</button>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["obsidian","graphite","ivory"],"default":"obsidian"},"$preview":{"width":1440,"height":1000}}'>
+const DIRS = {
+  obsidian: { name: 'Obsidian', blurb: 'near-black, honey used sparingly, Geist type',
+    font: 'Geist, Inter, system-ui, sans-serif', display: 'Geist, Inter, sans-serif',
+    page: '#050506', app: '#0A0A0B', sidebar: '#0C0C0E', chat: '#0A0A0B', panel: '#111113', raised: '#18181B', term: '#070708',
+    line: 'rgba(255,255,255,0.07)', lineStrong: 'rgba(255,255,255,0.11)', text: '#F4F4F5', soft: '#D4D4D8', muted: '#8B8B94', faint: '#5C5C66',
+    accent: '#F5B83D', accentText: '#F7C766', accentSoft: 'rgba(245,184,61,0.12)', onAccent: '#1A1203', bar: 'linear-gradient(90deg,#E89B1E,#F8CF6A)',
+    ok: '#4ADE80', userBubble: '#16161A', markBg: '#141416', claude: '#E08A5F',
+    shadow: '0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.02)', inputShadow: '0 8px 30px rgba(0,0,0,0.35)' },
+  graphite: { name: 'Graphite Gold', blurb: 'warm charcoal, champagne gold, serif headings',
+    font: 'Inter, system-ui, sans-serif', display: '"Instrument Serif", Georgia, serif',
+    page: '#0D0C0B', app: '#141312', sidebar: '#171614', chat: '#141312', panel: '#1B1A18', raised: '#23211E', term: '#0F0E0D',
+    line: 'rgba(255,240,220,0.08)', lineStrong: 'rgba(255,240,220,0.13)', text: '#F3EEE6', soft: '#D8D1C6', muted: '#9A9288', faint: '#6B645B',
+    accent: '#D6B26E', accentText: '#E2C68C', accentSoft: 'rgba(214,178,110,0.13)', onAccent: '#1D1608', bar: 'linear-gradient(90deg,#B98F45,#E7CD93)',
+    ok: '#8FD19E', userBubble: '#201E1B', markBg: '#1C1B19', claude: '#E08A5F',
+    shadow: '0 30px 80px rgba(0,0,0,0.5)', inputShadow: '0 8px 30px rgba(0,0,0,0.3)' },
+  ivory: { name: 'Ivory', blurb: 'light and calm, ink text, deep honey accent',
+    font: 'Geist, Inter, system-ui, sans-serif', display: 'Geist, Inter, sans-serif',
+    page: '#EFEDE8', app: '#FBFAF8', sidebar: '#F6F5F2', chat: '#FFFFFF', panel: '#FFFFFF', raised: '#EFEDE8', term: '#17171A',
+    line: 'rgba(20,18,14,0.08)', lineStrong: 'rgba(20,18,14,0.13)', text: '#18181B', soft: '#3F3F46', muted: '#71717A', faint: '#A1A1AA',
+    accent: '#D18A07', accentText: '#9A6400', accentSoft: 'rgba(209,138,7,0.11)', onAccent: '#FFFFFF', bar: 'linear-gradient(90deg,#C77D00,#F0B53C)',
+    ok: '#16A34A', userBubble: '#F4F3F0', markBg: '#FFF7EC', claude: '#C2643A',
+    shadow: '0 30px 70px rgba(30,25,10,0.12), 0 1px 0 rgba(255,255,255,0.8) inset', inputShadow: '0 8px 24px rgba(30,25,10,0.06)' }
+};
+const STEPS = [
+  ['Read', 'src/checkout/Page.tsx', '12:01', 'done'],
+  ['Read', 'src/theme/tokens.css', '12:01', 'done'],
+  ['Edit', 'Page.tsx  +42 −8', '12:02', 'done'],
+  ['Edit', 'checkout/dark.css  +118', '12:02', 'done'],
+  ['Run', 'pnpm test checkout', '12:03', 'done'],
+  ['Screenshot', '/checkout at 1440 and 390', '12:04', 'done'],
+  ['Review', 'asking Gemini to review', '12:05', 'now'],
+  ['Pull request', 'waiting', '', 'next']
+];
+class Component extends DCLogic {
+  renderVals() {
+    const key = (this.state && this.state.theme) || this.props.theme || 'obsidian';
+    const t = DIRS[key];
+    const themes = Object.keys(DIRS).map((k) => ({
+      name: DIRS[k].name,
+      btn: 'border: 0; border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 500; background: ' + (k === key ? t.raised : 'transparent') + '; color: ' + (k === key ? t.text : t.muted),
+      pick: () => this.setState({ theme: k })
+    }));
+    const steps = STEPS.map(([what, detail, time, st]) => ({
+      what, detail, time,
+      dot: st === 'done' ? t.ok : st === 'now' ? t.accent : t.faint,
+      color: st === 'next' ? t.faint : t.text
+    }));
+    return { t, themes, steps };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "note": "Real recordings for the step-by-step guides. Made by scripts/record-guides.mjs and scripts/record-outside.mjs.",
+  "clips": [
+    "box-app-save-dark",
+    "box-app-save-light",
+    "box-connect-dark",
+    "box-connect-light",
+    "box-make-dark",
+    "box-make-light",
+    "bridge-open-dark",
+    "bridge-open-light",
+    "bridge-pair-dark",
+    "bridge-pair-light",
+    "gh-app-start-dark",
+    "gh-app-start-light",
+    "key-add-dark",
+    "key-add-light",
+    "key-chat-dark",
+    "key-chat-light",
+    "plan-add-dark",
+    "plan-add-light",
+    "plan-chat-dark",
+    "plan-chat-light",
+    "plan-paste-dark",
+    "plan-paste-light"
+  ]
+}

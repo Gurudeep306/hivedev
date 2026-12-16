@@ -1,0 +1,17 @@
+{
+  "id": "antigravity",
+  "status": "caution",
+  "checkedOn": "2026-12-14",
+  "summary": "Gemini CLI stopped serving Google AI Pro and Ultra plans on 18 Jun 2026. Antigravity is listed in the ACP registry. Check what your plan allows and how prompts are used.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "ACP registry",
+      "url": "https://agentclientprotocol.com/registry"
+    },
+    {
+      "label": "Gemini Code Assist FAQ",
+      "url": "https://developers.google.com/gemini-code-assist/resources/faqs"
+    }
+  ]
+}

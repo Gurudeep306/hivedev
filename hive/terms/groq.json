@@ -1,0 +1,13 @@
+{
+  "id": "groq",
+  "status": "caution",
+  "checkedOn": "2026-12-14",
+  "summary": "Free plan with per-model limits; response headers report requests left today and tokens left this minute. Upgrading to the Developer plan raises limits. Privacy terms not checked yet.",
+  "privacy": null,
+  "sources": [
+    {
+      "label": "Rate limits",
+      "url": "https://console.groq.com/docs/rate-limits"
+    }
+  ]
+}

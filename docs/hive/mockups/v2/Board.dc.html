@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Honeycomb board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="background: {{t.bg}}; color: {{t.text}}; font-family: Nunito, system-ui, sans-serif; min-height: 900px; box-sizing: border-box; padding: 24px 28px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between">
+    <div>
+      <h1 style="margin: 0; font-size: 30px; font-weight: 900">Honeycomb</h1>
+      <p style="margin: 4px 0 0; color: {{t.muted}}; font-size: 15px">Bees move the cells as they work. Click a cell to open its chat and live panel.</p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap" role="group" aria-label="Colour theme">
+      <sc-for list="{{themes}}" as="th" hint-placeholder-count="3">
+        <button onClick="{{th.pick}}" style="{{th.btn}}"><span style="display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: {{th.accent}}; margin-right: 8px; vertical-align: -2px"></span>{{th.name}}</button>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700">
+    <span style="padding: 7px 14px; border-radius: 999px; background: {{t.surface2}}">All bees ▾</span>
+    <span style="padding: 7px 14px; border-radius: 999px; background: {{t.surface2}}">shop-web ▾</span>
+    <span style="padding: 7px 14px; border-radius: 999px; background: {{t.surface2}}">Anyone ▾</span>
+    <span style="padding: 7px 14px; border-radius: 999px; border: 1px solid {{t.line}}">Hex · List · Timeline</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px">
+    <sc-for list="{{cols}}" as="col" hint-placeholder-count="4">
+      <section style="background: {{t.surface}}; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0">
+        <div>
+          <div style="font-size: 19px; font-weight: 900">{{col.name}} <span style="color: {{t.muted}}; font-weight: 700; font-size: 14px">{{col.count}}</span></div>
+          <div style="font-size: 12px; color: {{t.muted}}; font-weight: 700">{{col.sub}}</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 4px; padding-left: 4px">
+          <sc-for list="{{col.cells}}" as="c" hint-placeholder-count="3">
+            <a href="#" style="{{c.hex}}">
+              <span style="width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; background: {{c.beeColor}}">{{c.bee}}</span>
+              <span style="font-size: 12px; font-weight: 800; line-height: 1.2; text-align: center; padding: 0 16px">{{c.title}}</span>
+              <span style="width: 60px; height: 5px; border-radius: 3px; background: {{t.line}}"><span style="display: block; height: 100%; border-radius: 3px; width: {{c.pct}}; background: {{t.accent}}"></span></span>
+              <span style="font-size: 10px; color: {{t.muted}}; font-weight: 700">{{c.meta}}</span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["golden","amber","midnight"],"default":"golden"},"$preview":{"width":1440,"height":900}}'>
+const HIVE_THEMES = {
+  golden:   { name: 'Golden',   bg: '#0F0E0B', surface: '#1A1813', surface2: '#23201A', line: '#3A3528', text: '#F7F3E8', muted: '#B8AE98', accent: '#F5B700', onAccent: '#1A1400', ok: '#6FD39A' },
+  amber:    { name: 'Amber',    bg: '#120F0C', surface: '#1D1813', surface2: '#28211A', line: '#41372B', text: '#FBF1E6', muted: '#C2AE98', accent: '#FF9F1C', onAccent: '#1F1100', ok: '#7AD7A4' },
+  midnight: { name: 'Midnight', bg: '#0B1020', surface: '#131A30', surface2: '#1B2340', line: '#2D375A', text: '#EEF1FA', muted: '#A3ADC8', accent: '#FFC93C', onAccent: '#1A1400', ok: '#7BDCB5' }
+};
+const BEES = { C: '#C8643F', O: '#2F8F6B', G: '#3D6FD6', P: '#6E5BD6' };
+const COLS = [
+  { name: 'Flowers', sub: 'Ideas', cells: [['Add wishlist', 'C', 0, '~25m · ~4%'], ['README refresh', 'G', 0, '~5m · ~1%'], ['Price filter', 'O', 0, '~40m · ~6%']] },
+  { name: 'Buzzing', sub: 'Working', cells: [['Dark checkout', 'C', 70, '4m · 3%'], ['Flaky cart test', 'O', 35, '2m · 1%']] },
+  { name: 'Tasting', sub: 'Review', cells: [['Order emails', 'G', 90, 'PR #41 · tests ✓', 'glow']] },
+  { name: 'Honey', sub: 'Done', cells: [['Login bug', 'O', 100, 'merged'], ['404 page', 'C', 100, 'merged'], ['Deps update', 'P', 100, 'merged'], ['Footer links', 'G', 100, 'merged']] }
+];
+class Component extends DCLogic {
+  renderVals() {
+    const key = (this.state && this.state.theme) || this.props.theme || 'golden';
+    const t = HIVE_THEMES[key];
+    const themes = Object.keys(HIVE_THEMES).map((k) => ({
+      name: HIVE_THEMES[k].name, accent: HIVE_THEMES[k].accent,
+      btn: 'border-radius: 999px; padding: 9px 16px; font-weight: 800; font-size: 14px; border: 2px solid ' + (k === key ? t.accent : t.line) + '; background: ' + (k === key ? t.surface2 : 'transparent') + '; color: ' + t.text,
+      pick: () => this.setState({ theme: k })
+    }));
+    const cols = COLS.map((c) => ({
+      name: c.name, sub: c.sub, count: String(c.cells.length),
+      cells: c.cells.map(([title, bee, pct, meta, glow]) => ({
+        title, bee, meta, pct: pct + '%', beeColor: BEES[bee],
+        hex: 'width: 132px; height: 116px; clip-path: polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-decoration: none; color: ' + t.text + '; background: ' + (glow ? t.accent + '33' : pct === 100 ? t.accent + '22' : t.surface2) + (glow ? '; outline: 3px solid ' + t.accent : '')
+      }))
+    }));
+    return { t, themes, cols };
+  }
+}
+</script>
+</body>
+</html>
