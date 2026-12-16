@@ -13,9 +13,10 @@ import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { badRequest, HttpError, notFound } from '../lib/errors.js';
 const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
-import { canSee, makerOf, memoryOf, PLAN_NAMES, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, strengthsOf, studyOf, TOOLS } from '../chat/chat.js';
+import { canSee, keyModels, makerOf, MODEL_SEP, memoryOf, PLAN_NAMES, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, strengthsOf, studyOf, TOOLS } from '../chat/chat.js';
 import { catalogModels } from '../catalog/sync.js';
 import { provider } from '../providers/catalog.js';
+import { blockReason, couldCost } from '../providers/guard.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
 export async function chatRoutes(app: FastifyInstance) {
@@ -101,7 +102,7 @@ export async function chatRoutes(app: FastifyInstance) {
     const b = z.object({
       source: z.string().min(1).max(200).optional(), instructions: z.string().max(3000).optional(),
       length: z.enum(['short', 'normal', 'detailed']).optional(), language: z.string().max(40).regex(/^[\p{L} ()-]*$/u, 'Type a language name, like Hindi or Tamil.').optional(),
-      web: z.boolean().optional(), send: z.enum(['enter', 'ctrl']).optional(),
+      web: z.boolean().optional(), send: z.enum(['enter', 'ctrl']).optional(), auto: z.enum(['best', 'picks']).optional(),
     }).strict().parse(req.body);
     const p = { ...prefsOf(hive, u.id), ...b };
     savePrefs(hive, u.id, p);
@@ -259,13 +260,29 @@ export async function chatRoutes(app: FastifyInstance) {
         today, status, star: stars.includes(id),
       };
     });
+    // Every other model on each key, under the same limit as the key: what it can do, Free or Paid, and why a paid one is locked.
+    const more = (await Promise.all(all.map(async (s, i) => {
+      if (s.kind !== 'entry') return [];
+      const parent = models[i]!;
+      const def = provider(s.entry.provider)!;
+      return (await keyModels(hive, s.entry, req.session?.id)).filter((m) => m.id !== s.model).map((m) => {
+        const c = cat(parent.provider, m.id);
+        const free = !couldCost(def, s.entry, m.id);
+        const sees = canSee({ ...s, model: m.id }) || !!c?.vision;
+        return {
+          ...parent, id: `${parent.id}${MODEL_SEP}${m.id}`, model: m.id, free, of: parent.id, star: stars.includes(`${parent.id}${MODEL_SEP}${m.id}`),
+          maker: makerOf(m.id, parent.provider), strengths: strengthsOf(m.id, sees, !!c?.reasoning), sees, tools: !!c?.tools, thinks: !!c?.reasoning,
+          ctx: c?.ctx ?? m.context ?? null, locked: free ? null : blockReason(hive, s.entry, m.id),
+        };
+      });
+    }))).flat();
     const next = models.find((m) => m.access !== 'plan' && m.status !== 'out');
-    return { models, next: next?.id ?? null, stars };
+    return { models: [...models.map((m, i) => ({ ...m, thinks: all[i]!.kind === 'entry' ? !!cat(m.provider, m.model)?.reasoning : false })), ...more], next: next?.id ?? null, stars, auto: prefsOf(hive, u.id).auto };
   });
 
   app.put('/api/chat/stars', async (req) => {
     const u = requireUser(req);
-    const { ids } = z.object({ ids: z.array(z.string().max(120)).max(50) }).strict().parse(req.body);
+    const { ids } = z.object({ ids: z.array(z.string().max(300)).max(50) }).strict().parse(req.body);
     setSetting(hive.db, `chat.stars.${u.id}`, [...new Set(ids)]);
     return { ok: true, stars: [...new Set(ids)] };
   });
@@ -291,7 +308,7 @@ export async function chatRoutes(app: FastifyInstance) {
     const c = own(u.id, req.params.id);
     const b = z.object({
       text: z.string().max(20_000).default(''),
-      source: z.string().max(80).optional(),
+      source: z.string().max(300).optional(),
       tool: z.enum(TOOLS).optional(),
       files: z.array(z.object({ name: z.string().max(200), text: z.string().max(200_000) })).max(5).optional(),
       images: z.array(PIC).max(4).optional(),

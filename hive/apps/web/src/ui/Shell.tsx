@@ -1,7 +1,7 @@
 import { Palette } from './Palette';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useRevalidator } from 'react-router';
-import { get, post, type Me } from '../api';
+import { get, patch, post, type Me } from '../api';
 import { connectLive, disconnectLive, useLive } from '../live';
 import { Icon, Mark, St } from './icons';
 import { Banner, Dialog, useToast } from './kit';
@@ -182,7 +182,7 @@ export function Shell({ me }: { me: Me }) {
           <div className="me">
             <span className="avatar">{me.user.displayName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
             <div style={{ minWidth: 0, flex: 1 }}><b>{me.user.displayName}</b><small style={{ textTransform: 'capitalize' }}>{me.user.role}</small></div>
-            <button className="btn quiet icon-only" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+            <button className="btn quiet icon-only" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => { const t = theme === 'dark' ? 'light' : 'dark'; setTheme(t); void patch('/api/me', { theme: t }).catch(() => undefined); }}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
             <button className="btn quiet icon-only" aria-label="Sign out" onClick={() => void signOut()}><Icon name="logout" /></button>
           </div>
         </div>

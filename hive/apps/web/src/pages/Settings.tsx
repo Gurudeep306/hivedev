@@ -275,7 +275,7 @@ export function Row({ icon, title, hint, children }: { icon: string; title: stri
   return <li><Icon name={icon} /><div className="grow"><b>{title}</b><small>{hint}</small></div>{children}</li>;
 }
 
-type Prefs = { source: string; instructions: string; length: 'short' | 'normal' | 'detailed'; language: string; web: boolean; send: 'enter' | 'ctrl' };
+type Prefs = { source: string; instructions: string; length: 'short' | 'normal' | 'detailed'; language: string; web: boolean; send: 'enter' | 'ctrl'; auto: 'best' | 'picks' };
 type Src = { id: string; name: string; model: string; free: boolean };
 const LANGS = ['English', 'Hindi', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Marathi', 'Bengali', 'Gujarati', 'Punjabi', 'Urdu', 'Odia', 'Spanish', 'French', 'German', 'Japanese'];
 const EXAMPLE = 'I’m a final-year CS student. Explain with short examples, use metric units and Indian rupees, and say when you’re not sure.';
@@ -306,6 +306,9 @@ export function ChatAI() {
               <option value="auto">Auto · free first</option>
               {src.data?.sources.map((x) => <option key={x.id} value={x.id}>{x.name}{x.free ? ' · free' : ''}</option>)}
             </select>
+          </Row>
+          <Row icon="wand" title="What Auto uses" hint={f.auto === 'picks' ? 'Only the one model you set on each key, free keys first.' : 'Every free model your keys reach, ranked by public scores for each kind of ask: code, maths, writing or quick questions.'}>
+            <Seg label="What Auto uses" value={f.auto} options={[['best', 'Best possible'], ['picks', 'Only my picks']]} onPick={(v) => void save({ auto: v }, v === 'best' ? 'Auto now uses the best free model for each ask' : 'Auto now uses only your picks')} />
           </Row>
           <Row icon="doc" title="Answer length" hint="Short for quick facts, Detailed for steps and examples. You can always ask for more.">
             <Seg label="Answer length" value={f.length} options={[['short', 'Short'], ['normal', 'Normal'], ['detailed', 'Detailed']]} onPick={(v) => void save({ length: v }, 'Answer length saved')} />

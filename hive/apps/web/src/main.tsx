@@ -10,6 +10,7 @@ import './styles/chat.css';
 import { ApiError, get, type Me } from './api';
 import { DEMO } from './demo/flag';
 import { setTheme } from './theme';
+let themeSynced = false;
 import { Toasts } from './ui/kit';
 import { Shell } from './ui/Shell';
 import { Mark } from './ui/icons';
@@ -33,7 +34,10 @@ async function appLoader({ request }: LoaderFunctionArgs) {
   }
   try {
     const me = await get<Me>('/api/auth/me');
-    if (me.user.theme === 'dark' || me.user.theme === 'light') setTheme(me.user.theme);
+    // The theme saved on your account is applied once per page load. This loader runs again on every page change,
+    // and applying it then would undo a switch made a moment ago.
+    if (!themeSynced && (me.user.theme === 'dark' || me.user.theme === 'light' || me.user.theme === 'system')) setTheme(me.user.theme);
+    themeSynced = true;
     return me;
   } catch (e) {
     // Signed out on the front page: the public homepage. Anywhere else: sign in first.

@@ -43,8 +43,10 @@ const memoryPrompt = (m: Memory) => !m.on ? '' : `${m.items.length ? `\n\nWhat y
 When the user tells you a lasting fact or preference about themselves (their name, work, studies, city, tastes, how they like answers), add one last line: <remember>the fact, short, in third person</remember>. Only lasting facts, at most one per reply, and never secrets such as passwords.`;
 
 // Chat preferences: how each person likes answers. Set in Settings → Chat & AI.
-export type ChatPrefs = { source: string; instructions: string; length: 'short' | 'normal' | 'detailed'; language: string; web: boolean; send: 'enter' | 'ctrl' };
-export const PREFS_DEFAULT: ChatPrefs = { source: 'auto', instructions: '', length: 'normal', language: '', web: false, send: 'enter' };
+export type ChatPrefs = { source: string; instructions: string; length: 'short' | 'normal' | 'detailed'; language: string; web: boolean; send: 'enter' | 'ctrl';
+  /** What Auto may use: `best` ranks every free model your keys can reach by public scores; `picks` uses the one model set on each key. */
+  auto: 'best' | 'picks' };
+export const PREFS_DEFAULT: ChatPrefs = { source: 'auto', instructions: '', length: 'normal', language: '', web: false, send: 'enter', auto: 'best' };
 export const prefsOf = (hive: Hive, userId: string): ChatPrefs => ({ ...PREFS_DEFAULT, ...(getSetting<Partial<ChatPrefs>>(hive.db, `chat.prefs.${userId}`) ?? {}) });
 export const savePrefs = (hive: Hive, userId: string, p: ChatPrefs) => setSetting(hive.db, `chat.prefs.${userId}`, p);
 const LENGTH = { short: 'Keep answers short: a few sentences or a short list, unless the person asks for more.', normal: '', detailed: 'Give full, detailed answers with examples and steps, unless the person asks for a quick one.' };
@@ -171,6 +173,31 @@ async function chatModel(hive: Hive, e: Entry, t: () => Target): Promise<string 
     if (pick) modelCache.set(e.id, { model: pick, at: Date.now() });
     return pick ?? null;
   } catch { return null; }
+}
+
+/** A pick of one model on a key: `<key id>~<model id>`. A bare key id means the model set on that key. */
+export const MODEL_SEP = '~';
+const lists = new Map<string, { at: number; models: { id: string; free: boolean; context?: number }[] }>();
+/** Every chat model a key offers (pictures-only, speech and the like left out), cached for ten minutes. Empty when the list can't be read. */
+export async function keyModels(hive: Hive, e: Entry, sessionId?: string): Promise<{ id: string; free: boolean; context?: number }[]> {
+  const hit = lists.get(e.id);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.models;
+  try {
+    const models = (await listModels(hive, targetFor(hive, e, sessionId))).filter((m) => !SKIP.test(m.id));
+    lists.set(e.id, { at: Date.now(), models });
+    return models;
+  } catch { return []; }
+}
+/** The source a picker id names: a key's own model, one of the other models on that key, House or a plan account. */
+export async function resolvePick(hive: Hive, every: Source[], id: string, sessionId?: string): Promise<Source | undefined> {
+  const at = id.indexOf(MODEL_SEP);
+  if (at < 0) return every.find((s) => sourceId(s) === id);
+  const s = every.find((x) => sourceId(x) === id.slice(0, at));
+  const model = id.slice(at + 1);
+  if (!s || s.kind !== 'entry' || !model) return undefined;
+  if (model === s.model) return s;
+  if (!(await keyModels(hive, s.entry, sessionId)).some((m) => m.id === model)) return undefined;
+  return { ...s, model, free: !couldCost(provider(s.entry.provider)!, s.entry, model) };
 }
 
 const usable = (hive: Hive, e: Entry, sessionId?: string) => {
@@ -393,11 +420,25 @@ export class ChatService {
     const every = await sourcesFor(this.hive, userId, req.sessionId);
     // Your plan accounts answer only when you pick them: Auto, Ask all, Swarm and checks never spend them.
     const all = every.filter((s) => s.kind !== 'plan');
-    let picked = req.source && req.source !== 'auto' ? every.filter((s) => sourceId(s) === req.source) : all;
+    let picked: Source[] = all;
+    if (req.source && req.source !== 'auto') { const one = await resolvePick(this.hive, every, req.source, req.sessionId); picked = one ? [one] : []; }
     // Auto: among your free keys, the one that scores best for this kind of ask goes first (public scores, Models page).
     if (!req.source || req.source === 'auto') {
       const task = taskOf(ask);
-      const lead = picked.filter((s) => s.kind === 'entry' && s.free);
+      let lead = picked.filter((s) => s.kind === 'entry' && s.free);
+      // "Best possible": each key may answer with its best-scoring free model for this ask, not only the one set on it.
+      // The model set on the key stays right behind it, so a refusal falls back to what worked before.
+      if (prefsOf(this.hive, userId).auto === 'best') {
+        lead = (await Promise.all(lead.map(async (s) => {
+          if (s.kind !== 'entry') return [s];
+          const mine = taskScore(this.hive, s.model, task) ?? -1;
+          const def = provider(s.entry.provider)!;
+          const best = (await keyModels(this.hive, s.entry, req.sessionId))
+            .filter((m) => m.free && m.id !== s.model && !isRefused(s.entry.id, m.id) && !couldCost(def, s.entry, m.id))
+            .map((m) => ({ m, sc: taskScore(this.hive, m.id, task) ?? -1 })).sort((a, b) => b.sc - a.sc)[0];
+          return best && best.sc > mine ? [{ ...s, model: best.m.id }, s] : [s];
+        }))).flat();
+      }
       const scores = new Map(lead.map((s) => [s, taskScore(this.hive, s.model, task) ?? -1]));
       const score = (s: Source) => scores.get(s) ?? -1;
       picked = [...lead.map((s, i) => ({ s, i })).sort((a, b) => score(b.s) - score(a.s) || a.i - b.i).map((x) => x.s), ...picked.filter((s) => !lead.includes(s))];

@@ -79,6 +79,40 @@ describe('Chat', () => {
     expect((await c.req('PUT', '/api/chat/stars', { ids: 'x' })).status).toBe(400);
   });
 
+  it('the picker lists every model on each key, and picking one answers with that model', async () => {
+    const { c } = await start({ models: ['g-chat', 'g-big-70b', 'whisper-large'] });
+    const e = await addKey(c, 'groq', 'g-chat');
+    const r = (await c.get('/api/chat/models')).json;
+    const mine = r.models.filter((m: any) => m.provider === 'groq');
+    // The key's own model, then the others on it; speech models are left out.
+    expect(mine.map((m: any) => m.model)).toEqual(['g-chat', 'g-big-70b']);
+    expect(mine[1]).toMatchObject({ id: `${e.id}~g-big-70b`, of: e.id, free: true, locked: null, name: mine[0].name });
+    expect(r.auto).toBe('best');
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi', source: `${e.id}~g-big-70b` }));
+    expect(ev.at(-1).message.text).toBe('Hello from g-big-70b');
+    // A model the key doesn't offer is refused, not guessed.
+    const bad = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi', source: `${e.id}~made-up` }));
+    expect(bad.at(-1)).toMatchObject({ t: 'error' });
+    expect(fake.calls.some((x) => x.body?.model === 'made-up')).toBe(false);
+    // Stars work for single models too.
+    expect((await c.req('PUT', '/api/chat/stars', { ids: [`${e.id}~g-big-70b`] })).json.stars).toEqual([`${e.id}~g-big-70b`]);
+  });
+
+  it('paid models on a free-only key are listed but locked by the ₹0 guard, and never called', async () => {
+    const { c } = await start();
+    const e = await addKey(c, 'openrouter', 'meta/llama:free');
+    const paid = (await c.get('/api/chat/models')).json.models.find((m: any) => m.model === 'paid/model');
+    expect(paid).toMatchObject({ free: false, of: e.id });
+    expect(paid.locked).toMatch(/paid model/);
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi', source: paid.id }));
+    expect(ev.at(-1).t).toBe('error');
+    expect(fake.calls.some((x) => x.url.endsWith('/chat/completions') && x.body?.model === 'paid/model')).toBe(false);
+    expect((await c.req('PUT', '/api/chat/prefs', { auto: 'picks' })).json.auto).toBe('picks');
+    expect((await c.req('PUT', '/api/chat/prefs', { auto: 'all' })).status).toBe(400);
+  });
+
   it('Hive free is asked without a reply budget (its streaming refuses one)', async () => {
     const { c } = await start();
     const chat = (await c.post('/api/chats')).json.chat;

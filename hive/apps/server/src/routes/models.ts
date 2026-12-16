@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { notFound } from '../lib/errors.js';
-import { PLAN_NAMES, sourceId, sourcesFor } from '../chat/chat.js';
+import { keyModels, MODEL_SEP, PLAN_NAMES, sourceId, sourcesFor } from '../chat/chat.js';
+import { provider } from '../providers/catalog.js';
+import { couldCost } from '../providers/guard.js';
 import { modelKey, rupees, world, worldSources, type WorldModel } from '../catalog/world.js';
 
 /*
@@ -61,7 +63,13 @@ export async function modelRoutes(app: FastifyInstance) {
     let yours: { id: string; name: string }[] | null = null, have: string[] | null = null;
     if (req.user) {
       const all = await sourcesFor(hive, req.user.id, req.session?.id);
-      yours = all.filter((s) => modelKey(s.model) === m.key).map((s) => ({ id: sourceId(s), name: s.name }));
+      // Any of your keys that offers this model, whether or not it's the one set on the key.
+      yours = (await Promise.all(all.map(async (s) => {
+        if (modelKey(s.model) === m.key) return [{ id: sourceId(s), name: s.name }];
+        if (s.kind !== 'entry') return [];
+        const hit = (await keyModels(hive, s.entry, req.session?.id)).find((x) => modelKey(x.id) === m.key && !couldCost(provider(s.entry.provider)!, s.entry, x.id));
+        return hit ? [{ id: `${sourceId(s)}${MODEL_SEP}${hit.id}`, name: s.name }] : [];
+      }))).flat();
       have = [...new Set(all.flatMap((s) => (s.kind === 'entry' ? [s.entry.provider] : [])))];
     }
     return { model: { ...row(m), where: m.where.slice(0, 30), arena: m.arena, aaIndex: m.aaIndex ?? null, hf: m.hf ?? null, likes: m.likes ?? null }, plan: plan ? { cli: plan, name: PLAN_NAMES[plan] } : null, yours, have, inr: rupees(hive), sources: worldSources(hive) };
