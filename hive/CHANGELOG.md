@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Quiz me and flashcards.** In the + menu (or after any answer) Hive can make a quiz: one question at a time,
+  keys 1–4 to answer, the reason shown after each pick, then a score with what you missed and buttons to explain your
+  mistakes or turn them into flashcards. Flashcards flip, track what you knew, let you re-study the misses, and download
+  for Anki as CSV. Your answers are kept on this device.
 - **Research mode with Quick, Standard and Deep.** The arrow on the Search button picks how deep to go. Standard plans 3
   searches and reads up to 4 pages; Deep runs 5 searches, reads up to 10 pages, looks for gaps and writes a report with
   sections, a table and key takeaways. Each search and page read shows live in the steps.

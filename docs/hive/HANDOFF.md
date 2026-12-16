@@ -500,3 +500,12 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
 - `GET /api/favicon?host=` fetches from DuckDuckGo's icon service (cached a day, 64 KB max, image types only), else a letter SVG.
 - Web: depth menu on Search (`DEPTH` in Chat.tsx), `Sources`/`SourceCard`/`Fav`, citation popover in `Body` (portal).
 - Demo: research prompts, `DEMO_PAGES`, demo lookup is public. Tests: `server/test/research.test.ts`.
+
+## Chat overhaul, part 3: quiz and flashcards
+
+- Server: tools `quiz` and `cards` (SYSTEM formats + TOOL_HINT in chat.ts). The AI answers with one ```quiz
+  (`{title, questions:[{q, choices, answer, why}]}`) or ```cards (`{title, cards:[{front, back}]}`) JSON block.
+- Web: `artifacts.ts` gives them `play` segments (not panel kinds; `Tool = Kind | PlayKind`). `chat/Play.tsx` (lazy) renders
+  `Quiz` and `Cards` inline; picks are saved in localStorage `hive.play.<key>`. Results buttons send follow-ups via `onAsk`.
+  Styles in `styles/play.css`.
+- Demo answers in demo-chat.ts (`QUIZ`, `CARDS`). Test: `server/test/play.test.ts`.

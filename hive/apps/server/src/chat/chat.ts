@@ -90,7 +90,7 @@ Study mode is on. You are a patient tutor, not an answer machine.
 - When a page, video transcript or file is shared, start with a summary of at most 5 bullets, then offer to study it step by step.
 - End EVERY reply with one last line: <progress topic="the topic in 2–5 words" step="N" of="M"/> where N is the step you just taught and M the number of steps. When the last step is understood, write step equal to of.`;
 
-export const TOOLS = ['slides', 'doc', 'chart', 'image', 'html', 'canvas'] as const;
+export const TOOLS = ['slides', 'doc', 'chart', 'image', 'html', 'canvas', 'quiz', 'cards'] as const;
 export type Tool = (typeof TOOLS)[number];
 
 export const SYSTEM = `You are Scout, the assistant inside Hive. Be warm, clear and brief; use Markdown (headings, lists, tables, code blocks) when it helps.
@@ -105,6 +105,8 @@ When the user asks you to MAKE something, put it in ONE fenced block of the matc
   {"type":"plan","title":"…","columns":[{"name":"To do","cards":[{"text":"…","note":"optional"}]},{"name":"Doing","cards":[]},{"name":"Done","cards":[]}]}
   {"type":"board","title":"…","items":[{"image":"a visual prompt"},{"color":"#hex","name":"…"},{"note":"…"},{"word":"…"}]} (6–12 items, mix them)
   {"type":"compare","title":"…","options":["A","B"],"rows":[{"label":"…","values":["…","…"],"best":0}],"verdict":"…"} (best = index of the better option, or omit)
+- Quiz (the user asks to be quizzed or tested): \`\`\`quiz — JSON only: {"title":"…","questions":[{"q":"…","choices":["…","…","…","…"],"answer":0,"why":"one sentence: why that choice is right"}]}. 5–10 questions on what the conversation or file covers, 3–4 choices each, exactly one correct (answer = its index), wrong choices plausible, questions in a mix of recall and understanding.
+- Flashcards: \`\`\`cards — JSON only: {"title":"…","cards":[{"front":"a term or question","back":"the short answer"}]}. 8–20 cards, one idea each, backs under 25 words.
 To change something you made earlier, output the whole new version in a new block of the same kind.`;
 
 const TOOL_HINT: Record<Tool, string> = {
@@ -114,6 +116,8 @@ const TOOL_HINT: Record<Tool, string> = {
   image: 'Make a picture of this (one ```image block).',
   html: 'Make this as a web page (one ```html block).',
   canvas: 'Make this as a canvas (one ```canvas block: a mind map, plan, mood board or comparison, whichever fits).',
+  quiz: 'Make a quiz on this (one ```quiz block) to check what I understood.',
+  cards: 'Make flashcards of this (one ```cards block) so I can memorise it.',
 };
 
 export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean; askedBy?: string; sharedBy?: string } | { kind: 'house'; name: string; model: string; free: true; askedBy?: string; capped?: { used: number; limit: number; resetsAt: number } }

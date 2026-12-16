@@ -1,14 +1,21 @@
 // What a reply makes: fenced blocks of a known kind (```slides, ```doc, ```chart, ```image, ```html). Parsed while the
 // answer is still streaming, so the panel can show slides appearing one by one.
+/** Things that open in the side panel. */
 export type Kind = 'slides' | 'doc' | 'chart' | 'image' | 'html' | 'canvas';
 export const KINDS: Kind[] = ['slides', 'doc', 'chart', 'image', 'html', 'canvas'];
+/** Things that play right in the chat: a quiz and a deck of flashcards. */
+export type PlayKind = 'quiz' | 'cards';
+/** Everything you can ask Scout to make. */
+export type Tool = Kind | PlayKind;
+export const TOOL_LABEL: Record<Tool, string> = { slides: 'Slides', doc: 'Document', chart: 'Chart', image: 'Picture', html: 'Web page', canvas: 'Canvas', quiz: 'Quiz', cards: 'Flashcards' };
+export const TOOL_ICON: Record<Tool, string> = { slides: 'slides', doc: 'doc', chart: 'chart', image: 'image', html: 'globe', canvas: 'canvas', quiz: 'check', cards: 'cards' };
 export const KIND_LABEL: Record<Kind, string> = { slides: 'Slides', doc: 'Document', chart: 'Chart', image: 'Picture', html: 'Web page', canvas: 'Canvas' };
 export const KIND_ICON: Record<Kind, string> = { slides: 'slides', doc: 'doc', chart: 'chart', image: 'image', html: 'globe', canvas: 'canvas' };
 
 export type Artifact = { key: string; kind: Kind; body: string; done: boolean; title: string; messageId: string; index: number };
-export type Segment = { type: 'md'; text: string } | { type: 'art'; art: Artifact };
+export type Segment = { type: 'md'; text: string } | { type: 'art'; art: Artifact } | { type: 'play'; kind: PlayKind; body: string; done: boolean; key: string };
 
-const OPEN = /^```(slides|doc|chart|image|html|canvas)[^\n]*\n/m;
+const OPEN = /^```(slides|doc|chart|image|html|canvas|quiz|cards)[^\n]*\n/m;
 
 /** Splits a message into Markdown and artifacts. An unclosed block at the end is an artifact still being written. */
 export function split(text: string, messageId: string): Segment[] {
@@ -21,6 +28,13 @@ export function split(text: string, messageId: string): Segment[] {
     const after = rest.slice(m.index + m[0].length);
     const close = /^```\s*$/m.exec(after);
     const body = close ? after.slice(0, close.index) : after;
+    if (m[1] === 'quiz' || m[1] === 'cards') {
+      out.push({ type: 'play', kind: m[1], body: body.trim(), done: !!close, key: `${messageId}:p${index}` });
+      index++;
+      if (!close) break;
+      rest = after.slice(close.index + close[0].length);
+      continue;
+    }
     const kind = m[1] as Kind;
     out.push({ type: 'art', art: { key: `${messageId}:${index}`, kind, body: body.replace(/\s+$/, ''), done: !!close, title: titleOf(kind, body), messageId, index } });
     index++;

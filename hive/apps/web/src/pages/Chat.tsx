@@ -3,7 +3,9 @@ import { Thinking, type Step } from '../chat/Thinking';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { del, get, patch, post, type Me } from '../api';
-import { KIND_ICON, KIND_LABEL, split, type Artifact, type Kind } from '../chat/artifacts';
+import { KIND_ICON, KIND_LABEL, split, TOOL_ICON, TOOL_LABEL, type Artifact, type Kind, type Segment, type Tool } from '../chat/artifacts';
+const Play = lazy(() => import('../chat/Play'));
+const isArt = (x: Segment): x is Extract<Segment, { type: 'art' }> => x.type === 'art';
 import { chatsChanged } from '../chat/ChatList';
 import { Markdown } from '../chat/Markdown';
 import { BusyBees } from '../ui/Bees';
@@ -24,7 +26,7 @@ const isBig = (t: string) => /\b(full|complete|detailed|comprehensive|in-depth|i
 type Src = { title: string; url: string; quote?: string };
 type Link1 = { url: string; ok: boolean; kind: 'page' | 'video'; title?: string; note?: string };
 type Progress = { topic: string; step: number; of: number };
-type Meta = { research?: Depth; thinking?: { text: string; ms: number }; steps?: Step[]; source?: string; model?: string; note?: string; error?: boolean; tool?: Kind; files?: string[]; images?: { id: string; name: string }[]; blind?: boolean; links?: Link1[]; study?: boolean; progress?: Progress; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm' | 'teamup'; teamup?: string; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
+type Meta = { research?: Depth; thinking?: { text: string; ms: number }; steps?: Step[]; source?: string; model?: string; note?: string; error?: boolean; tool?: Tool; files?: string[]; images?: { id: string; name: string }[]; blind?: boolean; links?: Link1[]; study?: boolean; progress?: Progress; web?: boolean; sources?: Src[]; searchNote?: string; memory?: string[]; mode?: 'all' | 'swarm' | 'teamup'; teamup?: string; candidates?: Cand[]; picked?: number; check?: Check; swarm?: Task[] } | null;
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; meta: Meta; at: number };
 type Source = { id: string; name: string; model: string; free: boolean; house: boolean };
 type Ev = { t: 'user'; message: Msg } | { t: 'source'; source: string; model: string; note?: string } | { t: 'delta'; d: string } | { t: 'searching' } | { t: 'waking'; source: string } | { t: 'sources'; hits: Src[]; via: string; note?: string } | { t: 'done'; message: Msg; chat: { id: string; title: string } } | { t: 'error'; message: string }
@@ -44,15 +46,17 @@ type Mode = 'all';
 const MODES: Record<Mode, { icon: string; label: string; hint: string }> = {
   all: { icon: 'cards', label: 'Ask every AI', hint: 'Each AI answers; you pick the best' },
 };
-const TURN: { id: Kind; label: string }[] = [{ id: 'slides', label: 'Slides' }, { id: 'doc', label: 'A document' }, { id: 'chart', label: 'A chart' }, { id: 'html', label: 'A web page' }, { id: 'image', label: 'A picture' }, { id: 'canvas', label: 'A mind map' }];
+const TURN: { id: Tool; label: string }[] = [{ id: 'quiz', label: 'A quiz' }, { id: 'cards', label: 'Flashcards' }, { id: 'slides', label: 'Slides' }, { id: 'doc', label: 'A document' }, { id: 'chart', label: 'A chart' }, { id: 'html', label: 'A web page' }, { id: 'image', label: 'A picture' }, { id: 'canvas', label: 'A mind map' }];
 
-const TOOLS: { id: Kind; icon: string; label: string; ask: string }[] = [
+const TOOLS: { id: Tool; icon: string; label: string; ask: string }[] = [
   { id: 'slides', icon: 'slides', label: 'Slides', ask: 'Make slides about ' },
   { id: 'doc', icon: 'doc', label: 'Document', ask: 'Write a document: ' },
   { id: 'chart', icon: 'chart', label: 'Chart', ask: 'Make a chart of ' },
   { id: 'image', icon: 'image', label: 'Picture', ask: 'Make a picture of ' },
   { id: 'html', icon: 'globe', label: 'Web page', ask: 'Build a web page for ' },
   { id: 'canvas', icon: 'canvas', label: 'Mind map or plan', ask: 'Map out ' },
+  { id: 'quiz', icon: 'check', label: 'Quiz me', ask: 'Quiz me on ' },
+  { id: 'cards', icon: 'cards', label: 'Flashcards', ask: 'Make flashcards on ' },
 ];
 const FOLLOW: Record<Kind, string[]> = {
   slides: ['Make it shorter', 'Add a slide with a summary table', 'Make the tone more formal'],
@@ -93,7 +97,7 @@ export function Chat() {
   useEffect(() => { if (slashQ !== undefined && !skills) get<{ skills: NonNullable<typeof skills> }>('/api/chat/skills').then((r) => setSkills(r.skills), () => setSkills([])); }, [slashQ, skills]);
   useEffect(() => setSlashAt(0), [slashQ]);
   const pickSkill = (name: string) => { setText(`/${name} `); box.current?.focus(); };
-  const [tool, setTool] = useState<Kind | null>(null);
+  const [tool, setTool] = useState<Tool | null>(null);
   const [files, setFiles] = useState<TextFile[]>([]);
   const [pics, setPics] = useState<PicFile[]>([]);
   const [reading, setReading] = useState(0);
@@ -223,7 +227,7 @@ export function Chat() {
     } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); }
   }, [id, nav, toast]);
 
-  const send = useCallback(async (opts: { text?: string; tool?: Kind | null; retry?: boolean; mode?: Mode | null; source?: string; plain?: boolean } = {}) => {
+  const send = useCallback(async (opts: { text?: string; tool?: Tool | null; retry?: boolean; mode?: Mode | null; source?: string; plain?: boolean } = {}) => {
     if (reading) { toast({ kind: 'need', title: 'Still reading your files', body: 'Send again in a moment.' }); return; }
     const body = (opts.text ?? text).trim();
     const t = opts.tool !== undefined ? opts.tool : tool;
@@ -284,7 +288,7 @@ export function Chat() {
           else if (e.t === 'swarm') setLive((x) => (x ? { ...x, swarm: e.tasks } : x));
           else if (e.t === 'done') {
             setMsgs((m) => [...m, e.message]); setTitle(e.chat.title); chatsChanged();
-            const made = split(e.message.text, e.message.id).find((s) => s.type === 'art');
+            const made = split(e.message.text, e.message.id).find(isArt);
             if (made && made.type === 'art') setOpen(made.art.key);
           } else if (e.t === 'limit') setLimit(e);
           else if (e.t === 'error') setMsgs((m) => [...m, { id: `err-${Date.now()}`, role: 'assistant', text: e.message, meta: { error: true }, at: Date.now() }]);
@@ -361,7 +365,7 @@ export function Chat() {
     <form className={`composer${empty ? ' big' : ''}${files.length || pics.length ? ' has-files' : ''}${study ? ' studying' : ''}`} onSubmit={(e) => { e.preventDefault(); void send(); }}>
       {(tool || mode || files.length > 0 || pics.length > 0 || reading > 0) && (
         <div className="cp-chips">
-          {tool && <span className="cp-chip honey"><Icon name={TOOLS.find((x) => x.id === tool)!.icon} size={14} />{KIND_LABEL[tool]}<button type="button" aria-label={`Remove ${KIND_LABEL[tool]}`} onClick={() => setTool(null)}><Icon name="x" size={12} /></button></span>}
+          {tool && <span className="cp-chip honey"><Icon name={TOOLS.find((x) => x.id === tool)!.icon} size={14} />{TOOL_LABEL[tool]}<button type="button" aria-label={`Remove ${TOOL_LABEL[tool]}`} onClick={() => setTool(null)}><Icon name="x" size={12} /></button></span>}
           {mode && <span className="cp-chip honey" title={MODES[mode].hint}><Icon name={MODES[mode].icon} size={14} />{MODES[mode].label}<button type="button" aria-label={`Remove ${MODES[mode].label}`} onClick={() => setMode(null)}><Icon name="x" size={12} /></button></span>}
           {files.map((f, i) => (
             <span key={i} className="cp-file">
@@ -637,7 +641,7 @@ function StudyStrip({ msgs, onSay }: { msgs: Msg[]; onSay: (t: string) => void }
   );
 }
 
-export function Body({ text, id, open, onOpen, streaming, sources }: { text: string; id: string; open: string | null; onOpen: (k: string) => void; streaming?: boolean; sources?: Src[] }) {
+export function Body({ text, id, open, onOpen, streaming, sources, onAsk }: { text: string; id: string; open: string | null; onOpen: (k: string) => void; streaming?: boolean; sources?: Src[]; onAsk?: (text: string) => void }) {
   const segs = useMemo(() => split(tidy(text, sources), id), [text, id, sources]);
   const [cite, setCite] = useState<{ n: number; x: number; y: number; up: boolean } | null>(null);
   const hide = useRef<number>(0);
@@ -659,6 +663,8 @@ export function Body({ text, id, open, onOpen, streaming, sources }: { text: str
         </div>, document.body)}
       {segs.map((s, i) => s.type === 'md'
         ? (s.text.trim() ? <Markdown key={i} text={s.text} /> : null)
+        : s.type === 'play'
+        ? <Suspense key={i} fallback={<div className="play busy" />}><Play kind={s.kind} body={s.body} done={s.done} id={s.key} onAsk={onAsk} /></Suspense>
         : (
           <button key={i} className={`art-chip${open === s.art.key ? ' on' : ''}`} onClick={() => onOpen(s.art.key)} aria-label={`Open ${KIND_LABEL[s.art.kind]}: ${s.art.title}`}>
             <span className="ac-ico"><Icon name={KIND_ICON[s.art.kind]} size={18} /></span>
@@ -682,7 +688,7 @@ function Versions({ v, onSwitch, what }: { v: Ver; onSwitch: (bid: string) => vo
   );
 }
 
-function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView, onTeam, ver, onSwitch, onEdit }: { ver?: Ver; onSwitch: (bid: string) => void; onEdit?: (text: string) => void; m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Kind) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (p: { src: string; name: string }) => void; onTeam: (id: string) => void }) {
+function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, chatId, onView, onTeam, ver, onSwitch, onEdit }: { ver?: Ver; onSwitch: (bid: string) => void; onEdit?: (text: string) => void; m: Msg; last: boolean; open: string | null; onOpen: (k: string) => void; onRetry: (source?: string) => void; onFollow: (t: string, k?: Tool) => void; sources: Source[]; onPicked: (m: Msg) => void; chatId?: string; onView: (p: { src: string; name: string }) => void; onTeam: (id: string) => void }) {
   const [copied, setCopied] = useState(false);
   const sw = useMenu<HTMLSpanElement>(), tn = useMenu<HTMLSpanElement>();
   const [switching, setSwitching] = [sw.open, sw.setOpen], [turning, setTurning] = [tn.open, tn.setOpen];
@@ -703,7 +709,7 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
         {m.meta?.research && m.meta.research !== 'quick' && <span className="msg-tool"><Icon name="globe" size={12} />{DEPTH[m.meta.research].chip}</span>}
         {m.meta?.mode === 'teamup' && <span className="msg-tool"><Icon name="hex" size={12} />Team up</span>}
         {(m.meta?.files?.length ?? 0) > 0 && <div className="msg-files">{m.meta!.files!.map((f) => <span key={f} className="cp-chip"><Icon name="doc" size={14} />{f}</span>)}</div>}
-        {m.meta?.tool && <span className="msg-tool"><Icon name={KIND_ICON[m.meta.tool]} size={12} />{KIND_LABEL[m.meta.tool]}</span>}
+        {m.meta?.tool && <span className="msg-tool"><Icon name={TOOL_ICON[m.meta.tool]} size={12} />{TOOL_LABEL[m.meta.tool]}</span>}
         {editing !== null ? (
           <form className="msg-edit" onSubmit={(e) => { e.preventDefault(); if (editing.trim()) { onEdit?.(editing.trim()); setEditing(null); } }}>
             <label className="sr-only" htmlFor={`ed-${m.id}`}>Edit your message</label>
@@ -722,7 +728,7 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
       </div>
     );
   }
-  const made = split(m.text, m.id).find((s) => s.type === 'art');
+  const made = split(m.text, m.id).find(isArt);
   return (
     <div className={`msg bot${m.meta?.error ? ' err' : ''}`}>
       {m.meta?.note && <p className="msg-note">{m.meta.note}</p>}
@@ -735,7 +741,7 @@ function Message({ m, last, open, onOpen, onRetry, onFollow, sources, onPicked, 
           <p className="vote-ask">{m.meta.candidates.filter((c) => c.ok).length} AIs answered. Pick the best one; the chat goes on from it.</p>
           <VoteCards cands={m.meta.candidates} onPick={async (i) => { try { const r = await post<{ message: Msg }>(`/api/chats/${chatId}/messages/${m.id}/pick`, { index: i }); onPicked(r.message); } catch (e) { toast({ kind: 'fail', title: (e as Error).message }); } }} />
         </>
-      ) : <><Thinking text={m.meta?.thinking?.text} ms={m.meta?.thinking?.ms} steps={m.meta?.steps} /><Body text={m.text} id={m.id} open={open} onOpen={onOpen} sources={m.meta?.sources} /></>}
+      ) : <><Thinking text={m.meta?.thinking?.text} ms={m.meta?.thinking?.ms} steps={m.meta?.steps} /><Body text={m.text} id={m.id} open={open} onOpen={onOpen} sources={m.meta?.sources} onAsk={(t) => onFollow(t)} /></>}
       {m.meta?.candidates && m.meta.picked != null && (
         <div className="trick-more">
           <button className="btn quiet sm" aria-expanded={showAll} onClick={() => setShowAll((x) => !x)}><Icon name="cards" size={14} />Picked from {m.meta.candidates.length} answers<Icon name="down" size={12} /></button>
