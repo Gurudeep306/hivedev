@@ -25,8 +25,10 @@ const LIBS = /^(pdf|pptxgen\.es)-[\w-]+\.js$/;
 // chat/diagrams.ts (their own code, KaTeX, Mermaid, its parsers and per-diagram chunks, and their CSS) is measured as
 // one on-demand group. A diagram loads only its own kind's chunks (a flowchart ~330 KB gz), but the group counts all
 // kinds (~1060 KB gz today). Mermaid's optional ELK layout (~450 KB gz) is left out of the build (apps/web/vite.config.ts).
+// Chat reading aids (16 Dec 2026): the owner raised all CSS to 80 KB and app chunks to 500 KB for selecting words to ask
+// about, the chat map and more polish; first load stays 200 KB JS and 30 KB CSS.
 const DG_ENTRY = /^(maths|diagrams)-[\w-]+\.js$/;
-const LIMITS = { webDgGz: 1200 * KB, webLibsGz: 300 * KB, webJsGz: 200 * KB, webAllJsGz: 480 * KB, webCssGz: 30 * KB, webAllCssGz: 72 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
+const LIMITS = { webDgGz: 1200 * KB, webLibsGz: 300 * KB, webJsGz: 200 * KB, webAllJsGz: 500 * KB, webCssGz: 30 * KB, webAllCssGz: 80 * KB, webChunkGz: 200 * KB, bridge: 1100 * KB };
 
 const fails = [], rows = [];
 const check = (name, value, limit, unit = 'KB') => {
