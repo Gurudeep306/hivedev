@@ -11,6 +11,7 @@ import { openDb, type DB } from './db/index.js';
 import { loadInstanceKey } from './lib/crypto.js';
 import { EventBus } from './lib/events.js';
 import { HttpError } from './lib/errors.js';
+import { getSetting } from './lib/settings.js';
 import { loadSession, type SessionInfo, type SessionUser } from './auth/session.js';
 import { routes } from './routes/index.js';
 import { wireMemberships } from './bridge/membership.js';
@@ -23,10 +24,12 @@ import { registerShipStages } from './pipeline/stages-ship.js';
 import { settlePasskeySites } from './auth/sites.js';
 import { Scout } from './scout/scout.js';
 import { ChatService } from './chat/chat.js';
+import { TeamRunner } from './chat/teamup.js';
+import { Builder } from './build/builder.js';
 import { wireScout } from './scout/rules.js';
 import { syncWebhook } from './github/addresses.js';
 
-export type Hive = { scout: Scout; chat: ChatService; routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
+export type Hive = { scout: Scout; chat: ChatService; team: TeamRunner; builder: Builder; routes: { method: string; url: string }[]; config: Config; db: DB; instanceKey: Buffer; bus: EventBus; version: string; jobs: { stop(): void } | null; fetch: typeof fetch; startedAt: number;
   /** Lock keys opened by a passkey, held in memory only, per session. Lost on restart by design. */
   unlocks: Map<string, { userId: string; key: Buffer; until: number }>;
   /** Live Bridge connections and the agent sessions open on them. */
@@ -53,13 +56,15 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
   const routeList: { method: string; url: string }[] = [];
   app.addHook('onRoute', (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD') routeList.push({ method: m, url: r.url }); });
   const db = opts.db ?? openDb(join(config.dataDir, 'hive.db'));
-  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges' | 'sessions' | 'engine' | 'scout' | 'chat'> as Hive;
+  const hive: Hive = { config, db, instanceKey: loadInstanceKey(config.dataDir, config.instanceKey), bus: new EventBus(db), version: VERSION, jobs: null, fetch: opts.fetch ?? globalThis.fetch, startedAt: Date.now(), unlocks: new Map() } as Omit<Hive, 'bridges' | 'sessions' | 'engine' | 'scout' | 'chat' | 'team' | 'builder'> as Hive;
   hive.routes = routeList;
   hive.bridges = new BridgeHub(hive);
   hive.sessions = new Sessions(hive);
   hive.engine = new Engine(hive);
   hive.scout = new Scout(hive);
   hive.chat = new ChatService(hive);
+  hive.team = new TeamRunner(hive);
+  hive.builder = new Builder(hive);
   wireScout(hive);
   registerBuildStages(hive.engine);
   registerCheckStages(hive.engine);
@@ -92,14 +97,21 @@ export async function buildApp(config: Config, opts: { logger?: boolean; db?: DB
     // A web page Scout made runs in its own sandbox (an opaque origin): it can't read Hive's cookies or pages.
     if (req.url.startsWith('/preview/')) {
       reply.header('X-Frame-Options', 'SAMEORIGIN');
-      reply.header('Content-Security-Policy', "sandbox allow-scripts allow-forms allow-modals allow-popups; default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'");
+      // It may load libraries, fonts and pictures, but can't send anything anywhere: no fetch, no forms, no pop-ups.
+      reply.header('Content-Security-Policy', [
+        // Builder previews (/preview/b/…) may submit forms to their own scripts; form-action 'none' still sends nothing.
+        `sandbox allow-scripts allow-modals${req.url.startsWith('/preview/b/') ? ' allow-forms' : ''}`, "default-src 'none'", "script-src 'unsafe-inline' 'unsafe-eval' https:", "style-src 'unsafe-inline' https:",
+        'img-src data: blob: https:', 'font-src data: https:', 'media-src data: blob: https:', "connect-src 'none'", "form-action 'none'", "base-uri 'none'", "frame-ancestors 'self'",
+      ].join('; '));
       return;
     }
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
     reply.header('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+    // Cloudflare's bot check is allowed only once the owner adds Turnstile keys.
+    const cf = getSetting(hive.db, 'turnstile') ? ' https://challenges.cloudflare.com' : '';
     reply.header('Content-Security-Policy', [
-      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://image.pollinations.ai",
+      "default-src 'self'", `script-src 'self'${cf}`, ...(cf ? [`frame-src${cf}`] : []), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https://image.pollinations.ai",
       "font-src 'self'", "connect-src 'self' https://image.pollinations.ai", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self' https://github.com",
     ].join('; '));
     if (config.secureCookies) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

@@ -215,3 +215,223 @@ each clip, then commit `apps/web/public/guides/`. Hive's own steps are re-record
    - custom bees (name, instructions, AI and files) with a public gallery.
 3. Then slices 5–7: voice, daily tasks set up from chat and delivery, the team office, then the landing page and sign-up.
 4. For every new page: add it to `APP` in `web/scripts/ui-audit.mjs` and to the `PAGES` list in `demo-record.mjs`, run the audit until it shows 0 blocking, re-record the demo, push, then send screenshots in dark, light and phone.
+
+## Build-all, part 4: extensions (16 Dec 2026)
+- Plan: `docs/hive/EXTENSIONS-PLAN.md`. Tables `extension_installs` (userId null = for everyone), `extension_blocks`,
+  `extension_approvals` (migration 0017). Types `InstallSpec`, `McpServerSpec`, `SkillDoc` in `db/schema.ts`.
+- New catalog `plugins` (`catalog/sync.ts`): `.claude-plugin/marketplace.json` of `PLUGIN_MARKETS` (plus
+  `pluginMarkets` in `hive/catalog/hive.json`); `pluginSource()` resolves `./path`, `git-subdir`, `url`, `github`.
+- `extensions/ext.ts`: `plainLine` / `tryAsking` / `touches` (each card's own words), `toolSpec` (pinned `npx -y
+  pkg@v`, `uvx pkg==v`, `docker run --rm -i --read-only …`), `skillSpec`, `pluginSpec` (.mcp.json, plugin.json,
+  `skills/*/SKILL.md`, `commands/*.md`; `${CLAUDE_PLUGIN_ROOT}` servers, hooks, LSP and agents are listed as skipped),
+  keys in the vault as item `extension:<installId>`, `mcpFor` (only approved servers with their required keys),
+  `noteSessionTools` / `toolsChanged` (Inbox note), `skillsFor` (chat `/name`), `updateTools` (daily, after catalogs).
+- Routes `routes/extensions.ts`: `GET /api/extensions?kind&q&only&offset`, `/installed`, `POST /install`,
+  `PATCH|DELETE /:id`, `POST /:id/update|check|approve`; admin `GET /api/admin/extensions`,
+  `PUT|DELETE /api/admin/extensions/block` (DELETE takes `?kind&ref`).
+- Bridge: `src/mcp.ts` (`probe` stdio/http, `toolsHash`, `forSession` with a 24 h cache; only npx/uvx/docker are
+  started); `session.start` takes `mcp` and returns `mcp` (seen hashes); new command `mcp.probe`.
+  `AgentHost.newSession(…, mcpServers)` and `mcpCaps`. Test stand-in: `bridge/test/fake-mcp.mjs`.
+- Web: `pages/Extensions.tsx` + `styles/extensions.css` (`CombPrint` fingerprint), nav item under AI, G E, palette.
+  Demo: `demo-catalogs.ts` answers the plugin marketplace and plugin files; the seed installs and blocks a few.
+- Tests: `server/test/extensions.test.ts`, `bridge/test/mcp.test.ts`, plugins in `catalogs.test.ts`.
+
+## Build-all, part 5: people and usage (16 Dec 2026)
+- `GET /api/admin/usage?days=7..90` (`routes/usage.ts`, admin only). From `ledger`, grouped by whole UTC days and by
+  `coalesce(by_user_id, user_id)` (who asked). Returns `perDay`, `byAi`, `byPerson`, `people` (last seen = latest
+  session or request, AIs = keyring entries, Bridges not revoked) and `attention` (high/mid/low with the section to
+  open). Counts only: no prompt, note or model text leaves this route (the test checks it).
+- Attention rules: a person with 5+ requests this week and 25%+ failed; an AI with 10+ requests and 20%+ failed; no
+  backup in 2 days or none restore-tested; a catalog with an error; keys ending within 7 days; accounts unused 60 days.
+- Web: `pages/AdminUsage.tsx` (`UsageSection`, `Attention`), styles at the end of `styles/admin.css` (`.us-*`).
+  Section `usage` in `Admin.tsx`; `Attention` sits under the status strip and hides when empty. The daily chart is
+  HTML columns (honey worked, copper failed, 2 px gap) with a tooltip, keyboard focus and a Table view.
+- Demo seed adds 30 days of ledger rows for owner, dev, meera (failing lately) and sam.
+- Test: `server/test/usage.test.ts`.
+
+## Build-all, part 6: sign-up and safety (16 Dec 2026)
+- Plan: `docs/hive/SIGNUP-SAFETY-PLAN.md`. Migration 0018: `users.pending_at`, `banned_at`, `ban_reason`;
+  identity provider and challenge kind gain `github`.
+- `auth/safety.ts`: `signupMode` (setting `signup.mode`, old `signup.open` still read), `THROWAWAY` + admin extras
+  (`signup.safety`), `bannedEmail`, `emailProblem`, Turnstile keys sealed with the instance key and `checkHuman`
+  (`hive.fetch` to siteverify), `houseCap` (Hive free daily cap for new accounts; Hive free calls now go to the ledger
+  as provider `house`). `auth/pending.ts`: `markPending` (disabled + Inbox note to admins), `offMessage`.
+- `auth/github-signin.ts` + `routes/signin.ts`: both Google and GitHub end in one `finish()` (link, sign in, team join,
+  new account under the mode, ban, throwaway and bot-check rules). The bot check runs at `/start?human=token`.
+- Routes: `PATCH /api/admin/signup {mode}`, `PUT|DELETE /api/admin/signin/github|turnstile`,
+  `PUT /api/admin/signin/safety`, `POST /api/admin/users/:id/approve|decline|ban|unban`. CSP allows Cloudflare only
+  when Turnstile keys exist.
+- Web: `SignInSettings.tsx` (mode, Google, GitHub, bot check, new accounts), People shows the waiting list and Ban,
+  `ui/Turnstile.tsx`, GitHub buttons on sign-in/sign-up and in Settings, request-sent screens.
+- Demo: approval mode with Riya waiting, Sam banned, GitHub sign-in on with demo keys.
+- Test: `server/test/safety.test.ts` (fake GitHub and Turnstile).
+
+## Build-all, part 7: artifact upgrades (17 Dec 2026)
+- Slides: `slidesOf` in `web/src/chat/artifacts.ts` gives each slide a `layout` (title, section, bullets, columns,
+  quote, stat), detected from content or a `Layout:` line. `SlideCard`, the PowerPoint export and the PDF print all
+  follow it. Presenter overlay `.sv-pres` (clock + next title). The chat system prompt explains the layouts.
+- Documents: `web/src/chat/docx.ts` builds a real .docx with the `docx` package (MIT, lazy-loaded). `DocView` edit mode
+  has a toolbar (`mdWrap`), shortcuts, a word count and a split live preview in full screen.
+- Charts: Table view (uses `.tbl`) and SVG download. Web pages: Desktop/Tablet/Phone widths, Reload, numbered code.
+  The `/preview/` CSP is now `sandbox allow-scripts allow-modals` with `connect-src 'none'` and `form-action 'none'`
+  (tested in `server/test/chat.test.ts`).
+- CSS budget: all pages sit at the 50 KB line; duplicate rules were merged and dead ones pruned to make room.
+- Demo: the slides chat shows every layout; a Pomodoro web-page chat was added.
+
+## Build-all, part 8: final check (15 Dec 2026)
+- `bash hive/scripts/ci-local.sh`: all passed (same checks as GitHub; 182+ server tests, bridge, tokens, budgets).
+- UI audit against the demo: 188 page views, 0 blocking, 0 warnings. The audit's theme script now tolerates sandboxed
+  frames (web-page previews have no storage).
+- Crawl (every internal link, signed out and signed in as the owner): 5 public pages and 74 app pages, no broken links,
+  no server errors, no console errors.
+- Screenshots of every page in dark, light and phone: `shots/final/` (not committed).
+- Live site: hivedev.in runs d3e9f1e (Part 7), answers on every public page over HTTPS with HSTS, CSP and frame-deny headers, and updates
+  itself from this branch within ~5 minutes of a green push.
+- Still owner-only: Google OAuth client, GitHub OAuth app (also for GitHub sign-in), Turnstile keys, GitHub Pages and
+  private vulnerability reporting, npm publish of the Bridge and tag v0.1.0, releasing the old AWS Elastic IP and
+  instance, the hosting provider in Admin → Server, and the outside-site clips.
+
+## Settings and Admin restructure
+
+- **Settings** (`web/src/pages/Settings.tsx`): one column with a search box and a tab row (Account, Security, Chat & AI,
+  Appearance, Memory, Scout, Notifications, Your activity, Advanced). The old side menu is gone.
+  - Security lives at `/settings/security`. Old `/settings?google=…|github=linked|recovered` links redirect there.
+  - Chat & AI preferences are saved per person on the server (`chat.prefs.<uid>`, `GET/PUT /api/chat/prefs`) and added
+    to the system prompt in `chat/chat.ts`. They are deleted along with the user.
+  - Appearance: the theme (Dark, Light or System, saved on the account), plus text size, width and motion (saved per
+    device in localStorage `hive-look`, applied before paint by `public/theme.js`).
+- **Admin** (`web/src/pages/Admin.tsx`): five tabs (`GROUPS`). Each section has a `group`. A `#hash` names either a tab
+  or a section; a section opens its tab and scrolls to it.
+
+## Admin policies
+
+- `server/src/lib/policy.ts` holds limits, the announcement, passkey-only, retention and the weekly summary. Each is a
+  row in `settings`: `admin.limits`, `admin.announce`, `admin.passkeyOnly`, `admin.retention`, `admin.weekly`.
+- Routes are in `server/src/routes/admin-policy.ts`, tested in `test/admin-policy.test.ts`.
+- Limits:
+  - the daily cap is checked in `POST /api/chats/:id/send` (429 `daily_limit`);
+  - the AI allow-list filters `sourcesFor` (ids: provider, `house`, `plan:<program>`).
+- Passkey-only is checked in `requireRole` for admin and above (owner may also use a recovery code).
+- Retention and the weekly summary run from the hourly job; each does its work at most once a day or week.
+- Account deletion is shared: `server/src/lib/erase.ts` (Admin → Delete and retention).
+- Web: `web/src/pages/AdminPolicy.tsx`; the announcement banner is `Announcement` in `ui/Shell.tsx`.
+
+## Models plan, part 1: picker and "Your models"
+
+- The plan and the owner's answers are in `docs/hive/MODELS-SCOUT-PLAN.md`. Build it in that order.
+- `GET /api/chat/models` returns, for each model: access, maker, strengths, whether it sees pictures or uses tools,
+  context, % left, reset time, today's use, status and star. `PUT /api/chat/stars` saves stars (`chat.stars.<uid>`).
+- Web: `web/src/chat/Models.tsx` has `ModelPicker` (chat box) and `ModelsPanel` (side bar). They share one list
+  (`useModels`). `/?ai=<id>` starts a new chat with that model.
+- The all-CSS budget is now 64 KB (the owner chose this); first load stays 30 KB.
+
+## Models plan, part 2: the Models page
+
+- New catalogs (Admin → Catalogs shows each one's errors), all read daily:
+  - `or-models`: OpenRouter's full list, with prices, abilities and the Artificial Analysis index in `benchmarks`;
+  - `arena`: LMArena on Hugging Face, through the free dataset viewer's `/filter` API. Categories: overall, coding,
+    maths, hard prompts, writing, web dev and vision;
+  - `hf`: the top 1,000 Hugging Face downloads;
+  - `rates`: US$ to ₹ from open.er-api.com.
+- `server/src/catalog/world.ts` joins them by `modelKey()` (lowercase, no provider prefix, no effort level, no date).
+  - Each category's rating is scaled 0–100.
+  - Hive score = the mean of LMArena overall and the AA index, each scaled; with only one of them it's marked `~`.
+  - Speed comes from the ledger: output tokens ÷ latency over the last 30 days, needing at least 3 answers.
+  - The list is cached; it's rebuilt when a catalog changes or new ledger rows arrive (at most once a minute).
+- Routes in `routes/models.ts` (public, rate-limited):
+  - `GET /api/models` (filters, sort, paging);
+  - `GET /api/models/m/:key`; signed in, the answer adds `yours` and `have`;
+  - `GET /api/models/compare?keys=`.
+- Auto: `taskOf()` sorts the free keyed sources by `taskScore()` for that kind of ask; `chatModel` prefers a
+  scored model.
+- Inbox: `strongFreeNote` and `retiringNote` in `catalog/news.js`, run hourly; `weeklyNote` links to `/models`.
+- Web: `pages/Models.tsx` (list, `ModelPage`, `Compare`, `PublicModels` frame for signed-out visitors),
+  `styles/models.css`. `/keyring?add=<provider>` opens the add form; `/?q=` fills the chat box.
+- The demo (`apps/bridge/scripts/demo-catalogs.ts`) serves a sample leaderboard, downloads and rate.
+
+## Models plan, part 3: logos everywhere and the working bee
+
+- Logos: `apps/web/public/logos/*.svg`, from the LobeHub icon set (MIT). `LICENSE` is in the same folder.
+  - They're served from Hive itself, so no visitor's browser calls another site.
+  - Colour files use a fixed light tone in place of `currentColor`, because the tile is always dark.
+- `ui/Logo.tsx`:
+  - `logoId(...names)` maps a model, maker, provider or plan name to a file. The `RULES` regex list is checked in order.
+  - `<Logo of=[…] size badge working src label />` draws a dark tile.
+    - One-colour logos are drawn with a mask (the `MONO` set).
+    - With no known logo it shows a monogram; `house` shows the Hive mark.
+    - `badge` adds the provider's logo in the corner.
+    - `src` uses a picture and falls back to the monogram if it fails to load.
+  - `working`: a bee circles the tile while that model works, with a soft honey ring. Both stop with reduced motion.
+- CSS classes are `.lgo` and `.lg-*` in `hive.css`. Don't use `.lg`: it's the large-button size.
+- Where logos are used:
+  - chat: the model picker, Your models, the live "working" row (with the bee) and each reply's footer;
+  - Models: list, detail (40 px), compare and the paid-route rows;
+  - Your AIs: entries, Start free, catalog, shared keys;
+  - Plans, Fuel, Free limits, Agents and the admin provider table;
+  - Extensions: cards and the Manage dialog. While installing, the bee circles the card's logo.
+- Extension and plugin pictures come through `GET /api/extensions/icon?kind=&ref=` (signed in, rate-limited).
+  - Source: the extension's own icon (MCP registry `icons[0]`), else its GitHub owner's avatar.
+  - Fetching: `extensions/icon.ts` uses `checkUrl` on every hop, https only and picture types only.
+  - Limits and safety: at most 200 KB, and SVGs with scripts or event handlers are refused.
+  - Cache: kept in memory for 7 days, and a miss for 1 day.
+  - No picture: the route answers 204, so the page shows the monogram with no console error.
+  - In the list, `pic` holds the route's address; the raw icon address is never sent to the browser.
+
+## Models plan, part 4: Team up
+
+- Table `team_ups` (migration `0019_team_ups.sql`). `parts` is JSON: each part has its candidates (`cands`), the pick
+  and who picked it (judge, you or only), and the judge's reason.
+- `server/src/chat/teamup.ts` `TeamRunner` (`hive.team`) runs on the server, not in the request:
+  - planning (`PLAN_PROMPT`; one part `The whole answer` when the job doesn't split);
+  - running: `votersFor(n)` gives 3 voters, or fewer when you have fewer AIs. They are rotated per part, best-scored
+    first (`taskScore`);
+  - judging: `JUDGE_PROMPT` asks for `{"pick","why"}`, read by `readPick`. If no judge answers, the longest answer is
+    kept and the panel says so;
+  - merging: the result is saved as an assistant message with `meta.mode = 'teamup'` and `meta.teamup`. Changing a
+    pick after the end merges again into the same message.
+  - "Step by step" stops in `plan` and in `review`. `approve`, `pick`, `retry` and `stop` move it on.
+  - At most 3 running per person. A restart marks running ones `failed` with a note.
+  - `tell()` sends an Inbox notice with a link to `/c/<chat>?team=<id>`, plus a push.
+- Plan accounts never vote (same rule as Auto). Paid keys vote only when the ₹0 guard allows them, as in `sourcesFor`.
+- Routes (`routes/teamups.ts`, signed in):
+  - `POST /api/teamups` (applies the daily cap);
+  - `GET /api/teamups`, `/board` and `/recipes`;
+  - `/:id` with `approve`, `pick`, `retry` and `stop`;
+  - recipes (stored in settings, `teamup.recipes.<uid>`, 50 max).
+- Web:
+  - `chat/TeamPanel.tsx` (lazy, with `styles/teamup.css`) sits in the side-panel slot and polls every 1.2 s while
+    running;
+  - in `pages/Chat.tsx`: a Team up toggle, and the "big job" offer (`isBig`, which matches the server's `isBigJob`);
+  - the chat now sends `mode: 'single'` unless you chose otherwise, so the old automatic swarm doesn't run from the
+    web app;
+  - `pages/TeamUps.tsx` at `/team-ups`.
+- Demo: two seeded Team ups (`tu_demo_done`, `tu_demo_review`) plus a recipe. The demo judge answers in JSON.
+
+## Models plan, part 5: Builder
+
+- Tables `builds`, `build_files`, `build_tasks`, `build_checkpoints`, `build_messages` (migration `0020_builder.sql`).
+  A checkpoint keeps the whole project as JSON (`files`); the newest 60 are kept, plus every task's starting point.
+- `server/src/build/builder.ts` `Builder` (`hive.builder`):
+  - `BUILD_PROMPT` asks for whole files between `=== FILE: path ===` and `=== END ===`, and `=== DELETE: path ===`.
+    `readEdits` reads them (strips a stray code fence) and `cleanPath` refuses absolute paths, `..` and odd names.
+  - `ask()` runs in the background (one at a time per project); `liveOf()` holds the text being written, which the web
+    app polls. The best-scored coder goes first; with a screenshot, AIs that can see.
+  - Tasks: the first ask (or edit) opens a task with branch `hive/<n>-<slug>` and `baseId` = the newest checkpoint.
+    `keep` closes it; `drop` restores `baseId`; `marks()` compares the files with `baseId`.
+  - `pullRequest()` commits the task's changed files to its branch through the Git data API
+    (`GitHub.commitFiles`: tree, commit, ref) and opens one pull request; later pushes update the same branch.
+  - `importRepo()` reads text files from a repository the GitHub App can reach (300 files, 2 MB, no build output).
+  - `bundle()` inlines a page's CSS, scripts and small pictures, and adds a small script for Pick (element picking),
+    page links and error reports (`postMessage` to the parent, checked against the iframe's window).
+- Limits: 300 files, 400 KB a file, 2 MB a project.
+- Previews moved to `lib/previews.ts` (shared by chat artifacts and the Builder). Builder previews are served from
+  `/preview/b/<token>`, whose sandbox also allows forms (`form-action 'none'` still blocks sending them anywhere);
+  chat previews keep the stricter sandbox.
+- Templates: `server/src/build/templates.ts` (site, app, pwa, python), all plain files with no build step.
+- Routes (`routes/builds.ts`, your own projects only): `GET/POST /api/builds`, `/templates`, `/:id` (GET, PATCH,
+  DELETE), `/:id/files` (PUT), `/ask`, `/stop`, `/restore`, `/checkpoints/:cid`, `/keep`, `/drop`, `/pr`, `/preview`.
+- Web: `pages/Builder.tsx` (`/make`) and `build/Workspace.tsx` (`/make/:id`, full height like the chat) with
+  `build/Panes.tsx` (preview, code, map, timeline) and `build/lib.ts` (map graph, test ticks, line diff, highlighter,
+  zip). `?view=code|map|timeline&file=path` opens a pane directly. Styles: `styles/builder.css` (lazy).
+- Demo: three projects; "Crumb & Co. bakery" has an open task with two AI changes and is linked to `acme/docs`. The
+  demo AI answers builder asks with whole files. The demo now reports the model it was asked for.

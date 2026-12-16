@@ -32,6 +32,60 @@ describe('Chat', () => {
     expect(call.body.messages[0].content).toContain('```slides');
   });
 
+  it('your chat preferences shape every answer and are yours alone', async () => {
+    const { c } = await start();
+    expect((await c.get('/api/chat/prefs')).json).toMatchObject({ source: 'auto', length: 'normal', web: false, send: 'enter' });
+    const saved = (await c.req('PUT', '/api/chat/prefs', { length: 'short', language: 'Hindi', instructions: 'Call me Asha. Use metric units.', web: true, send: 'ctrl' })).json;
+    expect(saved).toMatchObject({ length: 'short', language: 'Hindi', web: true, send: 'ctrl' });
+    expect((await c.req('PUT', '/api/chat/prefs', { language: '<script>' })).status).toBe(400);
+    expect((await c.req('PUT', '/api/chat/prefs', { length: 'huge' })).status).toBe(400);
+    expect((await c.req('PUT', '/api/chat/prefs', { other: 1 })).status).toBe(400);
+    const chat = (await c.post('/api/chats')).json.chat;
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'hi' });
+    const sys = fake.calls.find((x) => x.url.includes('pollinations'))!.body.messages[0].content as string;
+    expect(sys).toContain('Keep answers short');
+    expect(sys).toContain('Answer in Hindi');
+    expect(sys).toContain('Call me Asha. Use metric units.');
+    const { c: m } = await invite(c, 'member', 'maya');
+    expect((await m.get('/api/chat/prefs')).json.language).toBe('');
+  });
+
+  it('picks a big general chat model and moves to the next one when a model is refused', async () => {
+    const { c } = await start({ models: ['whisper-large-v3-turbo', 'moonshotai/kimi-k2-instruct', 'llama-3.3-70b-versatile', 'openai/gpt-oss-120b'], refuseModel: { 'openai/gpt-oss-120b': 413 } });
+    await c.post('/api/keyring', { provider: 'groq', secret: GOOD });
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi' }));
+    expect(ev.at(-1).message.text).toBe('Hello from llama-3.3-70b-versatile');
+    const asked = fake.calls.filter((x) => x.url.includes('groq.com') && x.url.endsWith('/chat/completions')).map((x) => x.body.model);
+    expect(asked).toEqual(['openai/gpt-oss-120b', 'llama-3.3-70b-versatile']);
+    expect(fake.calls.find((x) => x.url.includes('groq.com') && x.body?.max_tokens)?.body.max_tokens).toBe(4096);
+    // Next message goes straight to the model that works.
+    await c.post(`/api/chats/${chat.id}/send`, { text: 'again' });
+    expect(fake.calls.filter((x) => x.url.includes('groq.com') && x.url.endsWith('/chat/completions')).at(-1)!.body.model).toBe('llama-3.3-70b-versatile');
+  });
+
+  it('the model list says who made each model, what it can do, its limit and today’s use, and keeps your stars', async () => {
+    const { c } = await start();
+    await addKey(c, 'groq', 'meta-llama/llama-4-scout-17b-16e-instruct');
+    const r = (await c.get('/api/chat/models')).json;
+    const g = r.models.find((m: any) => m.provider === 'groq');
+    expect(g).toMatchObject({ access: 'key', maker: 'Meta', sees: true, providerName: 'Groq', status: 'ok', star: false, today: { requests: 0, failed: 0 } });
+    expect(g.strengths).toContain('pictures');
+    const h = r.models.find((m: any) => m.provider === 'house');
+    expect(h).toMatchObject({ id: 'house', access: 'house', maker: 'Hive free' });
+    expect(r.next).toBe(g.id);
+    expect((await c.req('PUT', '/api/chat/stars', { ids: [g.id, g.id] })).json.stars).toEqual([g.id]);
+    expect((await c.get('/api/chat/models')).json.models.find((m: any) => m.id === g.id).star).toBe(true);
+    expect((await c.req('PUT', '/api/chat/stars', { ids: 'x' })).status).toBe(400);
+  });
+
+  it('Hive free is asked without a reply budget (its streaming refuses one)', async () => {
+    const { c } = await start();
+    const chat = (await c.post('/api/chats')).json.chat;
+    const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'hi', source: 'house' }));
+    expect(ev.at(-1).message.text).toBe('Hello from house');
+  });
+
   it('Auto uses your free key first and moves on when it is out, saying so', async () => {
     const { c } = await start({ statusFor: { 'groq.com': 429 } });
     await addKey(c, 'groq', 'g-chat');
@@ -42,7 +96,7 @@ describe('Chat', () => {
     const ev = events(await c.post(`/api/chats/${chat.id}/send`, { text: 'Make slides about bees', tool: 'slides' }));
     const done = ev.at(-1);
     expect(done.message.text).toBe('Hello from gm-flash');
-    expect(done.message.meta.note).toMatch(/Groq is out for now, so Gemini/);
+    expect(done.message.meta.note).toMatch(/Groq is out for now.*, so Gemini/);
     const last = fake.calls.filter((x) => x.url.endsWith('/chat/completions')).at(-1)!;
     expect(last.body.messages.at(-1).content).toContain('```slides');
   });
@@ -86,7 +140,14 @@ describe('Previews', () => {
     const r = await c.get(url);
     expect(r.status).toBe(200);
     expect(r.res.body).toContain('<h1>Hi</h1>');
+    expect(r.res.body).toContain('localStorage');
+    const page = (await c.get((await c.post('/api/previews', { html: '<!doctype html><html><head><title>t</title></head></html>' })).json.url)).res.body;
+    expect(page.startsWith('<!doctype html><html><head><script>')).toBe(true);
     expect(r.res.headers['content-security-policy']).toMatch(/^sandbox allow-scripts/);
+    const csp = String(r.res.headers['content-security-policy']);
+    expect(csp).not.toMatch(/allow-same-origin|allow-forms|allow-popups|allow-top-navigation/);
+    expect(csp).toContain("connect-src 'none'");
+    expect(csp).toContain("form-action 'none'");
     const { c: m } = await invite(c, 'member', 'maya');
     expect((await m.get(url)).status).toBe(404);
   });

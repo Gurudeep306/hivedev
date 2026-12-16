@@ -85,8 +85,11 @@ export class AgentHost {
     return m ? `Sign in on this machine: ${m.name}${m.description ? ` (${m.description})` : ''}` : 'Sign in to this agent on this machine.';
   }
 
-  async newSession(root: string, commands: string[], readOnly = false): Promise<string> {
-    const r = await this.conn.agent.request('session/new', { cwd: root, mcpServers: [] });
+  /** What kinds of online MCP server this agent can reach (stdio always works). */
+  get mcpCaps() { return this.init.agentCapabilities?.mcpCapabilities as { http?: boolean; sse?: boolean } | undefined; }
+
+  async newSession(root: string, commands: string[], readOnly = false, mcpServers: unknown[] = []): Promise<string> {
+    const r = await this.conn.agent.request('session/new', { cwd: root, mcpServers: mcpServers as acp.McpServer[] });
     this.sessions.set(r.sessionId, { root, commands, readOnly });
     return r.sessionId;
   }

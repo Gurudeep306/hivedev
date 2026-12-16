@@ -7,9 +7,10 @@ import { Icon, Mark, St } from '../ui/icons';
 import { Field, Spinner } from '../ui/kit';
 import { SIGNIN_ERRORS } from '../signin-errors';
 import { GoogleMark } from '../ui/GoogleMark';
+import { Turnstile } from '../ui/Turnstile';
 export { SIGNIN_ERRORS };
 
-type Options = { google: boolean; signupOpen: boolean };
+type Options = { google: boolean; github?: boolean; signupOpen: boolean; mode?: 'invite' | 'open' | 'approval'; turnstile?: string | null };
 type Team = { found: true; slug: string; name: string; google: { domain: string | null } | null; joinByCode: boolean };
 type Joined = { slug: string; name: string; signedIn: boolean; member: boolean };
 type Mode = 'personal' | 'team';
@@ -27,9 +28,14 @@ function GoogleButton({ on, href, label = 'Continue with Google', note }: { on: 
   return (
     <>
       <button type="button" className="btn lg google" aria-disabled="true" aria-describedby="g-off" onClick={(e) => e.preventDefault()}><GoogleMark />{label}</button>
-      <p className="auth-note" id="g-off"><Icon name="info" size={14} />Not turned on yet. The owner turns it on in Settings → Sign-in.</p>
+      <p className="auth-note" id="g-off"><Icon name="info" size={14} />Not turned on yet. The owner turns it on in Admin panel → Sign-in.</p>
     </>
   );
+}
+
+/** Continue with GitHub: shown only once the owner has turned it on. */
+export function GitHubButton({ href, label = 'Continue with GitHub' }: { href: string; label?: string }) {
+  return <a className="btn lg google gh" href={href}><Icon name="github" size={18} />{label}</a>;
 }
 
 /** Username and password, with a show-password button and a Caps Lock warning. */
@@ -71,6 +77,8 @@ export function SignIn() {
   const [mode, setMode] = useState<Mode>(urlTeam || urlJoin ? 'team' : ((store.get('hive-signin-mode') as Mode) ?? 'personal'));
   const [err, setErr] = useState<string | undefined>(urlErr ? SIGNIN_ERRORS[urlErr] ?? 'That sign-in didn’t work. Try again.' : undefined);
   const [busy, setBusy] = useState(false);
+  const [human, setHuman] = useState<string | null>(null);
+  const waiting = params.get('waiting') === '1';
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => { get<Options>('/api/auth/options').then(setOpts, () => setOpts({ google: false, signupOpen: false })); }, []);
@@ -111,11 +119,14 @@ export function SignIn() {
           ))}
         </div>
 
+        {waiting && !err && <div className="auth-ok" role="status"><St kind="need" /><span><b>Request sent.</b> An admin of this Hive will approve your account. Sign in once they have.</span></div>}
         {err && <div className="auth-err" role="alert"><St kind="fail" /><span>{err}</span></div>}
 
         {mode === 'personal' ? (
           <div className="auth-pane" role="tabpanel" id="pane-personal" aria-labelledby="tab-personal">
-            <GoogleButton on={!!opts?.google} href={`/api/auth/google/start?next=${encodeURIComponent(next)}`} />
+            {urlErr === 'bot_check' && opts?.turnstile && <Turnstile siteKey={opts.turnstile} onToken={setHuman} />}
+            <GoogleButton on={!!opts?.google} href={`/api/auth/google/start?next=${encodeURIComponent(next)}${human ? `&human=${encodeURIComponent(human)}` : ''}`} />
+            {opts?.github && <GitHubButton href={`/api/auth/github/start?next=${encodeURIComponent(next)}${human ? `&human=${encodeURIComponent(human)}` : ''}`} />}
             <button className="btn lg alt" onClick={() => void passkey(next)} disabled={busy}>{busy ? <Spinner /> : <Icon name="passkey" />}Continue with passkey</button>
             <div className="or">or with a password</div>
             <PasswordForm onDone={() => finish(next)} busy={busy} setBusy={setBusy} setErr={setErr} />
@@ -126,7 +137,7 @@ export function SignIn() {
 
         <p className="fine">
           Lost your passkey? <Link to="/recover">Use a recovery code</Link>.{' '}
-          {opts?.signupOpen && <>New here? <Link to="/sign-up">Make an account</Link> · </>}<Link to="/">About Hive</Link>
+          {opts?.signupOpen && <>New here? <Link to="/sign-up">{opts.mode === 'approval' ? 'Ask for an account' : 'Make an account'}</Link> · </>}<Link to="/">About Hive</Link>
         </p>
         <div className="auth-trust"><span><Icon name="lock" size={13} />Hashed passwords</span><span><Icon name="shield" size={13} />Phish-proof passkeys</span></div>
       </div>

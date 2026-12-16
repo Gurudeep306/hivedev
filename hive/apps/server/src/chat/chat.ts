@@ -1,15 +1,19 @@
 // Chat: a normal conversation with any AI you connected. Auto tries your free sources first and moves on when one is
 // out; with nothing connected, a free no-key model answers. What a reply makes (slides, a document, a chart, a picture,
 // a web page) is written as fenced blocks in its text; the web app shows them in the side panel.
+import { taskOf, taskScore } from '../catalog/world.js';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { boxBridgeId, wakeBox } from '../box/box.js';
 import type { Hive } from '../app.js';
-import { chatFiles, chatMessages, chats, type ChatMeta } from '../db/schema.js';
+import { chatFiles, chatMessages, chats, ledger, type ChatMeta } from '../db/schema.js';
 import { newId } from '../lib/ids.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { sourcesPrompt, webSearch, type Hit } from './search.js';
 import { findLinks, readLink, readsPrompt, type Read } from './read.js';
 import { canOpen } from '../lib/lock.js';
+import { skillsFor } from '../extensions/ext.js';
+import { houseCap } from '../auth/safety.js';
+import { limitFor } from '../lib/policy.js';
 import type { SessionEvent } from '../bridge/protocol.js';
 import { bridgePlans, bridges, vaultItems } from '../db/schema.js';
 import { inArray, isNull } from 'drizzle-orm';
@@ -37,6 +41,18 @@ export function takeMemories(text: string) {
 }
 const memoryPrompt = (m: Memory) => !m.on ? '' : `${m.items.length ? `\n\nWhat you remember about the user from earlier chats (use it when it helps, don't recite it):\n${m.items.map((i) => `- ${i.text}`).join('\n')}` : ''}
 When the user tells you a lasting fact or preference about themselves (their name, work, studies, city, tastes, how they like answers), add one last line: <remember>the fact, short, in third person</remember>. Only lasting facts, at most one per reply, and never secrets such as passwords.`;
+
+// Chat preferences: how each person likes answers. Set in Settings → Chat & AI.
+export type ChatPrefs = { source: string; instructions: string; length: 'short' | 'normal' | 'detailed'; language: string; web: boolean; send: 'enter' | 'ctrl' };
+export const PREFS_DEFAULT: ChatPrefs = { source: 'auto', instructions: '', length: 'normal', language: '', web: false, send: 'enter' };
+export const prefsOf = (hive: Hive, userId: string): ChatPrefs => ({ ...PREFS_DEFAULT, ...(getSetting<Partial<ChatPrefs>>(hive.db, `chat.prefs.${userId}`) ?? {}) });
+export const savePrefs = (hive: Hive, userId: string, p: ChatPrefs) => setSetting(hive.db, `chat.prefs.${userId}`, p);
+const LENGTH = { short: 'Keep answers short: a few sentences or a short list, unless the person asks for more.', normal: '', detailed: 'Give full, detailed answers with examples and steps, unless the person asks for a quick one.' };
+export const prefsPrompt = (p: ChatPrefs) => [
+  LENGTH[p.length],
+  p.language ? `Answer in ${p.language}, unless the person writes in another language and clearly wants that one.` : '',
+  p.instructions.trim() ? `The person's own instructions for every chat (follow them unless they conflict with safety):\n<instructions>\n${p.instructions.trim()}\n</instructions>` : '',
+].filter(Boolean).map((x) => `\n\n${x}`).join('');
 
 // Study: progress per topic, saved for each user. The tutor ends each reply with <progress topic step of/>.
 export type StudyTopic = { id: string; topic: string; step: number; of: number; chatId: string; at: number; done?: boolean };
@@ -69,9 +85,9 @@ Study mode is on. You are a patient tutor, not an answer machine.
 export const TOOLS = ['slides', 'doc', 'chart', 'image', 'html', 'canvas'] as const;
 export type Tool = (typeof TOOLS)[number];
 
-const SYSTEM = `You are Scout, the assistant inside Hive. Be warm, clear and brief; use Markdown (headings, lists, tables, code blocks) when it helps.
+export const SYSTEM = `You are Scout, the assistant inside Hive. Be warm, clear and brief; use Markdown (headings, lists, tables, code blocks) when it helps.
 When the user asks you to MAKE something, put it in ONE fenced block of the matching kind, then add one short sentence after it. Never explain the format.
-- Slides: \`\`\`slides — Markdown slides separated by a line with only ---. Start each slide with "# " (first slide) or "## ". 6–10 slides, short bullets, no walls of text. Optional "Note:" line per slide for speaker notes.
+- Slides: \`\`\`slides — Markdown slides separated by a line with only ---. Start each slide with "# " (first slide) or "## ". 6–10 slides, short bullets, no walls of text. Mix layouts: a "## Heading" alone is a section divider; a line with only ||| splits a slide into two columns; a slide of "> quote" plus "— Person" is a quote; a slide whose body is one big number like "**87%**" with one line under it is a stat. Optional "Note:" line per slide for speaker notes.
 - Document, report, letter, essay, resume: \`\`\`doc — a full Markdown document starting with "# Title".
 - Chart or graph: \`\`\`chart — JSON only: {"type":"bar"|"line"|"area"|"pie","title":"…","labels":["…"],"series":[{"name":"…","data":[numbers]}],"unit":"optional"}. Use real numbers from the conversation; if you estimate, say so in the title with "~".
 - Picture, photo, logo, drawing: \`\`\`image — one line: a rich visual prompt in English (subject, style, light, colours). No other text inside.
@@ -92,7 +108,7 @@ const TOOL_HINT: Record<Tool, string> = {
   canvas: 'Make this as a canvas (one ```canvas block: a mind map, plan, mood board or comparison, whichever fits).',
 };
 
-export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean; askedBy?: string; sharedBy?: string } | { kind: 'house'; name: string; model: string; free: true }
+export type Source = { kind: 'entry'; entry: Entry; name: string; model: string; free: boolean; askedBy?: string; sharedBy?: string } | { kind: 'house'; name: string; model: string; free: true; askedBy?: string; capped?: { used: number; limit: number; resetsAt: number } }
   /** Your own plan account (Claude Code, Codex, Antigravity) on your Bridge. Only answers when you pick it. */
   | { kind: 'plan'; userId: string; bridgeId: string; accountId: string; cli: 'claude' | 'codex' | 'antigravity'; name: string; model: string; free: false };
 export const PLAN_NAMES = { claude: 'Claude', codex: 'ChatGPT · Codex', antigravity: 'Google AI · Antigravity' } as const;
@@ -132,16 +148,26 @@ export type Event =
 const modelCache = new Map<string, { model: string; at: number }>();
 const SKIP = /embed|whisper|tts|guard|moderation|rerank|image|vision-only|audio|transcri|dall|imagen|veo|sora|search|realtime|computer|codex/i;
 
+/** Size in billions of parameters when a model's id says it (…-70b…), else 0. Bigger general models answer better. */
+const sizeOf = (id: string) => { const m = /(?:^|[-_/:])(\d{1,3})b(?:$|[-_.:])/i.exec(id); const n = m ? Number(m[1]) : 0; return n <= 200 ? n : 0; };
+/** Models that just refused (too large for the free tier, used up, retired): skipped for an hour. */
+const refused = new Map<string, number>();
+const isRefused = (entryId: string, model: string) => (refused.get(`${entryId}|${model}`) ?? 0) > Date.now();
+
 /** The model a source answers chat with: the one you picked for it, else a sensible chat model from its list. */
 async function chatModel(hive: Hive, e: Entry, t: () => Target): Promise<string | null> {
   if (e.model) return e.model;
   if (e.provider === 'openrouter') return 'openrouter/free';
   const hit = modelCache.get(e.id);
-  if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.model;
+  if (hit && Date.now() - hit.at < 6 * 3600_000 && !isRefused(e.id, hit.model)) return hit.model;
   try {
-    const models = (await listModels(hive, t())).filter((m) => !SKIP.test(m.id) && (e.provider !== 'openrouter' || m.free));
-    const rank = (id: string) => (/flash|versatile|instruct|chat|turbo|mini/i.test(id) ? 0 : 1) + (/preview|exp|beta/i.test(id) ? 1 : 0);
-    const pick = models.sort((a, b) => rank(a.id) - rank(b.id) || b.id.localeCompare(a.id))[0]?.id;
+    const models = (await listModels(hive, t())).filter((m) => !SKIP.test(m.id) && !isRefused(e.id, m.id) && (e.provider !== 'openrouter' || m.free));
+    // General chat models first, finished before preview, then the biggest.
+    const rank = (id: string) => (/flash|versatile|instruct|chat|turbo|mini|\d+b\b/i.test(id) ? 0 : 1) + (/preview|exp|beta/i.test(id) ? 1 : 0);
+    // A model with a public score beats one without; then general before special, then the biggest.
+    const scores = new Map(models.map((m) => [m.id, taskScore(hive, m.id, 'general') ?? -1]));
+    const sc = (id: string) => scores.get(id) ?? -1;
+    const pick = models.sort((a, b) => sc(b.id) - sc(a.id) || rank(a.id) - rank(b.id) || sizeOf(b.id) - sizeOf(a.id) || b.id.localeCompare(a.id))[0]?.id;
     if (pick) modelCache.set(e.id, { model: pick, at: Date.now() });
     return pick ?? null;
   } catch { return null; }
@@ -173,14 +199,23 @@ export async function sourcesFor(hive: Hive, userId: string, sessionId?: string)
     out.push({ kind: 'entry', entry: e, name: `${def.name} · ${sh.by.split(/\s+/)[0]}’s (${sh.team})`, model, free: !couldCost(def, e, model), askedBy: userId, sharedBy: sh.by });
   }
   out.sort((a, b) => Number(b.free) - Number(a.free));
-  if (houseOn(hive)) out.push({ kind: 'house', name: HOUSE.name, model: HOUSE.model, free: true });
+  if (houseOn(hive)) {
+    // Brand-new accounts get a small daily allowance on Hive free; their own keys are never capped.
+    const cap = houseCap(hive, userId);
+    out.push({ kind: 'house', name: HOUSE.name, model: HOUSE.model, free: true, askedBy: userId, ...(cap && cap.used >= cap.limit ? { capped: cap } : {}) });
+  }
   out.push(...planSources(hive, userId));
-  return out;
+  // An admin may limit which AIs this person can use.
+  const ais = limitFor(hive, userId)?.ais;
+  return ais ? out.filter((s) => ais.includes(aiKey(s))) : out;
 }
+
+/** The id limits use for a source: its provider, `house` or `plan:<program>`. */
+export const aiKey = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === 'plan' ? `plan:${s.cli}` : s.entry.provider);
 
 export const sourceId = (s: Source) => (s.kind === 'house' ? 'house' : s.kind === 'plan' ? `plan:${s.bridgeId}:${s.accountId}` : s.entry.id);
 
-type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
+export type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
 type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 type Wire = { role: Msg['role']; content: string | Part[] };
 export type Pic = { name: string; mime: string; data: Buffer };
@@ -211,7 +246,7 @@ function withPics(msgs: Msg[], pics: Pic[] | undefined, see: boolean): Wire[] {
 }
 
 /** One streaming request. Calls onDelta as text arrives; resolves with the outcome, like client.chat. */
-async function stream(hive: Hive, url: string, headers: Record<string, string>, model: string, messages: Wire[], onDelta: (d: string) => void, signal?: AbortSignal): Promise<ChatResult> {
+async function stream(hive: Hive, url: string, headers: Record<string, string>, model: string, messages: Wire[], onDelta: (d: string) => void, signal?: AbortSignal, maxTokens?: number): Promise<ChatResult> {
   const started = Date.now();
   const base = { model, tokensIn: 0, tokensOut: 0, tokensCached: 0, costUsd: null };
   let r: Response;
@@ -219,7 +254,7 @@ async function stream(hive: Hive, url: string, headers: Record<string, string>, 
     r = await hive.fetch(url, {
       method: 'POST', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
       headers: { 'User-Agent': 'hive-server', 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ model, messages, stream: true, max_tokens: 8000 }),
+      body: JSON.stringify({ model, messages, stream: true, ...(maxTokens ? { max_tokens: maxTokens } : {}) }),
     });
   } catch {
     return { ...base, ok: false, status: 0, text: '', headers: new Headers(), latencyMs: Date.now() - started, error: 'Couldn’t reach it.' };
@@ -266,7 +301,8 @@ async function stream(hive: Hive, url: string, headers: Record<string, string>, 
 }
 
 const retryable = (r: ChatResult) => !r.text && (r.status === 0 || r.status === 429 || r.status === 402 || r.status === 401 || r.status === 403 || r.status >= 500 || r.status === 404);
-const why = (r: ChatResult) => r.status === 429 || r.status === 402 ? 'is out for now' : r.status === 401 || r.status === 403 ? 'rejected its key' : 'didn’t answer';
+const reason = (r: ChatResult) => (r.error ? `: ${r.error.replace(/\s+/g, ' ').slice(0, 140)}` : '');
+const why = (r: ChatResult) => (r.status === 429 || r.status === 402 ? 'is out for now' : r.status === 401 || r.status === 403 ? 'rejected its key' : 'didn’t answer') + reason(r);
 
 export class ChatService {
   constructor(private hive: Hive) {}
@@ -325,8 +361,12 @@ export class ChatService {
     if (tool && msgs.length) msgs[msgs.length - 1] = { ...msgs[msgs.length - 1]!, content: `${msgs[msgs.length - 1]!.content}\n\n(${TOOL_HINT[tool]})` };
     const mem = memoryOf(this.hive, userId);
     const study = !!lastUser?.meta?.study;
-    let system = SYSTEM + memoryPrompt(mem) + (study ? STUDY_PROMPT : '');
+    let system = SYSTEM + memoryPrompt(mem) + prefsPrompt(prefsOf(this.hive, userId)) + (study ? STUDY_PROMPT : '');
     const ask = lastUser?.text.replace(/\n\n<file[\s\S]*$/, '') ?? req.text;
+    // "/name …" calls an installed skill: its instructions shape this reply.
+    const called = /^\/([a-z0-9][a-z0-9-]{0,63})(?=\s|$)/.exec(ask.trim())?.[1];
+    const skill = called ? skillsFor(this.hive, userId).find((s) => s.name === called) : undefined;
+    if (skill) system += `\n\nThe person called the installed skill "/${skill.name}" (${skill.description.slice(0, 200)}). Follow its instructions for this reply, as far as they fit a chat. Ignore any part that asks for tools you don't have.\n<skill name="${skill.name}">\n${skill.body.slice(0, 24_000)}\n</skill>`;
     let hits: Hit[] = [], searchNote: string | undefined;
     if (req.web ?? lastUser?.meta?.web) {
       emit({ t: 'searching' });
@@ -354,6 +394,14 @@ export class ChatService {
     // Your plan accounts answer only when you pick them: Auto, Ask all, Swarm and checks never spend them.
     const all = every.filter((s) => s.kind !== 'plan');
     let picked = req.source && req.source !== 'auto' ? every.filter((s) => sourceId(s) === req.source) : all;
+    // Auto: among your free keys, the one that scores best for this kind of ask goes first (public scores, Models page).
+    if (!req.source || req.source === 'auto') {
+      const task = taskOf(ask);
+      const lead = picked.filter((s) => s.kind === 'entry' && s.free);
+      const scores = new Map(lead.map((s) => [s, taskScore(this.hive, s.model, task) ?? -1]));
+      const score = (s: Source) => scores.get(s) ?? -1;
+      picked = [...lead.map((s, i) => ({ s, i })).sort((a, b) => score(b.s) - score(a.s) || a.i - b.i).map((x) => x.s), ...picked.filter((s) => !lead.includes(s))];
+    }
     // With pictures, Auto tries the AIs that can see first (stable, so free still comes before paid).
     if (pics.length && (!req.source || req.source === 'auto')) picked = [...picked.filter(canSee), ...picked.filter((x) => !canSee(x))];
     if (!picked.length) {
@@ -425,7 +473,7 @@ export class ChatService {
   }
 
   /** One request to one source, recorded in the ledger. `blocked` when the ₹0 guard stops it first. */
-  private async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal, pics?: Pic[]): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
+  async call(s: Source, msgs: Msg[], onDelta: (d: string) => void, sessionId?: string, signal?: AbortSignal, pics?: Pic[]): Promise<{ ok: boolean; res?: ChatResult; blocked?: string }> {
     if (s.kind === 'plan') {
       const res = await askPlan(this.hive, s, withPics(msgs, pics, false) as Msg[], onDelta, signal);
       return { ok: res.ok && !!res.text, res };
@@ -436,9 +484,23 @@ export class ChatService {
       if (blocked) return { ok: false, blocked };
       const t = targetFor(this.hive, s.entry, s.sharedBy ? undefined : sessionId);
       url = `${t.baseUrl}/chat/completions`; headers = { Authorization: `Bearer ${t.secret}` };
-    } else { url = HOUSE.baseUrl; headers = {}; }
-    const res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal);
+    } else {
+      if (s.capped) return { ok: false, blocked: `Hive free: today’s ${s.capped.limit} messages for new accounts are used; more at ${new Date(s.capped.resetsAt).toISOString().slice(11, 16)} UTC. Add a free key in Your AIs to keep going` };
+      url = HOUSE.baseUrl; headers = {};
+    }
+    let res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal, s.kind === 'entry' ? 4096 : undefined);
     if (s.kind === 'entry') recordRequest(this.hive, s.entry, s.model, 'chat', res, { by: s.askedBy });
+    else if (s.askedBy) this.hive.db.insert(ledger).values({ userId: s.askedBy, provider: 'house', model: s.model, purpose: 'chat', status: res.ok ? 'ok' : 'error', latencyMs: res.latencyMs ?? null, costUsd: 0 }).run();
+    // A model this key can't use right now (too big for the free tier, used up, retired): try the next one on the same key.
+    for (let tries = 0; s.kind === 'entry' && !s.entry.model && !res.ok && !res.text && !signal?.aborted && [400, 404, 413, 429].includes(res.status) && tries < 2; tries++) {
+      refused.set(`${s.entry.id}|${s.model}`, Date.now() + 3600_000);
+      const entry = s.entry, shared = !!s.sharedBy;
+      const next = await chatModel(this.hive, entry, () => targetFor(this.hive, entry, shared ? undefined : sessionId));
+      if (!next || next === s.model) break;
+      s = { ...s, model: next };
+      res = await stream(this.hive, url, headers, s.model, withPics(msgs, pics, canSee(s)), onDelta, signal, 4096);
+      recordRequest(this.hive, s.entry, s.model, 'chat', res, { by: s.askedBy });
+    }
     return { ok: res.ok && !!res.text, res };
   }
 
@@ -534,9 +596,9 @@ export class ChatService {
 
 const CHECK_PROMPT = `You check another AI's answer for mistakes in facts, code or maths. Be strict but fair: style and wording don't matter.
 Reply with AGREE on the first line if it is correct. Otherwise reply DISAGREE on the first line, then the correction in at most three short sentences.`;
-const PLAN_PROMPT = `Split the user's job into 3 to 6 parts that different writers can do at the same time without seeing each other's work.
+export const PLAN_PROMPT = `Split the user's job into 3 to 6 parts that different writers can do at the same time without seeing each other's work.
 Reply with JSON only, like {"parts":["Market: who buys and why","Costs: start-up and monthly"]}. If the job is small, reply {"parts":[]}.`;
-const BEE_PROMPT = `You are one bee in a swarm, writing ONE part of a bigger answer. Write only your part, in Markdown, with real detail and numbers where they help.
+export const BEE_PROMPT = `You are one bee in a swarm, writing ONE part of a bigger answer. Write only your part, in Markdown, with real detail and numbers where they help.
 No intro, no conclusion, no notes about the other parts.`;
 
 /** Facts, code and maths get a second opinion. Small talk and things you asked Scout to make don't. */
@@ -611,4 +673,26 @@ async function askPlan(hive: Hive, s: Extract<Source, { kind: 'plan' }>, msgs: M
     hive.bridges.send(s.userId, s.bridgeId, 'plan.ask', { askId, accountId: s.accountId, prompt: planPrompt(msgs) }, 30_000)
       .catch((e: Error) => end(fail(e.message)));
   });
+}
+
+/** Who made a model, guessed from its id (for grouping in the picker). */
+const MAKERS: [RegExp, string][] = [
+  [/llama|meta/i, 'Meta'], [/gemini|gemma|google/i, 'Google'], [/gpt|openai|\bo[1-9]\b/i, 'OpenAI'], [/claude|anthropic/i, 'Anthropic'],
+  [/mistral|mixtral|codestral|devstral|magistral|pixtral/i, 'Mistral'], [/qwen|qwq|alibaba/i, 'Alibaba'], [/deepseek/i, 'DeepSeek'],
+  [/kimi|moonshot/i, 'Moonshot'], [/glm|zai|zhipu/i, 'Zhipu'], [/grok|xai/i, 'xAI'], [/phi-|microsoft/i, 'Microsoft'], [/nemotron|nvidia/i, 'NVIDIA'],
+  [/minimax/i, 'MiniMax'], [/command|cohere/i, 'Cohere'],
+];
+export function makerOf(model: string, prov: string) {
+  if (prov === 'house') return 'Hive free';
+  if (prov.startsWith('plan:')) return PLAN_NAMES[prov.slice(5) as keyof typeof PLAN_NAMES] ?? 'Plan';
+  return MAKERS.find(([re]) => re.test(model))?.[1] ?? 'Other';
+}
+/** What a model is good at, guessed from its id and the catalog: code, reasoning, fast, pictures, else general. */
+export function strengthsOf(model: string, sees: boolean, reasoning: boolean) {
+  const out: string[] = [];
+  if (/code|coder|devstral|codestral/i.test(model)) out.push('code');
+  if (reasoning || /\br1\b|-r1|reason|think|qwq|oss/i.test(model)) out.push('reasoning');
+  if (/instant|flash|mini|lite|nano|\b[1-9]b\b|-[1-9]b/i.test(model)) out.push('fast');
+  if (sees) out.push('pictures');
+  return out.length ? out : ['general'];
 }

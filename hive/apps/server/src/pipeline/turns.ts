@@ -3,6 +3,7 @@ import type { Hive } from '../app.js';
 import { keyringEntries, ledger, runEvents } from '../db/schema.js';
 import { PROVIDER_FOR } from '../bridge/membership.js';
 import type { SessionEvent } from '../bridge/protocol.js';
+import { mcpFor, toolsChanged, type SeenTools } from '../extensions/ext.js';
 
 const START_MS = 150_000;
 export const TURN_MS = 45 * 60_000;
@@ -37,7 +38,8 @@ export class Turns {
 
   async start(ctx: TurnCtx, o: { agentId: string; worktree: string; base?: string; readOnly?: boolean }) {
     if (!this.hive.bridges.isOnline(ctx.bridgeId)) throw new TurnError('Your Bridge is offline.', 'offline');
-    const r = await this.hive.bridges.send<{ sessionId: string }>(ctx.userId, ctx.bridgeId, 'session.start', { agentId: o.agentId, folderId: ctx.folderId, worktree: o.worktree, base: o.base, mode: o.readOnly ? 'read-only' : 'write' }, START_MS);
+    const r = await this.hive.bridges.send<{ sessionId: string; mcp?: SeenTools }>(ctx.userId, ctx.bridgeId, 'session.start', { agentId: o.agentId, folderId: ctx.folderId, worktree: o.worktree, base: o.base, mode: o.readOnly ? 'read-only' : 'write', mcp: mcpFor(this.hive, ctx.userId) }, START_MS);
+    toolsChanged(this.hive, ctx.userId, r.mcp);
     this.open.set(r.sessionId, { ctx, agentId: o.agentId, readOnly: !!o.readOnly, text: '', plan: [], blocked: [], startedAt: Date.now() });
     this.record(ctx, 'session', { sessionId: r.sessionId, agentId: o.agentId, readOnly: !!o.readOnly, worktree: o.worktree });
     return r.sessionId;

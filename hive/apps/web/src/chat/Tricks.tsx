@@ -104,24 +104,3 @@ export function useRadar(tick: unknown) {
   return r;
 }
 
-/** A small ring by the AI picker: how much the AI that answers next has left. Opens the radar page. */
-export function RadarMeter({ radar, source }: { radar: Radar | null; source: string }) {
-  if (!radar?.sources.length) return null;
-  const s = source === 'auto' ? radar.sources.find((x) => x.id === radar.next) : radar.sources.find((x) => x.id === source);
-  if (!s) return null;
-  const left = s.left, pct = left ?? 100, C = 2 * Math.PI * 7;
-  const label = left == null ? `${short(s.name)} answers next. No limit reading yet.` : `${short(s.name)} answers next, ${s.meter?.exact ? '' : '~'}${left}% of its free limit left.`;
-  return (
-    <Link to="/radar" className={`radar-meter${left != null && left <= 15 ? ' low' : ''}`} title={label} aria-label={`${label} Open the free-limit radar`}>
-      {left == null ? <Icon name="radar" size={16} /> : (
-        <>
-          <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
-            <circle cx="9" cy="9" r="7" className="rm-track" />
-            <circle cx="9" cy="9" r="7" className="rm-fill" strokeDasharray={`${(pct / 100) * C} ${C}`} transform="rotate(-90 9 9)" />
-          </svg>
-          <span>{`${s.meter?.exact ? '' : '~'}${left}%`}</span>
-        </>
-      )}
-    </Link>
-  );
-}

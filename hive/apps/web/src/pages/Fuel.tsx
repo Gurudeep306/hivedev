@@ -7,6 +7,7 @@ import { Icon, St } from '../ui/icons';
 import { ago, Banner, HexLoad, Spinner, useToast } from '../ui/kit';
 import { RestingBee } from '../ui/Bees';
 import { useLoad } from './Settings';
+import { Logo } from '../ui/Logo';
 
 type Meter = { meter: string; label: string; used: number; limit: number | null; unit: string; pct: number | null; resetsAt: number | null; exact: boolean; source: string; at: number; runsOutAt: number | null };
 type Source = { id: string; provider: string; name: string; mono: string; cost: string; fuel: string; label: string; plan: string | null; enabled: boolean; status: string; statusDetail: string | null; monthlyCapUsd: number | null; spentMonthUsd: number; meters: Meter[] };
@@ -87,7 +88,7 @@ export function Fuel() {
             <div className="list sources">
               {rows.map(({ s: src, m }) => (
                 <div className={`src${src.enabled ? '' : ' off'}`} key={`${src.id}:${m?.meter ?? 'none'}`}>
-                  <div className="who"><span className="logo-tile">{src.mono}</span><div style={{ minWidth: 0 }}><b>{src.name} · {src.label}</b><small>{m ? `${m.label}${m.exact ? '' : ' (~)'}` : src.statusDetail ?? (src.status === 'waiting' ? 'Waiting for your Bridge' : 'No reading yet')}</small></div></div>
+                  <div className="who"><Logo of={[src.provider, src.name]} size={32} /><div style={{ minWidth: 0 }}><b>{src.name} · {src.label}</b><small>{m ? `${m.label}${m.exact ? '' : ' (~)'}` : src.statusDetail ?? (src.status === 'waiting' ? 'Waiting for your Bridge' : 'No reading yet')}</small></div></div>
                   {m?.pct != null ? <Gauge pct={m.pct} /> : <div className="gauge-text faint">{m ? `${m.exact ? '' : '~'}${amount(m.used, m.limit, m.unit)} · no limit set` : '—'}</div>}
                   <span className={`pct ${m?.pct != null && m.pct >= 80 ? 'hot' : ''}`}>{m?.pct != null ? `${m.exact ? '' : '~'}${Math.round(m.pct)}%` : ''}</span>
                   <div className="when">{m ? `${m.exact ? '' : '~'}${amount(m.used, m.limit, m.unit)}` : COST_LABEL[src.cost]}

@@ -19,7 +19,7 @@ const sodium = createRequire(import.meta.url)('libsodium-wrappers') as {
   ready: Promise<void>; crypto_box_keypair(): Keys; crypto_box_seal_open(c: Uint8Array, pk: Uint8Array, sk: Uint8Array): Uint8Array;
   from_base64(s: string, v: number): Uint8Array; to_base64(b: Uint8Array, v: number): string; to_string(b: Uint8Array): string; base64_variants: { ORIGINAL: number };
 };
-const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim();
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim();
 
 type Check = { name: string; conclusion: 'success' | 'failure' | null; title?: string; summary?: string; annotations?: { path: string; line: number; message: string }[] };
 type Pull = { number: number; title: string; head: string; base: string; body: string; state: 'open' | 'closed'; merged: boolean; mergeSha: string | null; user?: string; createdAt?: number };
@@ -75,6 +75,18 @@ export class FakeGitHub {
     git(work, 'add', '.'); git(work, 'commit', '-q', '-m', 'init');
     git(bare, 'fetch', '-q', work, 'main:main');
     return bare;
+  }
+  /** git's own plumbing, with a throwaway index: like GitHub's create-a-tree call. */
+  writeTree(repo: string, base: string, entries: { path: string; content?: string; sha?: string | null }[]) {
+    const bare = this.bare(repo);
+    const env = { ...process.env, GIT_INDEX_FILE: join(this.root, `idx-${Math.random().toString(36).slice(2)}`) };
+    const run = (args: string[], input?: string) => execFileSync('git', args, { cwd: bare, env, input, encoding: 'utf8' }).trim();
+    run(['read-tree', base]);
+    for (const e of entries) {
+      if (e.content !== undefined) run(['update-index', '--add', '--cacheinfo', `100644,${run(['hash-object', '-w', '--stdin'], e.content)},${e.path}`]);
+      else run(['update-index', '--force-remove', e.path]);
+    }
+    return run(['write-tree']);
   }
   bare(fullName: string) { return join(this.gitBase, `${fullName}.git`); }
   sha(fullName: string, ref: string) { try { return git(this.bare(fullName), 'rev-parse', ref); } catch { return null; } }
@@ -297,6 +309,17 @@ export class FakeGitHub {
       if (!inst.repos.includes(repo)) return json({ message: 'Not Found' }, 404);
       if (rest === '') return json({ full_name: repo, default_branch: 'main' });
       if ((m = rest.match(/^\/git\/ref\/heads\/(.+)$/))) { const s = this.sha(repo, decodeURIComponent(m[1]!)); return s ? json({ object: { sha: s } }) : json({ message: 'Not Found' }, 404); }
+      // Git data, for the Builder: read a tree and blobs, write a tree, a commit and a branch.
+      if ((m = rest.match(/^\/git\/trees\/([^?]+)$/)) && method === 'GET') {
+        const lines = git(this.bare(repo), 'ls-tree', '-r', '-l', decodeURIComponent(m[1]!)).split('\n').filter(Boolean);
+        return json({ tree: lines.map((l) => { const [meta, path] = l.split('\t'); const [mode, type, sha, size] = meta!.split(/\s+/); return { path, mode, type, sha, size: Number(size) }; }) });
+      }
+      if ((m = rest.match(/^\/git\/blobs\/([0-9a-f]{40})$/))) return json({ content: execFileSync('git', ['cat-file', 'blob', m[1]!], { cwd: this.bare(repo) }).toString('base64'), encoding: 'base64' });
+      if ((m = rest.match(/^\/git\/commits\/([0-9a-f]{40})$/)) && method === 'GET') return json({ sha: m[1], tree: { sha: git(this.bare(repo), 'rev-parse', `${m[1]}^{tree}`) } });
+      if (rest === '/git/trees' && method === 'POST') return json({ sha: this.writeTree(repo, body.base_tree, body.tree) }, 201);
+      if (rest === '/git/commits' && method === 'POST') return json({ sha: git(this.bare(repo), 'commit-tree', body.tree, ...body.parents.flatMap((p: string) => ['-p', p]), '-m', body.message) }, 201);
+      if (rest === '/git/refs' && method === 'POST') { git(this.bare(repo), 'update-ref', body.ref, body.sha); return json({ ref: body.ref }, 201); }
+      if ((m = rest.match(/^\/git\/refs\/heads\/(.+)$/)) && method === 'PATCH') { git(this.bare(repo), 'update-ref', `refs/heads/${decodeURIComponent(m[1]!)}`, body.sha); return json({ ok: true }); }
       const view = (pr: Pull) => ({ number: pr.number, title: pr.title, body: pr.body, state: pr.state, merged: pr.merged, merge_commit_sha: pr.mergeSha, node_id: `PR_${repo}_${pr.number}`, user: { login: pr.user ?? 'hive-test[bot]' }, created_at: new Date(pr.createdAt ?? 0).toISOString(), head: { sha: this.sha(repo, pr.head), ref: pr.head }, base: { sha: this.sha(repo, pr.base), ref: pr.base }, html_url: `https://github.test/${repo}/pull/${pr.number}` });
       if (rest === '/pulls' && method === 'GET') return json([...(this.pulls.get(repo) ?? [])].reverse().filter((x) => url.searchParams.get('state') === 'all' || x.state === 'open').map(view));
       if ((m = rest.match(/^\/compare\/([^.]+)\.\.\.(.+)$/))) {

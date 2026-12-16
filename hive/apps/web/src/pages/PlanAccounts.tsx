@@ -8,6 +8,7 @@ import { useLoad } from './Settings';
 import { Walkthrough } from '../ui/Walkthrough';
 import { LimitMeters, type PlanLimit } from '../ui/limits';
 import { planSteps } from '../guides/guides';
+import { Logo } from '../ui/Logo';
 
 type Cli = 'claude' | 'codex' | 'antigravity';
 export type Plan = { bridgeId: string; bridgeName: string; online: boolean; id: string; cli: Cli; label: string; installed: boolean; signedIn: 'yes' | 'no' | 'unknown'; version: string | null; detail: string | null; limits?: PlanLimit[]; limitsAt?: number | null };
@@ -80,7 +81,7 @@ export function PlanAccounts({ canAdd }: { canAdd: boolean }) {
             const state = !x.online ? `${x.bridgeName} is offline` : !x.installed ? `${CLIS[x.cli].program} isn’t installed on ${x.bridgeName}` : x.signedIn === 'yes' ? `Signed in · on ${x.bridgeName}` : `Not signed in · on ${x.bridgeName}`;
             return (
               <li key={`${x.bridgeId}:${x.id}`}>
-                <span className="logo-tile">{CLIS[x.cli].mono}</span>
+                <Logo of={`plan:${x.cli}`} size={32} />
                 <div className="grow">
                   <b>{CLIS[x.cli].name} · {x.label}</b>
                   <small className="faint state"><St kind={ok ? 'done' : !x.online ? 'need' : 'warn'} />{state}{x.version ? ` · ${CLIS[x.cli].program} ${x.version}` : ''}</small>
@@ -127,7 +128,7 @@ function AddPlan({ bridges, onClose, onAdded }: { bridges: { id: string; name: s
           <div className="plan-pick" role="radiogroup" aria-label="Which plan">
             {(Object.keys(CLIS) as Cli[]).map((k) => (
               <button key={k} role="radio" aria-checked={cli === k} className={`plan-opt${cli === k ? ' on' : ''}`} onClick={() => setCli(k)}>
-                <span className="logo-tile">{CLIS[k].mono}</span>
+                <Logo of={`plan:${k}`} size={32} />
                 <span><b>{CLIS[k].name}</b><small className="faint">{CLIS[k].plans}</small></span>
               </button>
             ))}

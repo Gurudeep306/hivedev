@@ -3,13 +3,19 @@ import { PassThrough } from 'node:stream';
 import { and, desc, eq, gte, like, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { makePreview, readPreview, withShim } from '../lib/previews.js';
+import { audit } from '../lib/audit.js';
+import { dailyBlock } from '../lib/policy.js';
 import { requireUser } from '../auth/session.js';
 import { chatFiles, chatMessages, chats, ledger } from '../db/schema.js';
 import { meters } from '../providers/fuel.js';
 import { newId } from '../lib/ids.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { getSetting, setSetting } from '../lib/settings.js';
+import { badRequest, HttpError, notFound } from '../lib/errors.js';
 const BLOCK = () => /^```(slides|doc|chart|image|html|canvas)[^\n]*\n([\s\S]*?)^```\s*$/gm;
-import { memoryOf, saveMemory, saveStudy, sourceId, sourcesFor, studyOf, TOOLS } from '../chat/chat.js';
+import { canSee, makerOf, memoryOf, PLAN_NAMES, prefsOf, saveMemory, savePrefs, saveStudy, sourceId, sourcesFor, strengthsOf, studyOf, TOOLS } from '../chat/chat.js';
+import { catalogModels } from '../catalog/sync.js';
+import { provider } from '../providers/catalog.js';
 
 /** Chat: your conversations, the AIs you can pick, and sending a message (the answer streams back as NDJSON). */
 export async function chatRoutes(app: FastifyInstance) {
@@ -88,6 +94,20 @@ export async function chatRoutes(app: FastifyInstance) {
   });
 
   // Memory: see, add, delete, or switch off what Scout remembers about you.
+  // How you like answers: default AI, answer length, language, your own instructions, web search and the send key.
+  app.get('/api/chat/prefs', async (req) => prefsOf(hive, requireUser(req).id));
+  app.put('/api/chat/prefs', async (req) => {
+    const u = requireUser(req);
+    const b = z.object({
+      source: z.string().min(1).max(200).optional(), instructions: z.string().max(3000).optional(),
+      length: z.enum(['short', 'normal', 'detailed']).optional(), language: z.string().max(40).regex(/^[\p{L} ()-]*$/u, 'Type a language name, like Hindi or Tamil.').optional(),
+      web: z.boolean().optional(), send: z.enum(['enter', 'ctrl']).optional(),
+    }).strict().parse(req.body);
+    const p = { ...prefsOf(hive, u.id), ...b };
+    savePrefs(hive, u.id, p);
+    audit(req, 'user.chat_prefs', u.id, { fields: Object.keys(b) });
+    return p;
+  });
   app.get('/api/memory', async (req) => memoryOf(hive, requireUser(req).id));
   app.patch('/api/memory', async (req) => {
     const u = requireUser(req);
@@ -147,22 +167,16 @@ export async function chatRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // Live previews of web pages Scout made: kept in memory for an hour, shown only to the person who made them.
-  const previews = new Map<string, { userId: string; html: string; at: number }>();
   app.post('/api/previews', async (req) => {
     const u = requireUser(req);
     const b = z.object({ html: z.string().min(1).max(1_000_000) }).parse(req.body);
-    const now = Date.now();
-    for (const [k, v] of previews) if (now - v.at > 3600_000 || previews.size > 300) previews.delete(k);
-    const token = randomBytes(18).toString('base64url');
-    previews.set(token, { userId: u.id, html: b.html, at: now });
-    return { url: `/preview/${token}` };
+    return { url: makePreview(u.id, b.html) };
   });
   app.get<{ Params: { token: string } }>('/preview/:token', async (req, reply) => {
     const u = requireUser(req);
-    const p = previews.get(req.params.token);
-    if (!p || p.userId !== u.id) return reply.code(404).type('text/html').send('<p style="font:14px sans-serif;color:#888">This preview has expired. Open it again from the chat.</p>');
-    return reply.type('text/html; charset=utf-8').send(p.html);
+    const html = readPreview(u.id, req.params.token);
+    if (html === null) return reply.code(404).type('text/html').send('<p style="font:14px sans-serif;color:#888">This preview has expired. Open it again.</p>');
+    return reply.type('text/html; charset=utf-8').send(withShim(html));
   });
 
   // Ask-all: you pick the winning vote card; its answer becomes the reply the chat continues from.
@@ -193,14 +207,13 @@ export async function chatRoutes(app: FastifyInstance) {
   });
 
   // Free-limit radar: every AI Auto can use, in the order it tries them, with how much is left and when it refills.
-  app.get('/api/chat/radar', async (req) => {
-    const u = requireUser(req);
-    const all = (await sourcesFor(hive, u.id, req.session?.id)).filter((s): s is Exclude<typeof s, { kind: 'plan' }> => s.kind !== 'plan');
+  /** Free-limit readings for your sources: % left on the tightest meter, and today's requests. */
+  const readings = (userId: string, all: Awaited<ReturnType<typeof sourcesFor>>) => {
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const today = new Map(hive.db.select({ entryId: ledger.entryId, n: sql<number>`count(*)`, bad: sql<number>`sum(case when ${ledger.status} = 'ok' then 0 else 1 end)` })
-      .from(ledger).where(and(eq(ledger.userId, u.id), gte(ledger.at, dayStart.getTime()))).groupBy(ledger.entryId).all().map((r) => [r.entryId, r]));
-    const list = all.map((s, order) => {
-      if (s.kind === 'house') return { id: 'house', name: s.name, model: s.model, free: true, house: true, order, left: null, meter: null, today: null };
+      .from(ledger).where(and(eq(ledger.userId, userId), gte(ledger.at, dayStart.getTime()))).groupBy(ledger.entryId).all().map((r) => [r.entryId, r]));
+    return all.map((s, order) => {
+      if (s.kind !== 'entry') return { id: sourceId(s), name: s.name, model: s.model, free: s.free, house: s.kind === 'house', order, left: null, meter: null, today: null };
       const ms = meters(hive, s.entry.id).filter((m) => m.pct != null);
       const tight = ms.sort((a, b) => b.pct! - a.pct!)[0];
       const t = today.get(s.entry.id);
@@ -211,9 +224,50 @@ export async function chatRoutes(app: FastifyInstance) {
         today: t ? { requests: t.n, failed: t.bad } : { requests: 0, failed: 0 },
       };
     });
+  };
+
+  app.get('/api/chat/radar', async (req) => {
+    const u = requireUser(req);
+    const list = readings(u.id, (await sourcesFor(hive, u.id, req.session?.id)).filter((s) => s.kind !== 'plan'));
     // The one Auto uses next: the first with something left.
     const next = list.find((x) => x.left === null || x.left > 0);
     return { sources: list, next: next?.id ?? null };
+  });
+
+  /** Everything the model picker and the side bar show: access, maker, what each model can do, limit left and today's use. */
+  app.get('/api/chat/models', async (req) => {
+    const u = requireUser(req);
+    const all = await sourcesFor(hive, u.id, req.session?.id);
+    const read = readings(u.id, all);
+    const stars = getSetting<string[]>(hive.db, `chat.stars.${u.id}`) ?? [];
+    const cats = new Map<string, ReturnType<typeof catalogModels>>();
+    const cat = (prov: string, model: string) => { if (!cats.has(prov)) cats.set(prov, catalogModels(hive, prov)); return cats.get(prov)?.find((m) => m.id === model || model.endsWith(`/${m.id}`)); };
+    const models = all.map((s, i) => {
+      const r = read[i]!;
+      const prov = s.kind === 'entry' ? s.entry.provider : s.kind === 'house' ? 'house' : `plan:${s.cli}`;
+      const c = s.kind === 'entry' ? cat(prov, s.model) : undefined;
+      const sees = canSee(s) || !!c?.vision;
+      const id = sourceId(s);
+      const today = r.today ?? { requests: 0, failed: 0 };
+      const status = r.left === 0 ? 'out' : today.requests >= 2 && today.failed * 2 >= today.requests ? 'trouble' : r.left != null && r.left <= 15 ? 'low' : 'ok';
+      return {
+        id, name: s.name, model: s.model, free: s.free, provider: prov,
+        providerName: s.kind === 'entry' ? (provider(prov)?.name ?? prov) : s.kind === 'house' ? 'Hive free' : PLAN_NAMES[s.cli],
+        access: s.kind === 'house' ? 'house' : s.kind === 'plan' ? 'plan' : s.sharedBy ? 'shared' : 'key',
+        maker: makerOf(s.model, prov), strengths: strengthsOf(s.model, sees, !!c?.reasoning),
+        sees, tools: !!c?.tools, ctx: c?.ctx ?? null, left: r.left, resetsAt: r.meter?.resetsAt ?? null, exact: r.meter?.exact ?? false,
+        today, status, star: stars.includes(id),
+      };
+    });
+    const next = models.find((m) => m.access !== 'plan' && m.status !== 'out');
+    return { models, next: next?.id ?? null, stars };
+  });
+
+  app.put('/api/chat/stars', async (req) => {
+    const u = requireUser(req);
+    const { ids } = z.object({ ids: z.array(z.string().max(120)).max(50) }).strict().parse(req.body);
+    setSetting(hive.db, `chat.stars.${u.id}`, [...new Set(ids)]);
+    return { ok: true, stars: [...new Set(ids)] };
   });
 
   app.get('/api/chat/sources', async (req) => {
@@ -247,6 +301,8 @@ export async function chatRoutes(app: FastifyInstance) {
       check: z.boolean().optional(),
       study: z.boolean().optional(),
     }).refine((x) => x.retry || x.text.trim().length > 0 || (x.files?.length ?? 0) > 0 || (x.images?.length ?? 0) > 0, 'Write a message.').parse(req.body);
+    const capped = dailyBlock(hive, u.id);
+    if (capped) throw new HttpError(429, 'daily_limit', capped);
     const out = new PassThrough();
     const stop = new AbortController();
     reply.raw.on('close', () => { if (!reply.raw.writableFinished) stop.abort(); });

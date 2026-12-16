@@ -5,7 +5,119 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+- **Hive free answered "Invalid model or alias".** Its streaming now refuses a reply-length limit, so Hive no longer sends one there.
+- **A free key said "out for now" when only one model was refused.** Hive now picks a big general chat model, and when a
+  model is refused (too large for the free tier, used up, retired) it tries the key's next model before giving up.
+  The message now says why the AI refused.
+- **The "100%" free-limit meter in the chat box was huge on the start screen.** Its font pointed at a name that doesn't exist.
+
 ### Added
+- **Builder: make a site, app or script by chatting.** (Builder in the side menu.)
+  - Start four ways: describe it, a template, a GitHub repository, or files and folders from your device.
+  - Templates: a website or landing page, a web app with sign-in and a database, an installable app (PWA), and a
+    Python script that reads a CSV, with tests.
+  - Three panes: files | project chat | preview, code, map and timeline. On a phone, one pane at a time.
+  - The live preview runs in a sandbox at desktop, tablet or phone width. Errors on the page show with an "Ask to
+    fix" button.
+  - Point at things in the chat: type @ to name a file, press Pick and click a part of the page, select lines of
+    code, or drop, paste or attach a screenshot.
+  - The file tree marks added (A) and changed (M) files, shows who wrote each file (you, the template or an AI's
+    logo), ticks files that have a test, and searches names and contents.
+  - The map is drawn from the files themselves (what loads, imports or calls what). Click a box to open the file.
+  - Each ask starts a task on its own branch; every change is a checkpoint. Keep a task to merge it, drop it to go
+    back, or open a pull request on GitHub (one per task, updated when you push again). The timeline shows what
+    changed in each checkpoint, line by line, and can go back to any of them.
+  - Download the whole project as a zip. Anything that needs a server (the web app's server.js, Python) runs on your
+    computer through Bridge or in your free cloud box; the preview says so.
+- **Team up: many AIs on one big job.**
+  - Press Team up in the chat box, or say yes when Hive offers it for a big ask.
+  - A plan splits the job into parts, and 2–3 of your AIs write each part at once.
+  - A judge AI picks the best answer for each part and says why. You can change any pick.
+  - One AI merges the picks into a single answer in your chat.
+  - "Run it all" goes to the end by itself; "Step by step" waits for your OK on the plan and before the merge.
+  - It keeps going when you leave, and your Inbox and phone tell you when it's done.
+  - A side panel shows a lane for each part, with every vote and the judge's reason ("How it was made").
+  - New **Team ups** page: your history, your own model leaderboard from the votes, and saved recipes (splits you can
+    reuse).
+- **Real logos everywhere.** Each model, maker, provider, plan and agent shows its own logo in a small dark tile:
+  - in the model picker, Your models, chat replies, the Models pages, Your AIs, Plans, Fuel, Free limits, Agents and
+    admin;
+  - the provider appears as a small corner badge;
+  - with no known logo, a neat monogram.
+- **A bee circles the logo while a model works.** It goes when the answer is done. Turn on "reduce motion" to stop it.
+- **Extension, skill and plugin pictures:** their own icon, else their GitHub owner's picture. Hive fetches and keeps
+  them, so your browser never calls those sites.
+- **Models page** (`/models`, open without signing in):
+  - every AI model with a public API or score, read daily from models.dev, OpenRouter, LMArena and Hugging Face;
+  - a Hive score (0–100) blended from LMArena and Artificial Analysis, plus coding, reasoning, maths and writing scores;
+  - speed measured in Hive's own chats, and prices in ₹ per million tokens with a Free badge;
+  - filters, sorting and a column picker.
+- **One model** (`/models/<name>`): a scores chart with its rank on each leaderboard, and how to get it (free key,
+  cheapest paid, or a plan you have) with "Add to Hive". Also its details and a "Try it" box that opens a new chat
+  with it.
+- **Compare** up to four models side by side; the best value in each row is marked.
+- **Auto picks by task:** for code, maths, writing or a quick question, the free AI that scores best for that kind
+  of ask goes first. A key with no fixed model uses its best-scored model.
+- **Inbox notes:**
+  - a strong new free model, once;
+  - a model one of your AIs uses is being retired;
+  - the weekly roundup now lists the highest-scored new models.
+- **New model picker.** The chat box opens a panel instead of a plain list:
+  - Auto on top, then your starred models, grouped by access, maker or strength;
+  - each model shows its free limit left (dimmed, with the time it's back, when it's out) and icons for "sees pictures" and "tools";
+  - type to search, 1–9 picks, ↑↓ moves.
+- **"Your models" in the side bar.** Every model you can use, with a limit ring, a status dot and today's requests.
+  The reset time shows on hover. Click one to start a new chat with it. In the folded side bar it's one ring for the
+  model Auto picks next.
+- **Limits.** Admins can cap how many requests members and viewers make a day and pick which AIs they may use, for
+  everyone or one person. Today's count shows next to each person. Admins and the owner are never limited.
+- **Announcements.** One message (notice or warning) at the top of every page for everyone, for 1, 3 or 7 days or
+  until removed. Each person can hide it.
+- **Data retention.** The owner can have old unpinned chats and long-disabled accounts deleted by themselves once a
+  day (30 days, 90 days or 1 year), see what is due now, and run it at once. Bans are kept.
+- **Admin access.** "Admins must sign in with a passkey": admin tools refuse a password sign-in. It can only be turned
+  on from a passkey sign-in, so it can't lock the owner out.
+- **Sign out everywhere** for one person, from Manage in People.
+- **Audit log:** a kind-of-action menu, click a name to see only them, "Load older", and CSV export up to 1,000 rows.
+- **Reports:** usage as CSV by person, day or AI for 7, 30 or 90 days, and a weekly summary in every admin's Inbox.
+- **Admin panel in five tabs.** Overview, People, AI & usage, Data & safety and Server, in place of one long page.
+  Search still finds a setting in any tab and shows how many match in each. Old links such as /admin#signin open the right tab.
+- **New Settings layout.** One column with a search box and tabs on top, like the Admin panel: Account, Security,
+  Chat & AI, Appearance, Memory, Scout, Notifications, Your activity and Advanced. Press / to find a setting.
+- **Chat & AI settings.** Pick the AI new chats start with, how long answers should be, the language to answer in,
+  your own instructions for every chat, web search on by default, and Enter or Ctrl+Enter to send.
+- **Appearance.** Dark, Light or System theme (follows your device), chat text size, a wide chat and reduced motion.
+- **Privacy policy and terms.** Plain-language pages at /privacy and /terms, linked from the front page: what
+  Hive keeps, what it sends to the AI you pick, and that it has no ads, trackers or analytics.
+- **Better slides, documents, charts and web pages.** Slides pick a layout from what each slide holds: a section
+  break, two columns (split by a line with `|||`), a quote with who said it, or one big number. PowerPoint and PDF keep
+  those layouts, and Present shows a clock and the next slide's title. Documents download as real Word files
+  (headings, lists, tables and quotes) and have an editor with a formatting bar, shortcuts (Ctrl+B, I, K, S), a word
+  count and, in full screen, a live preview beside the text. Charts have a Table view and an SVG download. Web pages
+  can be checked at desktop, tablet and phone width, reloaded, and read as numbered code; they still run in a sealed
+  box with no network, forms or pop-ups.
+- **Sign-up and safety.** Admin panel → Sign-in sets who can join: invite only, open, or open with approval (new
+  accounts wait until an admin approves them in People, and admins get an Inbox note). Admins can ban someone with a
+  reason; a banned person's email and linked Google or GitHub account can't sign up again. **Continue with GitHub**
+  works once the owner registers a free GitHub OAuth app. An optional free bot check (Cloudflare Turnstile) guards
+  sign-up once the owner adds its keys. Throwaway-inbox emails are refused (a built-in list plus your own domains),
+  and brand-new accounts get a small daily allowance on Hive free (30 messages a day for their first 7 days by
+  default); their own AIs are never limited.
+- **People & usage.** Admin panel → Usage shows requests per day for the last 30 days (worked and failed), which
+  AIs and which people use Hive most, and everyone's last visit, connected AIs and Bridges. It shows counts only,
+  never what anyone asked. A **Needs attention** list under the status strip points to what to fix: someone whose
+  requests keep failing, an AI that fails often, a missing or untested backup, a catalog that couldn't be read,
+  keys about to end and accounts nobody has used for 60 days.
+- **Extensions.** A new Extensions page (G E) for tools, skills and plugins, open source first. Tools are MCP servers
+  from the official MCP Registry; skills are `SKILL.md` packs; plugins come from open plugin marketplaces, and Hive
+  installs the tools and skills inside them (and lists the parts it leaves out). Every card says in a plain sentence
+  what that one does, gives an example request to try, shows what it touches (your computer, an online service, a
+  key) and has its own small honeycomb mark. Install just for you; keys are sealed in your vault. Your Bridge starts a
+  tool once to list its tools for you to approve; if the list ever changes, Hive leaves that tool out and asks again.
+  Approved tools go to your agents in every new session. Type `/name` in a chat to use a skill. Versions are pinned,
+  and safe updates (same way of running, no new keys) install themselves. Admins can install one for everyone or
+  block one for everyone.
 - **Catalogs that say what's new.** Hive now also reads Agent Skills (folders with a `SKILL.md`, the open
   agentskills.io format) from open-source GitHub repositories, starting with anthropics/skills; each skill is checked
   (a lowercase name that matches its folder, a description) and keeps its own licence text. Hive remembers when it

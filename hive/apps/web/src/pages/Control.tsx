@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useOutletContext, useSearchParams } from 'react-router';
-import { api, del, ensureStepUp, message, patch, post, type Me } from '../api';
+import { api, del, get, ensureStepUp, message, patch, post, type Me } from '../api';
 import { useLive } from '../live';
 import { Icon, St } from '../ui/icons';
-import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, Switch, useToast, When } from '../ui/kit';
+import { ago, Banner, bytes, CopyBox, Dialog, Field, HexLoad, Spinner, useToast, When } from '../ui/kit';
 import { ActionTag, device, useLoad } from './Settings';
 import '../styles/control.css';
 import { Walkthrough } from '../ui/Walkthrough';
 import { boxAppSteps, githubAppSteps } from '../guides/guides';
+import { Logo } from '../ui/Logo';
 
 const owner = (me: Me) => me.user.role === 'owner';
 
@@ -85,7 +86,7 @@ function VersionCard() {
   );
 }
 
-type User = { id: string; username: string; displayName: string; role: Me['user']['role']; createdAt: number; disabledAt: number | null; passkeys: number; lastSeenAt: number | null };
+type User = { id: string; username: string; displayName: string; role: Me['user']['role']; createdAt: number; disabledAt: number | null; pendingAt?: number | null; bannedAt?: number | null; banReason?: string | null; passkeys: number; lastSeenAt: number | null };
 type Inv = { id: string; role: string; note: string | null; createdBy: string; createdAt: number; expiresAt: number; status: string };
 export function Members() {
   const me = useOutletContext<Me>();
@@ -96,18 +97,31 @@ export function Members() {
   const [f, setF] = useState({ role: 'member', note: '', days: 7 });
   const [link, setLink] = useState<string>();
   const [manage, setManage] = useState<User>();
-  useLive(useCallback((t) => { if (t === 'member.joined') { users.reload(); invs.reload(); } }, [users.reload, invs.reload])); // eslint-disable-line react-hooks/exhaustive-deps
+  useLive(useCallback((t) => { if (t === 'member.joined' || t === 'member.waiting') { users.reload(); invs.reload(); } }, [users.reload, invs.reload])); // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast({ kind: 'done', title: done }); users.reload(); invs.reload(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } };
   const roles = owner(me) ? ['admin', 'member', 'viewer'] : ['member', 'viewer'];
-  const signup = useLoad<{ open: boolean }>('/api/signup');
+  const signup = useLoad<{ open: boolean; mode: 'invite' | 'open' | 'approval' }>('/api/signup');
+  const waiting = users.data?.users.filter((u) => u.pendingAt) ?? [];
+  const people = users.data?.users.filter((u) => !u.pendingAt) ?? [];
+  const ban = (u: User) => { const reason = prompt(`Ban ${u.displayName}? They’re signed out everywhere, and their email can’t sign up again. Reason (optional, only admins see it):`, ''); if (reason !== null) void act(() => post(`/api/admin/users/${u.id}/ban`, { reason }), 'Banned'); };
 
   return (
     <div className="vstack">
-      {owner(me) && signup.data && (
-        <section className="card pad">
-          <div className="sec-h"><h2>Who can join</h2></div>
-          <Switch on={signup.data.open} label={signup.data.open ? 'Open sign-up: anyone can make an account (as a member, with their own AI subscriptions)' : 'Invite only: people join with an invite link you send'}
-            onChange={(v) => void act(() => patch('/api/admin/signup', { open: v }).then(() => signup.reload()), v ? 'Sign-up is open' : 'Invite only')} />
+      {signup.data && (
+        <section className="card pad mem-join">
+          <div><b>{signup.data.mode === 'open' ? 'Open sign-up' : signup.data.mode === 'approval' ? 'Open, with approval' : 'Invite only'}</b>
+            <small className="faint">{signup.data.mode === 'open' ? 'Anyone can make a member account.' : signup.data.mode === 'approval' ? 'Anyone can ask; you approve each account below.' : 'People join with an invite link you send or a team join code.'}</small></div>
+          <a className="btn quiet sm" href="#signin">Change</a>
+        </section>
+      )}
+      {waiting.length > 0 && (
+        <section className="card mem-wait" aria-labelledby="mem-wait-h">
+          <div className="sec-h pad-x"><h2 id="mem-wait-h">Waiting for approval <span className="faint">{waiting.length}</span></h2></div>
+          <ul className="rows">{waiting.map((u) => (
+            <li key={u.id}><Icon name="user" /><div className="grow"><b>{u.displayName}</b><small className="faint">@{u.username} · asked {ago(u.pendingAt)}</small></div>
+              <button className="btn primary sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/approve`), `${u.displayName} can sign in now`)}>Approve</button>
+              <button className="btn quiet sm" onClick={() => confirm(`Turn down ${u.displayName}? Their account is deleted.`) && void act(() => post(`/api/admin/users/${u.id}/decline`), 'Turned down')}>Turn down</button></li>
+          ))}</ul>
         </section>
       )}
       <section className="card">
@@ -115,7 +129,7 @@ export function Members() {
         {!users.data ? <HexLoad label="Loading people…" /> : (
           <table className="tbl">
             <thead><tr><th>Person</th><th>Role</th><th>Passkeys</th><th>Last active</th><th><span className="sr">Actions</span></th></tr></thead>
-            <tbody>{users.data.users.map((u) => {
+            <tbody>{people.map((u) => {
               const self = u.id === me.user.id, locked = u.role === 'owner' || self;
               return (
                 <tr key={u.id} className={u.disabledAt ? 'off' : ''}>
@@ -125,10 +139,12 @@ export function Members() {
                       {(owner(me) ? ['admin', 'member', 'viewer'] : u.role === 'admin' ? ['admin'] : ['member', 'viewer']).map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>)}</td>
                   <td className="num">{u.passkeys}</td>
-                  <td className="faint">{u.disabledAt ? 'Disabled' : ago(u.lastSeenAt)}</td>
-                  <td className="actions">{mayManage(me, u) && <button className="btn quiet sm" onClick={() => setManage(u)}>Manage</button>}{!locked && (u.disabledAt
+                  <td className="faint">{u.bannedAt ? <span className="bad-t" title={u.banReason ?? undefined}>Banned</span> : u.disabledAt ? 'Disabled' : ago(u.lastSeenAt)}</td>
+                  <td className="actions">{mayManage(me, u) && <button className="btn quiet sm" onClick={() => setManage(u)}>Manage</button>}{!locked && (u.bannedAt
+                    ? <button className="btn quiet sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/unban`), 'Ban lifted')}>Lift ban</button>
+                    : u.disabledAt
                     ? <button className="btn quiet sm" onClick={() => void act(() => post(`/api/admin/users/${u.id}/enable`), 'Enabled')}>Enable</button>
-                    : <button className="btn quiet sm danger" onClick={() => confirm(`Disable ${u.displayName}? They’re signed out everywhere.`) && void act(() => post(`/api/admin/users/${u.id}/disable`), 'Disabled')}>Disable</button>)}</td>
+                    : <button className="btn quiet sm danger" onClick={() => confirm(`Disable ${u.displayName}? They’re signed out everywhere.`) && void act(() => post(`/api/admin/users/${u.id}/disable`), 'Disabled')}>Disable</button>)}{!locked && !u.bannedAt && <button className="btn quiet sm danger" onClick={() => ban(u)}>Ban</button>}</td>
                 </tr>
               );
             })}</tbody>
@@ -214,7 +230,9 @@ function ManagePerson({ person: u, people, onClose, onDeleted }: { person: User;
       <div className="col gap16">
         <p className="faint">@{u.username} · <span style={{ textTransform: 'capitalize' }}>{u.role}</span> · joined <When ms={u.createdAt} />{u.disabledAt ? ' · disabled' : ''}</p>
         <section>
-          <div className="sec-h"><h2>Signed-in devices</h2></div>
+          <div className="sec-h"><h2>Signed-in devices</h2>
+            {(ss.data?.sessions.length ?? 0) > 1 && <button className="btn ghost sm" disabled={busy === 'all'} onClick={() => void run('all', async () => { const r = await post<{ ended: number }>(`/api/admin/users/${u.id}/sessions/end-all`); toast({ kind: 'done', title: `Signed out of ${r.ended} device${r.ended === 1 ? '' : 's'}` }); ss.reload(); })}>{busy === 'all' ? <Spinner /> : <Icon name="logout" />}Sign out everywhere</button>}
+          </div>
           {ss.err ? <Banner kind="warn" title="Couldn’t load their devices">{ss.err}</Banner> : !ss.data ? <HexLoad label="Loading devices…" rows={2} /> : ss.data.sessions.length === 0 ? <p className="empty">Not signed in anywhere.</p> : (
             <ul className="rows">
               {ss.data.sessions.map((s) => (
@@ -243,35 +261,48 @@ function ManagePerson({ person: u, people, onClose, onDeleted }: { person: User;
 }
 
 type Entry = { id: number; at: number; action: string; target: string | null; ip: string | null; actor: string | null; detail: string | null };
+const KINDS: [string, string][] = [['', 'Everything'], ['auth.', 'Sign-ins'], ['user.', 'People'], ['admin.', 'Admin settings'], ['invite', 'Invites'], ['keyring.', 'Keys'], ['backup', 'Backups'], ['retention', 'Retention'], ['ext', 'Extensions']];
 export function Audit() {
   const [action, setAction] = useState('');
   const [actor, setActor] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [more, setMore] = useState<Entry[]>([]);
+  const [next, setNext] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
   const day = /^\d{4}-\d{2}-\d{2}$/;
   const q = new URLSearchParams({ limit: '100', ...(action && { action }), ...(actor && { actor }), ...(day.test(from) && { from }), ...(day.test(to) && { to }) }).toString();
-  const { data, reload } = useLoad<{ entries: Entry[] }>(`/api/admin/audit?${q}`);
+  const { data, reload } = useLoad<{ entries: Entry[]; next: number | null }>(`/api/admin/audit?${q}`);
+  useEffect(() => { setMore([]); setNext(data?.next ?? null); }, [data]);
   useLive(useCallback((t) => { if (t === 'audit') reload(); }, [reload]));
+  const loadMore = async () => { if (!next) return; setLoading(true); try { const r = await get<{ entries: Entry[]; next: number | null }>(`/api/admin/audit?${q}&before=${next}`); setMore((m) => [...m, ...r.entries]); setNext(r.next); } finally { setLoading(false); } };
+  const rows = [...(data?.entries ?? []), ...more];
+  const known = KINDS.some(([k]) => k === action);
   return (
     <section className="card">
       <div className="sec-h pad-x"><h2>Audit log</h2><span className="faint">Everything anyone did, newest first. It can’t be edited.</span></div>
       <div className="filters pad-x">
+        <select className="input sm" aria-label="Kind of action" value={known ? action : '*'} onChange={(e) => setAction(e.target.value === '*' ? action : e.target.value)}>
+          {KINDS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          {!known && <option value="*">Starts with “{action}”</option>}
+        </select>
         <input className="input sm" placeholder="Action starts with…" aria-label="Filter by action" value={action} onChange={(e) => setAction(e.target.value)} />
         <input className="input sm" placeholder="Username" aria-label="Filter by person" value={actor} onChange={(e) => setActor(e.target.value)} autoCapitalize="none" spellCheck={false} />
         <span className="date-range">
         <label className="date-f"><span>From</span><input type="date" className="input sm" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="date-f"><span>To</span><input type="date" className="input sm" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
-        {(from || to) && <button className="btn quiet sm" onClick={() => { setFrom(''); setTo(''); }}>Clear</button>}
+        {(from || to || action || actor) && <button className="btn quiet sm" onClick={() => { setFrom(''); setTo(''); setAction(''); setActor(''); }}>Clear</button>}
         </span>
         <span className="grow" />
-        <a className="btn ghost sm" href={`/api/admin/audit?${q}&format=csv`}><Icon name="download" />Export CSV</a>
+        <a className="btn ghost sm" href={`/api/admin/audit?${q.replace('limit=100', 'limit=1000')}&format=csv`}><Icon name="download" />Export CSV</a>
       </div>
-      {!data ? <HexLoad label="Loading audit log…" /> : data.entries.length === 0 ? <p className="empty pad">Nothing matches.</p> : (
+      {!data ? <HexLoad label="Loading audit log…" /> : rows.length === 0 ? <p className="empty pad">Nothing matches.</p> : (<>
         <table className="tbl">
           <thead><tr><th>When</th><th>Who</th><th>What</th><th>Target</th><th>From</th></tr></thead>
-          <tbody>{data.entries.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}><When ms={e.at} /></td><td>{e.actor ?? <span className="faint">system</span>}</td><td><ActionTag a={e.action} /></td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
+          <tbody>{rows.map((e) => <tr key={e.id}><td className="faint" title={new Date(e.at).toLocaleString()}><When ms={e.at} /></td><td>{e.actor ? <button className="btn quiet sm" style={{ padding: '0 6px', margin: '-8px -6px', height: 'auto', minHeight: 40, minWidth: 40 }} title={`Only ${e.actor}`} onClick={() => setActor(e.actor!)}>{e.actor}</button> : <span className="faint">system</span>}</td><td><ActionTag a={e.action} /></td><td className="mono faint trunc">{e.target ?? '—'}</td><td className="mono faint">{e.ip ?? '—'}</td></tr>)}</tbody>
         </table>
-      )}
+        <div className="adm-foot"><span className="faint" style={{ fontSize: 13 }}>{rows.length} shown</span>{next && <button className="btn ghost sm" disabled={loading} onClick={() => void loadMore()}>{loading ? <Spinner /> : null}Load older</button>}</div>
+      </>)}
     </section>
   );
 }
@@ -553,7 +584,7 @@ export function Terms() {
         <table className="tbl">
           <thead><tr><th>Source</th><th>Status</th><th>Checked</th><th>Summary</th></tr></thead>
           <tbody>{data.providers.map((p) => (
-            <tr key={p.id}><td><div className="row gap8 center-y"><span className="logo-tile sm">{p.mono}</span><b>{p.name}</b></div></td>
+            <tr key={p.id}><td><div className="row gap8 center-y"><Logo of={[p.id, p.name]} size={24} /><b>{p.name}</b></div></td>
               <td><span className={`chip ${p.terms?.status === 'ok' ? 'ok' : 'warn'}`}>{p.terms?.status ?? 'none'}</span></td>
               <td className="faint" style={{ whiteSpace: 'nowrap' }}>{p.terms?.checkedOn ?? 'Never'}{p.terms?.stale ? ' · re-check' : ''}</td>
               <td className="terms-sum">{p.terms?.summary}</td></tr>

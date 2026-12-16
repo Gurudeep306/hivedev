@@ -272,7 +272,7 @@ export function Welcome() {
         <div className="wl-foot-brand"><span><Mark size={18} /><b>Hive</b></span><p>All your AIs, working as one. Free and open source.</p></div>
         <nav aria-label="Product"><h2>Product</h2><a href="#features">Features</a><a href="#build">Build</a><a href="#faq">Questions</a></nav>
         <nav aria-label="Account"><h2>Account</h2><Link to="/sign-up">{open ? 'Start free' : 'Join with an invite'}</Link><Link to="/sign-in">Sign in</Link><Link to="/recover">Use a recovery code</Link></nav>
-        <nav aria-label="Open source"><h2>Open source</h2><a href="https://github.com/gurudeep306/hivedev" target="_blank" rel="noopener noreferrer">Source code</a><a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0 licence</a></nav>
+        <nav aria-label="Open source"><h2>Open source</h2><a href="https://github.com/gurudeep306/hivedev" target="_blank" rel="noopener noreferrer">Source code</a><a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0 licence</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link></nav>
         <div className="wl-foot-base"><span>{location.host}</span><span>Your chats and keys stay on this server.</span></div>
       </footer>
     </div>

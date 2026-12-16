@@ -21,6 +21,11 @@ export const users = sqliteTable('users', {
   timeZone: text('time_zone'),
   createdAt: createdAt(),
   disabledAt: integer('disabled_at'),
+  /** Signed up while sign-up needs approval; can't sign in until an admin approves (disabledAt is set too). */
+  pendingAt: integer('pending_at'),
+  /** Banned by an admin: disabled, with a reason; the same email or linked account can't sign up again. */
+  bannedAt: integer('banned_at'),
+  banReason: text('ban_reason'),
 }, (t) => [uniqueIndex('users_username').on(t.username), uniqueIndex('users_webauthn').on(t.webauthnId)]);
 
 export const passkeys = sqliteTable('passkeys', {
@@ -74,7 +79,7 @@ export const invites = sqliteTable('invites', {
 /** Short-lived WebAuthn challenges, bound to a session or a pending sign-in. */
 export const challenges = sqliteTable('challenges', {
   id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock', 'bridge', 'google'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'stepup', 'openrouter', 'lock', 'bridge', 'google', 'github'] }).notNull(),
   userId: text('user_id'),
   challenge: text('challenge').notNull(),
   expiresAt: integer('expires_at').notNull(),
@@ -542,11 +547,13 @@ export const chatFiles = sqliteTable('chat_files', {
 export type ChatMeta = { source?: string; model?: string; entryId?: string | null; note?: string; error?: boolean; tool?: string; files?: string[]; web?: boolean; sources?: { title: string; url: string }[]; searchNote?: string; memory?: string[];
   /** Ask-all: every AI's answer as a vote card; `picked` is the winner you chose. */
   edited?: boolean;
-  mode?: 'all' | 'swarm'; candidates?: { source: string; model: string; text: string; ok: boolean }[]; picked?: number;
+  mode?: 'all' | 'swarm' | 'teamup'; candidates?: { source: string; model: string; text: string; ok: boolean }[]; picked?: number;
   /** Second opinion: another AI checked a fact, code or maths answer. */
   check?: { source: string; agree: boolean; note?: string };
   /** Swarm: the parts the bees wrote, and who wrote each. */
   swarm?: { title: string; source?: string; state: 'done' | 'fail' }[];
+  /** Team up: the job (team_ups row) that made this answer, for "How it was made". */
+  teamup?: string;
   /** Study mode: the tutor teaches one step at a time; `progress` is where this reply left the topic. */
   study?: boolean; progress?: { topic: string; step: number; of: number };
   /** Pictures added to this message (ids in chat_files). */
@@ -590,7 +597,7 @@ export type ExtensionSpec =
 export const userIdentities = sqliteTable('user_identities', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  provider: text('provider', { enum: ['google'] }).notNull(),
+  provider: text('provider', { enum: ['google', 'github'] }).notNull(),
   subject: text('subject').notNull(),
   email: text('email'),
   createdAt: createdAt(),
@@ -630,3 +637,142 @@ export const keyShares = sqliteTable('key_shares', {
   sharedBy: text('shared_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.entryId, t.teamId] }), index('key_shares_team').on(t.teamId)]);
+
+/** Tools (MCP servers), skills and plugins a person installed; userId null means an admin installed it for everyone. */
+export const extensionInstalls = sqliteTable('extension_installs', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['tool', 'skill', 'plugin'] }).notNull(),
+  /** The catalog id: registry name, skill id, or marketplace/plugin. */
+  ref: text('ref').notNull(),
+  title: text('title').notNull(),
+  /** Pinned version (registry version, or the content hash for skills and plugins). */
+  version: text('version').notNull(),
+  spec: text('spec', { mode: 'json' }).$type<InstallSpec>().notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  autoUpdate: integer('auto_update', { mode: 'boolean' }).notNull().default(true),
+  /** A newer version that changes how it runs or needs new keys: waits for you. */
+  updateTo: text('update_to'),
+  createdBy: text('created_by').notNull(),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at').notNull().default(now),
+}, (t) => [index('ext_installs_user').on(t.userId), index('ext_installs_ref').on(t.kind, t.ref)]);
+
+/** Extensions an admin blocked: they can't be installed and are left out of every session. */
+export const extensionBlocks = sqliteTable('extension_blocks', {
+  kind: text('kind', { enum: ['tool', 'skill', 'plugin'] }).notNull(),
+  ref: text('ref').notNull(),
+  reason: text('reason'),
+  blockedBy: text('blocked_by').notNull(),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.kind, t.ref] })]);
+
+/** The tool list a person approved for one server of an install, as a hash. A different hash means "ask again". */
+export const extensionApprovals = sqliteTable('extension_approvals', {
+  installId: text('install_id').notNull().references(() => extensionInstalls.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  server: text('server').notNull(),
+  hash: text('hash').notNull(),
+  tools: text('tools', { mode: 'json' }).$type<{ name: string; description: string }[]>().notNull(),
+  approvedAt: integer('approved_at'),
+  /** Set when a session saw different tools than the approved ones. */
+  changedAt: integer('changed_at'),
+  seenHash: text('seen_hash'),
+}, (t) => [primaryKey({ columns: [t.installId, t.userId, t.server] })]);
+
+export type McpEnv = { name: string; secret: boolean; required: boolean; description?: string };
+/** One MCP server, ready to hand to an agent: run on the Bridge (stdio) or reached online (remote). */
+export type McpServerSpec = {
+  name: string;
+  stdio?: { command: 'npx' | 'uvx' | 'docker'; args: string[]; env: McpEnv[] };
+  remote?: { type: 'http' | 'sse'; url: string; headers: McpEnv[] };
+};
+export type SkillDoc = { name: string; description: string; body: string; from?: string };
+export type InstallSpec = { servers: McpServerSpec[]; skills: SkillDoc[]; skipped: string[] };
+
+/** One answer a model wrote for a Team up part. */
+export type TeamCand = { source: string; model: string; text?: string; ok?: boolean; note?: string; ms?: number };
+/** One part of a Team up job: several models write it, a judge (or you) picks the best. */
+export type TeamPart = { title: string; state: 'wait' | 'work' | 'vote' | 'done' | 'fail'; cands: TeamCand[]; pick?: number; by?: 'judge' | 'you' | 'only'; judge?: { source: string; model: string; why: string } };
+/** Team up: many models on one task. Runs on the server, so it keeps going when you leave. */
+export const teamUps = sqliteTable('team_ups', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  chatId: text('chat_id').notNull().references(() => chats.id, { onDelete: 'cascade' }),
+  ask: text('ask').notNull(),
+  /** all: runs to the end by itself. step: waits for you after the plan and before the merge. */
+  how: text('how', { enum: ['all', 'step'] }).notNull(),
+  state: text('state', { enum: ['planning', 'plan', 'running', 'review', 'merging', 'done', 'failed', 'stopped'] }).notNull(),
+  parts: text('parts', { mode: 'json' }).$type<TeamPart[]>().notNull(),
+  merge: text('merge', { mode: 'json' }).$type<{ source: string; model: string } | null>(),
+  messageId: text('message_id'),
+  note: text('note'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  finishedAt: integer('finished_at'),
+}, (t) => [index('team_ups_user').on(t.userId, t.createdAt)]);
+
+/** Builder: a small site, app or script you make by chatting. Files live in Hive; checkpoints are full snapshots. */
+export type BuildKind = 'site' | 'app' | 'pwa' | 'python' | 'blank';
+export const builds = sqliteTable('builds', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  kind: text('kind').$type<BuildKind>().notNull(),
+  /** Where it started: a chat description, a template, a GitHub repository or files from your device. */
+  source: text('source', { enum: ['chat', 'template', 'github', 'upload'] }).notNull(),
+  /** owner/name on GitHub, when it came from or goes to a repository. */
+  repo: text('repo'),
+  installationId: integer('installation_id'),
+  defaultBranch: text('default_branch'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [index('builds_user').on(t.userId, t.updatedAt)]);
+
+export const buildFiles = sqliteTable('build_files', {
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  path: text('path').notNull(),
+  content: text('content').notNull(),
+  /** Who wrote it last: 'you', or the AI's name and logo key. */
+  by: text('by').notNull(),
+  byKey: text('by_key'),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.buildId, t.path] })]);
+
+/** One task: its own branch. Kept tasks merge into main; dropped ones roll back to where they started. */
+export const buildTasks = sqliteTable('build_tasks', {
+  id: text('id').primaryKey(),
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  branch: text('branch').notNull(),
+  state: text('state', { enum: ['open', 'kept', 'dropped'] }).notNull(),
+  /** The checkpoint the task started from. */
+  baseId: text('base_id'),
+  prUrl: text('pr_url'),
+  createdAt: integer('created_at').notNull(),
+  closedAt: integer('closed_at'),
+}, (t) => [index('build_tasks_build').on(t.buildId, t.createdAt)]);
+
+/** A checkpoint: like a commit. `files` is the whole project at that moment. */
+export const buildCheckpoints = sqliteTable('build_checkpoints', {
+  id: text('id').primaryKey(),
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  taskId: text('task_id'),
+  message: text('message').notNull(),
+  by: text('by').notNull(),
+  byKey: text('by_key'),
+  files: text('files', { mode: 'json' }).$type<Record<string, string>>().notNull(),
+  stat: text('stat', { mode: 'json' }).$type<{ added: string[]; changed: string[]; removed: string[] }>().notNull(),
+  at: integer('at').notNull(),
+}, (t) => [index('build_cp_build').on(t.buildId, t.at)]);
+
+export type BuildRef = { kind: 'file' | 'element' | 'code'; path?: string; text: string; lines?: [number, number] };
+export const buildMessages = sqliteTable('build_messages', {
+  id: text('id').primaryKey(),
+  buildId: text('build_id').notNull().references(() => builds.id, { onDelete: 'cascade' }),
+  taskId: text('task_id'),
+  role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+  text: text('text').notNull(),
+  meta: text('meta', { mode: 'json' }).$type<{ refs?: BuildRef[]; pic?: string; source?: string; model?: string; byKey?: string; checkpointId?: string; changed?: string[]; error?: boolean }>(),
+  at: integer('at').notNull(),
+}, (t) => [index('build_msgs_build').on(t.buildId, t.at)]);

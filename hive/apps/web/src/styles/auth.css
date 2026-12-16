@@ -2,7 +2,6 @@
 .signin { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); height: 100vh; }
 .art { position: relative; margin: 10px 0 10px 10px; border-radius: var(--r-xl); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
 .art svg.field { position: absolute; inset: 0; width: 100%; height: 100%; }
-.field .cell { fill: url(#hx-face); stroke: url(#hx-edge); stroke-width: 1; stroke-linejoin: round; }
 .field .cell.f { fill: url(#hx-honey); stroke: url(#hx-honey); stroke-linejoin: round; }
 .field .cell.t { fill: var(--teal); stroke: none; }
 .art .brand { position: absolute; top: 28px; left: 32px; display: flex; align-items: center; gap: 10px; font: 640 18px/1 var(--sans); letter-spacing: -0.02em; }
@@ -21,7 +20,7 @@
 /* The honey strap: glossy honey cells across a dark comb, lit from behind; calm in both themes */
 .honey-strap .strap-glow { fill: none; stroke: var(--honey); stroke-width: 300; stroke-linecap: round; opacity: .2; }
 [data-theme='light'] .honey-strap .strap-glow { opacity: .16; }
-.honey-strap .cb { fill: url(#hx-face); stroke: url(#hx-edge); stroke-width: 1; stroke-linejoin: round; }
+.field .cell, .honey-strap .cb { fill: url(#hx-face); stroke: url(#hx-edge); stroke-width: 1; stroke-linejoin: round; }
 .honey-strap .cb.warm { fill: var(--honey); fill-opacity: calc(var(--k) * .3); stroke: var(--honey); stroke-opacity: calc(var(--k) * 1.6); }
 .honey-strap .hy { fill: url(#hx-honey); stroke: oklch(0.5 0.11 60); stroke-opacity: .55; stroke-width: .9; stroke-linejoin: round; }
 .honey-strap .hy.part { opacity: .82; }
@@ -74,8 +73,12 @@
 .auth h1 { font: 640 26px/32px var(--sans); letter-spacing: -0.03em; }
 .auth .sub { color: var(--text-2); font-size: 14px; margin: -4px 0 6px; }
 .auth .btn.lg { width: 100%; }
-.auth .btn.google, .auth .btn.alt { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px oklch(0 0 0 / .08); }
-.auth .btn.google:hover, .auth .btn.alt:hover { background: var(--hover); }
+.auth .btn.google, .auth .btn.alt, .form .btn.google { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px oklch(0 0 0 / .08); }
+.auth .btn.google:hover, .auth .btn.alt:hover, .form .btn.google:hover { background: var(--hover); }
+.btn.google.wait { opacity: .5; pointer-events: none; }
+.auth-ok { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-md); background: var(--honey-soft); box-shadow: inset 0 0 0 1px var(--honey-line); font-size: 13px; line-height: 18px; }
+.auth-ok .st { margin-top: 1px; }
+.ts-box:empty { display: none; }
 .auth .btn.google svg { width: 18px; height: 18px; flex: none; }
 .auth-seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 10px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 6px; position: relative; }
 .auth-seg button { position: relative; z-index: 1; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: 540 13px/1 var(--sans); display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; transition: color .16s var(--ease); }
@@ -105,7 +108,7 @@
 .auth details.join summary { cursor: pointer; color: var(--text-2); font-size: 13px; list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
 .auth details.join summary::-webkit-details-marker { display: none; }
 .auth details.join[open] summary { margin-bottom: 10px; }
-.last-used { font-size: 11px; color: var(--text-3); margin-left: auto; padding: 2px 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); }
+
 .auth-trust { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; color: var(--text-3); font-size: 12px; margin-top: 4px; }
 .auth-trust span { display: inline-flex; align-items: center; gap: 5px; }
 @media (max-width: 640px), (pointer: coarse) { .team-addr input, .team-addr span { font-size: 16px; } .team-addr { height: 44px; } .auth-seg button { height: 40px; } .auth details.join summary { min-height: 40px; } }

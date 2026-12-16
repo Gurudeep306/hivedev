@@ -10,7 +10,8 @@ import { saveChallenge as saveCh, takeChallenge as takeCh, verifyAssertion } fro
 import { markStepUp, requireStepUp, requireUser, startSession, STEP_UP_MS } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { otherSite } from '../auth/sites.js';
-import { badRequest, notFound, unauthorized } from '../lib/errors.js';
+import { badRequest, forbidden, notFound, unauthorized } from '../lib/errors.js';
+import { offMessage } from '../auth/pending.js';
 
 const limited = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 const Json = z.record(z.string(), z.unknown());
@@ -70,6 +71,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
     const pk = db.select().from(passkeys).where(eq(passkeys.id, String(response.id ?? ''))).get();
     const user = pk && db.select().from(users).where(eq(users.id, pk.userId)).get();
     if (pk && otherSite(pk.rpId, app.hive)) throw unauthorized(`That passkey was made for ${pk.rpId}. Sign in with your password, then add a passkey for ${config.rpId}.`);
+    if (user?.disabledAt && offMessage(user)) { audit(req, 'auth.login_failed', user.id, { method: 'passkey' }, null); throw forbidden(offMessage(user)!); }
     if (!pk || !user || user.disabledAt) { audit(req, 'auth.login_failed', null, { method: 'passkey' }, null); throw unauthorized('That passkey isn’t registered here.'); }
     await check(pk, response, expectedChallenge);
     startSession(req, reply, user.id, 'passkey', { stepUp: true });

@@ -5,6 +5,7 @@ import { passkeys, sessions, users } from '../db/schema.js';
 import { requireRole, requireStepUp, revokeUserSessions } from '../auth/session.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
+import { eraseUser } from '../lib/erase.js';
 
 export async function adminUserRoutes(app: FastifyInstance) {
   const { db } = app.hive;
@@ -12,7 +13,7 @@ export async function adminUserRoutes(app: FastifyInstance) {
   app.get('/api/admin/users', async (req) => {
     requireRole(req, 'admin');
     const rows = db.select({
-      id: users.id, username: users.username, displayName: users.displayName, role: users.role, createdAt: users.createdAt, disabledAt: users.disabledAt,
+      id: users.id, username: users.username, displayName: users.displayName, role: users.role, createdAt: users.createdAt, disabledAt: users.disabledAt, pendingAt: users.pendingAt, bannedAt: users.bannedAt, banReason: users.banReason,
       passkeys: sql<number>`(select count(*) from ${passkeys} where ${passkeys.userId} = ${users.id})`,
       lastSeenAt: sql<number | null>`(select max(${sessions.lastSeenAt}) from ${sessions} where ${sessions.userId} = ${users.id})`,
     }).from(users).orderBy(desc(users.createdAt)).all();
@@ -57,8 +58,57 @@ export async function adminUserRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string() }).parse(req.params);
     const u = target(id);
     if (u.role === 'admin' && me.role !== 'owner') throw forbidden();
+    if (u.bannedAt || u.pendingAt) throw badRequest('use_unban', u.bannedAt ? 'Lift the ban instead.' : 'Approve the request instead.');
     db.update(users).set({ disabledAt: null }).where(eq(users.id, id)).run();
     audit(req, 'user.enabled', id);
+    return { ok: true };
+  });
+
+  // ── Sign-up with approval, and bans ──
+  app.post('/api/admin/users/:id/approve', async (req) => {
+    requireRole(req, 'admin');
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (!u.pendingAt) throw badRequest('not_waiting', 'That account isn’t waiting for approval.');
+    db.update(users).set({ pendingAt: null, disabledAt: null }).where(eq(users.id, id)).run();
+    audit(req, 'signup.approved', id);
+    app.hive.bus.publish('member.joined', { id, displayName: u.displayName, role: u.role }, 'admins');
+    return { ok: true };
+  });
+  app.post('/api/admin/users/:id/decline', async (req) => {
+    requireRole(req, 'admin');
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (!u.pendingAt) throw badRequest('not_waiting', 'That account isn’t waiting for approval.');
+    db.delete(users).where(eq(users.id, id)).run();
+    audit(req, 'signup.declined', id, { username: u.username });
+    return { ok: true };
+  });
+  app.post('/api/admin/users/:id/ban', async (req) => {
+    const me = requireRole(req, 'admin');
+    requireStepUp(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const { reason } = z.object({ reason: z.string().trim().max(200).default('') }).parse(req.body ?? {});
+    const u = target(id);
+    if (u.id === me.id) throw badRequest('self', 'You can’t ban yourself.');
+    if (u.role === 'owner' || (u.role === 'admin' && me.role !== 'owner')) throw forbidden();
+    const now = Date.now();
+    db.update(users).set({ bannedAt: now, banReason: reason || null, disabledAt: now, pendingAt: null }).where(eq(users.id, id)).run();
+    revokeUserSessions(req, id);
+    app.hive.bridges.disconnectUser(id, 'This account was banned.');
+    audit(req, 'user.banned', id, { reason: reason || null });
+    app.hive.bus.publish('member.disabled', { id }, 'admins');
+    return { ok: true };
+  });
+  app.post('/api/admin/users/:id/unban', async (req) => {
+    const me = requireRole(req, 'admin');
+    requireStepUp(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (u.role === 'owner' || (u.role === 'admin' && me.role !== 'owner')) throw forbidden();
+    if (!u.bannedAt) throw badRequest('not_banned', 'That account isn’t banned.');
+    db.update(users).set({ bannedAt: null, banReason: null, disabledAt: null }).where(eq(users.id, id)).run();
+    audit(req, 'user.unbanned', id);
     return { ok: true };
   });
 
@@ -84,6 +134,20 @@ export async function adminUserRoutes(app: FastifyInstance) {
     if (!r.changes) throw notFound('That session has already ended.');
     audit(req, 'user.session_ended', id);
     return { ok: true };
+  });
+
+  /** Sign this person out on every device at once (a lost phone, a shared computer, a password that leaked). */
+  app.post('/api/admin/users/:id/sessions/end-all', async (req) => {
+    const me = requireRole(req, 'admin');
+    requireStepUp(req);
+    const { id } = z.object({ id: z.string() }).parse(req.params);
+    const u = target(id);
+    if (u.id === me.id) throw badRequest('self', 'Use Settings → Security to sign yourself out elsewhere.');
+    if (!mayManage(me, u)) throw forbidden();
+    const n = db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, id)).all().length;
+    revokeUserSessions(req, id);
+    audit(req, 'user.signed_out_everywhere', id, { sessions: n });
+    return { ok: true, ended: n };
   });
 
   // ── Export: everything one person owns, as JSON. Secrets are named, never included. ──
@@ -120,37 +184,8 @@ export async function adminUserRoutes(app: FastifyInstance) {
     if (!mayManage(me, u)) throw forbidden();
     const heir = target(handTo);
     if (heir.id === id || heir.disabledAt || heir.role === 'viewer') throw badRequest('handTo', 'Pick an active member or admin to take over their projects and runs.');
-    // Stop their active runs first: their agents and keys go with them.
-    for (const r of app.hive.db.$client.prepare("select id from runs where user_id = ? and state in ('running','waiting','paused') and ended_at is null").all(id) as { id: string }[]) {
-      const run = app.hive.engine.get(r.id); if (run) app.hive.engine.cancel(run, me.id, 'Stopped: the person who started it was removed');
-    }
     revokeUserSessions(req, id);
-    app.hive.bridges.disconnectUser(id, 'This account was deleted.');
-    const c = db.$client;
-    const moved = c.transaction(() => {
-      const n = (sqlText: string, ...a: unknown[]) => c.prepare(sqlText).run(...a).changes;
-      const out = {
-        projects: n('update projects set owner_id = ? where owner_id = ?', handTo, id),
-        workOrders: n('update work_orders set user_id = ? where user_id = ?', handTo, id),
-        runs: n('update runs set user_id = ? where user_id = ?', handTo, id),
-        // A Playbook was signed by them: it moves, unsigned and off, until the new person signs it.
-        playbooks: n('update playbooks set user_id = ?, signed_at = null, enabled = 0, next_run_at = null where user_id = ?', handTo, id),
-      };
-      n('update work_orders set signed_by = ? where signed_by = ?', handTo, id);
-      n('update dossier_entries set user_id = ? where user_id = ?', handTo, id);
-      // The new person joins each moved project (as its owner where they took it over).
-      for (const p of c.prepare('select project_id, role from project_members where user_id = ?').all(id) as { project_id: string; role: string }[]) {
-        n("insert into project_members (project_id, user_id, role, added_at) values (?, ?, ?, ?) on conflict do update set role = case when excluded.role = 'owner' then 'owner' else project_members.role end", p.project_id, handTo, p.role, Date.now());
-      }
-      n('update invites set used_by = null where used_by = ?', id);
-      n('update invites set created_by = ? where created_by = ?', handTo, id);
-      n('delete from challenges where user_id = ?', id);
-      n('delete from settings where key = ?', `scout.${id}`);
-      n('delete from settings where key = ?', `memory.${id}`);
-      n('delete from settings where key in (?, ?)', `box.${id}`, `box.gh.${id}`); // cloud box record and GitHub sign-in (the box itself is in their GitHub account)
-      n('delete from users where id = ?', id);
-      return out;
-    })();
+    const moved = eraseUser(app.hive, id, handTo, me.id);
     audit(req, 'user.deleted', id, { username: u.username, handedTo: heir.username, ...moved });
     app.hive.bus.publish('member.deleted', { id }, 'admins');
     return { ok: true, handedTo: heir.username, ...moved };

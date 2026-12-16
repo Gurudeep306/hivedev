@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",
+    "docx": "^9.16.2",
     "dompurify": "^3.5.1",
     "marked": "^18.4.2",
     "pdfjs-dist": "^6.5.438",

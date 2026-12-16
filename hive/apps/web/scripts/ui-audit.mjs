@@ -27,14 +27,14 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/
 const only = args.only?.split(',');
 
 /** Public pages first, then pages behind sign-in. Keep this list in step with main.tsx. */
-export const PUBLIC = [['welcome', '/'], ['sign-in', '/sign-in'], ['sign-in-team', '/sign-in?team=acme'], ['sign-up', '/sign-up'], ['recover', '/recover']];
+export const PUBLIC = [['welcome', '/'], ['sign-in', '/sign-in'], ['sign-in-team', '/sign-in?team=acme'], ['sign-up', '/sign-up'], ['recover', '/recover'], ['privacy', '/privacy'], ['terms', '/terms'], ['models-public', '/models'], ['model-public', '/models/demo-large']];
 export const APP = [
-  ['chat-new', '/'], ['chat', '/c/' + (process.env.HIVE_CHAT ?? 'none')], ['library', '/library'], ['study', '/study'], ['chat-study', '/c/' + (process.env.HIVE_STUDY ?? 'none')], ['chat-pic', '/c/' + (process.env.HIVE_PIC ?? 'none')], ['radar', '/radar'], ['memory', '/settings/memory'], ['build', '/build'], ['inbox', '/inbox'], ['runs', '/runs'], ['run', '/runs/' + (process.env.HIVE_RUN ?? 'r1')],
+  ['chat-new', '/'], ['chat', '/c/' + (process.env.HIVE_CHAT ?? 'none')], ['library', '/library'], ['study', '/study'], ['extensions', '/extensions'], ['extensions-skills', '/extensions?kind=skill'], ['extensions-plugins', '/extensions?kind=plugin'], ['chat-study', '/c/' + (process.env.HIVE_STUDY ?? 'none')], ['chat-pic', '/c/' + (process.env.HIVE_PIC ?? 'none')], ['radar', '/radar'], ['team-ups', '/team-ups'], ['builder', '/make'], ['build-ws', '/make/' + (process.env.HIVE_BUILD ?? 'none')], ['build-code', '/make/' + (process.env.HIVE_BUILD ?? 'none') + '?view=code&file=order.js'], ['build-map', '/make/' + (process.env.HIVE_BUILD ?? 'none') + '?view=map'], ['build-time', '/make/' + (process.env.HIVE_BUILD ?? 'none') + '?view=timeline'], ['chat-team', '/c/' + (process.env.HIVE_TEAM ?? 'none') + '?team=tu_demo_done'], ['chat-team-review', '/c/' + (process.env.HIVE_TEAM2 ?? 'none') + '?team=tu_demo_review'], ['models', '/models'], ['models-free', '/models?free=1&sort=coding'], ['model', '/models/demo-large'], ['model-score-only', '/models/orion-pro'], ['models-compare', '/models/compare?keys=demo-large,kimi-k2,gemini-flash'], ['memory', '/settings/memory'], ['settings-security', '/settings/security'], ['settings-chat', '/settings/chat'], ['settings-appearance', '/settings/appearance'], ['build', '/build'], ['inbox', '/inbox'], ['runs', '/runs'], ['run', '/runs/' + (process.env.HIVE_RUN ?? 'r1')],
   ['projects', '/projects'], ['work', '/work'], ['work-new', '/work/new'], ['playbooks', '/playbooks'], ['playbook-new', '/playbooks/new'],
   ['bridges', '/bridges'], ['agents', '/agents'], ['keyring', '/keyring'], ['fuel', '/fuel'],
   ['teams', '/teams'], ['team', '/teams/acme'], ['settings', '/settings'], ['scout', '/settings/scout'], ['notifications', '/settings/notifications'], ['activity', '/settings/activity'],
-  ['advanced', '/settings/advanced'], ['admin', '/admin'], ['admin-people', '/admin#people'], ['admin-signin', '/admin#signin'], ['admin-github', '/admin#github'], ['admin-catalogs', '/admin#catalogs'],
-  ['admin-backups', '/admin#backups'], ['admin-audit', '/admin#audit'], ['admin-terms', '/admin#terms'], ['admin-server', '/admin#server'], ['not-found', '/no-such-page'],
+  ['advanced', '/settings/advanced'], ['admin', '/admin'], ['admin-people', '/admin#people'], ['admin-usage', '/admin#usage'], ['admin-signin', '/admin#signin'], ['admin-github', '/admin#github'], ['admin-catalogs', '/admin#catalogs'],
+  ['admin-backups', '/admin#backups'], ['admin-audit', '/admin#audit'], ['admin-terms', '/admin#terms'], ['admin-server', '/admin#server'], ['admin-announce', '/admin#announce'], ['admin-limits', '/admin#limits'], ['admin-reports', '/admin#reports'], ['admin-retention', '/admin#retention'], ['not-found', '/no-such-page'],
 ];
 
 /** Runs inside the page. Returns rule hits for the engineering rules that axe doesn't cover. */
@@ -101,7 +101,7 @@ const browser = await chromium.launch();
 for (const theme of ['dark', 'light']) {
   for (const phone of [false, true]) {
     const ctx = await browser.newContext({ ...(phone ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } }), bypassCSP: true });
-    await ctx.addInitScript((t) => localStorage.setItem('hive-theme', t), theme);
+    await ctx.addInitScript((t) => { try { localStorage.setItem('hive-theme', t); } catch {} }, theme);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

@@ -4,7 +4,7 @@
 // - members and viewers get no admin endpoint;
 // - nothing answers 500.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { inboxItems, runs, sessions } from '../src/db/schema.js';
+import { inboxItems, runs, sessions, teamUps } from '../src/db/schema.js';
 import { SoftPasskey } from './authenticator.js';
 import { FakeBridge, pair } from './fake-bridge.js';
 import { FakeGitHub, GH_API } from './fake-github.js';
@@ -32,8 +32,9 @@ const PUBLIC = new Set([
   'GET /api/backups/latest', 'POST /api/bridge/pair', 'POST /api/bridge/unpair', 'GET /api/bridge/ws', 'GET /bridge/hive-bridge.mjs',
   'POST /api/auth/logout', 'GET /api/catalog', 'GET /api/agents/catalog',
   'GET /api/signup', 'POST /api/signup',
-  'GET /api/auth/options', 'GET /api/auth/google/start', 'GET /api/auth/google/callback',
+  'GET /api/auth/options', 'GET /api/auth/google/start', 'GET /api/auth/google/callback', 'GET /api/auth/github/start', 'GET /api/auth/github/callback',
   'GET /api/teams/lookup/:slug', 'POST /api/teams/code', 'POST /api/teams/join/new',
+  'GET /api/models', 'GET /api/models/m/:key', 'GET /api/models/compare',
 ]);
 /** Public routes that may answer 2xx signed out, and why. */
 const OPEN_2XX: Record<string, string> = {
@@ -49,7 +50,12 @@ const OPEN_2XX: Record<string, string> = {
   'GET /api/auth/options': 'which ways in the sign-in page shows (Google on or off)',
   'GET /api/auth/google/start': 'starts the Google round trip (a small page or a redirect)',
   'GET /api/auth/google/callback': 'ends the Google round trip with a small page that moves on',
+  'GET /api/auth/github/start': 'starts the GitHub round trip (a small page or a redirect)',
+  'GET /api/auth/github/callback': 'ends the GitHub round trip with a small page that moves on',
   'GET /api/teams/lookup/:slug': 'a team\'s name and ways in for the Team sign-in (found: false for an unknown address, rate-limited)',
+  'GET /api/models': 'the public Models page: every AI model with public scores and prices (rate-limited)',
+  'GET /api/models/m/:key': 'one model on the public Models page (your own AIs only when signed in)',
+  'GET /api/models/compare': 'compare up to four models on the public Models page',
 }
 
 function fill(url: string) {
@@ -101,6 +107,12 @@ beforeAll(async () => {
   t.app.hive.db.insert(inboxItems).values({ id: 'ib_owner', userId: me, runId: 'run_owner', projectId: pid, kind: 'question', topic: 'merge', title: `${MARK} merge?`, options: [{ id: 'ok', label: 'OK' }], state: 'open', at: now } as never).run();
   ids['inbox/id'] = 'ib_owner';
   ids['decisions/n'] = '1';
+  const tchat = (await owner.post('/api/chats')).json.chat.id;
+  t.app.hive.db.insert(teamUps).values({ id: 'tu_owner', userId: me, chatId: tchat, ask: `${MARK} plan`, how: 'step', state: 'plan', parts: [{ title: `${MARK} part`, state: 'wait', cands: [] }], createdAt: now, updatedAt: now }).run();
+  ids['teamups/id'] = 'tu_owner';
+  ids['recipes/rid'] = (await owner.post('/api/teamups/recipes', { name: `${MARK} recipe`, parts: ['a', 'b'] })).json.recipe.id;
+  ids['builds/id'] = (await owner.post('/api/builds', { from: 'upload', name: `${MARK} build`, files: { 'index.html': `<p>${MARK}</p>` } })).json.id;
+  ids['checkpoints/cid'] = (await owner.get(`/api/builds/${ids['builds/id']}`)).json.checkpoints[0].id;
   ids['members/userId'] = me;
   ids['admin/users/id'] = me; ids['users/id'] = me;
   for (const [k, v] of Object.entries(ids)) if (!v) throw new Error(`setup: no id for ${k}`);
