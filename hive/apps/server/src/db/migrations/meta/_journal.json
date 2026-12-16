@@ -176,6 +176,13 @@
       "when": 1797428949290,
       "tag": "0024_scheduled_asks",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797429048934,
+      "tag": "0025_prompts",
+      "breakpoints": true
     }
   ]
 }

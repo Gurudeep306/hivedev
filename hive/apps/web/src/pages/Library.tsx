@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { get } from '../api';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { del, get, message, post } from '../api';
 import { canvasOf, chartOf, imageUrl, KIND_ICON, KIND_LABEL, slidesOf, titleOf, type Kind } from '../chat/artifacts';
 import { Chart, SlideCard } from '../chat/Panel';
 import { RestingBee } from '../ui/Bees';
 import { Icon } from '../ui/icons';
-import { HexLoad, When } from '../ui/kit';
+import { Dialog, Field, HexLoad, useToast, When } from '../ui/kit';
 
 type Item = { key: string; chatId: string; chatTitle: string; messageId: string; index: number; kind: Kind; body: string; at: number };
 const FILTERS: [Kind | 'all', string][] = [['all', 'All'], ['slides', 'Slides'], ['doc', 'Documents'], ['chart', 'Charts'], ['image', 'Pictures'], ['html', 'Web pages'], ['canvas', 'Canvas']];
@@ -13,6 +13,18 @@ const ICON = KIND_ICON;
 
 /** Everything Scout made, from every chat, in one grid. */
 export function Library() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'prompts' ? 'prompts' : 'made';
+  const tabs = (
+    <div className="seg lib-view" role="tablist" aria-label="Library">
+      {([['made', 'What Scout made'], ['prompts', 'Prompts']] as const).map(([k, label]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : undefined} onClick={() => setParams(k === 'made' ? {} : { view: k }, { replace: true })}>{label}</button>)}
+    </div>
+  );
+  if (view === 'prompts') return <><div className="page-h"><div><h1>Library</h1><p className="lede">Prompts anyone in this Hive shared. Use one to start a chat, or share your own.</p></div></div>{tabs}<Prompts /></>;
+  return <Made tabs={tabs} />;
+}
+
+function Made({ tabs }: { tabs: React.ReactNode }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [f, setF] = useState<Kind | 'all'>('all');
   const [q, setQ] = useState('');
@@ -21,6 +33,7 @@ export function Library() {
   return (
     <>
       <div className="page-h"><div><h1>Library</h1><p className="lede">Everything Scout made for you, from every chat. Open one to see it, change it or download it.</p></div></div>
+      {tabs}
       <div className="lib-bar">
         <div className="seg" role="group" aria-label="Show">{FILTERS.map(([k, label]) => <button key={k} className={f === k ? 'on' : undefined} aria-pressed={f === k} onClick={() => setF(k)}>{label}</button>)}</div>
         <label className="cl-search lib-search"><Icon name="search" /><span className="sr-only">Search the library</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" /></label>
@@ -73,4 +86,55 @@ function Thumb({ i }: { i: Item }) {
   if (i.kind === 'canvas') { const c = canvasOf(i.body); return c ? <CanvasThumb c={c} /> : null; }
   if (i.kind === 'doc') return <div className="lib-doc" data-artifact>{i.body.replace(/^#.*$/m, '').replace(/[#*_`>\-]/g, '').trim().slice(0, 320)}</div>;
   return <div className="lib-web"><Icon name="globe" size={28} /></div>;
+}
+
+type Prompt = { id: string; title: string; text: string; tag: string | null; uses: number; by: string | null; mine: boolean; hidden: boolean; at: number };
+/** The prompt library: publish a prompt, find one, use it in a new chat. Admins can hide one. */
+function Prompts() {
+  const nav = useNavigate();
+  const toast = useToast();
+  const [data, setData] = useState<{ prompts: Prompt[]; tags: { tag: string; n: number }[]; admin: boolean } | null>(null);
+  const [q, setQ] = useState('');
+  const [tag, setTag] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ title: '', text: '', tag: '' });
+  const load = () => { get<NonNullable<typeof data>>(`/api/prompts?${new URLSearchParams({ ...(q ? { q } : {}), ...(tag ? { tag } : {}) })}`).then(setData, () => setData({ prompts: [], tags: [], admin: false })); };
+  useEffect(() => { const t = setTimeout(load, q ? 250 : 0); return () => clearTimeout(t); }, [q, tag]); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = async (fn: () => Promise<unknown>, done: string) => { try { await fn(); toast({ kind: 'done', title: done }); load(); } catch (e) { toast({ kind: 'fail', title: message(e) }); } };
+  const use = async (p: Prompt) => { try { const r = await post<{ text: string }>(`/api/prompts/${p.id}/use`); nav(`/?q=${encodeURIComponent(r.text)}`); } catch (e) { toast({ kind: 'fail', title: message(e) }); } };
+  return (
+    <>
+      <div className="lib-bar">
+        <div className="seg" role="group" aria-label="Topic">
+          <button className={!tag ? 'on' : undefined} aria-pressed={!tag} onClick={() => setTag(null)}>All</button>
+          {(data?.tags ?? []).slice(0, 8).map((t) => <button key={t.tag} className={tag === t.tag ? 'on' : undefined} aria-pressed={tag === t.tag} onClick={() => setTag(t.tag)}>{t.tag}</button>)}
+        </div>
+        <label className="cl-search lib-search"><Icon name="search" /><span className="sr-only">Search prompts</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search prompts…" /></label>
+        <button className="btn primary sm" onClick={() => setAdding(true)}><Icon name="plus" />Share a prompt</button>
+      </div>
+      {data === null ? <HexLoad label="Loading prompts" rows={3} />
+        : data.prompts.length === 0 ? <div className="card pad empty-ring"><RestingBee size={96} /><b>{q || tag ? 'No prompt matches' : 'No prompts yet'}</b><p>Share a prompt that works well for you, and everyone in this Hive can use it.</p></div>
+        : (
+          <ul className="rows card">
+            {data.prompts.map((p) => (
+              <li key={p.id}>
+                <Icon name="chat" />
+                <div className="grow"><b>{p.title}{p.hidden && <span className="tag">Hidden</span>}</b><small className="pr-text">{p.text}</small><small>{[p.tag, p.by && `by ${p.by}`, `${p.uses} use${p.uses === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small></div>
+                <button className="btn ghost sm" onClick={() => void use(p)}>Use</button>
+                {data.admin && !p.mine && <button className="btn quiet sm" onClick={() => void run(() => post(`/api/prompts/${p.id}/hide`, { hidden: !p.hidden }), p.hidden ? 'Shown again' : 'Hidden from everyone')}>{p.hidden ? 'Show' : 'Hide'}</button>}
+                {(p.mine || data.admin) && <button className="btn quiet icon-only" aria-label={`Delete “${p.title}”`} onClick={() => void run(() => del(`/api/prompts/${p.id}`), 'Deleted')}><Icon name="trash" /></button>}
+              </li>
+            ))}
+          </ul>
+        )}
+      <Dialog open={adding} title="Share a prompt" onClose={() => setAdding(false)} footer={<><button className="btn ghost" onClick={() => setAdding(false)}>Cancel</button><button className="btn primary" disabled={f.title.trim().length < 3 || f.text.trim().length < 10} onClick={() => void run(() => post('/api/prompts', { title: f.title, text: f.text, ...(f.tag.trim() ? { tag: f.tag.trim() } : {}) }), 'Shared with everyone in this Hive').then(() => { setAdding(false); setF({ title: '', text: '', tag: '' }); })}>Share</button></>}>
+        <div className="stack16">
+          <Field id="pr-title" label="Name"><input id="pr-title" className="input" maxLength={80} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Viva practice" autoFocus /></Field>
+          <Field id="pr-text" label="The prompt" hint="Everyone in this Hive will see it. Leave out anything private."><textarea id="pr-text" className="input" rows={6} maxLength={4000} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Field>
+          <Field id="pr-tag" label="Topic (optional)"><input id="pr-tag" className="input" maxLength={30} value={f.tag} onChange={(e) => setF({ ...f, tag: e.target.value })} placeholder="Study, Code, Writing…" list="pr-tags" /></Field>
+          <datalist id="pr-tags">{(data?.tags ?? []).map((t) => <option key={t.tag} value={t.tag} />)}</datalist>
+        </div>
+      </Dialog>
+    </>
+  );
 }

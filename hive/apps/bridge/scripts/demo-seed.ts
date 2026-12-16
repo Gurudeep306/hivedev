@@ -287,4 +287,14 @@ let buildId = '';
 }
 await api('PATCH', `/api/chats/${chatIds[2]}`, { folder: 'Biology class' });
 await api('PATCH', `/api/chats/${chatIds[1]}`, { folder: 'Biology class' });
+// Project notes on the folder, a few shared prompts and two scheduled asks, so those screens aren't empty.
+await api('PUT', `/api/chat/folders/${encodeURIComponent('Biology class')}/notes`, { text: 'Semester 3 biology. Exam on 12 Jan. Explain with diagrams and short examples; quiz me at the end.' });
+for (const p of [
+  { title: 'Viva practice', text: 'Ask me 5 viva questions on my final-year project, one at a time. Wait for my answer, then tell me what a strong answer would add.', tag: 'Study' },
+  { title: 'Explain like a senior', text: 'Explain this the way a helpful final-year senior would: plain words, one example from campus life, then the formal definition.', tag: 'Study' },
+  { title: 'Code review, kindly', text: 'Review this code. List only what matters: bugs first, then risky parts, then one or two clean-ups. Show fixed lines.', tag: 'Code' },
+  { title: 'Polite email to a professor', text: 'Write a short, polite email to my professor asking for an extension. Reason: ___. Keep it under 120 words.', tag: 'Writing' },
+]) await api('POST', '/api/prompts', p);
+await api('POST', '/api/chat/schedules', { text: 'Give me one GATE DBMS question with the answer hidden at the end.', every: 'daily', minute: 8 * 60 });
+await api('POST', '/api/chat/schedules', { text: 'Summarise this week in AI for a student, in 5 bullet points.', every: 'weekly', minute: 18 * 60, weekday: 0 });
 console.log(`Demo Hive on ${origin} · owner / ${PASSWORD} · runs: ${shipped} (done), ${waiting} (merge), ${asks} (question) · build: ${buildId} · chats: ${chatIds.join(', ')}`);

@@ -551,6 +551,19 @@ export const chatMessages = sqliteTable('chat_messages', {
   at: integer('at').notNull(),
 }, (t) => [index('chat_messages_chat_at').on(t.chatId, t.at)]);
 
+/** Prompt library: prompts anyone in this Hive can publish and use. Admins can hide one; its author still sees it. */
+export const prompts = sqliteTable('prompts', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  text: text('text').notNull(),
+  tag: text('tag'),
+  uses: integer('uses').notNull().default(0),
+  hiddenAt: integer('hidden_at'),
+  hiddenBy: text('hidden_by'),
+  createdAt: createdAt(),
+}, (t) => [index('prompts_created').on(t.createdAt)]);
+
 /** Scheduled asks: a question Hive asks for you daily or weekly; the answer lands in a chat, the Inbox and a push. */
 export const scheduledAsks = sqliteTable('scheduled_asks', {
   id: text('id').primaryKey(),
