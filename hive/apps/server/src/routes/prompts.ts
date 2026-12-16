@@ -37,7 +37,7 @@ export async function promptRoutes(app: FastifyInstance) {
 
   const find = (id: string) => { const p = db.select().from(prompts).where(eq(prompts.id, id)).get(); if (!p) throw notFound('No such prompt.'); return p; };
 
-  app.post<{ Params: { id: string } }>('/api/prompts/:id/use', async (req) => {
+  app.post<{ Params: { id: string } }>('/api/prompts/:id/use', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
     const u = requireUser(req);
     const p = find(req.params.id);
     if (p.hiddenAt && p.userId !== u.id && !atLeast(u.role, 'admin')) throw notFound('No such prompt.');

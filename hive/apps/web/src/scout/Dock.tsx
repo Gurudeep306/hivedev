@@ -125,8 +125,16 @@ export default function ScoutDock({ canAct }: { canAct: boolean }) {
   const [lift, setLift] = useState(0);
   useEffect(() => {
     const look = () => { if (document.hidden) return; const b = clearOf(pos.side, pos.bottom); setLift(b > pos.bottom && b < innerHeight - BEE - EDGE ? b - pos.bottom : 0); };
-    look(); const t = setInterval(look, 700); return () => clearInterval(t);
+    look(); const t = setInterval(look, 300); return () => clearInterval(t);
   }, [pos, loc.pathname]);
+  // While you scroll she fades back, so she never sits on what you're reading.
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    let t = 0;
+    const on = () => { setAway(true); clearTimeout(t); t = window.setTimeout(() => setAway(false), 900); };
+    addEventListener('scroll', on, { capture: true, passive: true });
+    return () => { removeEventListener('scroll', on, { capture: true }); clearTimeout(t); };
+  }, []);
   useEffect(() => { const r = () => setPos((p) => ({ ...p, bottom: clampBottom(p.bottom) })); addEventListener('resize', r); return () => removeEventListener('resize', r); }, []);
 
   // Tips: rare. At most one a day, only on a page you haven't been to, never while you type.
@@ -212,7 +220,7 @@ export default function ScoutDock({ canAct }: { canAct: boolean }) {
   const R = Recognition();
   return (
     <>
-      <button ref={bee} type="button" className={`scout-bee ${mood}${open ? ' open' : ''}${drag ? ' dragging' : ''}`} style={style} data-side={pos.side}
+      <button ref={bee} type="button" className={`scout-bee ${mood}${open ? ' open' : ''}${drag ? ' dragging' : ''}${away && !open && !drag ? ' away' : ''}`} style={style} data-side={pos.side}
         aria-label={open ? 'Close Scout' : 'Scout: ask for help'} aria-expanded={open} aria-controls="scout-panel" title="Scout (Ctrl + .)"
         onPointerDown={onDown} onKeyDown={onKey}
         onClick={() => { if (moved.current) { moved.current = false; return; } if (open) close(); else show(); }}>

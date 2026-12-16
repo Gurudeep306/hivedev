@@ -1,6 +1,7 @@
 /* Scout on every page: the queen bee perched at the screen's edge, a tip, and her chat panel (a bottom sheet on a phone). */
 .scout-bee { position: fixed; z-index: 40; width: 56px; height: 56px; padding: 0; border: 0; background: none; border-radius: 16px; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent;
   transition: left var(--dur-slow) var(--ease), right var(--dur-slow) var(--ease), bottom var(--dur-slow) var(--ease); }
+.scout-bee.away { opacity: .3; transition: opacity var(--dur-base) var(--ease); }
 .scout-bee:focus-visible { outline: 2px solid var(--honey); outline-offset: 2px; }
 .scout-bee .queen { position: relative; overflow: visible; transform: rotate(-22deg); transition: transform var(--dur-base) var(--ease); filter: drop-shadow(0 0 .6px oklch(1 0 0 / .35)) drop-shadow(0 1px 1px oklch(0 0 0 / .5)); }
 [data-theme='light'] .scout-bee .queen { filter: drop-shadow(0 1px 1px oklch(0 0 0 / .3)); }
