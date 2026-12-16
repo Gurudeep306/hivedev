@@ -131,7 +131,7 @@
 .md-b { display: contents; }
 .md p, .md ul, .md ol, .md blockquote, .md pre, .md .md-table, .md .md-code { margin: 0 0 16px; }
 .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { font-weight: 620; letter-spacing: -0.018em; text-wrap: balance; margin: 28px 0 10px; color: var(--text); }
-.md h2 { font-size: 19px; line-height: 26px; }
+.md h2 { font-size: 20px; line-height: 28px; }
 .md h3 { font-size: 16px; line-height: 24px; }
 .md h4, .md h5, .md h6 { font: 600 12px/18px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); margin-top: 22px; }
 .md ul, .md ol { padding-left: 24px; }
@@ -160,6 +160,11 @@
 .md.streaming .md-live > :is(p, h2, h3, h4, blockquote):last-child::after, .md.streaming .md-live > :is(ul, ol):last-child > li:last-child::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 3px; vertical-align: -0.15em; border-radius: 1px; background: var(--honey); animation: caret 1s steps(2, jump-none) infinite; }
 @keyframes caret { 50% { opacity: 0.15; } }
 @media (prefers-reduced-motion: reduce) { .md.streaming .md-live > *::after { animation: none !important; } }
+.md pre.dg-wait { display: grid; place-items: center; min-height: 112px; background: linear-gradient(100deg, var(--sunken) 30%, var(--honey-soft), var(--sunken) 70%) 0 0 / 300% 100%; animation: dg-wait 1.8s linear infinite; }
+.md pre.dg-wait > code { display: none; }
+.md pre.dg-wait::before { content: "Drawing diagram…"; font: 500 13px/1 var(--sans); color: var(--text-3); }
+@keyframes dg-wait { to { background-position: -300% 0; } }
+@media (prefers-reduced-motion: reduce) { .md pre.dg-wait { animation: none; } }
 .md td { font-variant-numeric: tabular-nums; }
 
 /* ---- phone and narrow ---- */

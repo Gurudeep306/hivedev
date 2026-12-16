@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- **Maths and diagrams in answers.** Formulas are typeset like a textbook (inline and on their own line, readable by
+  screen readers), and prices like $5 stay plain text. Flowcharts, sequence diagrams, timelines, mind maps and other
+  Mermaid diagrams are drawn in Hive's colours, with Source, Copy and SVG download, and redraw when you switch theme.
+  Both load only when an answer has them, so everything else stays as fast.
 - **Sign-in bees that follow you.** Move over the honeycomb on the sign-in page and the whole swarm (seven bigger bees)
   leaves its work and circles your cursor; the cells under it and under each bee glow honey and fade softly after you
   pass. Hold still and the bees land around the cursor and fill those cells with honey (with golden sparks); honey away

@@ -151,6 +151,34 @@ const save = debounce((text: string) => console.log("Saved", text.length, "chars
 node --test debounce.test.ts
 \`\`\``;
 
+const MATHS = `Compound interest grows on what it has already earned. After $n$ years at a yearly rate $r$, a starting amount $P$ becomes
+
+$$A = P\\left(1 + \\frac{r}{k}\\right)^{k n}$$
+
+where $k$ is how many times a year interest is added. As $k \\to \\infty$ this becomes $A = P e^{r n}$. So $1,000 at 5% for 10 years, added monthly, ends near $1,647, and prices like $5 and $10 stay plain text.
+
+Here's how a saving plan flows:
+
+\`\`\`mermaid
+flowchart LR
+  A[Monthly deposit] --> B{Rate above inflation?}
+  B -- Yes --> C[Index fund]
+  B -- No --> D[High-yield savings]
+  C --> E((Goal reached))
+  D --> E
+\`\`\`
+
+And the order things happen in each month:
+
+\`\`\`mermaid
+sequenceDiagram
+  participant You
+  participant Bank
+  You->>Bank: Deposit on payday
+  Bank-->>You: Interest added
+  You->>You: Check the plan
+\`\`\``;
+
 const HELLO = `Hi! I'm **Scout**. I can chat about anything, and I can also *make* things for you:
 
 - **Slides**: a full deck you can present here or download as PowerPoint
@@ -438,6 +466,7 @@ export function demoAnswer(last: string, system = '', model = '', first = ''): s
   if (system.startsWith('You judge')) return `{"pick":${1 + (last.length % 2)},"why":"It gives a day-by-day schedule with practice after each block."}`;
   if (/^change the document/.test(t)) return DOC_V2;
   if (/debounce|typescript|\bcode\b|function/.test(t)) return CODE;
+  if (/formula|equation|diagram|flowchart|interest/.test(t)) return MATHS;
   if (/mind ?map/.test(t)) return MINDMAP;
   if (/on a board|kanban/.test(t)) return PLAN;
   if (/mood board/.test(t)) return BOARD;

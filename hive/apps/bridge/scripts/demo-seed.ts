@@ -209,6 +209,12 @@ for (const turns of [['Teach me how SQL joins work', 'roll_no'], ['Teach me phot
   chatIds.push(c.id);
   await say(c.id, { text: 'Make a Pomodoro timer web page' });
 }
+// Maths and diagrams (chat 17, for the audit's chat-maths view).
+{
+  const c = (await api('POST', '/api/chats')).chat;
+  chatIds.push(c.id);
+  await say(c.id, { text: 'Explain compound interest with a formula and a diagram' });
+}
 // Team ups: a finished one (business plan, 3 parts, 3 AIs each) and one waiting for your picks.
 {
   const me = app.hive.db.select({ id: users.id }).from(users).all()[0]!.id;

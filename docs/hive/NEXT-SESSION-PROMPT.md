@@ -84,7 +84,7 @@ cd hive/apps/bridge && npx tsx scripts/demo-seed.ts > demo.log
 - It serves http://localhost:4500; sign in as `owner` / `demo-password-123`.
 - Wait for `chats: ch_` to appear in the log.
 - Restart it after every `vite build`.
-- The audit needs `HIVE_CHAT`, `HIVE_STUDY` and `HIVE_PIC` (chat ids 1, 12 and 15 from the log) and `HIVE_RUN` (the first `r_` id).
+- The audit needs `HIVE_CHAT`, `HIVE_STUDY`, `HIVE_PIC` and `HIVE_MATHS` (chat ids 1, 12, 15 and 17 from the log) and `HIVE_RUN` (the first `r_` id).
 - The catalog sample data is in `scripts/demo-catalogs.ts`.
 
 **Owner-only jobs.** Leave these, and remind the user only at the end:

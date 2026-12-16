@@ -1,9 +1,11 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { memo, useEffect, useMemo, useRef } from 'react';
+import { mathMark } from './mathmark';
 import { blocks, closeOpen, headingMap } from './stream';
 
 marked.setOptions({ gfm: true, breaks: false });
+marked.use(mathMark);
 // Links in answers open in a new tab and never get the page's opener.
 DOMPurify.addHook('afterSanitizeAttributes', (n) => {
   if (n.tagName === 'A') { n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
@@ -20,11 +22,21 @@ export const levelHeadings = (html: string, map?: Map<number, number>) => {
 };
 
 let code: Promise<typeof import('./code')> | undefined;
-/** Code blocks get a header and colours (loaded on first use); wide tables scroll inside themselves. */
-function dress(root: HTMLElement | null) {
+let math: Promise<typeof import('./maths')> | undefined;
+let diagram: Promise<typeof import('./diagrams')> | undefined;
+/** Code blocks get a header and colours, maths is typeset and ```mermaid blocks are drawn: each loads on first use.
+ *  A diagram still being written waits as a quiet card until its block is finished. Wide tables scroll inside themselves. */
+function dress(root: HTMLElement | null, live = false) {
   if (!root) return;
-  const pres = root.querySelectorAll('pre');
-  if (pres.length) void (code ??= import('./code')).then((m) => pres.forEach((p) => p.isConnected && m.decorate(p)));
+  const pres = [...root.querySelectorAll('pre')].filter((p) => !p.closest('.md-diagram'));
+  const isDg = (p: HTMLPreElement) => !!p.querySelector(':scope > code.language-mermaid');
+  const dgs = pres.filter(isDg), rest = pres.filter((p) => !isDg(p));
+  if (rest.length) void (code ??= import('./code')).then((m) => rest.forEach((p) => p.isConnected && m.decorate(p)));
+  if (dgs.length) {
+    if (live) dgs.forEach((p) => p.classList.add('dg-wait'));
+    else void (diagram ??= import('./diagrams')).then((m) => dgs.forEach((p) => p.isConnected && void m.draw(p)));
+  }
+  if (root.querySelector('[data-tex]')) void (math ??= import('./maths')).then((m) => root.isConnected && m.typeset(root));
   root.querySelectorAll('table').forEach((t) => { if (!t.parentElement?.classList.contains('md-table')) { const w = document.createElement('div'); w.className = 'md-table'; w.tabIndex = 0; t.replaceWith(w); w.append(t); } });
 }
 
@@ -38,7 +50,7 @@ export const Markdown = memo(function Markdown({ text, className = 'md', levels 
 const Block = memo(function Block({ text, levels, last }: { text: string; levels: string; last: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const html = useMemo(() => levelHeadings(mdHtml(last ? closeOpen(text) : text), new Map(JSON.parse(levels) as [number, number][])), [text, levels, last]);
-  useEffect(() => dress(ref.current), [html]);
+  useEffect(() => dress(ref.current, last), [html, last]);
   return <div ref={ref} className={`md-b${last ? ' md-live' : ''}`} dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
